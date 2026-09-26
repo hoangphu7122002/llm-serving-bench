@@ -40,7 +40,8 @@ Triton/
 │   └── triton/                 #   model repository + launch script
 │
 ├── scripts/
-│   └── studio.py               # Lightning Studio control from the laptop: status · start · stop · exec
+│   ├── studio.py               # Lightning Studio control from the laptop: status · start · stop · exec
+│   └── setup_studio.sh         # on the Studio: SGLang venv (~/venvs/sglang) + model downloads (~/models); idempotent
 │
 ├── tests/                      # unit tests (pytest), mirrors src/
 │

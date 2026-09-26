@@ -7,7 +7,7 @@ decisions in [adr/](adr/). Update the status column as we go.
 
 | Stage | Machine | Model | Credits | Status |
 |---|---|---|---|---|
-| S0 Setup: SSH, clone, install SGLang, download models | CPU-4 (free) | — | 0 | todo |
+| S0 Setup: SSH, Docker (CPU), clone, SGLang 0.5.20, Qwen 0.5B + 1.5B | CPU-4 (free) | — | 0 | ✅ done |
 | S1 Smoke test: server up + one bench_serving run; Docker test | T4 | Qwen2.5-0.5B | ~0.5 | todo |
 | S2 Explore knobs (prefill/decode, chunked prefill, radix cache, mem fraction) | L4 | Qwen2.5-1.5B | ~9 | todo |
 | S3 Report runs E1–E7 | L4 | Qwen2.5-7B (+FP8) | ~12 | todo |
@@ -15,11 +15,22 @@ decisions in [adr/](adr/). Update the status column as we go.
 
 Raise the project key's budget stage by stage ([ADR-0002](adr/0002-project-key-for-automation.md)).
 
-## Parallel CPU-only track (free, any time)
+## Order (solo project — one person + Claude, sequential)
+
+| # | When | Work | Needs |
+|---|---|---|---|
+| 1 | wk 1 (by 04/10) | S0 setup + S1 smoke test + Docker test | CPU-4, ~0.5 credit T4 |
+| 2 | wk 2–3 | Trace analysis → workload classes (CPU track below) | free |
+| 3 | wk 3–5 | S2 explore on 1.5B | ~9 credits |
+| 4 | by 08/11 | **3-slide intro**: topic · data (traces + models) · problems (+ first S2 numbers) | — |
+| 5 | 09/11–29/11 | `src/bench` client → S3 report runs; TRT-LLM, Triton | ~12 credits |
+| 6 | 30/11–06/12 | Reserve: reruns, E9; plots | ~8.5 credits |
+| 7 | 07/12–12/12 | Report, slides, videos, seminar | — |
+
+## CPU-only track (free, any time)
 - Trace download + analysis (Azure, BurstGPT, ShareGPT) with Polars/DuckDB → workload classes. Feeds S3 and the 08/11 slides.
 - `src/bench` client + metrics, validated against bench_serving (needed for trace replay in E7).
 
 ## Open questions
-- Team size / who does what.
-- Does the Studio run Docker (Triton)? Answered in S1; fallback `lightning vm`, then RunPod.
+- Docker works on CPU (note 02). Does `--gpus all` work? Answered in S1; fallback `lightning vm`, then RunPod.
 - Does the teamspace draw from the org's unallocated credits? Answered by the first T4 start.
