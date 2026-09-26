@@ -41,11 +41,14 @@ Triton/
 │
 ├── scripts/
 │   ├── studio.py               # Lightning Studio control from the laptop: status · start · stop · exec
-│   └── setup_studio.sh         # on the Studio: SGLang venv (~/venvs/sglang) + model downloads (~/models); idempotent
+│   ├── setup_studio.sh         # on the Studio (CPU): SGLang venv + models + venv archive (~/cache); idempotent
+│   ├── stage_env.sh            # on a GPU machine: extract the venv archive to local /tmp (fast imports)
+│   └── smoke_test.sh           # on a GPU machine: preflight + docker GPU + server + bench_serving → results/explore/
 │
 ├── tests/                      # unit tests (pytest), mirrors src/
 │
 ├── results/
+│   ├── explore/<date>_<tag>_<gpu>/  # quick trial runs (ADR-0004): command, logs, bench JSONL
 │   └── <experiment_id>/<timestamp>_<framework>_<gpu>/
 │       ├── metadata.json       #   env info + git commit + config snapshot
 │       ├── requests.csv        #   one row per request

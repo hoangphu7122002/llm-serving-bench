@@ -1,0 +1,1 @@
+MODEL=/teamspace/studios/this_studio/models/qwen2.5-0.5b-instruct SERVER_ARGS='' CONCURRENCIES='16' bash scripts/smoke_test.sh  (git 31aed0f)

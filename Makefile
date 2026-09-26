@@ -1,7 +1,7 @@
 # Dev tasks. See docs/structure.md. Secrets come from .env (never committed).
 # studio-* targets use LIGHTNING_PROJECT_KEY (docs/adr/0002-project-key-for-automation.md).
 
-.PHONY: setup fmt lint test studio-status studio-start studio-stop
+.PHONY: setup fmt lint test studio-status studio-start studio-switch studio-stop
 
 setup:
 	uv sync
@@ -26,3 +26,6 @@ studio-start:
 
 studio-stop:
 	uv run python scripts/studio.py stop
+
+studio-switch:
+	uv run python scripts/studio.py switch $(MACHINE)

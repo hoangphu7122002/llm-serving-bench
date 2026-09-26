@@ -108,7 +108,9 @@ Run downloads in the background while installing dependencies to save time.
    in the installed version.
 3. **Triton Inference Server + TensorRT-LLM backend** — production-style serving; use `perf_analyzer` / `genai-perf`
    to cross-check. Requires matching Triton and TRT-LLM versions → prefer the official combined container.
-4. **(Optional)** vLLM as an extra baseline if time allows.
+4. **vLLM** — planned as a second baseline engine (decided 2026-09-26, to be added in a later session): pip-installable,
+   reuses the Studio setup pattern (venv archive + stage + preflight), `vllm bench serve` for cross-checks.
+   NVIDIA Dynamo (P/D disaggregation over SGLang/vLLM/TRT-LLM) was considered and **not** added for now.
 
 Before using any server flag, verify it with `--help` for the installed version (flags change between releases).
 Relevant knobs to look for: chunked prefill size, enabling/disabling prefix (radix) cache, KV cache memory fraction,

@@ -8,7 +8,7 @@ large-scale real workload traces.
 > The user is **learning while building** — explain the *why* of each step briefly and record what was learned
 > in `docs/notes/`. The repo must capture the whole approach, not just the code.
 
-**Status:** repo scaffolded, Lightning verified, strategy set (2026-09-26). Next: S0 setup on the Studio (see docs/roadmap.md).
+**Status:** S0 + S1 done (2026-09-26): SGLang runs on L4, fast GPU start via venv archive (note 03). Next: S2 explore on 1.5B; backlog: add vLLM (docs/roadmap.md).
 
 ## Source of truth — read before working an area
 Full specs live in `docs/`. Read the relevant one before touching its area; don't duplicate them here.

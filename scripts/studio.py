@@ -6,6 +6,7 @@ docs/adr/0002-project-key-for-automation.md). Studio/teamspace names come from .
 Usage:
     python scripts/studio.py status
     python scripts/studio.py start [--machine L4]   # costs credits while running
+    python scripts/studio.py switch CPU             # change machine, keep disk
     python scripts/studio.py stop
     python scripts/studio.py exec "nvidia-smi"
 
@@ -49,6 +50,8 @@ def main() -> None:
     sub.add_parser("status", help="show studio status and machine")
     start = sub.add_parser("start", help="start the studio (costs credits)")
     start.add_argument("--machine", default="L4", help="lightning_sdk.Machine name (default: L4)")
+    switch = sub.add_parser("switch", help="switch a running studio to another machine (disk is kept)")
+    switch.add_argument("machine", help="lightning_sdk.Machine name, e.g. CPU, T4, L4")
     sub.add_parser("stop", help="stop the studio")
     exe = sub.add_parser("exec", help="run a shell command inside the running studio")
     exe.add_argument("command")
@@ -70,6 +73,10 @@ def main() -> None:
         machine = getattr(Machine, args.machine)
         print(f"starting {studio.name} on {args.machine} … remember: make studio-stop")
         studio.start(machine=machine)
+        print(f"status={studio.status} machine={studio.machine}")
+    elif args.cmd == "switch":
+        print(f"switching {studio.name} → {args.machine} …")
+        studio.switch_machine(getattr(Machine, args.machine))
         print(f"status={studio.status} machine={studio.machine}")
     elif args.cmd == "stop":
         studio.stop()
