@@ -1,0 +1,84 @@
+"""Control the Lightning AI Studio from the laptop.
+
+Authenticates with LIGHTNING_PROJECT_KEY from .env (teamspace-scoped, budget-capped; see
+docs/adr/0002-project-key-for-automation.md). Studio/teamspace names come from .env with defaults.
+
+Usage:
+    python scripts/studio.py status
+    python scripts/studio.py start [--machine L4]   # costs credits while running
+    python scripts/studio.py stop
+    python scripts/studio.py exec "nvidia-smi"
+
+Outputs: human-readable status / command output on stdout. Never prints secrets.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from pathlib import Path
+
+from dotenv import dotenv_values
+
+ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
+DEFAULTS = {
+    "LIGHTNING_TEAMSPACE": "inference-optimization-project",
+    "LIGHTNING_STUDIO": "inference-devbox",
+    "LIGHTNING_OWNER": "hoangphu7122002ai",
+}
+
+
+def _configure_auth() -> dict[str, str]:
+    """Map the project key to LIGHTNING_API_KEY and drop the personal user id.
+
+    Must run before importing lightning_sdk, which reads credentials at import time.
+    """
+    values = {**DEFAULTS, **{k: v for k, v in dotenv_values(ENV_FILE).items() if v}}
+    key = os.environ.get("LIGHTNING_PROJECT_KEY") or values.get("LIGHTNING_PROJECT_KEY")
+    if not key:
+        sys.exit("LIGHTNING_PROJECT_KEY missing (set it in .env)")
+    os.environ.pop("LIGHTNING_USER_ID", None)  # project key + user id fails auth
+    os.environ["LIGHTNING_API_KEY"] = key
+    return values
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("status", help="show studio status and machine")
+    start = sub.add_parser("start", help="start the studio (costs credits)")
+    start.add_argument("--machine", default="L4", help="lightning_sdk.Machine name (default: L4)")
+    sub.add_parser("stop", help="stop the studio")
+    exe = sub.add_parser("exec", help="run a shell command inside the running studio")
+    exe.add_argument("command")
+    args = parser.parse_args()
+
+    cfg = _configure_auth()
+    from lightning_sdk import Machine, Studio  # imported late: needs auth env first
+
+    studio = Studio(
+        name=cfg["LIGHTNING_STUDIO"],
+        teamspace=cfg["LIGHTNING_TEAMSPACE"],
+        user=cfg["LIGHTNING_OWNER"],
+        create_ok=False,
+    )
+
+    if args.cmd == "status":
+        print(f"studio={studio.name} status={studio.status} machine={studio.machine}")
+    elif args.cmd == "start":
+        machine = getattr(Machine, args.machine)
+        print(f"starting {studio.name} on {args.machine} … remember: make studio-stop")
+        studio.start(machine=machine)
+        print(f"status={studio.status} machine={studio.machine}")
+    elif args.cmd == "stop":
+        studio.stop()
+        print(f"status={studio.status}")
+    elif args.cmd == "exec":
+        output, code = studio.run_with_exit_code(args.command)
+        print(output)
+        sys.exit(code)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,32 @@
+[project]
+name = "llm-serving-bench"
+version = "0.1.0"
+description = "Benchmarking LLM serving (SGLang, TensorRT-LLM, Triton) from a prefill-decode perspective"
+requires-python = ">=3.12"
+dependencies = [
+    "pyyaml>=6.0",          # config/*.yaml
+    "python-dotenv>=1.0",   # .env for local secrets
+]
+
+# Each machine installs only the groups it can run — see docs/structure.md §3.
+# GPU serving engines (SGLang, TRT-LLM) are NOT here: they need CUDA and are installed on the Studio.
+[dependency-groups]
+dev = ["ruff>=0.6", "pytest>=8.0"]
+cloud = ["lightning-sdk>=2026.9"]   # laptop-side Studio control (scripts/studio.py)
+
+# Code runs via PYTHONPATH=src — not installed as a package.
+[tool.uv]
+package = false
+default-groups = ["dev", "cloud"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+src = ["src", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

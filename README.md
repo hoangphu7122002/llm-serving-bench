@@ -1,0 +1,29 @@
+# LLM Serving Bench — a Prefill–Decode Perspective
+
+Big Data course project (HCMUT, HK1 2026–2027). We benchmark and optimize LLM serving systems — **SGLang**,
+**TensorRT-LLM**, **Triton Inference Server** — by looking at the two inference phases:
+
+- **Prefill**: read the whole prompt at once, build the KV cache → compute-bound.
+- **Decode**: generate one token at a time, re-reading the KV cache → memory-bandwidth-bound.
+
+Realistic traffic comes from large public workload traces (Azure LLM traces, BurstGPT, ShareGPT).
+Terms are defined in [GLOSSARY.md](GLOSSARY.md); scope and experiments in [docs/project-brief.md](docs/project-brief.md).
+
+## Start here
+| Read | For |
+|---|---|
+| [GLOSSARY.md](GLOSSARY.md) | the vocabulary |
+| [docs/project-brief.md](docs/project-brief.md) | research questions, experiments E0–E9, timeline |
+| [docs/structure.md](docs/structure.md) | what lives where in this repo |
+| [docs/compute-strategy.md](docs/compute-strategy.md) | local Mac → Lightning GPU → RunPod |
+| [docs/notes/](docs/notes/) | learning journal, in order |
+
+## Setup (laptop)
+```bash
+cp .env.example .env          # fill in keys
+make setup                    # uv sync
+make studio-status            # verifies Lightning access
+```
+
+## A GPU session
+See [docs/runbooks/runbook-lightning-session.md](docs/runbooks/runbook-lightning-session.md). Always `make studio-stop` at the end.
