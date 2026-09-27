@@ -42,7 +42,8 @@ llm-serving-bench/
 │   │   ├── domain/             #     metrics.py (TTFT/TPOT/SLO) · search.py (capacity search) · users.py (simulator)
 │   │   ├── adapters/           #     client.py (HTTP streaming) · engine.py (processes) · record.py (files, git) ·
 │   │   │                       #     gpu.py (NVML sampler; no-op without a GPU)
-│   │   └── run.py              #     make run — wires engine + users + search + record
+│   │   ├── run.py              #     make run — capacity search: engine + users + search + record
+│   │   └── probe.py            #     make probe — engine variants × fixed concurrency (cheap comparison)
 │   │
 │   ├── quality/                #   quality guardrail for numerics-changing options
 │   │   ├── domain/             #     compare.py (top-k KL, top-1 agreement, noise verdict) · gsm8k.py (scoring)
@@ -62,7 +63,7 @@ llm-serving-bench/
 │   ├── models.yaml             #   qwen3-0.6b · qwen3-4b · qwen3-4b-fp8 (+ extension models as comments)
 │   ├── slo.yaml                #   strict · standard · relaxed + pass_ratio 0.90
 │   ├── engines/                #   sglang-default.yaml (+ vllm.yaml · trtllm.yaml later)
-│   └── experiments/            #   g1-dev-qwen3-0.6b.yaml (pipeline check) · g2-baseline-qwen3-4b.yaml
+│   └── experiments/            #   g1-dev-qwen3-0.6b · g2-baseline-qwen3-4b · g3-probe-backends (probe)
 │
 ├── workloads/specs/            # synthetic-1000x250.yaml (matches make predict) · assistant-mix.yaml (placeholder)
 │

@@ -51,3 +51,13 @@ class LoadSummary:
     perceived_tps_p50: float | None  # per-user tokens/s after the first token (latency view)
     total_tps: float  # output tokens/s of the whole service (throughput view)
     attainment: dict[str, float]  # SLO tier name → share of requests meeting it
+
+
+@dataclass(frozen=True)
+class ItlSummary:
+    """Inter-token gaps pooled over requests: the decode rhythm users feel, stalls included."""
+
+    p50: float
+    p99: float
+    max: float
+    stall_share: float  # fraction of gaps longer than the stall threshold (prefill interruptions)

@@ -103,3 +103,13 @@ def test_summary_when_every_request_failed_reports_zero_attainment_and_no_latenc
     assert s.ttft is None and s.tpot is None and s.e2e is None and s.perceived_tps_p50 is None
     assert s.total_tps == 0.0
     assert s.attainment == {"standard": 0.0}
+
+
+def test_itl_summary_pools_every_gap_and_counts_stalls():
+    smooth = record(t_send=0.0, token_times=[0.1, 0.12, 0.14, 0.16])  # three 20 ms gaps
+    stalled = record(t_send=0.0, token_times=[0.1, 0.12, 0.42, 0.44])  # one 300 ms stall
+    failed = record(t_send=0.0, token_times=[], status="error")
+    s = m.itl_summary([smooth, stalled, failed], stall_s=0.1)
+    assert s.p50 == pytest.approx(0.02)
+    assert s.max == pytest.approx(0.30)
+    assert s.stall_share == pytest.approx(1 / 6)  # 1 of 6 gaps is longer than 100 ms

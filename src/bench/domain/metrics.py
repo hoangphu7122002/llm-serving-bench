@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from itertools import pairwise
 
-from kernel.types import SLO, Distribution, LoadSummary, RequestRecord
+from kernel.types import SLO, Distribution, ItlSummary, LoadSummary, RequestRecord
 
 
 def ttft(r: RequestRecord) -> float:
@@ -85,4 +85,17 @@ def summarize(records: Sequence[RequestRecord], slos: Sequence[SLO], window_s: f
         perceived_tps_p50=1 / tpot_dist.p50 if tpot_dist else None,
         total_tps=sum(len(r.token_times) for r in ok) / window_s,
         attainment={slo.name: attainment(records, slo) for slo in slos},
+    )
+
+
+def itl_summary(records: Sequence[RequestRecord], stall_s: float = 0.1) -> ItlSummary | None:
+    """Pool every inter-token gap of successful requests; stalls are gaps longer than stall_s."""
+    gaps = sorted(g for r in records if r.status == "ok" for g in itl(r))
+    if not gaps:
+        return None
+    return ItlSummary(
+        p50=_percentile(gaps, 0.50),
+        p99=_percentile(gaps, 0.99),
+        max=gaps[-1],
+        stall_share=sum(g > stall_s for g in gaps) / len(gaps),
     )
