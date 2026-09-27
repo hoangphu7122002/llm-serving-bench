@@ -78,6 +78,7 @@ Triton/
 │   ├── setup_studio.sh         # on a Studio (CPU): SGLang venv + models + venv archive; idempotent
 │   ├── stage_env.sh            # on a GPU machine: extract the venv archive to local /tmp (fast imports)
 │   ├── smoke_test.sh           # on a GPU machine: preflight + docker GPU + server + bench_serving → results/explore/
+│   ├── data_hub.py             # push / pull data/corpus to the public HF dataset (tag = data version)
 │   └── spike.sh                # (planned) feasibility spike: risky features → OK / FAIL list
 │
 ├── tests/                      # unit tests (pytest), mirrors src/: test_metrics.py, test_predict.py, …

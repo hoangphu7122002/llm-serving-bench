@@ -13,7 +13,7 @@ dependencies = [
 [dependency-groups]
 dev = ["ruff>=0.6", "pytest>=8.0"]
 cloud = ["lightning-sdk>=2026.9"]   # laptop-side Studio control (scripts/studio.py)
-data = ["polars>=1.0"]               # corpus + trace processing (Parquet over HTTP, lazy)
+data = ["polars>=1.0", "huggingface_hub>=0.30"]   # corpus + traces (Parquet over HTTP); HF dataset push/pull
 bench = ["tokenizers>=0.20"]         # token-exact prompts with the model's own tokenizer (no torch)
 
 # Code runs via PYTHONPATH=src — not installed as a package.

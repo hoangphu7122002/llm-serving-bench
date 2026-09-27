@@ -4,6 +4,11 @@ Everything here is downloaded by scripts into `data/` (git-ignored) and can be r
 
 ## Prompt corpora (`python -m workloads.corpus` → `data/corpus/*.jsonl`)
 
+**Published snapshot:** [hoangphu7122002ai/llm-serving-bench-data](https://huggingface.co/datasets/hoangphu7122002ai/llm-serving-bench-data)
+(public, tag `v1`). Every machine should use it instead of rebuilding, so all runs share the same prompts:
+`uv run python scripts/data_hub.py pull --tag v1` (no token needed) · rebuild + publish: `corpus.py`, then
+`data_hub.py push --tag vN`.
+
 Real text for token-exact prompts, one corpus per request class. Each is sampled from **many random positions**
 (never "the first N rows") so topics and styles stay diverse.
 
