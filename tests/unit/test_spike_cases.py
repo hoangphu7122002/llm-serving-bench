@@ -18,7 +18,12 @@ def test_case_env_reaches_the_engine_process(tmp_path, monkeypatch):
     class Recorder:
         def __init__(self, *a, env=None, **kw):
             seen["env"] = env or {}
-            raise spike.EngineError("stop here")
+
+        def __enter__(self):
+            raise spike.EngineError("stop here")  # like a real engine failing to start
+
+        def __exit__(self, *exc):
+            return False
 
     monkeypatch.setattr(spike, "Engine", Recorder)
     monkeypatch.setitem(
