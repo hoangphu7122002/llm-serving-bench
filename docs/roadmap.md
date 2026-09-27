@@ -180,6 +180,12 @@ diagrams: [architecture.md](architecture.md) · course context: [project-brief.m
   - Users per $/hour: final configuration on L40S and H100 (Vast.ai, ~$2–3)
   - Embedding model on the same L4: users lost when sharing the GPU
 - **Menu** (pick in G6 by value and remaining time)
+  - **Vision-language use case** (decided 2026-09-27): Qwen3-VL-4B-Instruct (4.44B, Apache-2.0, official FP8)
+    - Same language backbone as Qwen3-4B (36 layers, 8 KV heads → same 144 KiB KV/token) + ~0.4B vision encoder
+    - New "vision" workload class (document / screenshot image + question); an image ≈ ~1000 tokens at 1024²
+    - Measures: image-encode cost in TTFT, users lost vs text-only, encoder cache, encoder disaggregation (TRT-LLM EPD)
+    - Known gaps: no ready EAGLE3 draft for the VL model; LoRA / PD support per engine unverified
+    - Text quality at 235B is on par with the text-only model (±2 points); 4B unpublished → check with GSM8K
   - Energy: tokens per joule, users per watt (NVML already records power)
   - Cost and autoscaling model: users → GPUs → $/month, peak vs off-peak
   - Reasoning workload (R1-Distill or Qwen3 thinking mode): very long outputs
