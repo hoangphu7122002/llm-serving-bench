@@ -62,3 +62,11 @@ def test_engine_that_dies_reports_the_log_tail(tmp_path):
     eng = Engine(preset, python=sys.executable, model_path="-", port=0, log_path=tmp_path / "server.log")
     with eng, pytest.raises(EngineError, match="boom"):
         eng.wait_ready(timeout_s=10)
+
+
+def test_engine_puts_its_python_venv_bin_first_on_path(tmp_path):
+    preset = {"kind": "custom", "command": ["true"]}
+    eng = Engine(
+        preset, python="/opt/venvs/sglang/bin/python", model_path="-", port=1, log_path=tmp_path / "l"
+    )
+    assert eng.env["PATH"].split(":")[0] == "/opt/venvs/sglang/bin"

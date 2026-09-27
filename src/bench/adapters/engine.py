@@ -78,7 +78,11 @@ class Engine:
         self.health = preset.get("health", "/health")
         self.command = build_command(preset, python, model_path, self.port, overrides)
         self.log_path = Path(log_path)
-        self.env = {**os.environ, **(env or {})}
+        base = {**os.environ, **(env or {})}
+        # the engine's venv bin/ (ninja, nvcc wrappers) must be on PATH: engines JIT-compile kernels by
+        # calling these tools, and we start the venv's python directly (docs/notes/01, failure 7)
+        base["PATH"] = f"{Path(python).parent}{os.pathsep}{base.get('PATH', '')}"
+        self.env = base
         self.process: subprocess.Popen | None = None
 
     @property
