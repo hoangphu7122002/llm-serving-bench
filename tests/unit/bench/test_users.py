@@ -82,3 +82,40 @@ def test_records_carry_user_class_turn_and_planned_lengths():
     assert (r0.klass, r0.in_tok, r0.out_tok) == ("chat", 5, 4)
     assert r1.in_tok == 5 + 4 + 3  # first message + answer + follow-up
     assert {r.user for r in recs} == {0, 1}
+
+
+def simulate_kw(fake, n_users, workload, **kw):
+    async def go():
+        async with httpx.AsyncClient(transport=fake.transport(), base_url="http://fake") as http:
+
+            async def send(messages, max_tokens):
+                return await stream_chat(http, model="m", messages=messages, max_tokens=max_tokens)
+
+            return await run_users(n_users, workload, WordPrompts(), send, **kw)
+
+    return asyncio.run(go())
+
+
+def test_users_start_at_random_times_instead_of_all_at_once():
+    # real users don't arrive in the same second; a synchronized start measures a burst, not a steady state
+    fake = FakeLLM(prefill_s=0.0, decode_s=0.0)
+    recs = simulate_kw(fake, 20, spec(turns=1, think_s=0.3), warmup_s=0.0, measure_s=0.35, start_spread_s=0.3)
+    first = sorted(min(r.t_send for r in recs if r.user == u) for u in {r.user for r in recs})
+    assert first[-1] - first[0] > 0.15  # spread over most of the 0.3 s window
+
+
+def test_measurement_continues_until_enough_requests_were_sent():
+    fake = FakeLLM(prefill_s=0.0, decode_s=0.0)
+    recs = simulate_kw(fake, 2, spec(turns=1, think_s=0.02), warmup_s=0.0, measure_s=0.01, start_spread_s=0.0,
+                       min_requests=40, max_measure_s=5.0)
+    assert len(recs) >= 40
+
+
+def test_measurement_stops_at_the_cap_even_if_the_minimum_is_not_reached():
+    import time
+
+    fake = FakeLLM(prefill_s=0.0, decode_s=0.0)
+    t0 = time.perf_counter()
+    simulate_kw(fake, 1, spec(turns=1, think_s=0.1), warmup_s=0.0, measure_s=0.05, start_spread_s=0.0,
+                min_requests=10_000, max_measure_s=0.3)
+    assert time.perf_counter() - t0 < 1.0

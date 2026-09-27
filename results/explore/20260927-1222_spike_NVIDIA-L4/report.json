@@ -1,0 +1,54 @@
+[
+  {
+    "case": "base-4b",
+    "result": "FAIL",
+    "ready_s": 62.7,
+    "checks": {
+      "basic": {
+        "ok": true,
+        "tokens": 64,
+        "ttft_ms": 217,
+        "tpot_ms": 32.6,
+        "text": "The KV cache (Key-Value cache) in a transformer stores the computed key and valu"
+      },
+      "exact_len": {
+        "ok": false,
+        "tokens": 199
+      },
+      "logprobs": {
+        "ok": true,
+        "positions": 8,
+        "top_k_seen": [
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      },
+      "long16k": {
+        "ok": true,
+        "status": "ok",
+        "ttft_ms": 5259
+      }
+    }
+  },
+  {
+    "case": "lora-0.6b",
+    "result": "FAIL",
+    "why": "/srt/lora/lora_manager.py\", line 120, in __init__\n    self.init_state(\n  File \"/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/lora/lora_manager.py\", line 641, in init_state\n    self.init_lora_adapters(lora_paths)\n  File \"/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/lora/lora_manager.py\", line 682, in init_lora_adapters\n    raise RuntimeError(\nRuntimeError: Failed to load LoRA adapter a: Repo id must be in the form 'repo_name' or 'namespace/repo_name': '/teamspace/studios/this_studio/loras/r16-a b=/teamspace/studios/this_studio/loras/r16-b'. Use `repo_type` argument if needed.\n\n[2026-09-27 12:24:50] Received sigquit from a child process. It usually means the child failed.\n[2026-09-27 12:24:50] kill_process_tree called: parent_pid=15301, include_parent=True, pid=15301"
+  },
+  {
+    "case": "lora-4b-swap",
+    "result": "FAIL",
+    "why": "dapters(lora_paths)\n  File \"/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/lora/lora_manager.py\", line 682, in init_lora_adapters\n    raise RuntimeError(\nRuntimeError: Failed to load LoRA adapter r64-a: Repo id must be in the form 'repo_name' or 'namespace/repo_name': '/teamspace/studios/this_studio/loras/r64-a r64-b=/teamspace/studios/this_studio/loras/r64-b r64-c=/teamspace/studios/this_studio/loras/r64-c r64-d=/teamspace/studios/this_studio/loras/r64-d r64-e=/teamspace/studios/this_studio/loras/r64-e r64-f=/teamspace/studios/this_studio/loras/r64-f'. Use `repo_type` argument if needed.\n\n[2026-09-27 12:25:23] Received sigquit from a child process. It usually means the child failed.\n[2026-09-27 12:25:23] kill_process_tree called: parent_pid=15487, include_parent=True, pid=15487"
+  },
+  {
+    "case": "eagle3-4b",
+    "result": "FAIL",
+    "why": "figs/model_config.py\", line 685, in __init__\n    self._derive_context_length(context_length)\n  File \"/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/configs/model_config.py\", line 1046, in _derive_context_length\n    raise ValueError(\nValueError: Warning: Target model's context_length (262144) is greater than the derived context_length (40960). This may lead to incorrect model outputs or CUDA errors. Note that the derived context_length may differ from max_position_embeddings in the model's config. To allow overriding this maximum, set the env var SGLANG_ALLOW_OVERWRITE_LONGER_CONTEXT_LEN=1\n\n[2026-09-27 12:25:57] Received sigquit from a child process. It usually means the child failed.\n[2026-09-27 12:25:57] kill_process_tree called: parent_pid=15695, include_parent=True, pid=15695"
+  }
+]

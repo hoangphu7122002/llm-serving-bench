@@ -1,0 +1,1 @@
+/tmp/venvs/sglang/bin/python -m sglang.launch_server --model-path /teamspace/studios/this_studio/models/qwen3-0.6b --host 127.0.0.1 --port 53917 --attention-backend triton --sampling-backend pytorch

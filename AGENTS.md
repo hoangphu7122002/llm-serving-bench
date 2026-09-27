@@ -30,7 +30,7 @@ Environment works on GCP L4. Next in G1: quality tools, GPU sampler, trace analy
 | Course context, metrics, fairness rules | [`docs/reference/project-brief.md`](docs/reference/project-brief.md) |
 | **Touching a GPU / spending credits** | [`docs/ops/runbook-gpu-session.md`](docs/ops/runbook-gpu-session.md) + log in [`docs/ops/compute-log.md`](docs/ops/compute-log.md) |
 | Data sources and licenses | [`src/workloads/README.md`](src/workloads/README.md) |
-| What went wrong before | [`docs/notes/01-environment-setup.md`](docs/notes/01-environment-setup.md) — eight Studio pitfalls and their fixes |
+| What went wrong before | [`docs/notes/01-environment-setup.md`](docs/notes/01-environment-setup.md) (Studio pitfalls) · [`docs/notes/03-gpu-session-1-spike.md`](docs/notes/03-gpu-session-1-spike.md) (spike + first run) |
 
 ---
 

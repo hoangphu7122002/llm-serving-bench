@@ -6,5 +6,7 @@ engine: sglang-default
 workload: workloads/specs/synthetic-1000x250.yaml
 prompts: corpus
 sampling: {temperature: 0.7, top_p: 0.8, top_k: 20}
-search: {start: 8, max_users: 1024, warmup_s: 30, measure_s: 90, rel_tol: 0.05}
+# start near half the paper prediction (make predict: ~140 users at standard) to skip tiny levels;
+# warm-up ≥ Z + R (30 s + ~12 s); ≥ 300 requests per level so attainment is not a coin flip (notes/03)
+search: {start: 32, max_users: 1024, warmup_s: 60, measure_s: 90, min_requests: 300, max_measure_s: 300, rel_tol: 0.05}
 seed: 0

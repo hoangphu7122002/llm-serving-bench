@@ -5,5 +5,6 @@ engine: sglang-default
 workload: workloads/specs/synthetic-1000x250.yaml
 prompts: corpus                     # real text from data/corpus (make data-pull)
 sampling: {temperature: 0.7, top_p: 0.8, top_k: 20}   # production values from the model card
-search: {start: 8, max_users: 256, warmup_s: 20, measure_s: 40, rel_tol: 0.10}
+# warm-up ≥ Z + R (30 s think + ~2 s answer) so users are spread out; ≥ 200 requests per level (notes/03)
+search: {start: 16, max_users: 512, warmup_s: 45, measure_s: 60, min_requests: 200, max_measure_s: 180, rel_tol: 0.10}
 seed: 0

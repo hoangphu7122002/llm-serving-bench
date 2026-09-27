@@ -1,0 +1,16 @@
+name: g1-dev-qwen3-0.6b
+model: qwen3-0.6b
+engine: sglang-default
+workload: workloads/specs/synthetic-1000x250.yaml
+prompts: corpus
+sampling:
+  temperature: 0.7
+  top_p: 0.8
+  top_k: 20
+search:
+  start: 8
+  max_users: 256
+  warmup_s: 20
+  measure_s: 40
+  rel_tol: 0.1
+seed: 0

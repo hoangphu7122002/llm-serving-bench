@@ -1,0 +1,235 @@
+[
+  {
+    "case": "base-0.6b",
+    "result": "OK",
+    "ready_s": 87.3,
+    "checks": {
+      "basic": {
+        "ok": true,
+        "tokens": 64,
+        "ttft_ms": 494,
+        "tpot_ms": 4.4,
+        "text": "<think>\nOkay, the user wants me to explain the KV cache of a transformer in thre"
+      },
+      "exact_len": {
+        "ok": true,
+        "tokens": 200
+      }
+    }
+  },
+  {
+    "case": "kv-fp8",
+    "result": "OK",
+    "ready_s": 62.5,
+    "checks": {
+      "basic": {
+        "ok": true,
+        "tokens": 64,
+        "ttft_ms": 203,
+        "tpot_ms": 5.4,
+        "text": "<think>\nOkay, the user wants me to explain the KV cache of a transformer in thre"
+      }
+    }
+  },
+  {
+    "case": "weights-fp8-4b",
+    "result": "OK",
+    "ready_s": 79.5,
+    "checks": {
+      "basic": {
+        "ok": true,
+        "tokens": 64,
+        "ttft_ms": 200,
+        "tpot_ms": 20.8,
+        "text": "The KV cache (Key-Value cache) in a transformer is a mechanism that stores previ"
+      }
+    }
+  },
+  {
+    "case": "fp8-full-4b",
+    "result": "OK",
+    "ready_s": 65.4,
+    "checks": {
+      "basic": {
+        "ok": true,
+        "tokens": 64,
+        "ttft_ms": 206,
+        "tpot_ms": 21.0,
+        "text": "The KV cache (Key-Value cache) in a transformer stores previously computed key a"
+      },
+      "long16k": {
+        "ok": true,
+        "status": "ok",
+        "ttft_ms": 3849
+      }
+    }
+  },
+  {
+    "case": "base-4b",
+    "result": "FAIL",
+    "ready_s": 71.6,
+    "checks": {
+      "basic": {
+        "ok": true,
+        "tokens": 64,
+        "ttft_ms": 210,
+        "tpot_ms": 32.6,
+        "text": "The KV cache (Key-Value cache) in a transformer stores the computed key and valu"
+      },
+      "exact_len": {
+        "ok": false,
+        "tokens": 199
+      },
+      "logprobs": {
+        "ok": true,
+        "positions": 8,
+        "top_k_seen": [
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5
+        ]
+      },
+      "long16k": {
+        "ok": true,
+        "status": "ok",
+        "ttft_ms": 5276
+      }
+    }
+  },
+  {
+    "case": "lora-0.6b",
+    "result": "FAIL",
+    "why": "ng/srt/lora/lora_manager.py\", line 120, in __init__\n    self.init_state(\n  File \"/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/lora/lora_manager.py\", line 641, in init_state\n    self.init_lora_adapters(lora_paths)\n  File \"/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/lora/lora_manager.py\", line 682, in init_lora_adapters\n    raise RuntimeError(\nRuntimeError: Failed to load LoRA adapter a: Repo id must be in the form 'repo_name' or 'namespace/repo_name': '/teamspace/studios/this_studio/loras/r16-a b=/teamspace/studios/this_studio/loras/r16-b'. Use `repo_type` argument if needed.\n\n[2026-09-27 11:49:57] Received sigquit from a child process. It usually means the child failed.\n[2026-09-27 11:49:57] kill_process_tree called: parent_pid=6428, include_parent=True, pid=6428"
+  },
+  {
+    "case": "lora-4b-swap",
+    "result": "FAIL",
+    "why": "_adapters(lora_paths)\n  File \"/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/lora/lora_manager.py\", line 682, in init_lora_adapters\n    raise RuntimeError(\nRuntimeError: Failed to load LoRA adapter r64-a: Repo id must be in the form 'repo_name' or 'namespace/repo_name': '/teamspace/studios/this_studio/loras/r64-a r64-b=/teamspace/studios/this_studio/loras/r64-b r64-c=/teamspace/studios/this_studio/loras/r64-c r64-d=/teamspace/studios/this_studio/loras/r64-d r64-e=/teamspace/studios/this_studio/loras/r64-e r64-f=/teamspace/studios/this_studio/loras/r64-f'. Use `repo_type` argument if needed.\n\n[2026-09-27 11:50:29] Received sigquit from a child process. It usually means the child failed.\n[2026-09-27 11:50:29] kill_process_tree called: parent_pid=6615, include_parent=True, pid=6615"
+  },
+  {
+    "case": "eagle3-4b",
+    "result": "FAIL",
+    "why": "onfigs/model_config.py\", line 685, in __init__\n    self._derive_context_length(context_length)\n  File \"/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/configs/model_config.py\", line 1046, in _derive_context_length\n    raise ValueError(\nValueError: Warning: Target model's context_length (262144) is greater than the derived context_length (40960). This may lead to incorrect model outputs or CUDA errors. Note that the derived context_length may differ from max_position_embeddings in the model's config. To allow overriding this maximum, set the env var SGLANG_ALLOW_OVERWRITE_LONGER_CONTEXT_LEN=1\n\n[2026-09-27 11:51:03] Received sigquit from a child process. It usually means the child failed.\n[2026-09-27 11:51:03] kill_process_tree called: parent_pid=6812, include_parent=True, pid=6812"
+  },
+  {
+    "case": "ngram-0.6b",
+    "result": "OK",
+    "ready_s": 68.3,
+    "checks": {
+      "basic": {
+        "ok": true,
+        "tokens": 55,
+        "ttft_ms": 122169,
+        "tpot_ms": 8.0,
+        "text": "<think>\nOkay, the user wants me to explain the KV cache of a transformer in thre"
+      }
+    }
+  },
+  {
+    "case": "chunked-512",
+    "result": "OK",
+    "ready_s": 45.9,
+    "checks": {
+      "basic": {
+        "ok": true,
+        "tokens": 64,
+        "ttft_ms": 195,
+        "tpot_ms": 5.4,
+        "text": "<think>\nOkay, the user wants me to explain the KV cache of a transformer in thre"
+      },
+      "long16k": {
+        "ok": true,
+        "status": "ok",
+        "ttft_ms": 1986
+      }
+    }
+  },
+  {
+    "case": "prefix-report",
+    "result": "OK",
+    "ready_s": 48.0,
+    "checks": {
+      "basic": {
+        "ok": true,
+        "tokens": 64,
+        "ttft_ms": 194,
+        "tpot_ms": 5.4,
+        "text": "<think>\nOkay, the user is asking for a three-sentence explanation of the KV cach"
+      },
+      "metrics": {
+        "ok": true,
+        "metrics_status": 200,
+        "metric_names": [
+          "sglang:cache_hit_rate",
+          "sglang:cached_tokens_total",
+          "sglang:context_len",
+          "sglang:cuda_graph_passes_total",
+          "sglang:decode_sum_seq_lens",
+          "sglang:e2e_request_latency_seconds_bucket",
+          "sglang:e2e_request_latency_seconds_count",
+          "sglang:e2e_request_latency_seconds_sum"
+        ],
+        "cached_tokens_1st_2nd": [
+          3,
+          16014
+        ]
+      }
+    }
+  },
+  {
+    "case": "no-radix",
+    "result": "OK",
+    "ready_s": 47.8,
+    "checks": {
+      "basic": {
+        "ok": true,
+        "tokens": 64,
+        "ttft_ms": 176,
+        "tpot_ms": 5.4,
+        "text": "<think>\nOkay, the user wants me to explain the KV cache of a transformer in thre"
+      },
+      "metrics": {
+        "ok": true,
+        "metrics_status": 404,
+        "metric_names": [],
+        "cached_tokens_1st_2nd": [
+          null,
+          null
+        ]
+      }
+    }
+  },
+  {
+    "case": "flashinfer-4b",
+    "result": "OK",
+    "ready_s": 133.3,
+    "checks": {
+      "basic": {
+        "ok": true,
+        "tokens": 64,
+        "ttft_ms": 127,
+        "tpot_ms": 32.5,
+        "text": "The KV cache (Key-Value cache) in a transformer stores previously computed key a"
+      }
+    }
+  },
+  {
+    "case": "flashinfer-4b-rerun",
+    "result": "OK",
+    "ready_s": 61.5,
+    "checks": {
+      "basic": {
+        "ok": true,
+        "tokens": 64,
+        "ttft_ms": 126,
+        "tpot_ms": 32.5,
+        "text": "The KV cache (Key-Value cache) in a transformer stores the computed key and valu"
+      }
+    }
+  }
+]

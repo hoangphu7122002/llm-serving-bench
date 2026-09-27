@@ -1,0 +1,1 @@
+python -m bench.run config/experiments/g1-dev-qwen3-0.6b.yaml

@@ -115,12 +115,15 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
         path = levels_dir / f"U={users}.parquet"
         if not path.exists():
             with GpuSampler(interval_s=search_cfg.get("gpu_interval_s", 0.5)) as gpu:
-                records = asyncio.run(_simulate(engine.base_url, users, spec, prompts, exp, search_cfg))
+                window: dict = {}
+                records = asyncio.run(
+                    _simulate(engine.base_url, users, spec, prompts, exp, search_cfg, window)
+                )
             if gpu.rows:
                 pl.DataFrame(gpu.rows).with_columns(pl.lit(users).alias("users")).write_parquet(
                     levels_dir / f"gpu_U={users}.parquet"
                 )
-            s = summarize(records, slos, window_s=search_cfg.get("measure_s", 120))
+            s = summarize(records, slos, window_s=window["window_s"])
             pl.DataFrame([{**r.__dict__, "token_times": list(r.token_times)} for r in records]).with_columns(
                 pl.lit(users).alias("users")
             ).write_parquet(path)
@@ -132,6 +135,7 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
                         "n": s.n,
                         "n_failed": s.n_failed,
                         "total_tps": s.total_tps,
+                        "window_s": window["window_s"],
                         "gpu": gpu.unavailable or "sampled",
                     }
                 )
@@ -186,7 +190,9 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
     return {"run_dir": str(run_dir), "users": users, "measured_now": measured_now}
 
 
-async def _simulate(base_url: str, users: int, spec: WorkloadSpec, prompts, exp: dict, cfg: dict):
+async def _simulate(
+    base_url: str, users: int, spec: WorkloadSpec, prompts, exp: dict, cfg: dict, stats: dict
+):
     limits = httpx.Limits(max_connections=users + 8, max_keepalive_connections=users + 8)
     async with httpx.AsyncClient(base_url=base_url, limits=limits, timeout=None) as http:
 
@@ -207,6 +213,10 @@ async def _simulate(base_url: str, users: int, spec: WorkloadSpec, prompts, exp:
             warmup_s=cfg.get("warmup_s", 30),
             measure_s=cfg.get("measure_s", 120),
             seed=exp.get("seed", 0),
+            start_spread_s=cfg.get("start_spread_s"),  # default: the spec's mean think time
+            min_requests=cfg.get("min_requests", 0),
+            max_measure_s=cfg.get("max_measure_s"),
+            stats=stats,
         )
 
 

@@ -13,3 +13,4 @@ One row per GPU session. Credits from the Lightning UI balance before/after.
 
 **Balance check 2026-09-27 18:14:** Billing shows **28.43 of 30** → 1.57 spent in total, matching the GPU sessions
 (~1.54 est.). GCP CPU-4 time is therefore (almost) not billed, like the free AWS default CPU. Auto-reload is off.
+| 2026-09-27 | Lightning GCP | L4 | ~0.85 | ~0.67 (est.) | GPU #1: feasibility spike (14 cases) + first g1-dev capacity run (note 03) |

@@ -1,9 +1,11 @@
 """Closed-loop user simulator: U users, each running multi-turn chat sessions with think time.
 
-Each user: sample a session from the workload spec → for every turn, build a message of the planned
-length, send the WHOLE conversation (real previous answers included), wait for the streamed answer,
-think Z seconds, continue; when the session ends, start a new one. Only requests *sent* inside the
-measurement window (after warm-up) are returned.
+Each user: wait a random start offset (users don't arrive in the same second) → sample a session from the
+workload spec → for every turn, build a message of the planned length, send the WHOLE conversation (real
+previous answers included), wait for the streamed answer, think Z seconds, continue; when the session ends,
+start a new one. Only requests *sent* inside the measurement window (after warm-up) are returned. The window
+lasts at least measure_s and is extended until min_requests were sent, up to max_measure_s — with think
+times of tens of seconds, a short window sees each user only once and measures a burst, not a steady state.
 """
 
 from __future__ import annotations
@@ -11,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import random
+import statistics
 import time
 from collections.abc import Awaitable, Callable
 
@@ -21,20 +24,31 @@ from workloads.domain.spec import WorkloadSpec
 Send = Callable[[list[dict], int], Awaitable[tuple[RequestRecord, str]]]
 
 
+def mean_think_s(spec: WorkloadSpec, samples: int = 200, seed: int = 0) -> float:
+    rng = random.Random(seed)
+    return statistics.mean(t.think_s for _ in range(samples) for t in sample_session(spec, rng).turns)
+
+
 async def _user(
     uid: int,
     spec: WorkloadSpec,
     prompts,
     send: Send,
     rng: random.Random,
-    t_end: float,
+    start_delay_s: float,
+    stop: asyncio.Event,
     out: list[RequestRecord],
 ) -> None:
-    while time.perf_counter() < t_end:
+    try:
+        await asyncio.wait_for(stop.wait(), timeout=start_delay_s)
+        return  # stopped before this user even arrived
+    except TimeoutError:
+        pass
+    while not stop.is_set():
         session = sample_session(spec, rng)
         messages: list[dict] = []
         for i, turn in enumerate(session.turns):
-            if time.perf_counter() >= t_end:
+            if stop.is_set():
                 return
             messages.append(
                 {"role": "user", "content": prompts.message(session.class_name, turn.new_tok, rng)}
@@ -53,7 +67,11 @@ async def _user(
             if record.status != "ok":
                 break  # a failed turn ends the session; the user starts a fresh one
             messages.append({"role": "assistant", "content": answer})
-            await asyncio.sleep(turn.think_s)
+            try:
+                await asyncio.wait_for(stop.wait(), timeout=turn.think_s)
+                return
+            except TimeoutError:
+                pass
 
 
 async def run_users(
@@ -64,15 +82,39 @@ async def run_users(
     warmup_s: float,
     measure_s: float,
     seed: int = 0,
+    start_spread_s: float | None = None,
+    min_requests: int = 0,
+    max_measure_s: float | None = None,
+    stats: dict | None = None,
 ) -> list[RequestRecord]:
-    """Run n_users concurrently for warmup_s + measure_s; return records of requests sent in the window."""
-    t0 = time.perf_counter()
-    t_end = t0 + warmup_s + measure_s
+    """Run n_users concurrently; return records of requests sent in the measurement window.
+
+    start_spread_s: users' first requests are spread uniformly over [0, start_spread_s]
+    (default: the spec's mean think time). The window is [warmup_s, warmup_s + measure_s], extended until
+    min_requests were sent in it or max_measure_s (default 4 × measure_s) is reached.
+    If given, `stats` receives the actual window length (window_s) — throughput must be divided by it.
+    """
+    spread = mean_think_s(spec) if start_spread_s is None else start_spread_s
+    cap = max_measure_s if max_measure_s is not None else 4 * measure_s
+    stop = asyncio.Event()
     records: list[RequestRecord] = []
-    await asyncio.gather(
-        *(
-            _user(u, spec, prompts, send, random.Random(seed * 1_000_003 + u), t_end, records)
-            for u in range(n_users)
-        )
-    )
-    return [r for r in records if t0 + warmup_s <= r.t_send < t_end]
+    t0 = time.perf_counter()
+    rngs = [random.Random(seed * 1_000_003 + u) for u in range(n_users)]
+    tasks = [
+        asyncio.create_task(_user(u, spec, prompts, send, rngs[u], rngs[u].uniform(0, spread), stop, records))
+        for u in range(n_users)
+    ]
+    window_start = t0 + warmup_s
+
+    def in_window() -> int:
+        return sum(1 for r in records if r.t_send >= window_start)
+
+    await asyncio.sleep(warmup_s + measure_s)
+    while in_window() < min_requests and time.perf_counter() - window_start < cap:
+        await asyncio.sleep(0.05)
+    t_end = time.perf_counter()
+    stop.set()
+    if stats is not None:
+        stats["window_s"] = t_end - window_start
+    await asyncio.gather(*tasks)
+    return [r for r in records if window_start <= r.t_send < t_end]

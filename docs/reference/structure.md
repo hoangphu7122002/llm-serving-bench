@@ -84,7 +84,7 @@ llm-serving-bench/
     ├── ADR/                    # decisions: 0001 project key · 0002 work mode · 0003 capacity planning first
     ├── reference/              # structure.md (this) · architecture.md (diagrams) · project-brief.md (course context)
     ├── ops/                    # runbook-gpu-session.md · compute-log.md
-    ├── notes/                  # learning journal: 01 environment setup · 02 verl / RL rollout (+ img/)
+    ├── notes/                  # learning journal: 01 environment setup · 02 verl / RL rollout · 03 GPU session 1 (+ img/)
     └── course/                 # (planned) report ↔ course-criteria mapping, slides
 ```
 
