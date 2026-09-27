@@ -12,9 +12,9 @@ from __future__ import annotations
 
 import argparse
 
-from common.config import load_slos
-from predict.capacity import predict_users
-from predict.config import load_gpu, load_model_spec
+from infra.config import load_slos
+from predict.adapters.config import load_gpu, load_model_spec
+from predict.domain.capacity import predict_users
 
 
 def main() -> None:

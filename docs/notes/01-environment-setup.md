@@ -1,6 +1,6 @@
 # 01 — Environment setup: Lightning Studios, SGLang, and what went wrong
 
-*2026-09-26 → 27 · merged from the first four session notes. Procedure: [runbook-gpu-session.md](../runbooks/runbook-gpu-session.md).*
+*2026-09-26 → 27 · merged from the first four session notes. Procedure: [runbook-gpu-session.md](../ops/runbook-gpu-session.md).*
 
 ## 1. Lightning account and keys
 - Teamspace `inference-optimization-project` owns the Studios and spends the org's **30 free credits**
@@ -9,7 +9,7 @@
   We have two: `inference-devbox` (AWS, free CPU) and **`inference-devbox-gcp`** (GCP, default GPU: L4 at 0.79/h).
 - **Personal key** (`LIGHTNING_USER_ID` + `LIGHTNING_API_KEY`) = the user, full account access.
   **Project key** (`sk-…`, org → API keys) = teamspace-scoped robot with optional budget; works **alone** (adding the
-  user id makes auth fail). It also opens Lightning's paid Model API — we never use that. See [ADR-0001](../adr/0001-project-key-for-automation.md).
+  user id makes auth fail). It also opens Lightning's paid Model API — we never use that. See [ADR-0001](../ADR/0001-project-key-for-automation.md).
 - SSH setup needs the **personal** key (`lightning ssh configure` returns 401 with the project key, and prints the key
   in the error URL — redact output).
 

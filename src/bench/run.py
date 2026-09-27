@@ -22,15 +22,15 @@ from pathlib import Path
 import httpx
 import polars as pl
 
-from bench.client import stream_chat
-from bench.engine import Engine
-from bench.metrics import summarize
-from bench.record import append_run_index, write_run_files
-from bench.search import CapacitySearch
-from bench.users import run_users
-from common.config import CONFIG_DIR, load_slos, read_yaml
-from common.types import SLO
-from workloads.spec import WorkloadSpec
+from bench.adapters.client import stream_chat
+from bench.adapters.engine import Engine
+from bench.adapters.record import append_run_index, write_run_files
+from bench.domain.metrics import summarize
+from bench.domain.search import CapacitySearch
+from bench.domain.users import run_users
+from infra.config import CONFIG_DIR, load_slos, read_yaml
+from kernel.types import SLO
+from workloads.domain.spec import WorkloadSpec
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -45,8 +45,9 @@ class WordPrompts:
 def _prompts(exp: dict, model_entry: dict | None):
     if exp.get("prompts", "corpus") == "words":
         return WordPrompts()
-    from workloads.corpus import load_corpus
-    from workloads.prompts import PromptBuilder, load_tokenizer
+    from workloads.adapters.corpus import load_corpus
+    from workloads.adapters.tokenizer import load_tokenizer
+    from workloads.domain.prompts import PromptBuilder
 
     return PromptBuilder(load_tokenizer(model_entry.get("config_from", model_entry["hf_id"])), load_corpus())
 

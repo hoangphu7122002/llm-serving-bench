@@ -8,7 +8,7 @@ dependencies = [
     "python-dotenv>=1.0",   # .env for local secrets
 ]
 
-# Each machine installs only the groups it can run — see docs/structure.md §3.
+# Each machine installs only the groups it can run — see docs/reference/structure.md §5.
 # GPU serving engines (SGLang, TRT-LLM) are NOT here: they need CUDA and are installed on the Studio.
 [dependency-groups]
 dev = ["ruff>=0.6", "pytest>=8.0"]
@@ -30,7 +30,7 @@ src = ["src", "scripts"]
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src", "tests/bench"]  # tests/bench: shared fake_llm helper
+pythonpath = ["src", "tests/fakes"]  # tests/fakes: fake_llm, fake_engine
 testpaths = ["tests"]
 # test files in different folders share basenames (tests/common/test_config.py, tests/predict/test_config.py)
 addopts = "--import-mode=importlib"

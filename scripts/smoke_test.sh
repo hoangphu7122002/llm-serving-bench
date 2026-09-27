@@ -4,7 +4,7 @@
 #   bash scripts/smoke_test.sh                        # Qwen2.5-0.5B
 #   MODEL=~/models/qwen2.5-1.5b-instruct bash scripts/smoke_test.sh
 #
-# Cases (see docs/roadmap.md S1):
+# Cases (see docs/plan/roadmap.md S1):
 #   1. nvidia-smi — driver new enough for torch cu130 (>= 580)? aborts if not
 #   preflight — python env imports + CUDA + Triton JIT + sglang scheduler import; aborts if not
 #              (PREFLIGHT_ONLY=1 stops here: cheap env check, e.g. on T4)

@@ -7,17 +7,19 @@ Big Data course project (HCMUT, HK1 2026–2027). We benchmark and optimize LLM 
 - **Decode**: generate one token at a time, re-reading the KV cache → memory-bandwidth-bound.
 
 Realistic traffic comes from large public workload traces (Azure LLM traces, BurstGPT, ShareGPT).
-Terms are defined in [GLOSSARY.md](GLOSSARY.md); scope and experiments in [docs/project-brief.md](docs/project-brief.md).
+Terms are defined in [GLOSSARY.md](GLOSSARY.md); scope and experiments in [docs/reference/project-brief.md](docs/reference/project-brief.md).
 
 ## Start here
 | Read | For |
 |---|---|
 | [GLOSSARY.md](GLOSSARY.md) | the vocabulary |
-| [docs/project-brief.md](docs/project-brief.md) | research questions, experiments E0–E9, timeline |
-| [docs/structure.md](docs/structure.md) | what lives where in this repo |
-| [docs/architecture.md](docs/architecture.md) | the system and how we measure it (diagrams) |
-| [docs/runbooks/runbook-gpu-session.md](docs/runbooks/runbook-gpu-session.md) | GPU sessions, prices, cost rules |
-| [docs/notes/](docs/notes/) | learning journal, in order |
+| [AGENTS.md](AGENTS.md) | **start here** — what to read for each task, layout, rules, commands |
+| [docs/plan/roadmap.md](docs/plan/roadmap.md) | the plan: scenario, techniques, schedule, extensions |
+| [docs/reference/project-brief.md](docs/reference/project-brief.md) | course context, metrics, experiments |
+| [docs/reference/structure.md](docs/reference/structure.md) | what lives where in this repo |
+| [docs/reference/architecture.md](docs/reference/architecture.md) | the system and how we measure it (diagrams) |
+| [docs/ops/runbook-gpu-session.md](docs/ops/runbook-gpu-session.md) | GPU sessions, prices, cost rules |
+| [docs/notes/](docs/notes) | learning journal, in order |
 
 ## Setup (laptop)
 ```bash
@@ -27,4 +29,4 @@ make studio-status            # verifies Lightning access
 ```
 
 ## A GPU session
-See [docs/runbooks/runbook-gpu-session.md](docs/runbooks/runbook-gpu-session.md). Always stop the Studio at the end.
+See [docs/ops/runbook-gpu-session.md](docs/ops/runbook-gpu-session.md). Always stop the Studio at the end.

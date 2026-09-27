@@ -1,39 +1,61 @@
-# Dev tasks. See docs/structure.md. Secrets come from .env (never committed).
-# studio-* targets use LIGHTNING_PROJECT_KEY (docs/adr/0002-project-key-for-automation.md).
+# Named commands for this repo. `make` (or `make help`) lists them.
+# Layout and rules: docs/reference/structure.md. Secrets come from .env (never committed).
+# studio-* targets use LIGHTNING_PROJECT_KEY (docs/ADR/0001-project-key-for-automation.md).
 
-.PHONY: setup fmt lint test predict run studio-status studio-start studio-switch studio-stop
+.DEFAULT_GOAL := help
+.PHONY: help setup fmt lint test test-all ci predict run corpus data-pull data-push \
+        studio-status studio-start studio-switch studio-stop
 
-setup:
+help:  ## list the commands
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
+
+# --- develop -------------------------------------------------------------------------------------
+setup:  ## install dependencies (uv sync)
 	uv sync
 
-fmt:
+fmt:  ## format code
 	uv run ruff format src scripts tests
 
-lint:
+lint:  ## lint code
 	uv run ruff check src scripts tests
 
-test:
+test:  ## fast checks: unit tests + architecture rules (no processes, no network)
+	uv run pytest tests/unit tests/test_architecture.py
+
+test-all:  ## every test, including integration (real processes, git, tokenizer download)
 	uv run pytest
 
-# Paper-model prediction, e.g. make predict ARGS="--model qwen3-4b-fp8 --kv-dtype fp8"
-predict:
+ci: lint test-all  ## the gate before pushing: lint + every test
+
+# --- study commands ------------------------------------------------------------------------------
+predict:  ## paper-model users per SLO tier, e.g. ARGS="--model qwen3-4b-fp8 --kv-dtype fp8"
 	PYTHONPATH=src uv run python -m predict $(ARGS)
 
-# One capacity experiment, e.g. make run EXP=config/experiments/g2-baseline.yaml (ARGS="--run-dir …" to resume)
-run:
+run:  ## one capacity experiment: EXP=config/experiments/<x>.yaml (ARGS="--run-dir …" resumes)
 	PYTHONPATH=src uv run python -m bench.run $(EXP) $(ARGS)
 
-# --- Lightning Studio (L4 costs credits while running — always studio-stop at the end) ---
+corpus:  ## rebuild data/corpus from the public datasets (usually use data-pull instead)
+	PYTHONPATH=src uv run python -m workloads.adapters.corpus $(ARGS)
+
+DATA_TAG ?= v1
+data-pull:  ## fetch the published corpus snapshot (DATA_TAG=v1), no token needed
+	uv run python scripts/data_hub.py pull --tag $(DATA_TAG)
+
+data-push:  ## publish data/corpus as DATA_TAG (needs HF_TOKEN with write)
+	uv run python scripts/data_hub.py push --tag $(DATA_TAG)
+
+# --- Lightning Studio (GPU machines cost credits while running — always studio-stop at the end) ---
 MACHINE ?= L4
+STUDIO ?= inference-devbox-gcp
 
-studio-status:
-	uv run python scripts/studio.py status
+studio-status:  ## Studio state (STUDIO=inference-devbox-gcp)
+	uv run python scripts/studio.py --studio $(STUDIO) status
 
-studio-start:
-	uv run python scripts/studio.py start --machine $(MACHINE)
+studio-start:  ## start the Studio on MACHINE (default L4 — costs credits)
+	uv run python scripts/studio.py --studio $(STUDIO) start --machine $(MACHINE)
 
-studio-stop:
-	uv run python scripts/studio.py stop
+studio-switch:  ## switch a running Studio to MACHINE
+	uv run python scripts/studio.py --studio $(STUDIO) switch $(MACHINE)
 
-studio-switch:
-	uv run python scripts/studio.py switch $(MACHINE)
+studio-stop:  ## stop the Studio (ALWAYS at the end of a session)
+	uv run python scripts/studio.py --studio $(STUDIO) stop
