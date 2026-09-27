@@ -80,3 +80,17 @@ def test_run_index_appends_one_row_per_run_with_a_single_header(tmp_path):
     append_run_index(index, {"run_id": "b", "status": "fail", "users_standard": ""})
     rows = list(csv.DictReader(index.open()))
     assert [(r["run_id"], r["status"]) for r in rows] == [("a", "ok"), ("b", "fail")]
+
+
+def test_changes_under_results_do_not_mark_the_code_dirty(tmp_path):
+    repo = git_repo(tmp_path / "repo", dirty=False)
+    (repo / "results").mkdir()
+    (repo / "results" / "runs.csv").write_text("a\n")
+    subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+    subprocess.run(
+        ["git", "-C", str(repo), "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "r"],
+        check=True,
+    )
+    (repo / "results" / "runs.csv").write_text("a\nb\n")  # the run index grows during a run
+    write_run_files(tmp_path / "run", command=["x"], engine_cmd=["y"], config={}, extra={}, repo=repo, env={})
+    assert json.loads((tmp_path / "run" / "metadata.json").read_text())["git_dirty"] is False

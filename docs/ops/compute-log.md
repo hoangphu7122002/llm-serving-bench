@@ -15,3 +15,4 @@ One row per GPU session. Credits from the Lightning UI balance before/after.
 (~1.54 est.). GCP CPU-4 time is therefore (almost) not billed, like the free AWS default CPU. Auto-reload is off.
 | 2026-09-27 | Lightning GCP | L4 | ~0.85 | ~0.67 (est.) | GPU #1: feasibility spike (14 cases) + first g1-dev capacity run (note 03) |
 | 2026-09-27 | Lightning GCP | L4 | ~0.22 | ~0.17 (est.) | spike re-run: base-4b, LoRA ×2 OK; EAGLE3 still blocked by our env bug |
+| 2026-09-27 | Lightning GCP | L4 | ~1.6 | ~1.3 (est.) | GPU #2: g1-dev steady-state (0.6B: 104/136/176) + baseline 4B bf16 (0/16/30); hit 23:15 cap (note 04) |

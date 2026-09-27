@@ -1,0 +1,1 @@
+python -m bench.run config/experiments/g2-baseline-qwen3-4b.yaml

@@ -1,0 +1,11 @@
+{
+  "git_commit": "15c32cc4b4e0a5ee02f23bb8f04944d89cb16749",
+  "git_dirty": true,
+  "host": "cs-01m3hkmz5yq5j7phnjxdx9c9fh",
+  "python": "3.12.3",
+  "started_at": "2026-09-27T15:19:51+0000",
+  "experiment": "g2-baseline-qwen3-4b",
+  "gpu": "L4",
+  "platform": "lightning-gcp",
+  "data_version": "v1"
+}

@@ -52,7 +52,7 @@ def write_run_files(
     (run_dir / "command.txt").write_text(shlex.join(command) + "\n")
     (run_dir / "engine_cmd.txt").write_text(shlex.join(engine_cmd) + "\n")
     (run_dir / "config.resolved.yaml").write_text(yaml.safe_dump(dict(config), sort_keys=False))
-    diff = _git(repo, "diff", "HEAD")
+    diff = _git(repo, "diff", "HEAD", "--", ".", ":(exclude)results")  # run outputs are not "code changes"
     if diff:
         (run_dir / "git.diff").write_text(diff)
     meta = {

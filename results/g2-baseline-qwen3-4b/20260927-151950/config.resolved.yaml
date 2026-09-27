@@ -1,0 +1,18 @@
+name: g2-baseline-qwen3-4b
+model: qwen3-4b
+engine: sglang-default
+workload: workloads/specs/synthetic-1000x250.yaml
+prompts: corpus
+sampling:
+  temperature: 0.7
+  top_p: 0.8
+  top_k: 20
+search:
+  start: 32
+  max_users: 1024
+  warmup_s: 60
+  measure_s: 90
+  min_requests: 300
+  max_measure_s: 300
+  rel_tol: 0.05
+seed: 0

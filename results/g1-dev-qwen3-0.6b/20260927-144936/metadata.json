@@ -1,0 +1,18 @@
+{
+  "git_commit": "6ecf54bd404babb204b46b9d95687cf998405149",
+  "git_dirty": false,
+  "host": "cs-01m3hkmz5yq5j7phnjxdx9c9fh",
+  "python": "3.12.3",
+  "started_at": "2026-09-27T14:49:37+0000",
+  "experiment": "g1-dev-qwen3-0.6b",
+  "gpu": "L4",
+  "platform": "lightning-gcp",
+  "data_version": "v1",
+  "status": "ok",
+  "finished_at": "2026-09-27T15:19:49+0000",
+  "users": {
+    "strict": 104,
+    "standard": 136,
+    "relaxed": 176
+  }
+}

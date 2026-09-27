@@ -1,0 +1,8 @@
+diff --git a/results/runs.csv b/results/runs.csv
+index e473a14..b2b8f11 100755
+--- a/results/runs.csv
++++ b/results/runs.csv
+@@ -1,2 +1,3 @@
+ run_id,experiment,date,platform,gpu,model,command,status,users_strict,users_standard,users_relaxed
+ 20260927-120038,g1-dev-qwen3-0.6b,2026-09-27T12:00:39+0000,lightning-gcp,L4,qwen3-0.6b,python -m bench.run config/experiments/g1-dev-qwen3-0.6b.yaml,ok,30,56,68
++20260927-144936,g1-dev-qwen3-0.6b,2026-09-27T14:49:37+0000,lightning-gcp,L4,qwen3-0.6b,python -m bench.run config/experiments/g1-dev-qwen3-0.6b.yaml,ok,104,136,176

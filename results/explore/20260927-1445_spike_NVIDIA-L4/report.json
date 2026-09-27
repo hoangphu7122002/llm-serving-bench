@@ -1,0 +1,7 @@
+[
+  {
+    "case": "eagle3-4b",
+    "result": "FAIL",
+    "why": ", line 230, in get_model_architecture\n    architectures = resolve_transformers_arch(model_config, architectures)\n                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/model_loader/utils.py\", line 155, in resolve_transformers_arch\n    raise ValueError(\nValueError: Cannot find model module. 'Qwen3Eagle3Model' is not a registered model in the Transformers library (only relevant if the model is meant to be in Transformers) and 'AutoModel' is not present in the model config's 'auto_map' (relevant if the model is custom).\n\n[2026-09-27 14:49:35] Received sigquit from a child process. It usually means the child failed.\n[2026-09-27 14:49:35] kill_process_tree called: parent_pid=2904, include_parent=True, pid=2904"
+  }
+]
