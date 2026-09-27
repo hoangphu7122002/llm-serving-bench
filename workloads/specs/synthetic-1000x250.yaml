@@ -1,0 +1,7 @@
+# Controlled workload: every request 1000 prompt tokens → 250 output tokens, single turn, Z = 30 s.
+# Matches the default of `make predict`, so paper and measurement can be compared directly.
+name: synthetic-1000x250
+classes:
+  fixed: {share: 1.0, first_tok: 1000, out_tok: 250}
+turns: 1
+think: {fixed_s: 30}

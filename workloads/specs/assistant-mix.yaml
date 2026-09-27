@@ -1,0 +1,9 @@
+# "Internal assistant" mix (roadmap §2). PLACEHOLDER numbers — to be replaced by the trace analysis
+# (src/workloads/traces, G1). Lengths: int = fixed; {median, p90, min, max} = lognormal.
+name: assistant-mix
+classes:
+  chat: {share: 0.6, first_tok: {median: 800, p90: 3000, max: 16000}, followup_tok: {median: 60, p90: 250}, out_tok: {median: 250, p90: 700, max: 4000}}
+  rag:  {share: 0.3, first_tok: {median: 4000, p90: 8000, max: 16000}, followup_tok: {median: 40, p90: 150}, out_tok: {median: 150, p90: 400, max: 2000}}
+  code: {share: 0.1, first_tok: {median: 600, p90: 2500, max: 16000}, followup_tok: {median: 80, p90: 400}, out_tok: {median: 500, p90: 1500, max: 4000}}
+turns: {median: 3, p90: 8, max: 20}
+think: {read_wpm: 250, type_wpm: 40, pause_s: 5, type_cap_s: 60}

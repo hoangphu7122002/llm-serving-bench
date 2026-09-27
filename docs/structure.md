@@ -40,11 +40,11 @@ Triton/
 │   │   ├── capacity.py         #     KV budget, roofline prefill/decode step, max C at SLO (+ limit), Little's law → U
 │   │   ├── config.py           #     load_gpu (hardware.yaml), load_model_spec (models.yaml + HF config)
 │   │   └── __main__.py         #     make predict ARGS="--model qwen3-4b --gpu L4" → one row per SLO tier
-│   ├── workloads/              #   (planned) synthetic + trace-derived workloads
-│   │   ├── spec.py             #     WorkloadSpec schema (classes, length distributions, turns, think time)
-│   │   ├── synthetic.py        #     fixed / uniform specs for controlled experiments
-│   │   ├── sampler.py          #     sample sessions and requests from a spec; token-exact prompt builder
-│   │   └── traces/             #     download.py · normalize.py (→ Parquet) · analyze.py (7 steps) · export_spec.py
+│   ├── workloads/              #   synthetic + trace-derived workloads (one schema)
+│   │   ├── spec.py             #     WorkloadSpec: classes (share, first/followup/out lengths), turns, think time
+│   │   ├── sampler.py          #     sample multi-turn sessions: context growth, think time after each answer
+│   │   ├── prompts.py          #     (planned) token-exact prompt text from a real corpus (needs the tokenizer)
+│   │   └── traces/             #     (planned) download.py · normalize.py (→ Parquet) · analyze.py (7 steps) · export_spec.py
 │   ├── bench/                  #   measurement (metrics.py done; rest planned)
 │   │   ├── client.py           #     async OpenAI streaming client → per-token timestamps
 │   │   ├── users.py            #     user simulator: send → wait → think Z → send again (multi-turn)
@@ -69,7 +69,7 @@ Triton/
 │   ├── engines/                #   (planned) sglang-default.yaml · vllm.yaml · trtllm.yaml · …
 │   └── experiments/            #   (planned) one YAML per experiment: g2-baseline.yaml · g2-fp8.yaml · …
 │
-├── workloads/specs/            # (planned) synthetic-512x128.yaml · assistant-mix.yaml · …
+├── workloads/specs/            # synthetic-1000x250.yaml (matches make predict) · assistant-mix.yaml (placeholder)
 │
 ├── scripts/
 │   ├── studio.py               # Lightning Studio control: create · status · start · switch · stop · exec
