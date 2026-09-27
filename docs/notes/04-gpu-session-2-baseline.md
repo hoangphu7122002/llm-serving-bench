@@ -39,16 +39,45 @@ Workload: `synthetic-1000x250` (1000 prompt → 250 output tokens, one turn, Z =
   R ≈ 11 s → **TPOT ≈ 44 ms with only ~4 requests in flight**, where the roofline gives ~33 ms.
   The engine slows down far faster with batch size than weight + KV reads explain.
 
-## 3. Hypotheses for the gap (next experiments, in order)
-1. **Backends**: Triton attention + PyTorch sampling were chosen to avoid JIT on the Studio. PyTorch top-k/top-p over a
-   151k vocabulary per request per step may be expensive; FlashInfer attention had a better TTFT in the spike.
-   → rerun the baseline with FlashInfer attention + FlashInfer sampling (the SGLang defaults).
-2. **Prefill interference**: every new 1000-token prompt stalls the running decodes (no mixed chunking) → TPOT spikes.
-   → look at the ITL distribution per level (the data is in `levels/U=*.parquet`), try `--enable-mixed-chunk`.
-3. **CUDA graphs / overlap scheduler**: check `server.log` for capture sizes and fallbacks at these batch sizes.
-4. **Client overhead** (unlikely at < 200 tok/s): compare with `sglang.bench_serving` at the same concurrency.
+## 3. Diagnosis from data already collected (laptop, no GPU)
 
-## 4. Other outcomes
+Client side (`levels/U=*.parquet`, per-token timestamps; C = mean requests in flight by Little's law):
+
+| U | C | TTFT p50/p90 ms | TPOT p50/p90 ms | ITL p50 / p99 / max ms | ITL > 100 ms |
+|---|---|---|---|---|---|
+| 1 | 0.2 | 191 / 201 | 33.8 / 34.6 | 34 / 35 / 68 | 0 % |
+| 16 | 4.5 | 453 / 866 | 45.7 / 49.4 | 41 / 221 / 1595 | 1.1 % |
+| 24 | 7.1 | 587 / 1069 | 51.1 / 56.8 | 45 / 234 / 2473 | 1.7 % |
+| 32 | 11.0 | 597 / 2293 | 60.8 / 70.7 | 54 / 243 / 3702 | 1.9 % |
+
+Engine side (`server.log`, "Decode batch … gen throughput" → step time = running / tokens per s):
+
+| running requests | 1 | 4 | 8 | 12 | 16 | 29 |
+|---|---|---|---|---|---|---|
+| decode step ms | 33.9 | 37.2 | 44.3 | 53.9 | 47.9 | 61.7 |
+
+- CUDA graphs are on for every decode step (1386 / 1386) — not the cause.
+- Batch-1 step 33.9 ms vs 26.8 ms roofline → **~79 % of peak bandwidth** (fine).
+- Each extra request costs **~1 ms per step** vs ~0.55 ms for its KV reads in the roofline → a per-request
+  per-step overhead (sampling over a 151k vocabulary with the PyTorch backend is the prime suspect).
+- Decode alone would hit the 50 ms TPOT limit at ~11–12 running requests, but client TPOT crosses it at **C ≈ 5**:
+  the gap is **prefill interference** — 1112 prefill batches in the log, each 1000-token prompt pauses every running
+  decode (ITL p99 ≈ 230 ms), plus rare multi-second stalls.
+- Client ITL (41 ms at C≈4.5) matches engine steps (37–38 ms at 4–5 running) → the client is not the bottleneck.
+- After CUDA-graph capture only **3.95 GB** was left for KV (~52k tokens vs 92k in the paper model): SGLang picks a
+  low memory fraction on L4. Not binding at this load, but it will be for long contexts.
+- Little's law check: U = 16, R ≈ 11 s, Z = 30 s → C = 16 × 11 / 41 ≈ 4.3 (measured 4.5) ✓
+
+**Conclusion:** 16 users = (a) a somewhat slow decode step + (b) prefill interfering with decode, (b) dominating —
+exactly the project's prefill–decode theme. Levers: sampling/attention backends (a), chunked prefill, mixed chunks,
+disaggregation (b).
+
+## 4. Next (cheap diagnostic sweep before any full capacity search)
+Fixed-concurrency `sglang.bench_serving` probes (random 1000 → 250, concurrency 1 / 4 / 8 / 16, ~1 min each) for:
+Triton + PyTorch sampling (baseline) · FlashInfer attention + FlashInfer sampling · + `--enable-mixed-chunk` ·
++ `--chunked-prefill-size 512` — then a full capacity search only for the winner. Plus the EAGLE3 (2507 draft) case.
+
+## 5. Other outcomes
 - EAGLE3 with the DeepSeek draft: the context override works now, but SGLang 0.5.20 has no `Qwen3Eagle3Model`
   architecture and the weights don't match `LlamaForCausalLMEagle3` (q/k-norm, `fc` = 5 × hidden). Replaced by the
   SGLang-format draft `andyjjrt/Qwen3-4B-Instruct-2507-Eagle3` (downloaded; not run yet — the session hit its cap).
