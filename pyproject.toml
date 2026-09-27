@@ -30,3 +30,5 @@ select = ["E", "F", "I", "UP", "B"]
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+# test files in different folders share basenames (tests/common/test_config.py, tests/predict/test_config.py)
+addopts = "--import-mode=importlib"

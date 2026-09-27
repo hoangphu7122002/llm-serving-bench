@@ -26,11 +26,13 @@ diagrams: [architecture.md](architecture.md) · course context: [project-brief.m
   - Comparison at the end: **Qwen3-30B-A3B-Instruct-2507 FP8** (MoE, 3.3B active; needs ≥ 2 L4)
     - Company question: *4 replicas of 4B, or 2 replicas of 30B-A3B — more users or better answers?*
   - Rule: write and debug everything on 0.6B; switch `MODEL=` to 4B and run once
-- **SLO tiers** (p90; a load level "passes" when ≥ 95 % of requests meet both limits)
+- **SLO tiers** (a load level "passes" when ≥ 90 % of all requests, failures included, meet both limits —
+  SLO attainment as in DistServe; P50/P90/P95/P99 are still reported. Defined in `config/slo.yaml`)
   - Strict: TTFT ≤ 0.5 s, TPOT ≤ 30 ms — instant chatbot
   - **Standard: TTFT ≤ 1 s, TPOT ≤ 50 ms — internal assistant (headline number)**
   - Relaxed: TTFT ≤ 2 s, TPOT ≤ 100 ms — summarization, documents
   - To do: cite MLPerf Inference LLM latency targets as justification
+  - Metric names follow *Inference Engineering* (Baseten) §1.4: TTFT, perceived TPS vs total TPS, ITL, P50–P99
 - **What "users" means**
   - The engine sees **C concurrent requests**; a chat user is busy only while waiting for an answer
   - One user loops: send → wait for the answer (R) → read and think (Z) → send again

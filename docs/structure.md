@@ -22,28 +22,30 @@ Triton/
 ├── README.md                   # what this is + how to reproduce
 ├── CLAUDE.md                   # how to work on this repo (rules + pointers into docs/)
 ├── GLOSSARY.md                 # the vocabulary — prefill, decode, TTFT, TPOT, KV cache, capacity, …
-├── Makefile                    # named commands: setup · fmt · lint · test · studio-* (+ predict · run · spike later)
+├── Makefile                    # named commands: setup · fmt · lint · test · predict · studio-* (+ run · spike later)
 ├── pyproject.toml              # deps (uv dependency groups) + ruff/pytest config
 ├── .python-version             # 3.12
 ├── .env.example                # secret NAMES only; real values in .env (git-ignored)
 │
 ├── src/                        # ── ALL FIRST-PARTY CODE (PYTHONPATH=src) ──
-│   ├── common/                 #   (planned) shared, no heavy IO
-│   │   ├── types.py            #     dataclasses: Request, TokenEvent, RequestRecord, RunSummary
+│   ├── common/                 #   shared; imports nothing else from src/
+│   │   ├── types.py            #     RequestRecord, SLO, Distribution, LoadSummary
+│   │   ├── config.py           #     read_yaml, load_slos (config/slo.yaml)
+│   │   ├── hf.py               #     fetch a model's config.json from HF, cached (no weights)
 │   │   ├── paths.py            #     MODEL_DIR, RESULTS_DIR … from env → same code on Lightning / Vast.ai / RunPod
 │   │   └── io.py               #     Parquet read/write, results directory layout
-│   ├── predict/                #   (planned) paper model — pure functions, no GPU
-│   │   ├── hardware.py         #     GPU specs from config/hardware.yaml
-│   │   ├── model_spec.py       #     HF config.json → params, weight bytes, KV bytes/token
-│   │   ├── roofline.py         #     prefill time(in_tok), decode step time(batch, context)
-│   │   ├── capacity.py         #     max C (KV + SLO bound) → Little's law → U
-│   │   └── __main__.py         #     python -m predict --model qwen3-4b --gpu L4 --slo standard
+│   ├── predict/                #   paper model — pure functions, no GPU
+│   │   ├── hardware.py         #     GPU datasheet numbers
+│   │   ├── model_spec.py       #     HF config.json → weight bytes, KV bytes/token
+│   │   ├── capacity.py         #     KV budget, roofline prefill/decode step, max C at SLO (+ limit), Little's law → U
+│   │   ├── config.py           #     load_gpu (hardware.yaml), load_model_spec (models.yaml + HF config)
+│   │   └── __main__.py         #     make predict ARGS="--model qwen3-4b --gpu L4" → one row per SLO tier
 │   ├── workloads/              #   (planned) synthetic + trace-derived workloads
 │   │   ├── spec.py             #     WorkloadSpec schema (classes, length distributions, turns, think time)
 │   │   ├── synthetic.py        #     fixed / uniform specs for controlled experiments
 │   │   ├── sampler.py          #     sample sessions and requests from a spec; token-exact prompt builder
 │   │   └── traces/             #     download.py · normalize.py (→ Parquet) · analyze.py (7 steps) · export_spec.py
-│   ├── bench/                  #   (planned) measurement
+│   ├── bench/                  #   measurement (metrics.py done; rest planned)
 │   │   ├── client.py           #     async OpenAI streaming client → per-token timestamps
 │   │   ├── users.py            #     user simulator: send → wait → think Z → send again (multi-turn)
 │   │   ├── metrics.py          #     TTFT / TPOT / ITL, percentiles, SLO pass ratio
@@ -60,12 +62,12 @@ Triton/
 │   │   └── figures.py          #     SLO-pass vs U curves, roofline, users per technique
 │   └── gateway/                #   (planned, extension) LoRA / session routing + admission at measured capacity
 │
-├── config/                     # (planned)
+├── config/
 │   ├── hardware.yaml           #   L4: 24 GB, 300 GB/s, 121 / 242 TFLOPS (bf16 / FP8), …
 │   ├── models.yaml             #   qwen3-0.6b · qwen3-4b · qwen3-4b-fp8 · qwen3-30b-a3b-fp8
-│   ├── slo.yaml                #   strict · standard · relaxed
-│   ├── engines/                #   sglang-default.yaml · vllm.yaml · trtllm.yaml · …
-│   └── experiments/            #   one YAML per experiment: g2-baseline.yaml · g2-fp8.yaml · …
+│   ├── slo.yaml                #   strict · standard · relaxed + pass_ratio 0.90
+│   ├── engines/                #   (planned) sglang-default.yaml · vllm.yaml · trtllm.yaml · …
+│   └── experiments/            #   (planned) one YAML per experiment: g2-baseline.yaml · g2-fp8.yaml · …
 │
 ├── workloads/specs/            # (planned) synthetic-512x128.yaml · assistant-mix.yaml · …
 │

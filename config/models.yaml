@@ -1,0 +1,16 @@
+# Models under study. params = BF16 parameter count from the Hugging Face safetensors metadata.
+# KV cache precision is an engine setting, not a model property (predict --kv-dtype).
+qwen3-0.6b:  # development / smoke tests
+  hf_id: Qwen/Qwen3-0.6B
+  params: 751632384
+  weight_dtype: bf16
+qwen3-4b:  # the company model
+  hf_id: Qwen/Qwen3-4B-Instruct-2507
+  params: 4022468096
+  weight_dtype: bf16
+qwen3-4b-fp8:  # official FP8 checkpoint of the same model
+  hf_id: Qwen/Qwen3-4B-Instruct-2507-FP8
+  config_from: Qwen/Qwen3-4B-Instruct-2507
+  params: 4022468096
+  weight_dtype: fp8
+# qwen3-30b-a3b-fp8 is added in G5: the paper model does not handle MoE (active vs total params) yet.

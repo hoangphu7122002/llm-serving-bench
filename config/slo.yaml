@@ -1,0 +1,7 @@
+# SLO tiers (roadmap §2). A request passes a tier if it meets BOTH limits;
+# a load level passes if >= pass_ratio of all requests (failures included) pass.
+pass_ratio: 0.90
+tiers:
+  strict:   {ttft_s: 0.5, tpot_s: 0.030}
+  standard: {ttft_s: 1.0, tpot_s: 0.050}
+  relaxed:  {ttft_s: 2.0, tpot_s: 0.100}

@@ -22,7 +22,7 @@
   - Qwen3-4B-Instruct-2507 as the company model; Qwen3-0.6B for development
   - Qwen3-30B-A3B-Instruct-2507 FP8 as an end-of-study alternative on the same GPUs
 - **Headline metric**
-  - Maximum concurrent users U at three SLO tiers (strict / standard / relaxed), with ≥ 95 % of requests passing
+  - Maximum concurrent users U at three SLO tiers (strict / standard / relaxed), with ≥ 90 % of requests meeting both limits (SLO attainment)
   - Measured concurrent requests C are converted with Little's law, U = C × (R + Z) / R, and checked by a user simulator
 - **Quality guardrail**
   - Only numerics-changing options (FP8 weights, FP8 KV, LoRA) are checked

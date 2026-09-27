@@ -33,7 +33,7 @@ Simple box diagrams for [ADR-0003](adr/0003-capacity-planning-first-then-build-t
 | TPOT, ITL, E2E       |---> share of requests meeting the SLO at this U
 +----------------------+
 
-Capacity search: U = 8, 16, 32, 64 … until < 95 % pass, then binary search → max U per SLO tier.
+Capacity search: U = 8, 16, 32, 64 … until < 90 % pass, then binary search → max U per SLO tier.
 ```
 
 ## 3. From concurrent requests (C) to users (U)

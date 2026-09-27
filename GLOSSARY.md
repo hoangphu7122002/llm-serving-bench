@@ -65,7 +65,7 @@ the **Roofline** model: prefill is compute-bound, decode is memory-bandwidth-bou
 
 ## Capacity planning
 
-- **Capacity (U)** — the maximum number of concurrent chat users served while ≥ 95 % of requests meet the SLO.
+- **Capacity (U)** — the maximum number of concurrent chat users served while ≥ 90 % of all requests (failures included) meet both SLO limits (`config/slo.yaml`).
   The project's headline number, reported per SLO tier.
 - **C (concurrent requests)** — requests in flight inside the engine at once; what the GPU actually sees.
 - **R / Z** — per turn: R = time waiting for the answer (TTFT + generation), Z = **think time** (reading + typing).

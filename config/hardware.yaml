@@ -1,0 +1,22 @@
+# GPU datasheet numbers for the paper model (src/predict). Dense tensor-core peaks, no sparsity.
+# Real kernels reach ~60–80 % of these; the gap is measured, not assumed.
+L4:
+  mem_gb: 24
+  bw_gb_s: 300
+  tflops_bf16: 121
+  tflops_fp8: 242
+L40S:
+  mem_gb: 48
+  bw_gb_s: 864
+  tflops_bf16: 362
+  tflops_fp8: 733
+A100-80GB:
+  mem_gb: 80
+  bw_gb_s: 2039
+  tflops_bf16: 312
+  tflops_fp8: null  # no FP8 tensor cores (Ampere)
+H100-SXM:
+  mem_gb: 80
+  bw_gb_s: 3350
+  tflops_bf16: 989
+  tflops_fp8: 1979
