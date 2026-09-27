@@ -82,6 +82,19 @@ CASES = {
         {},
         ["basic", "exact_len"],
     ),
+    # SGLang-format EAGLE3 draft trained for 2507 (the DeepSeek draft above uses an architecture SGLang lacks)
+    "eagle3-4b-2507": (
+        Q4,
+        {
+            "speculative-algorithm": "EAGLE3",
+            "speculative-draft-model-path": str(M / "eagle3-qwen3-4b-2507"),
+            "speculative-num-steps": 3,
+            "speculative-eagle-topk": 1,
+            "speculative-num-draft-tokens": 4,
+        },
+        {},
+        ["basic", "exact_len"],
+    ),
     "ngram-0.6b": (Q06, {"speculative-algorithm": "NGRAM"}, {}, ["basic"]),
     "chunked-512": (Q06, {"chunked-prefill-size": 512}, {}, ["basic", "long16k"]),
     "prefix-report": (Q06, {"enable-metrics": True, "enable-cache-report": True}, {}, ["basic", "metrics"]),
@@ -91,7 +104,10 @@ CASES = {
 }
 
 # the EAGLE3 draft was trained for Qwen3-4B (40k context); 2507 declares 262k → SGLang refuses unless allowed
-CASE_ENV = {"eagle3-4b": {"SGLANG_ALLOW_OVERWRITE_LONGER_CONTEXT_LEN": "1"}}
+CASE_ENV = {
+    "eagle3-4b": {"SGLANG_ALLOW_OVERWRITE_LONGER_CONTEXT_LEN": "1"},
+    "eagle3-4b-2507": {"SGLANG_ALLOW_OVERWRITE_LONGER_CONTEXT_LEN": "1"},  # draft trained at 2048 context
+}
 
 MSG = [{"role": "user", "content": "Explain the KV cache of a transformer in three sentences."}]
 LONG = [{"role": "user", "content": "Summarize this text. " + " hello" * 16_000}]  # ≈ 16k tokens
