@@ -20,7 +20,13 @@ Reports: `results/explore/20260927-1142_spike_NVIDIA-L4/`, `…-1222_spike…/` 
 | lora-0.6b, lora-4b-swap | ❌ (our bug) | `--lora-paths` needs one argument per adapter; we passed one joined string → fixed |
 | eagle3-4b | ❌ (real finding) | the EAGLE3 draft was trained for Qwen3-4B (40k context); 2507 declares 262k → SGLang refuses unless `SGLANG_ALLOW_OVERWRITE_LONGER_CONTEXT_LEN=1` |
 
-**Re-run pending** for lora-0.6b, lora-4b-swap, eagle3-4b, base-4b: the second batch ran **old code** (see mistakes).
+**Re-run 20:08 (~13 min L4, ≈ 0.17 credits, fixed code `8f76d34`):**
+- base-4b ✅ — exact length **200/200**, logprobs top-5, 16k prompt; TPOT 31.2 ms
+- lora-0.6b ✅ — multi-LoRA works with Qwen3
+- lora-4b-swap ✅ — **6 rank-64 adapters with `max-loras-per-batch 2`, all 6 answer** (adapters are swapped in/out);
+  TPOT 34.1 ms vs 31.2 ms without LoRA → ~9 % overhead at a single request
+- eagle3-4b ❌ — again: the context override never reached the engine (`CASE_ENV` declared but not passed — our bug,
+  now fixed with a guard test). **Still to run.**
 Not covered yet (need 2 GPUs or their own install): PD disaggregation (`mooncake_tcp` exists), TP=2, MoE 30B-A3B, vLLM, TRT-LLM.
 
 ## First real capacity run (qwen3-0.6b, synthetic 1000 → 250, Z = 30 s) — and why it is wrong
@@ -46,3 +52,6 @@ Fixes (`bench/domain/users.py`, tested):
 2. **`git pull` inside tmux has no SSH agent** → the pull failed silently and the re-run used old code (~12 min wasted).
    Rule: `ssh -A … 'git pull'` *before* creating the tmux session, and print `git log -1` in the run log.
 3. A streamed token can decode to `""` (incomplete UTF-8) → count every chunk with a `content` key as a token.
+4. A scripted edit that silently did not match (formatter had re-wrapped the code) left the EAGLE3 env unused →
+   check edits landed; guard tests now cover the spike's case table.
+5. `make test | tail -1` returns tail's exit code, so a red test got committed once → `set -o pipefail`.
