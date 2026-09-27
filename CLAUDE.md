@@ -1,29 +1,29 @@
 # CLAUDE.md — LLM Serving Bench (Prefill–Decode Perspective)
 
-Big Data course project (HCMUT, HK1 2026–2027): benchmark and optimize LLM serving (SGLang, TensorRT-LLM,
-Triton) through the lens of **prefill** (compute-bound) vs **decode** (memory-bandwidth-bound), driven by
-large-scale real workload traces.
+Big Data course project (HCMUT, HK1 2026–2027): self-host a company model (Qwen3-4B) on 2–4 L4 GPUs and find how many
+concurrent users it can serve at an SLO — optimizing through the lens of **prefill** (compute-bound) vs **decode**
+(memory-bandwidth-bound), with workloads derived from large real traces. Then multi-LoRA and a minimal gateway.
 
 > Communicate with the user in **Vietnamese**; write code, comments, commit messages and docs in **English**.
 > The user is **learning while building** — explain the *why* of each step briefly and record what was learned
 > in `docs/notes/`. The repo must capture the whole approach, not just the code.
 
-**Status:** P0 done — env runs on GCP L4 (0.79/h, default GPU). Scope = inference system (ADR-0003). Next: P1 foundations on CPU (docs/roadmap.md).
+**Status:** plan agreed 2026-09-27 (docs/roadmap.md): capacity planning for Qwen3-4B on 2–4 L4 first, gateway later (ADR-0003). Environment works on GCP L4. Next: G1 — trace analysis, paper model, harness, feasibility spike.
 
 ## Source of truth — read before working an area
 Full specs live in `docs/`. Read the relevant one before touching its area; don't duplicate them here.
 - [GLOSSARY.md](GLOSSARY.md) — the vocabulary (prefill, decode, TTFT, TPOT, KV cache, …). Use these terms.
 - [docs/project-brief.md](docs/project-brief.md) — research questions, deadlines, traces, models, frameworks, metrics, experiments E0–E9, timeline, risks, reading list
-- [docs/architecture.md](docs/architecture.md) — system + measurement diagrams (gateway, deployment, request flow, matrix)
+- [docs/architecture.md](docs/architecture.md) — diagrams: method, one measurement, C→U, GPU configurations, pipeline, gateway
 - [docs/structure.md](docs/structure.md) — repo layout and what goes where
-- [docs/roadmap.md](docs/roadmap.md) — phases P0–P7 to 12/12, exit checks, credits, research questions
+- [docs/roadmap.md](docs/roadmap.md) — **the plan**: scenario, decisions, techniques, trace analysis, schedule G1–G7, credits, extensions
 - [docs/adr/](docs/adr/) — decisions and why (read the ones touching your area)
 - [docs/runbooks/runbook-gpu-session.md](docs/runbooks/runbook-gpu-session.md) — GPU session procedure, prices per cloud, cost rules, what is stored where
 - [docs/notes/](docs/notes/) — learning journal (01 environment setup, 02 verl/RL rollout)
 
 ## Where things run (one line)
 Code + setup on a Studio's CPU → **L4 on GCP** (`inference-devbox-gcp`, 0.79/h) only to run prepared batches → stop (ADR-0002).
-AWS Studio `inference-devbox` is the fallback (free CPU).
+Lightning credits first, then Vast.ai, RunPod as fallback (runbook §1). AWS Studio `inference-devbox` = free-CPU fallback.
 
 ## Non-negotiable rules
 - **Secrets:** only in `.env` (git-ignored) or platform secrets; read via `os.environ`. Never print, log or commit

@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 720" font-family="Helvetica, Arial, sans-serif" font-size="13">
+  <style>
+    .src{fill:#eef2ff;stroke:#4c5fd5;stroke-width:1.5}
+    .step{fill:#f7f7f7;stroke:#555;stroke-width:1.3}
+    .key{fill:#fff1e6;stroke:#d9480f;stroke-width:2}
+    .out{fill:#eaf7ea;stroke:#2f7d32;stroke-width:1.5}
+    .h{font-weight:bold;fill:#1f2a44;font-size:14px}
+    .t{fill:#333}
+    .s{fill:#666;font-size:11.5px}
+    .title{font-size:19px;font-weight:bold;fill:#1f2a44}
+    .col{font-size:12px;font-weight:bold;fill:#888;letter-spacing:1px}
+    .a{stroke:#555;stroke-width:1.6;fill:none;marker-end:url(#m)}
+  </style>
+  <defs><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#555"/></marker></defs>
+  <rect width="1100" height="720" fill="#fff"/>
+  <text x="30" y="36" class="title">Trace analysis: from raw logs to the workload that drives every experiment</text>
+
+  <text x="30" y="72" class="col">1 · RAW TRACES</text>
+  <text x="290" y="72" class="col">2 · ANALYSIS (DuckDB / Polars on Parquet, CPU)</text>
+  <text x="830" y="72" class="col">3 · OUTPUTS → USED FOR</text>
+
+  <!-- sources -->
+  <rect x="30" y="90" width="220" height="92" rx="10" class="src"/>
+  <text x="44" y="112" class="h">Azure LLM trace 2024</text>
+  <text x="44" y="132" class="t">time · prompt tok · output tok</text>
+  <text x="44" y="150" class="s">~1 week, millions of rows</text>
+  <text x="44" y="168" class="s">chat + code, no text</text>
+
+  <rect x="30" y="200" width="220" height="92" rx="10" class="src"/>
+  <text x="44" y="222" class="h">BurstGPT</text>
+  <text x="44" y="242" class="t">time · tokens · chat/API</text>
+  <text x="44" y="260" class="s">real Azure OpenAI logs</text>
+  <text x="44" y="278" class="s">bursty arrivals</text>
+
+  <rect x="30" y="310" width="220" height="92" rx="10" class="src"/>
+  <text x="44" y="332" class="h">ShareGPT</text>
+  <text x="44" y="352" class="t">real multi-turn conversations</text>
+  <text x="44" y="370" class="s">~90k chats, has text</text>
+  <text x="44" y="388" class="s">no timestamps</text>
+
+  <rect x="30" y="430" width="220" height="70" rx="10" class="step"/>
+  <text x="44" y="452" class="h">0 · Clean + unify</text>
+  <text x="44" y="472" class="t">CSV/JSON → Parquet</text>
+  <text x="44" y="489" class="s">ts, kind, in_tok, out_tok; drop errors</text>
+  <path d="M140,402 L140,428" class="a"/>
+
+  <!-- steps -->
+  <rect x="290" y="90" width="500" height="62" rx="10" class="step"/>
+  <text x="304" y="112" class="h">1 · How long are requests?</text>
+  <text x="304" y="132" class="t">percentiles p50/p90/p99, CDFs, log histograms of prompt &amp; output</text>
+  <text x="304" y="147" class="s">long tail = Variety</text>
+
+  <rect x="290" y="162" width="500" height="62" rx="10" class="step"/>
+  <text x="304" y="184" class="h">2 · Split into 3 classes: chat · RAG/docs · code</text>
+  <text x="304" y="204" class="t">rule (long in + short out → RAG), checked with k-means on log(in, out)</text>
+  <text x="304" y="219" class="s">class shares, e.g. 60 / 30 / 10</text>
+
+  <rect x="290" y="234" width="500" height="62" rx="10" class="key"/>
+  <text x="304" y="256" class="h">3 · Prefill or decode? (the project's lens)</text>
+  <text x="304" y="276" class="t">Σ prompt tokens vs Σ output tokens per class and per hour</text>
+  <text x="304" y="291" class="s">"RAG = 30 % of requests but 70 % of prefill tokens"</text>
+
+  <rect x="290" y="306" width="500" height="62" rx="10" class="step"/>
+  <text x="304" y="328" class="h">4 · When do requests arrive?</text>
+  <text x="304" y="348" class="t">req/min over the day, peak ÷ average, inter-arrival CV (&gt;1 = bursty)</text>
+  <text x="304" y="363" class="s">Velocity</text>
+
+  <rect x="290" y="378" width="500" height="62" rx="10" class="step"/>
+  <text x="304" y="400" class="h">5 · What does a chat session look like? (ShareGPT)</text>
+  <text x="304" y="420" class="t">turns per session, context growing turn by turn, share of re-sent history</text>
+  <text x="304" y="435" class="s">→ how much prefix caching can save</text>
+
+  <rect x="290" y="450" width="500" height="62" rx="10" class="step"/>
+  <text x="304" y="472" class="h">6 · Model the think time Z (not in any trace)</text>
+  <text x="304" y="492" class="t">Z = read output (~250 wpm) + type next question (~40 wpm) + pause</text>
+  <text x="304" y="507" class="s">a distribution, built from steps 1 and 5</text>
+
+  <rect x="290" y="522" width="500" height="62" rx="10" class="step"/>
+  <text x="304" y="544" class="h">7 · Export workload spec + validate</text>
+  <text x="304" y="564" class="t">generate synthetic users from the spec, compare with the trace (QQ-plot, KS)</text>
+  <text x="304" y="579" class="s">synthetic must look like real</text>
+
+  <path d="M250,465 L288,121" class="a"/>
+  <path d="M790,121 L828,121" class="a"/>
+  <path d="M790,193 L828,193" class="a"/>
+  <path d="M790,265 L828,265" class="a"/>
+  <path d="M790,337 L828,337" class="a"/>
+  <path d="M790,409 L828,409" class="a"/>
+  <path d="M790,481 L828,481" class="a"/>
+  <path d="M790,553 L828,553" class="a"/>
+
+  <!-- outputs -->
+  <rect x="830" y="90" width="245" height="62" rx="10" class="out"/>
+  <text x="844" y="112" class="h">prompt / output lengths</text>
+  <text x="844" y="132" class="s">→ user simulator requests</text>
+  <rect x="830" y="162" width="245" height="62" rx="10" class="out"/>
+  <text x="844" y="184" class="h">workload mix</text>
+  <text x="844" y="204" class="s">→ "internal assistant"; 1 class = 1 LoRA</text>
+  <rect x="830" y="234" width="245" height="62" rx="10" class="out"/>
+  <text x="844" y="256" class="h">which phase dominates</text>
+  <text x="844" y="276" class="s">→ order of the 9 optimizations</text>
+  <rect x="830" y="306" width="245" height="62" rx="10" class="out"/>
+  <text x="844" y="328" class="h">peak factor, burstiness</text>
+  <text x="844" y="348" class="s">→ size for peak hour; replay test</text>
+  <rect x="830" y="378" width="245" height="62" rx="10" class="out"/>
+  <text x="844" y="400" class="h">turns + prefix reuse</text>
+  <text x="844" y="420" class="s">→ multi-turn users; E5 prefix cache</text>
+  <rect x="830" y="450" width="245" height="62" rx="10" class="out"/>
+  <text x="844" y="472" class="h">think time Z</text>
+  <text x="844" y="492" class="s">→ C to U via Little's law</text>
+  <rect x="830" y="522" width="245" height="62" rx="10" class="out"/>
+  <text x="844" y="544" class="h">workload spec file</text>
+  <text x="844" y="564" class="s">→ input to every capacity run</text>
+
+  <!-- bottom -->
+  <rect x="30" y="610" width="1045" height="90" rx="10" fill="#fffbe6" stroke="#b7791f" stroke-width="1.5"/>
+  <text x="46" y="636" class="h">Where it ends up</text>
+  <text x="46" y="658" class="t">Big Data chapter + 08/11 slides: Volume (rows, sizes), Variety (length tails), Velocity (daily cycle, bursts) — 6–8 plots.</text>
+  <text x="46" y="680" class="t">Capacity runs: U simulated users send prompts sampled from the spec, wait, "think" Z seconds, send again → find max U at SLO.</text>
+</svg>

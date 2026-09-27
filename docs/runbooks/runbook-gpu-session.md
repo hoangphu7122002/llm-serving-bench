@@ -1,4 +1,4 @@
-# Runbook — GPU sessions on Lightning: where, how much, how
+# Runbook — GPU sessions: where, how much, how
 
 How a GPU session runs, what it costs, and where things are stored. Why: [ADR-0002](../adr/0002-work-mode-studio-cpu-then-gpu-explore-first.md);
 lessons behind each step: [note 01](../notes/01-environment-setup.md).
@@ -11,22 +11,26 @@ Budget: **30 free credits** (org pool). A Studio is bound to one cloud; scripts 
 | `inference-devbox-gcp` | GCP | **default**: L4 0.79/h, 2×L4 2.37/h |
 | `inference-devbox` | AWS | fallback; CPU-4 is free (L4 1.68/h) |
 
-Prices (credits/h, on-demand, API 2026-09-27):
+- **Order of use**
+  - Lightning free credits first — GCP Studio for everything, including 2×L4 and 4×L4
+  - Then **Vast.ai** as the main paid platform (cheapest multi-L4 and L40S; verified hosts only)
+  - **RunPod** as fallback when Vast has no machine (especially 4×L4)
+  - Switch when Lightning credits drop below ~5; re-run the baseline once on the new platform
+- **Prices** (on-demand; Lightning in credits/h from its API, others in $/h from their sites, 2026-09-27)
 
-| GPU | AWS | GCP | Other clusters (Studios untested) |
-|---|---|---|---|
-| CPU-4 | 0.44 → free | 0.33 (check Activity) | — |
-| T4 | 0.55 | 0.69 | — |
-| **L4 24 GB** | 1.68 | **0.79** | — |
-| **2×L4** | — | **2.37** | — |
-| 4×L4 | 5.31 | 4.78 | — |
-| L40S 48 GB | 3.54 | — | Vultr 1.67 · Nebius 2.14 |
-| A100 80 GB | — | 5.68 | Lambda 2.19 · Vultr 2.40 |
-| H100 80 GB | — | 12.34 | **VoltagePark 1.99** · Lambda 4.68 |
+| GPU | Lightning AWS | Lightning GCP | Vast.ai (verified) | RunPod (secure / community) |
+|---|---|---|---|---|
+| CPU-4 | free | 0.33 | — | — |
+| **L4 24 GB** | 1.68 | **0.79** | 0.32–0.34 | 0.49 / 0.44 |
+| **2×L4** | — | **2.37** | 0.64–0.67 | ~1.0 / ~0.9 |
+| 4×L4 | 5.31 | 4.78 | 1.01–1.07 (unverified only) | ~2.0 / ~1.8 |
+| L40S 48 GB | 3.54 (Vultr 1.67) | — | 0.60–0.80 | 1.09 / 0.79 |
+| H100 80 GB | (VoltagePark 1.99) | 12.34 | 1.98–3.14 | 3.49 / 2.69 |
 
-Value per credit (datasheet): decode ∝ bandwidth/price → L4-GCP 380, L40S-Vultr 517, H100-VP 1683 GB/s per credit·h.
-Plan: L4-GCP for dev/explore/most runs · 2×L4-GCP for multi-backend and P/D · H100-VoltagePark for report runs +
-hardware comparison, *if* Studios work there.
+- **On Vast.ai / RunPod** (no persistent Studio disk)
+  - Start from our Docker image (built in G4), pull models from Hugging Face at start
+  - Push results to git before destroying the instance
+  - Record the host, GPU, CPU and PCIe bandwidth in `metadata.json`
 
 ## 2. Cost rules
 - **Stop the Studio at the end of every session.** No interruptible/spot machines for benchmarks.

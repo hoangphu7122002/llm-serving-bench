@@ -62,3 +62,26 @@ the **Roofline** model: prefill is compute-bound, decode is memory-bandwidth-bou
 - **Studio** — a Lightning AI cloud dev machine (ours: `inference-devbox`), switchable between CPU and GPU (L4).
 - **Teamspace** — Lightning project container that owns Studios and credits (ours: `inference-optimization-project`).
 - **Roofline** — plot of attainable FLOP/s vs arithmetic intensity (FLOPs/byte); the knee separates memory-bound from compute-bound.
+
+## Capacity planning
+
+- **Capacity (U)** — the maximum number of concurrent chat users served while ≥ 95 % of requests meet the SLO.
+  The project's headline number, reported per SLO tier.
+- **C (concurrent requests)** — requests in flight inside the engine at once; what the GPU actually sees.
+- **R / Z** — per turn: R = time waiting for the answer (TTFT + generation), Z = **think time** (reading + typing).
+- **Little's law** — U = C × (R + Z) / R: converts engine concurrency into users.
+- **SLO tiers** — strict (TTFT ≤ 0.5 s, TPOT ≤ 30 ms), standard (1 s, 50 ms), relaxed (2 s, 100 ms), all at p90.
+- **User simulator** — closed-loop load generator: each simulated user sends, waits, thinks Z, sends again.
+- **Workload spec** — the file produced by the trace analysis (classes, length distributions, turns, think time,
+  peak factor) that drives every capacity run.
+- **Paper model** — roofline + KV bytes/token + Little's law, used to predict capacity before measuring it.
+- **Quality guardrail** — logprob KL vs bf16 (and GSM8K for the final configuration) for options that change numerics.
+
+## Parallelism and models
+
+- **Replica** — an independent copy of the model on its own GPU(s); requests are spread across replicas.
+- **Tensor parallel (TP)** — one model split across GPUs; every request uses all of them.
+- **MoE (mixture of experts)** — only some expert sub-networks run per token (Qwen3-30B-A3B: 3.3B of 30.5B active),
+  so decode is cheap but all weights must fit in memory.
+- **LoRA adapter** — a small low-rank weight delta for one domain/department; many adapters share one base model.
+- **Feasibility spike** — a short, cheap GPU session that checks whether risky features work at all before planning on them.

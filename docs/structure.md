@@ -3,7 +3,8 @@
 How the repo is organized. The top level groups by **kind of thing**, so code, config, ops, results and
 documentation don't mix:
 
-- **`src/`** — all first-party Python code, one package per concern: `gateway` (the system), `mockllm`, `bench`, `workloads`.
+- **`src/`** — all first-party Python code, one package per concern: `workloads`, `predict`, `bench`, `quality`
+  (and later `gateway`).
 - **`config/`** — YAML the code reads (models, experiment sweeps). Changing an experiment = editing YAML, not code.
 - **`serving/`** — shell scripts that launch each serving engine on a GPU machine (ops, not library code).
 - **`scripts/`** — operator utilities run from the laptop (e.g. controlling the Lightning Studio).
@@ -27,11 +28,12 @@ Triton/
 ├── .env.example                # secret NAMES only; real values in .env (git-ignored)
 │
 ├── src/                        # ── ALL FIRST-PARTY CODE (PYTHONPATH=src) ──
-│   ├── gateway/                #   (planned) THE SYSTEM: OpenAI-compatible gateway — admission → scheduling → routing
-│   │   └── policies/           #     pluggable policies: routing/ scheduling/ admission/ (ADR-0003)
-│   ├── mockllm/                #   (planned) fake OpenAI-compatible backend with configurable prefill/decode latency (CPU dev)
-│   ├── bench/                  #   (planned) async streaming client, metrics (TTFT/TPOT/ITL/goodput), experiment runner
-│   └── workloads/              #   (planned) trace download + Polars/DuckDB analysis + workload JSONL generation
+│   ├── workloads/              #   (planned) trace download → Parquet → analysis (DuckDB/Polars) → workload spec + generator
+│   ├── predict/                #   (planned) paper model: roofline, KV bytes/token, Little's law → predicted users
+│   ├── bench/                  #   (planned) user simulator, metrics (TTFT/TPOT/ITL), capacity search, experiment runner, NVML sampler
+│   ├── quality/                #   (planned) logprob KL vs bf16, GSM8K
+│   ├── mockllm/                #   (planned, optional) fake OpenAI server for CPU-only development of the simulator
+│   └── gateway/                #   (planned, extension) LoRA/session routing + admission at measured capacity
 │
 ├── config/
 │   ├── models.yaml             #   (planned) model ids, dtypes, max context
@@ -41,8 +43,6 @@ Triton/
 │   ├── sglang/launch.sh
 │   ├── trtllm/{build_engine,launch}.sh
 │   └── triton/                 #   model repository + launch script
-│
-├── deploy/                     # (planned) launch N backends + gateway on one GPU from a YAML topology
 │
 ├── scripts/
 │   ├── studio.py               # Lightning Studio control from the laptop: status · start · stop · exec
@@ -61,13 +61,13 @@ Triton/
 │
 └── docs/
     ├── structure.md            # this file
-    ├── architecture.md         # diagrams: system, deployment, request flow, pipeline, experiment matrix
-    ├── roadmap.md              # phases P0–P7, exit checks, credits, research questions
+    ├── architecture.md         # diagrams: method, one measurement, C→U, GPU configurations, pipeline, gateway
+    ├── roadmap.md              # the plan: scenario, decisions, techniques, trace analysis, schedule G1–G7, extensions
     ├── project-brief.md        # course context: deliverables, data, metrics, experiment IDs, reading list
     ├── compute-log.md          # one row per GPU session
-    ├── adr/                    # decisions: 0001 project key · 0002 work mode · 0003 inference system
+    ├── adr/                    # decisions: 0001 project key · 0002 work mode · 0003 capacity planning first
     ├── runbooks/               # runbook-gpu-session.md: procedure, prices, cost rules, storage
-    ├── notes/                  # learning journal: 01 environment setup · 02 verl / RL rollout (+ img/)
+    ├── notes/                  # learning journal: 01 environment setup · 02 verl / RL rollout (+ img/: diagrams)
     ├── report/                 # (planned) final report drafts
     └── slides/                 # (planned) intro (08/11) + final (12/12) slides
 ```

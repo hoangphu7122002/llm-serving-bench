@@ -1,20 +1,21 @@
 # Project Brief — Modern Architectures for Large-Scale LLM Serving
 
 The course context and the fixed parts of the scope: deliverables, data, metrics, experiment IDs, reading.
-The system we build: [ADR-0003](adr/0003-build-an-inference-system-with-pluggable-gateway.md) + [architecture.md](architecture.md).
-Phases, research questions, credits: [roadmap.md](roadmap.md).
+The plan (scenario, decisions, techniques, schedule, research questions): [roadmap.md](roadmap.md) ·
+why this order: [ADR-0003](adr/0003-capacity-planning-first-then-build-the-system.md) · diagrams: [architecture.md](architecture.md).
 
 ## 1. Overview
 
 **Title:** Modern Architectures for Large-Scale LLM Serving: A Prefill–Decode Perspective
 **Course:** Big Data (HK1 2026–2027), HPC Lab, Faculty of CSE, HCMUT — topic #15, group-proposed; done **solo**.
 
-We build an **LLM inference system** — our own gateway with pluggable admission / scheduling / routing policies in
-front of SGLang and Triton + TensorRT-LLM backends — and evaluate it through the two inference phases:
-**prefill** (whole prompt at once, builds the KV cache; compute-bound) and **decode** (one token at a time,
-re-reads the KV cache; memory-bandwidth-bound), under traffic generated from large real-world traces.
-Techniques in play: continuous batching, chunked prefill, prefix caching, KV cache precision/offloading,
-cache-aware routing, SLO-aware scheduling, and (optionally) prefill–decode disaggregation.
+A company gives us one model (Qwen3-4B-Instruct-2507) and 2–4 L4 GPUs. We self-host it for an internal-assistant
+workload derived from large real-world traces and answer: **how many concurrent users can it serve at an SLO, with which
+configuration, without losing quality** — then extend to one LoRA adapter per department and a minimal gateway.
+Everything is read through the two inference phases: **prefill** (whole prompt at once, builds the KV cache;
+compute-bound) and **decode** (one token at a time, re-reads the KV cache; memory-bandwidth-bound). Techniques in play:
+FP8 weights and KV cache, prefix caching, chunked prefill, speculative decoding, tensor parallel vs replicas,
+prefill–decode disaggregation, multi-LoRA serving, across SGLang, vLLM and TensorRT-LLM.
 
 **Why it fits Big Data + HPC** (keep this framing in the report and slides):
 - **HPC:** GPU parallelism, compute- vs memory-bound (Roofline), throughput/latency/efficiency, scheduling and load
@@ -50,26 +51,16 @@ cache-aware routing, SLO-aware scheduling, and (optionally) prefill–decode dis
   spread; exact config + `git rev-parse HEAD` in `metadata.json`. Verify engine flags with `--help` of the installed version.
 
 ## 5. Experiments
-| ID | Experiment | Shows |
-|---|---|---|
-| E1 | Prefill scaling: input length at output=1, concurrency=1 | prefill compute-bound; TTFT vs input |
-| E2 | Decode scaling: short input, concurrency/batch sweep | decode memory-bound; TPOT, tok/s vs batch |
-| E3 | Long prompts arriving during decodes | TPOT spikes, head-of-line blocking |
-| E4 | Chunked prefill on/off, chunk size sweep | TTFT vs TPOT trade-off |
-| E5 | Prefix caching + cache-aware routing, shared-prefix / multi-turn workloads | hit rate, TTFT |
-| E6 | KV cache FP16 vs FP8, weight quantization | capacity vs latency/quality |
-| E7 | Full system under trace replay: policies × engines | end-to-end goodput |
-| E8 | (opt.) KV cache offloading to CPU | behaviour at memory exhaustion |
-| E9 | (opt., 2 GPUs) prefill–decode disaggregation vs colocated | goodput under SLOs |
+The baseline, the nine optimization techniques, engines, multi-LoRA and the final configuration are listed in
+[roadmap §3](roadmap.md). Every result is reported as **max concurrent users at three SLO tiers** plus a quality check.
 
-Analysis: Roofline (arithmetic intensity vs peak compute/bandwidth of the GPU); theoretical KV bytes/token
-(layers × KV heads × head_dim × 2 × bytes) vs measured capacity.
+Analysis to include: Roofline (arithmetic intensity vs peak compute/bandwidth of the L4); theoretical KV bytes/token
+(layers × KV heads × head_dim × 2 × bytes) vs measured capacity; paper prediction vs measured users.
 
 ## 6. Models and engines
-- **Models:** lightest model (Qwen2.5-0.5B) for environment bring-up; family for real runs pending — proposed Qwen3 dense
-  (0.6B → 1.7B → 4B-Instruct-2507 → 8B, official FP8). Download only `*.safetensors`, `*.json`, `tokenizer*`.
-- **Engines:** SGLang (running) · TensorRT-LLM + Triton (P4, official container) · vLLM (backlog).
-  NVIDIA Dynamo considered, not added.
+- **Models:** Qwen3-4B-Instruct-2507 (main), Qwen3-0.6B (development), Qwen3-30B-A3B-Instruct-2507 FP8 (comparison).
+  Download only `*.safetensors`, `*.json`, `tokenizer*`.
+- **Engines:** SGLang (main) · vLLM · TensorRT-LLM (`trtllm-serve`) · NVIDIA Dynamo (prefill–decode disaggregation only).
 
 ## 7. Reading list (report + seminar)
 Orca (continuous batching, OSDI'22) · vLLM PagedAttention (SOSP'23) · SGLang RadixAttention · Sarathi-Serve
