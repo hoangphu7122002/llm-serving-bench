@@ -1,13 +1,13 @@
 # Roadmap — building the inference system, phase by phase
 
-The long-range plan (rewritten 2026-09-27 after [ADR-0005](adr/0005-build-an-inference-system-with-pluggable-gateway.md)).
+The long-range plan (rewritten 2026-09-27 after [ADR-0003](adr/0003-build-an-inference-system-with-pluggable-gateway.md)).
 Scope: [project-brief.md](project-brief.md) · decisions: [adr/](adr/). Every phase ends with something **runnable**
 and an explicit exit check. Update the status column as we go.
 
 ## Principles
 1. **CPU first, GPU last.** Code + unit tests against the mock backend on free CPU; GPU sessions only run prepared batches.
 2. **One vertical slice per phase.** Workload → gateway → backend → results → plot works end to end, then widen.
-3. **Explore → report** ([ADR-0004](adr/0004-explore-with-builtin-bench-then-formalize.md)): explore on 0.5B/1.5B, report on 7B.
+3. **Explore → report** ([ADR-0002](adr/0002-work-mode-studio-cpu-then-gpu-explore-first.md)): explore on 0.5B/1.5B, report on 7B.
 4. **Everything documented as we go:** a note per phase in `docs/notes/`, ADR per decision.
 
 ## Phases
@@ -25,7 +25,7 @@ and an explicit exit check. Update the status column as we go.
 | P7 Deliverables | 07/12–12/12 | final report · slides · 2 presentation videos · seminar documents | submitted **12/12** | — |
 
 Credits: ~1.5 spent + ~27 planned ≈ 28.5 of 30. Seminar (*KV Cache Management Techniques*, theory) runs in parallel:
-~2 h/week of reading from the list in project-brief §10, notes in `docs/notes/`, drafted in P6–P7.
+~2 h/week of reading from the list in project-brief §7, notes in `docs/notes/`, drafted in P6–P7.
 
 ## Research questions (system framing)
 1. How do prefill and decode behave as prompt length, output length and concurrency change on our L4? (E1–E3)
@@ -42,4 +42,4 @@ Credits: ~1.5 spent + ~27 planned ≈ 28.5 of 30. Seminar (*KV Cache Management 
 ## Open questions
 - Attention backend for report runs: FlashInfer (default, JIT cache) vs Triton? Decide in P2.
 - Output-length predictor for SJF: heuristic by workload class vs a small learned model? Decide in P5.
-- ~~Does `--gpus all` work?~~ Yes (note 03). ~~Teamspace draws from org credits?~~ Yes.
+- ~~Does `--gpus all` work?~~ Yes (note 01). ~~Teamspace draws from org credits?~~ Yes.

@@ -1,4 +1,4 @@
-# ADR-0002: Use the teamspace-scoped project key for all Lightning automation
+# ADR-0001: Use the teamspace-scoped project key for all Lightning automation
 
 ## Status
 

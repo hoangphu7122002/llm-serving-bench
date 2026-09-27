@@ -28,7 +28,7 @@ Triton/
 │
 ├── src/                        # ── ALL FIRST-PARTY CODE (PYTHONPATH=src) ──
 │   ├── gateway/                #   (planned) THE SYSTEM: OpenAI-compatible gateway — admission → scheduling → routing
-│   │   └── policies/           #     pluggable policies: routing/ scheduling/ admission/ (ADR-0005)
+│   │   └── policies/           #     pluggable policies: routing/ scheduling/ admission/ (ADR-0003)
 │   ├── mockllm/                #   (planned) fake OpenAI-compatible backend with configurable prefill/decode latency (CPU dev)
 │   ├── bench/                  #   (planned) async streaming client, metrics (TTFT/TPOT/ITL/goodput), experiment runner
 │   └── workloads/              #   (planned) trace download + Polars/DuckDB analysis + workload JSONL generation
@@ -53,7 +53,7 @@ Triton/
 ├── tests/                      # unit tests (pytest), mirrors src/
 │
 ├── results/
-│   ├── explore/<date>_<tag>_<gpu>/  # quick trial runs (ADR-0004): command, logs, bench JSONL
+│   ├── explore/<date>_<tag>_<gpu>/  # quick trial runs (ADR-0002): command, logs, bench JSONL
 │   └── <experiment_id>/<timestamp>_<framework>_<gpu>/
 │       ├── metadata.json       #   env info + git commit + config snapshot
 │       ├── requests.csv        #   one row per request
@@ -61,13 +61,13 @@ Triton/
 │
 └── docs/
     ├── structure.md            # this file
-    ├── project-brief.md        # research scope: questions, data, models, experiments, timeline
-    ├── roadmap.md              # stages S0–S4, credit budget, open questions
-    ├── compute-strategy.md     # Studio CPU⇄GPU, prices, RunPod fallback; cost rules
-    ├── compute-log.md          # one row per GPU session: date, platform, GPU, hours, credits, what
-    ├── adr/                    # architecture decision records: NNNN-kebab-title.md
-    ├── runbooks/               # step-by-step procedures: runbook-<task>.md
-    ├── notes/                  # learning journal: NN-topic.md (numbered in the order we learned it)
+    ├── architecture.md         # diagrams: system, deployment, request flow, pipeline, experiment matrix
+    ├── roadmap.md              # phases P0–P7, exit checks, credits, research questions
+    ├── project-brief.md        # course context: deliverables, data, metrics, experiment IDs, reading list
+    ├── compute-log.md          # one row per GPU session
+    ├── adr/                    # decisions: 0001 project key · 0002 work mode · 0003 inference system
+    ├── runbooks/               # runbook-gpu-session.md: procedure, prices, cost rules, storage
+    ├── notes/                  # learning journal: 01 environment setup · 02 verl / RL rollout (+ img/)
     ├── report/                 # (planned) final report drafts
     └── slides/                 # (planned) intro (08/11) + final (12/12) slides
 ```

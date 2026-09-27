@@ -5,7 +5,7 @@
 #
 # Why: the Studio disk (/teamspace/studios/this_studio) is synced between machines and fetched lazily, so the
 # first import of an 8.7 GB / 70k-file venv on a fresh machine took ~4.5 min (T4, 2026-09-26). The archive built
-# by setup_studio.sh is read sequentially and extracted to local disk instead. See docs/notes/03.
+# by setup_studio.sh is read sequentially and extracted to local disk instead. See docs/notes/01.
 #
 # Output: /tmp/venvs/sglang (local, lost on machine switch — that's fine, re-stage next time)
 set -euo pipefail

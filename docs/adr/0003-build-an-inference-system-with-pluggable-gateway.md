@@ -1,9 +1,9 @@
-# ADR-0005: Build an inference system (gateway + engines), not only a benchmark study
+# ADR-0003: Build an inference system (gateway + engines), not only a benchmark study
 
 ## Status
 
 Accepted (2026-09-27). Refines the scope in [project-brief.md](../project-brief.md) §1; builds on
-[ADR-0004](0004-explore-with-builtin-bench-then-formalize.md) (benchmarking method stays the same).
+[ADR-0002](0002-work-mode-studio-cpu-then-gpu-explore-first.md) (benchmarking method stays the same).
 
 ## Context
 

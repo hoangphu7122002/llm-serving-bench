@@ -43,7 +43,7 @@ if [ "${driver%%.*}" -lt 580 ]; then
   log "driver $driver < 580: torch cu130 won't run — aborting (pin an older torch/sglang)"; exit 1
 fi
 
-log "preflight: python env on this machine (each check = a failure we hit on 2026-09-26, see docs/notes/03)"
+log "preflight: python env on this machine (each check = a failure we hit on 2026-09-26, see docs/notes/01)"
 if ! "$PY" - <<'EOF' 2>&1 | tee "$OUT/preflight.txt"
 import re, sysconfig, os                        # stdlib present? (Studio disk sync lag after switch)
 assert os.path.exists(os.path.join(sysconfig.get_paths()["include"], "Python.h")), "no Python.h"

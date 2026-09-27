@@ -1,7 +1,7 @@
 """Control the Lightning AI Studio from the laptop.
 
 Authenticates with LIGHTNING_PROJECT_KEY from .env (teamspace-scoped, budget-capped; see
-docs/adr/0002-project-key-for-automation.md). Studio/teamspace names come from .env with defaults.
+docs/adr/0001-project-key-for-automation.md). Studio/teamspace names come from .env with defaults.
 
 Usage:
     python scripts/studio.py [--studio NAME] status  # default studio from .env / DEFAULTS

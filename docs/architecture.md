@@ -1,6 +1,6 @@
 # Architecture — the system we build and how we measure it
 
-Simple box diagrams of [ADR-0005](adr/0005-build-an-inference-system-with-pluggable-gateway.md). Phases refer to
+Simple box diagrams of [ADR-0003](adr/0003-build-an-inference-system-with-pluggable-gateway.md). Phases refer to
 [roadmap.md](roadmap.md). Keep these in sync when the design changes.
 
 ## 1. The system (what we build)

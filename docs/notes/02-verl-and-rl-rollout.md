@@ -1,4 +1,4 @@
-# 04 — verl, RL post-training, and why rollout is a serving problem
+# 02 — verl, RL post-training, and why rollout is a serving problem
 
 *2026-09-27 · reading, no GPU*
 

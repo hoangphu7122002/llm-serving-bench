@@ -15,7 +15,8 @@ Terms are defined in [GLOSSARY.md](GLOSSARY.md); scope and experiments in [docs/
 | [GLOSSARY.md](GLOSSARY.md) | the vocabulary |
 | [docs/project-brief.md](docs/project-brief.md) | research questions, experiments E0–E9, timeline |
 | [docs/structure.md](docs/structure.md) | what lives where in this repo |
-| [docs/compute-strategy.md](docs/compute-strategy.md) | local Mac → Lightning GPU → RunPod |
+| [docs/architecture.md](docs/architecture.md) | the system and how we measure it (diagrams) |
+| [docs/runbooks/runbook-gpu-session.md](docs/runbooks/runbook-gpu-session.md) | GPU sessions, prices, cost rules |
 | [docs/notes/](docs/notes/) | learning journal, in order |
 
 ## Setup (laptop)
@@ -26,4 +27,4 @@ make studio-status            # verifies Lightning access
 ```
 
 ## A GPU session
-See [docs/runbooks/runbook-lightning-session.md](docs/runbooks/runbook-lightning-session.md). Always `make studio-stop` at the end.
+See [docs/runbooks/runbook-gpu-session.md](docs/runbooks/runbook-gpu-session.md). Always stop the Studio at the end.
