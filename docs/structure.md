@@ -3,7 +3,7 @@
 How the repo is organized. The top level groups by **kind of thing**, so code, config, ops, results and
 documentation don't mix:
 
-- **`src/`** — all first-party Python code, one package per concern (`bench`, `workloads`).
+- **`src/`** — all first-party Python code, one package per concern: `gateway` (the system), `mockllm`, `bench`, `workloads`.
 - **`config/`** — YAML the code reads (models, experiment sweeps). Changing an experiment = editing YAML, not code.
 - **`serving/`** — shell scripts that launch each serving engine on a GPU machine (ops, not library code).
 - **`scripts/`** — operator utilities run from the laptop (e.g. controlling the Lightning Studio).
@@ -27,6 +27,9 @@ Triton/
 ├── .env.example                # secret NAMES only; real values in .env (git-ignored)
 │
 ├── src/                        # ── ALL FIRST-PARTY CODE (PYTHONPATH=src) ──
+│   ├── gateway/                #   (planned) THE SYSTEM: OpenAI-compatible gateway — admission → scheduling → routing
+│   │   └── policies/           #     pluggable policies: routing/ scheduling/ admission/ (ADR-0005)
+│   ├── mockllm/                #   (planned) fake OpenAI-compatible backend with configurable prefill/decode latency (CPU dev)
 │   ├── bench/                  #   (planned) async streaming client, metrics (TTFT/TPOT/ITL/goodput), experiment runner
 │   └── workloads/              #   (planned) trace download + Polars/DuckDB analysis + workload JSONL generation
 │
@@ -38,6 +41,8 @@ Triton/
 │   ├── sglang/launch.sh
 │   ├── trtllm/{build_engine,launch}.sh
 │   └── triton/                 #   model repository + launch script
+│
+├── deploy/                     # (planned) launch N backends + gateway on one GPU from a YAML topology
 │
 ├── scripts/
 │   ├── studio.py               # Lightning Studio control from the laptop: status · start · stop · exec

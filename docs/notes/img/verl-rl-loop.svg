@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 520" font-family="Helvetica, Arial, sans-serif" font-size="14">
+  <style>
+    .box{fill:#f4f6fb;stroke:#3b4a6b;stroke-width:1.5;rx:10}
+    .hot{fill:#fff1e6;stroke:#d9480f;stroke-width:2;rx:10}
+    .title{font-size:18px;font-weight:bold;fill:#1f2a44}
+    .h{font-weight:bold;fill:#1f2a44}
+    .t{fill:#333}
+    .small{font-size:12px;fill:#555}
+    .arrow{stroke:#3b4a6b;stroke-width:1.8;fill:none;marker-end:url(#a)}
+    .harrow{stroke:#d9480f;stroke-width:2;fill:none;marker-end:url(#b)}
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#3b4a6b"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d9480f"/></marker>
+  </defs>
+  <rect width="900" height="520" fill="#ffffff"/>
+  <text x="30" y="36" class="title">One RL post-training step in verl (e.g. GRPO)</text>
+
+  <!-- prompts -->
+  <rect x="30" y="70" width="170" height="90" class="box"/>
+  <text x="45" y="98" class="h">1. Prompt batch</text>
+  <text x="45" y="120" class="t">B tasks from the</text>
+  <text x="45" y="140" class="t">RL dataset / env</text>
+
+  <!-- rollout -->
+  <rect x="250" y="60" width="300" height="200" class="hot"/>
+  <text x="265" y="88" class="h">2. ROLLOUT = LLM inference</text>
+  <text x="265" y="110" class="t">engine: vLLM / SGLang</text>
+  <text x="265" y="132" class="t">each prompt sampled n times</text>
+  <text x="265" y="152" class="t">(GRPO group, n = 8–16)</text>
+  <text x="265" y="176" class="t">agentic: multi-turn, tool calls,</text>
+  <text x="265" y="196" class="t">sandboxes, long contexts</text>
+  <text x="265" y="222" class="small">≈ the largest share of step time</text>
+  <text x="265" y="240" class="small">← this is a serving problem</text>
+
+  <!-- reward -->
+  <rect x="600" y="70" width="270" height="90" class="box"/>
+  <text x="615" y="98" class="h">3. Reward / verifier</text>
+  <text x="615" y="120" class="t">run tests, rules, rubric,</text>
+  <text x="615" y="140" class="t">LLM/visual grader → score</text>
+
+  <!-- advantage + train -->
+  <rect x="600" y="210" width="270" height="110" class="box"/>
+  <text x="615" y="238" class="h">4. Advantage + update</text>
+  <text x="615" y="260" class="t">compare the n samples of a</text>
+  <text x="615" y="280" class="t">group; policy-gradient step</text>
+  <text x="615" y="300" class="small">training engine: FSDP / Megatron</text>
+
+  <!-- weight sync -->
+  <rect x="250" y="300" width="300" height="80" class="box"/>
+  <text x="265" y="328" class="h">5. Weight sync</text>
+  <text x="265" y="350" class="t">new weights → rollout engine</text>
+  <text x="265" y="368" class="small">(verl's "3D-HybridEngine" reshards on same GPUs)</text>
+
+  <path d="M200,115 L248,115" class="arrow"/>
+  <path d="M550,115 L598,115" class="harrow"/>
+  <path d="M735,160 L735,208" class="arrow"/>
+  <path d="M600,300 L552,330" class="arrow"/>
+  <path d="M400,300 L400,262" class="arrow"/>
+  <text x="410" y="285" class="small">next step</text>
+
+  <!-- bottom: why it matters for us -->
+  <rect x="30" y="410" width="840" height="90" fill="#eef7ee" stroke="#2f7d32" stroke-width="1.5" rx="10"/>
+  <text x="45" y="436" class="h">What the rollout traffic looks like to a serving system</text>
+  <text x="45" y="458" class="t">• n requests share the SAME prompt → perfect prefix sharing (cache-aware routing)</text>
+  <text x="45" y="478" class="t">• step waits for the slowest sample → long-tail output lengths dominate (scheduling, makespan)</text>
+  <text x="45" y="496" class="small">• bursty: nothing, then B×n requests at once; agent turns interleave with tool/sandbox latency</text>
+</svg>

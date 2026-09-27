@@ -4,7 +4,8 @@ Authenticates with LIGHTNING_PROJECT_KEY from .env (teamspace-scoped, budget-cap
 docs/adr/0002-project-key-for-automation.md). Studio/teamspace names come from .env with defaults.
 
 Usage:
-    python scripts/studio.py status
+    python scripts/studio.py [--studio NAME] status  # default studio from .env / DEFAULTS
+    python scripts/studio.py --studio inference-devbox-gcp create --cloud GCP   # new Studio on another cloud
     python scripts/studio.py start [--machine L4]   # costs credits while running
     python scripts/studio.py switch CPU             # change machine, keep disk
     python scripts/studio.py stop
@@ -46,8 +47,11 @@ def _configure_auth() -> dict[str, str]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    parser.add_argument("--studio", help="studio name (default: LIGHTNING_STUDIO from .env)")
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("status", help="show studio status and machine")
+    create = sub.add_parser("create", help="create the studio (no machine is started)")
+    create.add_argument("--cloud", default="AWS", help="CloudProvider: AWS, GCP, … (default AWS)")
     start = sub.add_parser("start", help="start the studio (costs credits)")
     start.add_argument("--machine", default="L4", help="lightning_sdk.Machine name (default: L4)")
     switch = sub.add_parser("switch", help="switch a running studio to another machine (disk is kept)")
@@ -59,15 +63,20 @@ def main() -> None:
 
     cfg = _configure_auth()
     from lightning_sdk import Machine, Studio  # imported late: needs auth env first
+    from lightning_sdk.machine import CloudProvider
 
+    creating = args.cmd == "create"
     studio = Studio(
-        name=cfg["LIGHTNING_STUDIO"],
+        name=args.studio or cfg["LIGHTNING_STUDIO"],
         teamspace=cfg["LIGHTNING_TEAMSPACE"],
         user=cfg["LIGHTNING_OWNER"],
-        create_ok=False,
+        cloud=getattr(CloudProvider, args.cloud) if creating else None,
+        create_ok=creating,
     )
 
-    if args.cmd == "status":
+    if args.cmd == "create":
+        print(f"studio={studio.name} status={studio.status} cloud={args.cloud} (created or already existed)")
+    elif args.cmd == "status":
         print(f"studio={studio.name} status={studio.status} machine={studio.machine}")
     elif args.cmd == "start":
         machine = getattr(Machine, args.machine)

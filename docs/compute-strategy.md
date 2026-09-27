@@ -25,6 +25,25 @@ for start/stop/status and CPU-only work (trace analysis).
   - If yes: Triton + TensorRT-LLM can also run on Lightning.
   - If no: use pip-installable stacks on Lightning (SGLang, TensorRT-LLM via pip) and move Triton to Phase B.
 
+## 1b. Multi-cloud prices (queried via API 2026-09-27, credits/h, on-demand)
+A Studio is bound to one cloud; each cloud needs its own Studio + setup (scripts are cloud-agnostic).
+
+| GPU | AWS (`inference-devbox`) | **GCP** (`inference-devbox-gcp`) | Other clusters |
+|---|---|---|---|
+| CPU-4 | 0.44 → **free** | 0.33 (free? check Activity) | — |
+| T4 | 0.55 | 0.69 | — |
+| **L4** | 1.68 | **0.79** | — |
+| **2×L4** | — | **2.37** | — |
+| 4×L4 | 5.31 | 4.78 | — |
+| L40S 48 GB | 3.54 | — | Vultr 1.67 · Nebius 2.14 |
+| A100 80 GB | — | 5.68 | Lambda 2.19 · Vultr 2.40 |
+| H100 80 GB | — | 12.34 | **VoltagePark 1.99** (2× 3.98) · Lambda 4.68 · Nebius 5.68 |
+
+Value per credit (datasheet): decode ∝ bandwidth/price → L4-GCP 380, L40S-Vultr 517, H100-VP 1683 GB/s per credit·h;
+prefill ∝ TFLOPS/price → 153 / 217 / 497. Plan: **L4-GCP** for dev/explore/most runs, **2×L4-GCP** for multi-backend
+and P/D, **H100-VoltagePark** for 7B report + hardware comparison — *if* Studios work there (untested).
+Model for environment bring-up: the lightest one (Qwen2.5-0.5B); model family decision (Qwen3 dense) pending.
+
 ## 2. Phase B — RunPod (only if needed, small budget ~$10)
 - RTX 4090 24 GB on Community Cloud (~$0.34/h). Pods run a chosen Docker image directly
   (e.g. the Triton image bundled with TensorRT-LLM, tag pattern `xx.xx-trtllm-python-py3`, or `lmsysorg/sglang`).

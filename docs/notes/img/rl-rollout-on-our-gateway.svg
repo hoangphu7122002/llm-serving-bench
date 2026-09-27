@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" font-family="Helvetica, Arial, sans-serif" font-size="14">
+  <style>
+    .box{fill:#f4f6fb;stroke:#3b4a6b;stroke-width:1.5}
+    .ours{fill:#e8f0ff;stroke:#1c4fd6;stroke-width:2}
+    .title{font-size:18px;font-weight:bold;fill:#1f2a44}
+    .h{font-weight:bold;fill:#1f2a44}
+    .t{fill:#333}
+    .small{font-size:12px;fill:#555}
+    .arrow{stroke:#3b4a6b;stroke-width:1.8;fill:none;marker-end:url(#a)}
+  </style>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#3b4a6b"/></marker></defs>
+  <rect width="900" height="400" fill="#ffffff"/>
+  <text x="30" y="36" class="title">Applying it to our project: a simulated "RL rollout" workload class</text>
+
+  <rect x="30" y="70" width="230" height="200" rx="10" class="box"/>
+  <text x="45" y="98" class="h">workload generator</text>
+  <text x="45" y="120" class="t">class = rl-rollout</text>
+  <text x="45" y="145" class="t">B prompts × n samples</text>
+  <text x="45" y="165" class="t">(same prompt, temp &gt; 0)</text>
+  <text x="45" y="190" class="t">long-tail output lengths</text>
+  <text x="45" y="210" class="t">sent as one burst,</text>
+  <text x="45" y="230" class="t">next burst after all finish</text>
+  <text x="45" y="255" class="small">no RL training needed</text>
+
+  <rect x="310" y="70" width="260" height="200" rx="10" class="ours"/>
+  <text x="325" y="98" class="h">our gateway</text>
+  <text x="325" y="122" class="t">routing: round-robin</text>
+  <text x="325" y="142" class="t">  vs cache-aware (group</text>
+  <text x="325" y="162" class="t">  → same backend)</text>
+  <text x="325" y="188" class="t">scheduling: FCFS vs</text>
+  <text x="325" y="208" class="t">  longest-first / SJF</text>
+  <text x="325" y="232" class="small">policies we build anyway</text>
+  <text x="325" y="250" class="small">(P3, P5)</text>
+
+  <rect x="620" y="70" width="250" height="90" rx="10" class="box"/>
+  <text x="635" y="98" class="h">SGLang ×2–3 on one L4</text>
+  <text x="635" y="120" class="t">radix cache reuses the</text>
+  <text x="635" y="140" class="t">shared prompt's KV</text>
+
+  <rect x="620" y="180" width="250" height="90" rx="10" class="box"/>
+  <text x="635" y="208" class="h">new metrics</text>
+  <text x="635" y="230" class="t">batch makespan (step time)</text>
+  <text x="635" y="250" class="t">prefix hit rate, tok/s</text>
+
+  <path d="M260,170 L308,170" class="arrow"/>
+  <path d="M570,120 L618,115" class="arrow"/>
+  <path d="M570,220 L618,225" class="arrow"/>
+
+  <rect x="30" y="300" width="840" height="80" rx="10" fill="#fff8e1" stroke="#b7791f" stroke-width="1.5"/>
+  <text x="45" y="326" class="h">Question it answers</text>
+  <text x="45" y="348" class="t">Does cache-aware routing + length-aware scheduling shorten an RL rollout step (makespan)?</text>
+  <text x="45" y="368" class="small">Cost: one extra workload class + one metric; runs inside existing P3/P5 GPU sessions.</text>
+</svg>

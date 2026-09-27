@@ -7,6 +7,11 @@
 
 ## 1. Project overview
 
+> **Scope update 2026-09-27:** we build an **inference system** — our own gateway with pluggable routing /
+> scheduling / admission policies in front of SGLang and Triton + TRT-LLM backends — and use the benchmarks below
+> to evaluate it. See [ADR-0005](adr/0005-build-an-inference-system-with-pluggable-gateway.md); phased plan and the
+> updated research questions in [roadmap.md](roadmap.md).
+
 **Title:** Modern Architectures for Large-Scale LLM Serving: A Prefill–Decode Perspective
 
 **Course:** Big Data (Semester 1, 2026–2027), HPC Lab, Faculty of Computer Science and Engineering, HCMUT.
@@ -198,6 +203,11 @@ theoretical KV cache size per token for each model (layers × KV heads × head_d
 ---
 
 ### Saved for later (not yet in scope)
-- **verl (Xiaomi MiMo fork)** — https://github.com/XiaomiMiMo/verl — fork of verl, an RL post-training framework for LLMs.
-  Its rollout step generates with vLLM/SGLang, so it's a decode-heavy serving workload. Possible link if we look
-  at serving inside RL training later. Saved 2026-09-26; why the MiMo fork specifically hasn't been checked yet.
+- **verl (Xiaomi MiMo fork)** — https://github.com/XiaomiMiMo/verl — fork of `verl-project/verl` (RL post-training
+  framework, a.k.a. HybridFlow), branch `mimo-oss`, based on verl 0.9.0.dev. Reproduction code for the
+  *MiMo-V2.6: Scaling Reinforcement Learning Towards Self-Improvement* report: five agentic RL environments (software
+  engineering, cybersecurity, rubric-graded knowledge, web design, music), each with its own verifier; submodules
+  `mimoagent` (agent harness) and `uni-agent` (model gateway + trajectory capture).
+  **Link to us:** RL rollout = generation on vLLM/SGLang (often most of an RL step's time) with multi-turn, shared-prefix
+  agent traffic behind a model gateway — the workload our cache-aware gateway targets. Use as a motivating example in the
+  report/slides; running RL is out of scope (credits). Checked 2026-09-27.

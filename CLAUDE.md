@@ -8,14 +8,15 @@ large-scale real workload traces.
 > The user is **learning while building** — explain the *why* of each step briefly and record what was learned
 > in `docs/notes/`. The repo must capture the whole approach, not just the code.
 
-**Status:** S0 + S1 done (2026-09-26): SGLang runs on L4, fast GPU start via venv archive (note 03). Next: S2 explore on 1.5B; backlog: add vLLM (docs/roadmap.md).
+**Status:** P0 done; env reproduced on GCP L4 (0.79/h, note 05) — default GPU from now on. Scope = inference system (ADR-0005). Next: P1 foundations on CPU (docs/roadmap.md).
 
 ## Source of truth — read before working an area
 Full specs live in `docs/`. Read the relevant one before touching its area; don't duplicate them here.
 - [GLOSSARY.md](GLOSSARY.md) — the vocabulary (prefill, decode, TTFT, TPOT, KV cache, …). Use these terms.
 - [docs/project-brief.md](docs/project-brief.md) — research questions, deadlines, traces, models, frameworks, metrics, experiments E0–E9, timeline, risks, reading list
+- [docs/architecture.md](docs/architecture.md) — system + measurement diagrams (gateway, deployment, request flow, matrix)
 - [docs/structure.md](docs/structure.md) — repo layout and what goes where
-- [docs/roadmap.md](docs/roadmap.md) — execution order, stages S0–S4, credit budget per stage
+- [docs/roadmap.md](docs/roadmap.md) — phases P0–P7 to 12/12, exit checks, credits, research questions
 - [docs/compute-strategy.md](docs/compute-strategy.md) — Studio CPU⇄GPU, prices, RunPod fallback, repo⇄GitHub⇄GPU workflow, cost rules
 - [docs/adr/](docs/adr/) — decisions and why (read the ones touching your area)
 - [docs/runbooks/](docs/runbooks/) — step-by-step procedures (e.g. a Lightning session)
