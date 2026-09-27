@@ -51,6 +51,7 @@ python scripts/studio.py --studio inference-devbox-gcp stop                     
 ```
 - The GPU-side scripts stage the venv (`stage_env.sh`) and run a **preflight** that aborts in seconds if the env is broken.
 - If something fails: fix on CPU, not on the GPU clock.
+- Every run records its command, resolved config, metadata and logs automatically — see [structure §4](../structure.md).
 
 ## 4. New Studio from scratch
 ```bash

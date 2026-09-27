@@ -3,13 +3,13 @@
 How the repo is organized. The top level groups by **kind of thing**, so code, config, ops, results and
 documentation don't mix:
 
-- **`src/`** — all first-party Python code, one package per concern: `workloads`, `predict`, `bench`, `quality`
-  (and later `gateway`).
-- **`config/`** — YAML the code reads (models, experiment sweeps). Changing an experiment = editing YAML, not code.
-- **`serving/`** — shell scripts that launch each serving engine on a GPU machine (ops, not library code).
-- **`scripts/`** — operator utilities run from the laptop (e.g. controlling the Lightning Studio).
-- **`results/`** — small, committed experiment outputs (CSV/JSON/plots). Large artifacts live elsewhere.
-- **`docs/`** — the *why* and *how*: brief, decisions, runbooks, learning notes, report, slides.
+- **`src/`** — all first-party Python code, one package per concern (see §2 for the dependency direction).
+- **`config/`** — YAML the code reads: hardware, models, SLO tiers, engine presets, experiments.
+  Changing an experiment = editing YAML, not code.
+- **`workloads/specs/`** — exported workload specs (synthetic and trace-derived) that drive capacity runs.
+- **`scripts/`** — ops utilities: Studio control, environment setup, smoke test, feasibility spike.
+- **`results/`** — small, committed run outputs (Parquet/JSON/logs) + the run index. Large artifacts live elsewhere.
+- **`docs/`** — the *why* and *how*: plan, decisions, runbooks, learning notes, report, slides.
 
 Folders appear **when their first real file does** — entries marked *(planned)* don't exist yet.
 
@@ -21,49 +21,73 @@ Folders appear **when their first real file does** — entries marked *(planned)
 Triton/
 ├── README.md                   # what this is + how to reproduce
 ├── CLAUDE.md                   # how to work on this repo (rules + pointers into docs/)
-├── GLOSSARY.md                 # the vocabulary — prefill, decode, TTFT, TPOT, KV cache, …
-├── Makefile                    # dev tasks: setup · fmt · lint · test · studio-*
+├── GLOSSARY.md                 # the vocabulary — prefill, decode, TTFT, TPOT, KV cache, capacity, …
+├── Makefile                    # named commands: setup · fmt · lint · test · studio-* (+ predict · run · spike later)
 ├── pyproject.toml              # deps (uv dependency groups) + ruff/pytest config
 ├── .python-version             # 3.12
 ├── .env.example                # secret NAMES only; real values in .env (git-ignored)
 │
 ├── src/                        # ── ALL FIRST-PARTY CODE (PYTHONPATH=src) ──
-│   ├── workloads/              #   (planned) trace download → Parquet → analysis (DuckDB/Polars) → workload spec + generator
-│   ├── predict/                #   (planned) paper model: roofline, KV bytes/token, Little's law → predicted users
-│   ├── bench/                  #   (planned) user simulator, metrics (TTFT/TPOT/ITL), capacity search, experiment runner, NVML sampler
-│   ├── quality/                #   (planned) logprob KL vs bf16, GSM8K
-│   ├── mockllm/                #   (planned, optional) fake OpenAI server for CPU-only development of the simulator
-│   └── gateway/                #   (planned, extension) LoRA/session routing + admission at measured capacity
+│   ├── common/                 #   (planned) shared, no heavy IO
+│   │   ├── types.py            #     dataclasses: Request, TokenEvent, RequestRecord, RunSummary
+│   │   ├── paths.py            #     MODEL_DIR, RESULTS_DIR … from env → same code on Lightning / Vast.ai / RunPod
+│   │   └── io.py               #     Parquet read/write, results directory layout
+│   ├── predict/                #   (planned) paper model — pure functions, no GPU
+│   │   ├── hardware.py         #     GPU specs from config/hardware.yaml
+│   │   ├── model_spec.py       #     HF config.json → params, weight bytes, KV bytes/token
+│   │   ├── roofline.py         #     prefill time(in_tok), decode step time(batch, context)
+│   │   ├── capacity.py         #     max C (KV + SLO bound) → Little's law → U
+│   │   └── __main__.py         #     python -m predict --model qwen3-4b --gpu L4 --slo standard
+│   ├── workloads/              #   (planned) synthetic + trace-derived workloads
+│   │   ├── spec.py             #     WorkloadSpec schema (classes, length distributions, turns, think time)
+│   │   ├── synthetic.py        #     fixed / uniform specs for controlled experiments
+│   │   ├── sampler.py          #     sample sessions and requests from a spec; token-exact prompt builder
+│   │   └── traces/             #     download.py · normalize.py (→ Parquet) · analyze.py (7 steps) · export_spec.py
+│   ├── bench/                  #   (planned) measurement
+│   │   ├── client.py           #     async OpenAI streaming client → per-token timestamps
+│   │   ├── users.py            #     user simulator: send → wait → think Z → send again (multi-turn)
+│   │   ├── metrics.py          #     TTFT / TPOT / ITL, percentiles, SLO pass ratio
+│   │   ├── search.py           #     capacity search: double U, then binary search → max U at SLO
+│   │   ├── engine.py           #     start / stop SGLang, vLLM, TRT-LLM from config/engines/, health wait, /metrics
+│   │   ├── gpu.py              #     NVML sampler thread: util, memory, power every 500 ms
+│   │   ├── record.py           #     writes command, resolved config, metadata, env, run index (see §4)
+│   │   └── run.py              #     python -m bench.run config/experiments/<x>.yaml → results/ (resumable)
+│   ├── quality/                #   (planned) quality guardrail
+│   │   ├── kl.py               #     logprob KL + top-1 agreement vs a bf16 reference run
+│   │   └── gsm8k.py            #     task eval through the OpenAI API
+│   ├── analysis/               #   (planned) reads results only → figures and tables
+│   │   ├── load.py             #     DuckDB over results/**/*.parquet
+│   │   └── figures.py          #     SLO-pass vs U curves, roofline, users per technique
+│   └── gateway/                #   (planned, extension) LoRA / session routing + admission at measured capacity
 │
-├── config/
-│   ├── models.yaml             #   (planned) model ids, dtypes, max context
-│   └── experiments/            #   one YAML per experiment: E0.yaml, E1.yaml, …
+├── config/                     # (planned)
+│   ├── hardware.yaml           #   L4: 24 GB, 300 GB/s, 121 / 242 TFLOPS (bf16 / FP8), …
+│   ├── models.yaml             #   qwen3-0.6b · qwen3-4b · qwen3-4b-fp8 · qwen3-30b-a3b-fp8
+│   ├── slo.yaml                #   strict · standard · relaxed
+│   ├── engines/                #   sglang-default.yaml · vllm.yaml · trtllm.yaml · …
+│   └── experiments/            #   one YAML per experiment: g2-baseline.yaml · g2-fp8.yaml · …
 │
-├── serving/                    # (planned) per-engine launch scripts, run on the GPU machine
-│   ├── sglang/launch.sh
-│   ├── trtllm/{build_engine,launch}.sh
-│   └── triton/                 #   model repository + launch script
+├── workloads/specs/            # (planned) synthetic-512x128.yaml · assistant-mix.yaml · …
 │
 ├── scripts/
-│   ├── studio.py               # Lightning Studio control from the laptop: status · start · stop · exec
-│   ├── setup_studio.sh         # on the Studio (CPU): SGLang venv + models + venv archive (~/cache); idempotent
+│   ├── studio.py               # Lightning Studio control: create · status · start · switch · stop · exec
+│   ├── setup_studio.sh         # on a Studio (CPU): SGLang venv + models + venv archive; idempotent
 │   ├── stage_env.sh            # on a GPU machine: extract the venv archive to local /tmp (fast imports)
-│   └── smoke_test.sh           # on a GPU machine: preflight + docker GPU + server + bench_serving → results/explore/
+│   ├── smoke_test.sh           # on a GPU machine: preflight + docker GPU + server + bench_serving → results/explore/
+│   └── spike.sh                # (planned) feasibility spike: risky features → OK / FAIL list
 │
-├── tests/                      # unit tests (pytest), mirrors src/
+├── tests/                      # unit tests (pytest), mirrors src/: test_metrics.py, test_predict.py, …
 │
 ├── results/
-│   ├── explore/<date>_<tag>_<gpu>/  # quick trial runs (ADR-0002): command, logs, bench JSONL
-│   └── <experiment_id>/<timestamp>_<framework>_<gpu>/
-│       ├── metadata.json       #   env info + git commit + config snapshot
-│       ├── requests.csv        #   one row per request
-│       └── summary.csv
+│   ├── runs.csv                # (planned) run index: one row per run (see §4)
+│   ├── explore/<date>_<tag>_<gpu>/   # quick trial runs (ADR-0002)
+│   └── <experiment>/<run_id>/        # (planned) one capacity run (see §4)
 │
 └── docs/
     ├── structure.md            # this file
     ├── architecture.md         # diagrams: method, one measurement, C→U, GPU configurations, pipeline, gateway
     ├── roadmap.md              # the plan: scenario, decisions, techniques, trace analysis, schedule G1–G7, extensions
-    ├── project-brief.md        # course context: deliverables, data, metrics, experiment IDs, reading list
+    ├── project-brief.md        # course context: deliverables, data, metrics, reading list
     ├── compute-log.md          # one row per GPU session
     ├── adr/                    # decisions: 0001 project key · 0002 work mode · 0003 capacity planning first
     ├── runbooks/               # runbook-gpu-session.md: procedure, prices, cost rules, storage
@@ -72,29 +96,68 @@ Triton/
     └── slides/                 # (planned) intro (08/11) + final (12/12) slides
 ```
 
-## 2. What goes where — quick rules
+## 2. Dependency direction (no cycles)
+
+```
+common  ◄── predict                    pure functions; tested on CPU
+common  ◄── workloads
+common, workloads  ◄── bench  ◄── quality
+results/**/*.parquet  ◄── analysis     read-only; never talks to an engine
+```
+
+- `bench` is the only package that talks to a serving engine.
+- `predict` and `bench/metrics.py` are pure → written test-first.
+- Development runs use `qwen3-0.6b`; switching `model:` in the experiment YAML to `qwen3-4b` is the only change for real runs.
+
+## 3. What goes where — quick rules
 
 | I have… | Put it in |
 |---|---|
 | A new term we keep using | `GLOSSARY.md` |
 | A choice between alternatives, with a reason | `docs/adr/NNNN-*.md` (Status · Context · Decision · Consequences) |
-| A procedure I'll repeat (start Studio, run E1) | `docs/runbooks/runbook-*.md` |
-| Something I just understood / an experiment's takeaway | `docs/notes/NN-*.md` |
+| A procedure I'll repeat | `docs/runbooks/runbook-*.md` |
+| Something I just understood / an experiment's takeaway (with the command to re-run it) | `docs/notes/NN-*.md` |
 | Reusable Python | `src/<package>/` + test in `tests/` |
-| A knob value for an experiment | `config/experiments/E*.yaml` |
-| A command that starts a serving engine | `serving/<engine>/` |
-| A laptop-side utility | `scripts/` |
-| Output of a run | `results/<exp>/<run>/` (small files only) |
-| Model weights, TRT engines, HF cache, big logs | **nowhere in git** — re-downloaded / rebuilt / HF private repo |
+| Engine flags for a preset | `config/engines/<name>.yaml` |
+| One experiment (model, engine, GPUs, workload, SLO, search) | `config/experiments/<name>.yaml` |
+| A workload | `workloads/specs/<name>.yaml` |
+| An ops / setup utility | `scripts/` |
+| Output of a run | `results/<exp>/<run_id>/` (small files only) |
+| Model weights, TRT engines, HF cache, big logs | **nowhere in git** — re-downloaded / rebuilt / private HF repo |
 
-## 3. Dependencies (uv groups)
+## 4. Recording runs (every run must be reproducible)
+
+- **Written automatically by `bench/record.py` into `results/<exp>/<run_id>/`** before measuring starts
+  - `command.txt` — the exact command typed
+  - `engine_cmd.txt` — the full engine launch command after all overrides
+  - `config.resolved.yaml` — the final merged experiment config
+  - `metadata.json` — git commit, dirty flag (+ `git diff` if dirty), engine / torch / CUDA / driver versions,
+    GPU, host, platform, start and end time
+  - `env.txt` — relevant env vars (`MODEL_DIR`, `CUDA_*`, …); **never secrets**
+  - `server.log`, `run.log` — full engine and bench logs
+- **Measurement data**, same schema everywhere
+  - `requests.parquet` — one row per request: run_id, U, user_id, turn, class, in_tok, out_tok, t_send, ttft, tpot, e2e,
+    pass per SLO tier
+  - `gpu.parquet` — one row per NVML sample: t, gpu_id, util, mem_used, power_w
+  - `summary.parquet` — one row per load level U: C mean, p90 TTFT, p90 TPOT, pass ratio per SLO tier
+- **Run index `results/runs.csv`** — one row appended per run
+  - run_id, experiment, date, platform, GPU, model, command, status (ok / fail / interrupted), U per SLO tier
+- **For humans**
+  - `Makefile` names the common commands (`make test`, later `make predict`, `make run EXP=…`, `make spike`)
+  - `docs/compute-log.md` — one row per GPU session, with the main command
+  - `docs/notes/` — each finding with the command to reproduce it
+- **Rule:** a run without `command.txt` and `metadata.json` does not go into the report.
+- Unit tests are run by hand with `make test` (no CI).
+
+## 5. Dependencies (uv groups)
 
 `pyproject.toml` splits deps so each machine installs only what it can run:
 
 | Group | Contents | Where |
 |---|---|---|
 | *(base)* | pyyaml, python-dotenv | everywhere |
-| `dev` | ruff, pytest | laptop |
+| `dev` | ruff, pytest | laptop / Studio |
 | `cloud` | lightning-sdk | laptop (controls the Studio) |
-| `traces` | *(planned)* polars, duckdb, matplotlib | laptop |
-| GPU engines | SGLang / TRT-LLM — installed on the Studio by a setup script, versions pinned there | Lightning / RunPod |
+| `data` | *(planned)* polars, duckdb, pyarrow, scipy, scikit-learn, matplotlib | laptop / Studio CPU |
+| `bench` | *(planned)* httpx, pynvml | GPU machine |
+| GPU engines | SGLang / vLLM / TRT-LLM — installed on the GPU machine by setup scripts or the Docker image | Lightning / Vast.ai / RunPod |
