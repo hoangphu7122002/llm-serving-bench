@@ -1,7 +1,7 @@
 # Dev tasks. See docs/structure.md. Secrets come from .env (never committed).
 # studio-* targets use LIGHTNING_PROJECT_KEY (docs/adr/0002-project-key-for-automation.md).
 
-.PHONY: setup fmt lint test predict studio-status studio-start studio-switch studio-stop
+.PHONY: setup fmt lint test predict run studio-status studio-start studio-switch studio-stop
 
 setup:
 	uv sync
@@ -18,6 +18,10 @@ test:
 # Paper-model prediction, e.g. make predict ARGS="--model qwen3-4b-fp8 --kv-dtype fp8"
 predict:
 	PYTHONPATH=src uv run python -m predict $(ARGS)
+
+# One capacity experiment, e.g. make run EXP=config/experiments/g2-baseline.yaml (ARGS="--run-dir …" to resume)
+run:
+	PYTHONPATH=src uv run python -m bench.run $(EXP) $(ARGS)
 
 # --- Lightning Studio (L4 costs credits while running — always studio-stop at the end) ---
 MACHINE ?= L4

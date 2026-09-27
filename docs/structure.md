@@ -47,13 +47,13 @@ Triton/
 │   │   ├── corpus.py           #     build data/corpus/*.jsonl from ShareGPT, Wikipedia, codeparrot, CodeAlpaca
 │   │   ├── README.md           #     data sources, versions, licenses
 │   │   └── traces/             #     (planned) download.py · normalize.py (→ Parquet) · analyze.py (7 steps) · export_spec.py
-│   ├── bench/                  #   measurement (metrics.py done; rest planned)
+│   ├── bench/                  #   measurement
 │   │   ├── client.py           #     async OpenAI streaming client → per-token timestamps
 │   │   ├── users.py            #     user simulator: send → wait → think Z → send again (multi-turn)
 │   │   ├── metrics.py          #     TTFT / TPOT / ITL, percentiles, SLO pass ratio
 │   │   ├── search.py           #     capacity search: double U, then binary search → max U at SLO
 │   │   ├── engine.py           #     start / stop SGLang, vLLM, TRT-LLM from config/engines/, health wait, /metrics
-│   │   ├── gpu.py              #     NVML sampler thread: util, memory, power every 500 ms
+│   │   ├── gpu.py              #     (planned) NVML sampler thread: util, memory, power every 500 ms
 │   │   ├── record.py           #     writes command, resolved config, metadata, env, run index (see §4)
 │   │   └── run.py              #     python -m bench.run config/experiments/<x>.yaml → results/ (resumable)
 │   ├── quality/                #   (planned) quality guardrail
@@ -68,7 +68,7 @@ Triton/
 │   ├── hardware.yaml           #   L4: 24 GB, 300 GB/s, 121 / 242 TFLOPS (bf16 / FP8), …
 │   ├── models.yaml             #   qwen3-0.6b · qwen3-4b · qwen3-4b-fp8 · qwen3-30b-a3b-fp8
 │   ├── slo.yaml                #   strict · standard · relaxed + pass_ratio 0.90
-│   ├── engines/                #   (planned) sglang-default.yaml · vllm.yaml · trtllm.yaml · …
+│   ├── engines/                #   sglang-default.yaml (+ vllm.yaml · trtllm.yaml later)
 │   └── experiments/            #   (planned) one YAML per experiment: g2-baseline.yaml · g2-fp8.yaml · …
 │
 ├── workloads/specs/            # synthetic-1000x250.yaml (matches make predict) · assistant-mix.yaml (placeholder)
@@ -86,7 +86,7 @@ Triton/
 ├── results/
 │   ├── runs.csv                # (planned) run index: one row per run (see §4)
 │   ├── explore/<date>_<tag>_<gpu>/   # quick trial runs (ADR-0002)
-│   └── <experiment>/<run_id>/        # (planned) one capacity run (see §4)
+│   └── <experiment>/<run_id>/        # one capacity run: record files + levels/U=<n>.{parquet,json} + summary.parquet
 │
 └── docs/
     ├── structure.md            # this file
@@ -148,7 +148,7 @@ results/**/*.parquet  ◄── analysis     read-only; never talks to an engine
 - **Run index `results/runs.csv`** — one row appended per run
   - run_id, experiment, date, platform, GPU, model, command, status (ok / fail / interrupted), U per SLO tier
 - **For humans**
-  - `Makefile` names the common commands (`make test`, later `make predict`, `make run EXP=…`, `make spike`)
+  - `Makefile` names the common commands (`make test`, `make predict`, `make run EXP=…`, later `make spike`)
   - `docs/compute-log.md` — one row per GPU session, with the main command
   - `docs/notes/` — each finding with the command to reproduce it
 - **Rule:** a run without `command.txt` and `metadata.json` does not go into the report.

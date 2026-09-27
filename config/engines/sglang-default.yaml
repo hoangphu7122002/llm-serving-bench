@@ -1,0 +1,7 @@
+# SGLang with its own defaults, except the two backends that avoid nvcc/JIT on the Studio (docs/notes/01 §6).
+# `args`: flag → value; true → bare flag; false/null → omitted. Experiments override with `engine_args`.
+kind: sglang
+health: /health
+args:
+  attention-backend: triton
+  sampling-backend: pytorch
