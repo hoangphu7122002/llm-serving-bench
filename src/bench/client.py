@@ -1,0 +1,59 @@
+"""Async streaming client for OpenAI-compatible chat servers (SGLang, vLLM, TRT-LLM, Triton frontends).
+
+Records the send time and the arrival time of every streamed content chunk on one monotonic clock.
+Errors never raise: they come back as a RequestRecord with a non-"ok" status (counted by SLO attainment).
+"""
+
+from __future__ import annotations
+
+import json
+import time
+
+import httpx
+
+from common.types import RequestRecord
+
+
+async def stream_chat(
+    http: httpx.AsyncClient,
+    model: str,
+    messages: list[dict],
+    max_tokens: int,
+    sampling: dict | None = None,
+    exact_length: bool = True,
+    timeout_s: float = 300.0,
+) -> tuple[RequestRecord, str]:
+    """Send one chat request and stream the answer. Returns (record, answer text).
+
+    exact_length asks the engine to ignore EOS so the answer has exactly max_tokens tokens,
+    keeping output lengths equal to the workload spec (supported by SGLang and vLLM).
+    """
+    body = {
+        "model": model,
+        "messages": messages,
+        "max_tokens": max_tokens,
+        "stream": True,
+        "stream_options": {"include_usage": True},
+        **(sampling or {}),
+    }
+    if exact_length:
+        body |= {"ignore_eos": True, "min_tokens": max_tokens}
+    token_times: list[float] = []
+    parts: list[str] = []
+    t_send = time.perf_counter()
+    try:
+        async with http.stream("POST", "/v1/chat/completions", json=body, timeout=timeout_s) as resp:
+            if resp.status_code != 200:
+                await resp.aread()
+                return RequestRecord(t_send, (), in_tok=0, status=str(resp.status_code)), ""
+            async for line in resp.aiter_lines():
+                if not line.startswith("data: ") or line == "data: [DONE]":
+                    continue
+                now = time.perf_counter()
+                for choice in json.loads(line[6:]).get("choices", []):
+                    if content := choice.get("delta", {}).get("content"):
+                        token_times.append(now)
+                        parts.append(content)
+    except (httpx.HTTPError, TimeoutError) as e:
+        return RequestRecord(t_send, tuple(token_times), in_tok=0, status=type(e).__name__), "".join(parts)
+    return RequestRecord(t_send, tuple(token_times), in_tok=0), "".join(parts)

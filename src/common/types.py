@@ -11,8 +11,12 @@ class RequestRecord:
 
     t_send: float
     token_times: tuple[float, ...]  # arrival time of each streamed output token
-    in_tok: int
+    in_tok: int  # prompt tokens sent (whole conversation so far)
     status: str = "ok"  # "ok", or why it failed (HTTP code, "timeout", …)
+    user: int = -1  # simulated user id
+    klass: str = ""  # request class: chat / rag / code
+    turn: int = 0  # turn index within the user's session
+    out_tok: int = 0  # answer length requested
 
 
 @dataclass(frozen=True)

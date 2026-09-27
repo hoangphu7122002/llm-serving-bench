@@ -392,6 +392,7 @@ dependencies = [
 
 [package.dev-dependencies]
 bench = [
+    { name = "httpx" },
     { name = "tokenizers" },
 ]
 cloud = [
@@ -413,7 +414,10 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
-bench = [{ name = "tokenizers", specifier = ">=0.20" }]
+bench = [
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "tokenizers", specifier = ">=0.20" },
+]
 cloud = [{ name = "lightning-sdk", specifier = ">=2026.9" }]
 data = [
     { name = "huggingface-hub", specifier = ">=0.30" },
