@@ -3,7 +3,7 @@
 # studio-* targets use LIGHTNING_PROJECT_KEY (docs/ADR/0001-project-key-for-automation.md).
 
 .DEFAULT_GOAL := help
-.PHONY: help setup fmt lint test test-all ci predict run corpus data-pull data-push \
+.PHONY: help setup fmt lint test test-all ci predict run quality corpus data-pull data-push \
         studio-status studio-start studio-switch studio-stop
 
 help:  ## list the commands
@@ -33,6 +33,9 @@ predict:  ## paper-model users per SLO tier, e.g. ARGS="--model qwen3-4b-fp8 --k
 
 run:  ## one capacity experiment: EXP=config/experiments/<x>.yaml (ARGS="--run-dir …" resumes)
 	PYTHONPATH=src uv run python -m bench.run $(EXP) $(ARGS)
+
+quality:  ## quality guardrail against running servers, e.g. ARGS="kl --reference URL --candidate URL"
+	PYTHONPATH=src uv run python -m quality $(ARGS)
 
 corpus:  ## rebuild data/corpus from the public datasets (usually use data-pull instead)
 	PYTHONPATH=src uv run python -m workloads.adapters.corpus $(ARGS)

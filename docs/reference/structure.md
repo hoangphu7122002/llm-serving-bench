@@ -44,7 +44,10 @@ llm-serving-bench/
 │   │   │                       #     gpu.py (planned, NVML)
 │   │   └── run.py              #     make run — wires engine + users + search + record
 │   │
-│   ├── quality/                #   (planned) domain/ kl.py · adapters/ gsm8k.py
+│   ├── quality/                #   quality guardrail for numerics-changing options
+│   │   ├── domain/             #     compare.py (top-k KL, top-1 agreement, noise verdict) · gsm8k.py (scoring)
+│   │   ├── adapters/           #     logprobs.py (OpenAI API top-k) · gsm8k_data.py (official test split)
+│   │   └── __main__.py         #     make quality ARGS="kl …" | "gsm8k …"
 │   ├── analysis/               #   (planned) reads results → figures and tables
 │   └── gateway/                #   (planned, extension) routing by model / LoRA / session + admission
 │
