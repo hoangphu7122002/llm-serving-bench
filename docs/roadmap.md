@@ -171,16 +171,26 @@ diagrams: [architecture.md](architecture.md) · course context: [project-brief.m
 
 ## 8. Extensions
 
+- **Extension #1 — the 3-model company platform** (decided 2026-09-27; G6, ~1 week, ~4–6 credits or Vast.ai $)
+  - Models, all Qwen3 family, Apache-2.0
+    - Qwen3-4B-Instruct-2507 — chat, code, RAG answers (the core model)
+    - Qwen3-Embedding-0.6B — embeds RAG queries (one embed per RAG request; ~1.2 GB)
+    - Qwen3-VL-4B-Instruct — requests with images (same language backbone as the core model + ~0.4B vision encoder)
+  - Question: *with 4 L4 and 3 models, how should the GPUs be split to serve the most employees?*
+    - A: co-locate — Instruct + Embedding on every GPU (embedding takes a small memory share)
+    - B: dedicate — e.g. 3 GPUs Instruct, 1 GPU VL + Embedding
+    - The answer depends on the request mix from the traces (share of RAG → embed load, share with images → VL load)
+  - Steps: capacity of Embedding and VL on their own → platform runs with the mixed workload → "N employees need X"
+  - The minimal gateway (below) is what routes each request to the right model
 - **Planned** (only after the core is done)
   - Minimal gateway (~1 week)
     - OpenAI-compatible proxy, streaming passthrough
-    - Routing by LoRA adapter / chat session (keeps adapters and prefixes on one replica)
+    - Routing by model (instruct / embedding / VL), LoRA adapter and chat session
     - Admission control at the measured capacity N (queue instead of everyone missing the SLO)
     - Demo on 2×L4 at 1.5 N users: without vs with the gateway
   - Users per $/hour: final configuration on L40S and H100 (Vast.ai, ~$2–3)
-  - Embedding model on the same L4: users lost when sharing the GPU
 - **Menu** (pick in G6 by value and remaining time)
-  - **Vision-language use case** (decided 2026-09-27): Qwen3-VL-4B-Instruct (4.44B, Apache-2.0, official FP8)
+  - **Vision-language details** (part of extension #1): Qwen3-VL-4B-Instruct (4.44B, Apache-2.0, official FP8)
     - Same language backbone as Qwen3-4B (36 layers, 8 KV heads → same 144 KiB KV/token) + ~0.4B vision encoder
     - New "vision" workload class (document / screenshot image + question); an image ≈ ~1000 tokens at 1024²
     - Measures: image-encode cost in TTFT, users lost vs text-only, encoder cache, encoder disaggregation (TRT-LLM EPD)
