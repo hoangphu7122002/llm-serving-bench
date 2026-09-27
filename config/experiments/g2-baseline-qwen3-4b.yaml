@@ -1,0 +1,10 @@
+# G2 baseline: SGLang defaults (Studio backends), Qwen3-4B-Instruct-2507 bf16, one L4, synthetic 1000 → 250.
+# Compare with `make predict` (same model, GPU and lengths). Every optimization is measured against this run.
+name: g2-baseline-qwen3-4b
+model: qwen3-4b
+engine: sglang-default
+workload: workloads/specs/synthetic-1000x250.yaml
+prompts: corpus
+sampling: {temperature: 0.7, top_p: 0.8, top_k: 20}
+search: {start: 8, max_users: 1024, warmup_s: 30, measure_s: 90, rel_tol: 0.05}
+seed: 0

@@ -41,7 +41,7 @@ llm-serving-bench/
 │   ├── bench/                  #   measurement
 │   │   ├── domain/             #     metrics.py (TTFT/TPOT/SLO) · search.py (capacity search) · users.py (simulator)
 │   │   ├── adapters/           #     client.py (HTTP streaming) · engine.py (processes) · record.py (files, git) ·
-│   │   │                       #     gpu.py (planned, NVML)
+│   │   │                       #     gpu.py (NVML sampler; no-op without a GPU)
 │   │   └── run.py              #     make run — wires engine + users + search + record
 │   │
 │   ├── quality/                #   quality guardrail for numerics-changing options
@@ -62,7 +62,7 @@ llm-serving-bench/
 │   ├── models.yaml             #   qwen3-0.6b · qwen3-4b · qwen3-4b-fp8 (+ extension models as comments)
 │   ├── slo.yaml                #   strict · standard · relaxed + pass_ratio 0.90
 │   ├── engines/                #   sglang-default.yaml (+ vllm.yaml · trtllm.yaml later)
-│   └── experiments/            #   (planned) one YAML per experiment
+│   └── experiments/            #   g1-dev-qwen3-0.6b.yaml (pipeline check) · g2-baseline-qwen3-4b.yaml
 │
 ├── workloads/specs/            # synthetic-1000x250.yaml (matches make predict) · assistant-mix.yaml (placeholder)
 │
@@ -141,7 +141,7 @@ In practice:
   - `levels/U=<n>.parquet` — one row per request at load level n (times, lengths, class, turn, user, status)
   - `levels/U=<n>.json` — attainment per SLO tier, counts, throughput (the capacity search resumes from these)
   - `summary.parquet` — one row per load level
-  - `gpu.parquet` — (planned) one row per NVML sample: t, gpu_id, util, mem_used, power_w
+  - `levels/gpu_U=<n>.parquet` — one row per NVML sample at that level: t, gpu_id, util, mem_used_gb, power_w
 - **Run index `results/runs.csv`** — one row appended per run: run_id, experiment, date, platform, GPU, model,
   command, status, users per SLO tier
 - **For humans:** `make` lists every command · `docs/ops/compute-log.md` has one row per GPU session ·
@@ -157,5 +157,5 @@ In practice:
 | `dev` | ruff, pytest | laptop / Studio |
 | `cloud` | lightning-sdk | laptop (controls the Studio) |
 | `data` | polars, huggingface_hub (+ planned duckdb, scipy, scikit-learn, matplotlib) | laptop / Studio CPU |
-| `bench` | tokenizers, httpx (+ planned pynvml) | laptop / GPU machine |
+| `bench` | tokenizers, httpx, nvidia-ml-py | laptop / GPU machine |
 | GPU engines | SGLang / vLLM / TRT-LLM — installed on the GPU machine by setup scripts or a Docker image | Lightning / Vast.ai / RunPod |

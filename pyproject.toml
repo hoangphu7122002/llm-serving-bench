@@ -14,7 +14,7 @@ dependencies = [
 dev = ["ruff>=0.6", "pytest>=8.0"]
 cloud = ["lightning-sdk>=2026.9"]   # laptop-side Studio control (scripts/studio.py)
 data = ["polars>=1.0", "huggingface_hub>=0.30"]   # corpus + traces (Parquet over HTTP); HF dataset push/pull
-bench = ["tokenizers>=0.20", "httpx>=0.27"]   # token-exact prompts (no torch); async streaming client
+bench = ["tokenizers>=0.20", "httpx>=0.27", "nvidia-ml-py>=12.0"]  # prompts, streaming client, NVML
 
 # Code runs via PYTHONPATH=src — not installed as a package.
 [tool.uv]

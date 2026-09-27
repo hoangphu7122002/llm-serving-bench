@@ -24,6 +24,7 @@ import polars as pl
 
 from bench.adapters.client import stream_chat
 from bench.adapters.engine import Engine
+from bench.adapters.gpu import GpuSampler
 from bench.adapters.record import append_run_index, write_run_files
 from bench.domain.metrics import summarize
 from bench.domain.search import CapacitySearch
@@ -113,7 +114,12 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
     def measure(users: int) -> dict[str, float]:
         path = levels_dir / f"U={users}.parquet"
         if not path.exists():
-            records = asyncio.run(_simulate(engine.base_url, users, spec, prompts, exp, search_cfg))
+            with GpuSampler(interval_s=search_cfg.get("gpu_interval_s", 0.5)) as gpu:
+                records = asyncio.run(_simulate(engine.base_url, users, spec, prompts, exp, search_cfg))
+            if gpu.rows:
+                pl.DataFrame(gpu.rows).with_columns(pl.lit(users).alias("users")).write_parquet(
+                    levels_dir / f"gpu_U={users}.parquet"
+                )
             s = summarize(records, slos, window_s=search_cfg.get("measure_s", 120))
             pl.DataFrame([{**r.__dict__, "token_times": list(r.token_times)} for r in records]).with_columns(
                 pl.lit(users).alias("users")
@@ -126,6 +132,7 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
                         "n": s.n,
                         "n_failed": s.n_failed,
                         "total_tps": s.total_tps,
+                        "gpu": gpu.unavailable or "sampled",
                     }
                 )
             )

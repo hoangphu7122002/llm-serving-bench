@@ -1,0 +1,9 @@
+# Development run: the whole pipeline on the smallest model (cheap, fast load). Numbers are NOT for the report.
+name: g1-dev-qwen3-0.6b
+model: qwen3-0.6b
+engine: sglang-default
+workload: workloads/specs/synthetic-1000x250.yaml
+prompts: corpus                     # real text from data/corpus (make data-pull)
+sampling: {temperature: 0.7, top_p: 0.8, top_k: 20}   # production values from the model card
+search: {start: 8, max_users: 256, warmup_s: 20, measure_s: 40, rel_tol: 0.10}
+seed: 0
