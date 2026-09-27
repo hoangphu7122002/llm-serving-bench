@@ -51,7 +51,10 @@ async def stream_chat(
                     continue
                 now = time.perf_counter()
                 for choice in json.loads(line[6:]).get("choices", []):
-                    if content := choice.get("delta", {}).get("content"):
+                    content = choice.get("delta", {}).get("content")
+                    if (
+                        content is not None
+                    ):  # "" still counts: a token can decode to an incomplete UTF-8 piece
                         token_times.append(now)
                         parts.append(content)
     except (httpx.HTTPError, TimeoutError) as e:

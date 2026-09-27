@@ -32,6 +32,14 @@ def test_boolean_flags_are_bare_and_false_or_null_flags_are_dropped():
     assert "--disable-radix-cache" in cmd and "--enable-mixed-chunk" not in cmd and "--x" not in cmd
 
 
+def test_list_values_become_one_flag_with_several_arguments():
+    cmd = build_command(
+        {"kind": "sglang", "args": {"lora-paths": ["a=/x", "b=/y"]}}, python=PY, model_path="/m", port=1
+    )
+    i = cmd.index("--lora-paths")
+    assert cmd[i + 1 : i + 3] == ["a=/x", "b=/y"]
+
+
 def test_vllm_uses_its_openai_server_entry_point():
     cmd = build_command({"kind": "vllm", "args": {}}, python=PY, model_path="/m", port=8000)
     assert cmd[:5] == [PY, "-m", "vllm.entrypoints.openai.api_server", "--model", "/m"]

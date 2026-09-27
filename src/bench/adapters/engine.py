@@ -35,7 +35,12 @@ def _flags(args: Mapping) -> list[str]:
     for k, v in args.items():
         if v is None or v is False:
             continue
-        out += [f"--{k}"] if v is True else [f"--{k}", str(v)]
+        if v is True:
+            out.append(f"--{k}")
+        elif isinstance(v, (list, tuple)):  # nargs flags, e.g. --lora-paths a=/x b=/y
+            out += [f"--{k}", *map(str, v)]
+        else:
+            out += [f"--{k}", str(v)]
     return out
 
 

@@ -42,3 +42,17 @@ def test_client_asks_for_exact_length_and_streams_usage():
     sent = fake.requests[0]
     assert sent["stream"] and sent["ignore_eos"] and sent["min_tokens"] == 7 and sent["max_tokens"] == 7
     assert (sent["temperature"], sent["top_p"]) == (0.7, 0.8)  # production sampling, not greedy
+
+
+def test_an_empty_content_chunk_still_counts_as_a_token():
+    # a token can decode to "" (an incomplete UTF-8 byte sequence) — it is still one generated token
+    class EmptyChunkLLM(FakeLLM):
+        async def _stream(self, body):
+            import json as _json
+
+            for c in ["a", "", "b"]:
+                yield f"data: {_json.dumps({'choices': [{'delta': {'content': c}}]})}\n\n".encode()
+            yield b"data: [DONE]\n\n"
+
+    record, text = run(EmptyChunkLLM(), max_tokens=3)
+    assert len(record.token_times) == 3 and text == "ab"

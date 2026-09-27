@@ -52,7 +52,7 @@ CASES = {
         Q06,
         {
             "enable-lora": True,
-            "lora-paths": f"a={LORAS / 'r16-a'} b={LORAS / 'r16-b'}",
+            "lora-paths": [f"a={LORAS / 'r16-a'}", f"b={LORAS / 'r16-b'}"],
             "max-loras-per-batch": 4,
             "max-lora-rank": 64,
         },
@@ -63,7 +63,7 @@ CASES = {
         Q4,
         {
             "enable-lora": True,
-            "lora-paths": " ".join(f"{n}={LORAS / n}" for n in LORA4B),
+            "lora-paths": [f"{n}={LORAS / n}" for n in LORA4B],
             "max-loras-per-batch": 2,
             "max-lora-rank": 64,
         },
@@ -89,6 +89,9 @@ CASES = {
     "flashinfer-4b": (Q4, {"backend": "flashinfer"}, {}, ["basic"]),
     "flashinfer-4b-rerun": (Q4, {"backend": "flashinfer"}, {}, ["basic"]),  # warm JIT cache → faster ready?
 }
+
+# the EAGLE3 draft was trained for Qwen3-4B (40k context); 2507 declares 262k → SGLang refuses unless allowed
+CASE_ENV = {"eagle3-4b": {"SGLANG_ALLOW_OVERWRITE_LONGER_CONTEXT_LEN": "1"}}
 
 MSG = [{"role": "user", "content": "Explain the KV cache of a transformer in three sentences."}]
 LONG = [{"role": "user", "content": "Summarize this text. " + " hello" * 16_000}]  # ≈ 16k tokens
