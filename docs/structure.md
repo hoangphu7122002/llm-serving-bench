@@ -43,7 +43,9 @@ Triton/
 │   ├── workloads/              #   synthetic + trace-derived workloads (one schema)
 │   │   ├── spec.py             #     WorkloadSpec: classes (share, first/followup/out lengths), turns, think time
 │   │   ├── sampler.py          #     sample multi-turn sessions: context growth, think time after each answer
-│   │   ├── prompts.py          #     (planned) token-exact prompt text from a real corpus (needs the tokenizer)
+│   │   ├── prompts.py          #     token-exact messages from real text, one template per class (chat / rag / code)
+│   │   ├── corpus.py           #     build data/corpus/*.jsonl from ShareGPT, Wikipedia, codeparrot, CodeAlpaca
+│   │   ├── README.md           #     data sources, versions, licenses
 │   │   └── traces/             #     (planned) download.py · normalize.py (→ Parquet) · analyze.py (7 steps) · export_spec.py
 │   ├── bench/                  #   measurement (metrics.py done; rest planned)
 │   │   ├── client.py           #     async OpenAI streaming client → per-token timestamps
@@ -160,6 +162,6 @@ results/**/*.parquet  ◄── analysis     read-only; never talks to an engine
 | *(base)* | pyyaml, python-dotenv | everywhere |
 | `dev` | ruff, pytest | laptop / Studio |
 | `cloud` | lightning-sdk | laptop (controls the Studio) |
-| `data` | *(planned)* polars, duckdb, pyarrow, scipy, scikit-learn, matplotlib | laptop / Studio CPU |
-| `bench` | *(planned)* httpx, pynvml | GPU machine |
+| `data` | polars (+ planned duckdb, scipy, scikit-learn, matplotlib) | laptop / Studio CPU |
+| `bench` | tokenizers (+ planned httpx, pynvml) | laptop / GPU machine |
 | GPU engines | SGLang / vLLM / TRT-LLM — installed on the GPU machine by setup scripts or the Docker image | Lightning / Vast.ai / RunPod |

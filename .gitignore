@@ -7,3 +7,6 @@ hf_cache/
 *.engine
 *.safetensors
 .DS_Store
+
+# downloaded datasets and built corpora (re-created by scripts)
+data/
