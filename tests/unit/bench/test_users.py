@@ -106,8 +106,16 @@ def test_users_start_at_random_times_instead_of_all_at_once():
 
 def test_measurement_continues_until_enough_requests_were_sent():
     fake = FakeLLM(prefill_s=0.0, decode_s=0.0)
-    recs = simulate_kw(fake, 2, spec(turns=1, think_s=0.02), warmup_s=0.0, measure_s=0.01, start_spread_s=0.0,
-                       min_requests=40, max_measure_s=5.0)
+    recs = simulate_kw(
+        fake,
+        2,
+        spec(turns=1, think_s=0.02),
+        warmup_s=0.0,
+        measure_s=0.01,
+        start_spread_s=0.0,
+        min_requests=40,
+        max_measure_s=5.0,
+    )
     assert len(recs) >= 40
 
 
@@ -116,6 +124,14 @@ def test_measurement_stops_at_the_cap_even_if_the_minimum_is_not_reached():
 
     fake = FakeLLM(prefill_s=0.0, decode_s=0.0)
     t0 = time.perf_counter()
-    simulate_kw(fake, 1, spec(turns=1, think_s=0.1), warmup_s=0.0, measure_s=0.05, start_spread_s=0.0,
-                min_requests=10_000, max_measure_s=0.3)
+    simulate_kw(
+        fake,
+        1,
+        spec(turns=1, think_s=0.1),
+        warmup_s=0.0,
+        measure_s=0.05,
+        start_spread_s=0.0,
+        min_requests=10_000,
+        max_measure_s=0.3,
+    )
     assert time.perf_counter() - t0 < 1.0

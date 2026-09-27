@@ -164,6 +164,7 @@ def run_case(name: str, out: Path, python: str) -> dict:
         port=0,
         log_path=out / f"{name}.log",
         overrides=engine_flags,
+        env=CASE_ENV.get(name, {}),
     )
     t0 = time.monotonic()
     try:
