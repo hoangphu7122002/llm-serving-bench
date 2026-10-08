@@ -38,10 +38,15 @@ def _configure_auth() -> dict[str, str]:
     """
     values = {**DEFAULTS, **{k: v for k, v in dotenv_values(ENV_FILE).items() if v}}
     key = os.environ.get("LIGHTNING_PROJECT_KEY") or values.get("LIGHTNING_PROJECT_KEY")
-    if not key:
-        sys.exit("LIGHTNING_PROJECT_KEY missing (set it in .env)")
-    os.environ.pop("LIGHTNING_USER_ID", None)  # project key + user id fails auth
-    os.environ["LIGHTNING_API_KEY"] = key
+    if key:
+        os.environ.pop("LIGHTNING_USER_ID", None)  # project key + user id fails auth
+        os.environ["LIGHTNING_API_KEY"] = key
+        return values
+    # fallback: personal key (user id + API key), used since the project key returned 401 on 2026-10-08
+    user, api = values.get("LIGHTNING_USER_ID"), values.get("LIGHTNING_API_KEY")
+    if not (user and api):
+        sys.exit("set LIGHTNING_PROJECT_KEY, or LIGHTNING_USER_ID + LIGHTNING_API_KEY, in .env")
+    os.environ["LIGHTNING_USER_ID"], os.environ["LIGHTNING_API_KEY"] = user.strip(), api.strip()
     return values
 
 
