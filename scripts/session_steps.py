@@ -26,6 +26,9 @@ from pathlib import Path
 import yaml
 
 F7_MEM_FRACTION = 0.42  # two engines share one 24 GB L4
+# noise floor = bf16 vs a harmless bf16 variant: same weights, the other attention kernel (different float
+# summation order). Re-querying the same deterministic engine gives KL 0, so any change "failed" (run #3b).
+NOISE_ATTENTION = {"flashinfer": "triton", "triton": "flashinfer"}
 FP8_MODEL = "qwen3-4b-fp8"
 FP8_KV_FLAGS = {"kv-cache-dtype": "fp8_e4m3"}  # verified against `launch_server --help` at session start
 VALIDATION_MEASURE_S = 900  # ~15 min with the real think time
@@ -69,6 +72,11 @@ def build_configs(winner: dict, probe_exp: dict, template: dict) -> dict[str, di
         "mem_fraction_static": F7_MEM_FRACTION,
         "reference": {**plain, "mem-fraction-static": F7_MEM_FRACTION},
         "candidate": {**plain, **FP8_KV_FLAGS, "mem-fraction-static": F7_MEM_FRACTION},
+        "noise": {
+            **plain,
+            "attention-backend": NOISE_ATTENTION.get(plain.get("attention-backend", "triton"), "flashinfer"),
+            "mem-fraction-static": F7_MEM_FRACTION,
+        },
         "env": env,
         "winner": winner["variant"],
     }
@@ -164,18 +172,20 @@ def load_prompts(n: int, prompts_file: Path | None) -> list[str]:
     return _kl_prompts(n, 0)
 
 
-def f7_placement(f7: dict, gpus: str) -> tuple[dict, dict, dict, dict]:
-    """(ref args, cand args, ref env, cand env). With two GPUs (F7_GPUS="0,1") each engine gets its own GPU
-    and the engine's default memory fraction; otherwise both share one GPU at mem-fraction 0.42 each. SGLang
-    0.5.20 sizes the KV pool from the memory free at start, so the second engine on a shared L4 OOMs (run #3b,
-    twice)."""
+def f7_placement(f7: dict, gpus: str, side: str = "candidate") -> tuple[dict, dict, dict, dict]:
+    """(ref args, `side` args, ref env, `side` env); side = "candidate" (FP8) or "noise" (bf16 variant).
+
+    With two GPUs (F7_GPUS="0,1") the second engine gets its own GPU and the engine's default memory fraction;
+    otherwise both share one GPU at mem-fraction 0.42 each. SGLang 0.5.20 sizes the KV pool from the memory
+    free at start, so a second engine on a shared L4 OOMs (run #3b, twice)."""
     ids = [g.strip() for g in gpus.split(",") if g.strip()]
+    other = f7.get(side, f7["reference"])  # older f7.json without "noise": falls back to the reference flags
     if len(ids) < 2:
-        return f7["reference"], f7["candidate"], f7["env"], f7["env"]
+        return f7["reference"], other, f7["env"], f7["env"]
     own = lambda args: {k: v for k, v in args.items() if k != "mem-fraction-static"}  # noqa: E731
     return (
         own(f7["reference"]),
-        own(f7["candidate"]),
+        own(other),
         {**f7["env"], "CUDA_VISIBLE_DEVICES": ids[0]},
         {**f7["env"], "CUDA_VISIBLE_DEVICES": ids[1]},
     )
@@ -190,14 +200,18 @@ def run_quality(
 ) -> dict:
     engine = f7.get("engine", "sglang-default")
     ref_args, cand_args, ref_env, cand_env = f7_placement(f7, os.environ.get("F7_GPUS", ""))
+    _, noise_args, _, noise_env = f7_placement(f7, os.environ.get("F7_GPUS", ""), side="noise")
     ref = _engine(out_dir, "bf16", f7["model_ref"], ref_args, ref_env, engine)
-    cand = _engine(out_dir, "fp8", f7["model_cand"], cand_args, cand_env, engine)
     prompts = load_prompts(n_prompts, prompts_file)
-    with ref, cand:
+    with ref:
         ref.wait_ready(ready_timeout_s)
-        cand.wait_ready(ready_timeout_s)
-        kl = _kl(ref.base_url, cand.base_url, out_dir / "kl.json", prompts)
-        noise = _kl(ref.base_url, ref.base_url, out_dir / "kl-noise.json", prompts)  # bf16 vs bf16
+        # one second engine at a time (fits next to the reference): FP8 first, then the bf16 noise variant
+        with _engine(out_dir, "fp8", f7["model_cand"], cand_args, cand_env, engine) as cand:
+            cand.wait_ready(ready_timeout_s)
+            kl = _kl(ref.base_url, cand.base_url, out_dir / "kl.json", prompts)
+        with _engine(out_dir, "bf16-noise", f7["model_ref"], noise_args, noise_env, engine) as alt:
+            alt.wait_ready(ready_timeout_s)
+            noise = _kl(ref.base_url, alt.base_url, out_dir / "kl-noise.json", prompts)
     result = quality_verdict(kl, noise)
     (out_dir / "quality.json").write_text(json.dumps(result, indent=2) + "\n")
     return result
