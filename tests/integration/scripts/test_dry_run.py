@@ -77,6 +77,34 @@ def test_deadline_skips_fp8_capacity_and_validation(tmp_path):
     assert not (session / ".done" / "06_validate").exists()  # a resume with more time can still run it
 
 
+def test_failing_quality_step_does_not_stop_the_session(tmp_path):
+    watch = load_script("gpu_session_watch")
+    env = watch.write_dry_run_configs(tmp_path / "cfg")
+    session = tmp_path / "session"
+    p = subprocess.run(
+        ["bash", str(ROOT / "scripts" / "session3" / "run_all.sh")],
+        env={
+            **os.environ,
+            **env,
+            "DRY": "1",
+            "SESSION_DIR": str(session),
+            "SESSION_LOG": str(tmp_path / "s.log"),
+            "PYTHON_CMD": sys.executable,
+            "QUALITY_PROMPTS_FILE": str(tmp_path / "missing.txt"),  # forces F7 to fail
+        },
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert (session / "DONE").exists()
+    q = json.loads((session / "quality.json").read_text())
+    assert q["ok"] is False and "FileNotFoundError" in q["error"]
+    assert (session / "best.txt").read_text().strip() == "capacity-best"  # FP8 off
+    assert not (session / "capacity-best-fp8").exists()
+    assert (session / "capacity-best" / "capacity.json").exists() and (session / "validate").exists()
+
+
 def test_a_failing_step_writes_the_failed_marker(tmp_path):
     session = tmp_path / "session"
     p = subprocess.run(

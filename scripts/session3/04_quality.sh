@@ -5,6 +5,7 @@
 # Outputs:  $SESSION_DIR/{quality.json, kl.json, kl-noise.json, f7-bf16.server.log, f7-fp8.server.log}
 # Read it:  quality.json "within_noise" (= fp8_ok): true when KL(bf16‖FP8) ≤ max(3 × KL(bf16‖bf16 re-run), 0.005) and
 #           top-1 agreement is within 2 points of the noise floor. Only then step 05 also measures best + FP8.
+#           Fails soft: on any error quality.json = {"ok": false, "error": …}, FP8 stays off, the session goes on.
 #           Dry run: fake engine + QUALITY_PROMPTS_FILE (one prompt per line) / QUALITY_N_PROMPTS.
 source "$(dirname "$0")/_lib.sh"; begin 04_quality
 load_env

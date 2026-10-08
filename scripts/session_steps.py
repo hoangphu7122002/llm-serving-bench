@@ -2,13 +2,14 @@
 
     PYTHONPATH=src python scripts/session_steps.py configs  --winner W --probe-exp P --template T --out DIR
     PYTHONPATH=src python scripts/session_steps.py quality  --f7 DIR/f7.json --out DIR
-    PYTHONPATH=src python scripts/session_steps.py fp8-ok   DIR/quality.json          (exit 0 = within noise)
+    PYTHONPATH=src python scripts/session_steps.py fp8-ok   DIR/quality.json  # exit 0 ok, 1 no, 2 unreadable
     PYTHONPATH=src python scripts/session_steps.py time-left --step validate  (exit 1 = skip)
     PYTHONPATH=src python scripts/session_steps.py validate --capacity-json C --experiment E --out FILE
 
 Outputs (in DIR): capacity-best.yaml (bf16 winner), capacity-best-fp8.yaml (winner + FP8 weights + FP8 KV),
 best.env (the winner's `_env`, `source` it before running), f7.json (two engines for the quality check);
-quality.json (kl, noise floor, verdict); validation.yaml (one run at the predicted U, real think time).
+quality.json (ok, kl, noise floor, verdict; ok=false + error if the step failed);
+validation.yaml (one run at the predicted U, real think time).
 The pure builders are importable and unit-tested; engines are only started by `quality`.
 """
 
@@ -179,6 +180,24 @@ def run_quality(
     return result
 
 
+def run_quality_soft(f7: dict, out_dir: Path, **kw) -> dict:
+    """F7 must never take the session down: on any failure (OOM, engine crash) record it and report FP8 off.
+
+    Both engines are context managers inside run_quality, so they are killed on the way out.
+    """
+    try:
+        result = {"ok": True, **run_quality(f7, out_dir, **kw)}
+    except Exception as e:
+        print(f"WARNING: quality step failed, FP8 stays off: {e!r}", file=sys.stderr)
+        result = {"ok": False, "error": repr(e), "within_noise": False}
+        (out_dir / "quality.json").write_text(json.dumps(result, indent=2) + "\n")
+    return result
+
+
+def fp8_ok(path: Path) -> bool:
+    return bool(path.exists() and json.loads(path.read_text()).get("within_noise", False))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -219,10 +238,16 @@ def main() -> None:
         (a.out / "f7.json").write_text(json.dumps(cfgs["f7"], indent=2) + "\n")
         (a.out / "best.env").write_text(env_lines(cfgs["env"]))
     elif a.cmd == "quality":
-        r = run_quality(json.loads(a.f7.read_text()), a.out, a.n_prompts, prompts_file=a.prompts_file)
-        print(json.dumps({"within_noise": r["within_noise"], "kl": r["kl"]["mean_kl"]}))
+        r = run_quality_soft(
+            json.loads(a.f7.read_text()), a.out, n_prompts=a.n_prompts, prompts_file=a.prompts_file
+        )
+        print(json.dumps({"ok": r["ok"], "within_noise": r["within_noise"]}))
     elif a.cmd == "fp8-ok":
-        ok = json.loads(a.quality_json.read_text())["within_noise"] if a.quality_json.exists() else False
+        try:
+            ok = fp8_ok(a.quality_json)
+        except Exception as e:  # unreadable verdict: FP8 off, but say so loudly (exit 2, not the quiet 1)
+            print(f"WARNING: fp8-ok crashed ({e!r}); FP8 stays off", file=sys.stderr)
+            sys.exit(2)
         print("fp8 within noise" if ok else "fp8 NOT within noise (or no verdict)")
         sys.exit(0 if ok else 1)
     elif a.cmd == "time-left":
