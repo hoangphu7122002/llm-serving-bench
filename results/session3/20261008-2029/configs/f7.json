@@ -1,0 +1,25 @@
+{
+  "model_ref": {
+    "model": "qwen3-4b"
+  },
+  "model_cand": {
+    "model": "qwen3-4b-fp8"
+  },
+  "engine": "sglang-default",
+  "mem_fraction_static": 0.42,
+  "reference": {
+    "attention-backend": "flashinfer",
+    "sampling-backend": "flashinfer",
+    "enable-mixed-chunk": true,
+    "mem-fraction-static": 0.42
+  },
+  "candidate": {
+    "attention-backend": "flashinfer",
+    "sampling-backend": "flashinfer",
+    "enable-mixed-chunk": true,
+    "kv-cache-dtype": "fp8_e4m3",
+    "mem-fraction-static": 0.42
+  },
+  "env": {},
+  "winner": "flashinfer-mixed"
+}

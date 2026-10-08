@@ -1,0 +1,8 @@
+commit b87186a946efa4f3c59650b78695a813bfe81149
+Merge: bbc011b dc58ab6
+Author: Nguyễn Đắc Hoàng Phú <74962711+hoangphu7122002@users.noreply.github.com>
+Date:   Thu Oct 8 20:22:06 2026 +0700
+
+    Merge pull request #24 from hoangphu7122002/bench/probe-v2
+    
+    bench: probe v2 (failing variant doesn't stop the session, RAG TTFT 2×, attainment-based winner, ≥100 req/level) + run #3a results

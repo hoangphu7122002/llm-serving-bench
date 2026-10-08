@@ -62,3 +62,14 @@ def test_report_from_a_partial_session_marks_missing_steps(tmp_path):
     assert "## Capacity" in text and "| baseline | standard | 4 |" in text
     assert "Quality (F7): not run" in text and "Validation: not run" in text
     assert (out.parent / "fig_probe.png").stat().st_size > 0
+
+
+def test_a_failed_quality_step_says_not_measured_with_the_exception_line(tmp_path):
+    err = (
+        "EngineError('engine exited:\\n  File x\\nValueError: no GPU memory for the KV cache"
+        "\\nkill_process_tree')"
+    )
+    (tmp_path / "quality.json").write_text(json.dumps({"ok": False, "error": err, "within_noise": False}))
+    text = build_report(tmp_path).read_text()
+    assert "not measured — the step failed: ValueError: no GPU memory for the KV cache" in text
+    assert "NOT within noise" not in text

@@ -1,0 +1,1 @@
+manual override 2026-10-08 ~21:45 VN: winner rule picked eagle3-2507 on C=1 noise (n=44); best switched to flashinfer-mixed (best att at C=8/16). original kept in capacity-best.eagle3-orig.yaml
