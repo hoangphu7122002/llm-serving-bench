@@ -15,6 +15,10 @@ _Z90 = 1.2815515655446004  # standard-normal 90th percentile
 WORDS_PER_TOKEN = 0.75  # English rule of thumb
 
 
+def _lognormal(rng: random.Random, median: float, p90: float) -> float:
+    return rng.lognormvariate(math.log(median), math.log(p90 / median) / _Z90)
+
+
 @dataclass(frozen=True)
 class Length:
     """A token-length distribution: fixed, or lognormal given its median and p90, clipped to [min, max]."""
@@ -35,8 +39,7 @@ class Length:
     def sample(self, rng: random.Random) -> int:
         if self.p90 is None:
             return int(self.median)
-        sigma = math.log(self.p90 / self.median) / _Z90
-        x = rng.lognormvariate(math.log(self.median), sigma)
+        x = _lognormal(rng, self.median, self.p90)
         return int(min(max(round(x), self.min), self.max))
 
 
@@ -62,10 +65,20 @@ class ThinkTime:
     pause_s: float = 0
     type_cap_s: float = 60  # long messages (documents, code) are pasted, not typed
     fixed_s: float | None = None  # controlled experiments: constant Z, ignores the model above
+    median_s: float | None = None  # trace-fitted: lognormal Z from median and p90, ignores the model above
+    p90_s: float | None = None
 
-    def seconds(self, out_tok: int, next_tok: int) -> float:
+    def __post_init__(self) -> None:
+        if (self.median_s is None) != (self.p90_s is None):
+            raise ValueError("think: median_s and p90_s must be given together")
+
+    def seconds(self, out_tok: int, next_tok: int, rng: random.Random | None = None) -> float:
         if self.fixed_s is not None:
             return self.fixed_s
+        if self.median_s is not None and self.p90_s is not None:
+            if rng is None:
+                raise ValueError("lognormal think time needs an rng")
+            return _lognormal(rng, self.median_s, self.p90_s)
         read = out_tok * WORDS_PER_TOKEN / self.read_wpm * 60
         typing = min(next_tok * WORDS_PER_TOKEN / self.type_wpm * 60, self.type_cap_s)
         return read + typing + self.pause_s
