@@ -71,13 +71,13 @@ MACHINE ?= L4
 STUDIO ?= inference-devbox-gcp
 
 studio-status:  ## Studio state (STUDIO=inference-devbox-gcp)
-	uv run python scripts/studio.py --studio $(STUDIO) status
+	uv run python scripts/vendors/lightning/studio.py --studio $(STUDIO) status
 
 studio-start:  ## start the Studio on MACHINE (default L4 — costs credits)
-	uv run python scripts/studio.py --studio $(STUDIO) start --machine $(MACHINE)
+	uv run python scripts/vendors/lightning/studio.py --studio $(STUDIO) start --machine $(MACHINE)
 
 studio-switch:  ## switch a running Studio to MACHINE
-	uv run python scripts/studio.py --studio $(STUDIO) switch $(MACHINE)
+	uv run python scripts/vendors/lightning/studio.py --studio $(STUDIO) switch $(MACHINE)
 
 studio-stop:  ## stop the Studio (ALWAYS at the end of a session)
-	uv run python scripts/studio.py --studio $(STUDIO) stop
+	uv run python scripts/vendors/lightning/studio.py --studio $(STUDIO) stop

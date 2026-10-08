@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GPU session 3 — all steps in order, on the Studio (normally started by scripts/gpu_session_watch.py in tmux).
+# GPU session 3 — all steps in order, on the Studio (normally started by scripts/vendors/lightning/gpu_session_watch.py in tmux).
 #   bash scripts/session3/run_all.sh                 real session (one L4 start; the watcher enforces the 2 h 15 cap)
 #   DRY=1 PROBE_EXP=… BASE_EXP=… BEST_TEMPLATE=… bash scripts/session3/run_all.sh    fake engine; skips 01 (needs the GPU box)
 # Steps: 01 record · 02 probe · 03 winner · 04 quality · 05 capacity · 06 validate (each also runs alone, see its header).

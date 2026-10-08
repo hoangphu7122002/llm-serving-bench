@@ -1,8 +1,8 @@
 """Laptop side of GPU session 3: start the L4 Studio, run the driver, and ALWAYS stop the Studio.
 
-    python scripts/gpu_session_watch.py [--studio NAME] [--session-id ID] [--dest results/]
+    python scripts/vendors/lightning/gpu_session_watch.py [--studio NAME] [--session-id ID] [--dest results/]
         (--studio defaults to inference-devbox-gcp)
-    python scripts/gpu_session_watch.py --dry-run     # whole chain on this machine, fake engine, no Studio
+    python scripts/vendors/lightning/gpu_session_watch.py --dry-run  # fake engine, no Studio
 
 Flow: start L4 → `ssh -A` git pull → driver in tmux (scripts/session3/run_all.sh) → poll the DONE / FAILED
 marker → copy the session's results + log back → stop the Studio. The stop sits in a `finally`: it runs on
@@ -34,7 +34,8 @@ MACHINE = "L4"
 DEFAULT_STUDIO = (
     "inference-devbox-gcp"  # same as the Makefile's STUDIO ?=; studio.py's own default is deleted
 )
-SCRIPTS = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent  # scripts/vendors/lightning
+SCRIPTS = HERE.parents[1]
 ROOT = SCRIPTS.parent
 
 
@@ -129,7 +130,7 @@ class Watcher:
 
 class LightningStudio:
     def __init__(self, name: str | None):
-        self.base = [sys.executable, str(SCRIPTS / "studio.py"), *(["--studio", name] if name else [])]
+        self.base = [sys.executable, str(HERE / "studio.py"), *(["--studio", name] if name else [])]
 
     def start(self, machine: str) -> None:
         subprocess.run([*self.base, "start", "--machine", machine], check=True)

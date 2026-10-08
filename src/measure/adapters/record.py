@@ -56,8 +56,9 @@ def write_run_files(
     if diff:
         (run_dir / "git.diff").write_text(diff)
     meta = {
-        "git_commit": _git(repo, "rev-parse", "HEAD").strip(),
-        "git_dirty": bool(diff),
+        # no .git in a container (Modal): the launcher passes the laptop checkout's commit / dirty flag
+        "git_commit": _git(repo, "rev-parse", "HEAD").strip() or (env or {}).get("BENCH_GIT_COMMIT", ""),
+        "git_dirty": bool(diff) or (env or {}).get("BENCH_GIT_DIRTY") == "1",
         "host": platform.node(),
         "python": platform.python_version(),
         "started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),

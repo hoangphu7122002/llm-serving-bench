@@ -13,7 +13,7 @@ ROOT = Path(__file__).parents[3]
 
 
 def test_dry_run_produces_probe_winner_and_capacity(tmp_path):
-    watch = load_script("gpu_session_watch")
+    watch = load_script("vendors/lightning/gpu_session_watch")
     env = watch.write_dry_run_configs(tmp_path / "cfg")
     session = tmp_path / "session"
     p = subprocess.run(
@@ -51,7 +51,7 @@ def test_dry_run_produces_probe_winner_and_capacity(tmp_path):
 
 
 def test_deadline_skips_fp8_capacity_and_validation(tmp_path):
-    watch = load_script("gpu_session_watch")
+    watch = load_script("vendors/lightning/gpu_session_watch")
     env = watch.write_dry_run_configs(tmp_path / "cfg")
     session = tmp_path / "session"
     p = subprocess.run(
@@ -78,7 +78,7 @@ def test_deadline_skips_fp8_capacity_and_validation(tmp_path):
 
 
 def test_failing_quality_step_does_not_stop_the_session(tmp_path):
-    watch = load_script("gpu_session_watch")
+    watch = load_script("vendors/lightning/gpu_session_watch")
     env = watch.write_dry_run_configs(tmp_path / "cfg")
     session = tmp_path / "session"
     p = subprocess.run(
@@ -129,7 +129,7 @@ def test_a_single_step_runs_alone_and_is_skipped_on_rerun(tmp_path):
     """03_winner on a fixture probe.parquet: no engine, no earlier steps."""
     import polars as pl
 
-    watch = load_script("gpu_session_watch")
+    watch = load_script("vendors/lightning/gpu_session_watch")
     env = watch.write_dry_run_configs(tmp_path / "cfg")
     session = tmp_path / "session"
     (session / "probe").mkdir(parents=True)

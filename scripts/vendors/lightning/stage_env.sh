@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Stage the SGLang venv onto the GPU machine's local disk. Run first thing after switching to a GPU.
 #
-#   bash scripts/stage_env.sh        # idempotent; prints the python to use
+#   bash scripts/vendors/lightning/stage_env.sh        # idempotent; prints the python to use
 #
 # Why: the Studio disk (/teamspace/studios/this_studio) is synced between machines and fetched lazily, so the
 # first import of an 8.7 GB / 70k-file venv on a fresh machine took ~4.5 min (T4, 2026-09-26). The archive built
@@ -17,7 +17,7 @@ LOCAL_VENV="$LOCAL_ROOT/sglang"
 if [ -x "$LOCAL_VENV/bin/python" ] && [ "$LOCAL_VENV/.staged" -nt "$ARCHIVE" ]; then
   echo "[stage] already staged: $LOCAL_VENV" >&2
 else
-  [ -f "$ARCHIVE" ] || { echo "[stage] no archive at $ARCHIVE — run scripts/setup_studio.sh on CPU first" >&2; exit 1; }
+  [ -f "$ARCHIVE" ] || { echo "[stage] no archive at $ARCHIVE — run scripts/vendors/lightning/setup_studio.sh on CPU first" >&2; exit 1; }
   start=$(date +%s)
   rm -rf "$LOCAL_VENV"; mkdir -p "$LOCAL_ROOT"
   zstd -q -d -T0 -c "$ARCHIVE" | tar -C "$LOCAL_ROOT" -xf -

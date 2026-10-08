@@ -55,12 +55,19 @@ llm-serving-bench/
 ├── workloads/specs/            # synthetic-1000x250.yaml (matches make predict) · assistant-mix.yaml (placeholder)
 │
 ├── scripts/                    # ops, not library code
-│   ├── studio.py               #   Lightning Studio: create · status · start · switch · stop · exec
 │   ├── data_hub.py             #   push / pull data/corpus ↔ public HF dataset (tag = data version)
-│   ├── setup_studio.sh         #   on a Studio (CPU): SGLang venv + models + venv archive; idempotent
-│   ├── stage_env.sh            #   on a GPU machine: extract the venv archive to local /tmp
-│   ├── smoke_test.sh           #   on a GPU machine: preflight + docker GPU + server + bench_serving
-│   └── spike.sh                #   (planned) feasibility spike
+│   ├── session3/               #   GPU session steps 01–06 (vendor-neutral: run on a Studio or a Modal container)
+│   ├── session_steps.py        #   helpers for session3 (configs from winner.json, F7 quality, validation)
+│   └── vendors/                #   everything that only makes sense on one GPU provider
+│       ├── lightning/          #     Lightning AI Studio (VM + SSH, credits)
+│       │   ├── studio.py       #       create · status · start · switch · stop · exec
+│       │   ├── setup_studio.sh #       on a Studio (CPU): SGLang venv + models + venv archive; idempotent
+│       │   ├── stage_env.sh    #       on a GPU machine: extract the venv archive to local /tmp
+│       │   ├── gpu_session_watch.py  # laptop: start Studio → run session3 in tmux → always stop
+│       │   └── smoke_test.sh   #       on a GPU machine: preflight + docker GPU + server + bench_serving
+│       └── modal/              #     Modal (serverless containers, per-second billing, $30/month credit)
+│           ├── app.py          #       image (pinned SGLang) · volumes (models, results) · setup / run / session
+│           └── sglang-requirements.txt  # exact package versions of the Studio SGLang venv
 │
 ├── results/
 │   ├── runs.csv                # run index: one row per run
