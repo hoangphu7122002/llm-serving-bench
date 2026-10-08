@@ -40,6 +40,7 @@ Legend: ✅ done · ⏳ in progress / approved · ⬜ not started · 💳 needs 
  F8 ──► F21b VL capacity ─────────┼──► F21d platform run: co-locate (A) vs dedicate (B) ──┘
  F0 ──► F21c minimal gateway ─────┘         ▲
  F12 ───────────────────────────────────────┘
+ F21d + F14 ──► F21e Triton Inference Server vs own gateway — optional
  F19 ──► F23 $/user on L40S / H100 — optional
 ```
 
@@ -97,6 +98,7 @@ Legend: ✅ done · ⏳ in progress / approved · ⬜ not started · 💳 needs 
 | F21b | Qwen3-VL-4B capacity on its own: "vision" class (image ≈ 1000 tokens), image-encode cost in TTFT | F8 | users lost vs text-only | 💳 ~1.5 | ⬜ |
 | F21c | Minimal gateway: OpenAI-compatible proxy, streaming, route by model / LoRA / session, admission at N | F0 | `src/gateway/`, tested with the fake engine | 🖥 | ⬜ |
 | F21d | 3-model platform run with the mixed workload: co-locate (A) vs dedicate (B) on 2–4×L4; gateway demo at 1.5 N | F21a, F21b, F21c, F12 | "N employees need X GPUs" | 💳 ~4 | ⬜ |
+| F21e | NVIDIA Triton Inference Server as the platform front (TRT-LLM backend for the LLM, PyTorch/ONNX for embedding, ensemble embed → LLM) vs our gateway + SGLang | F21d, F14 | "should the company use Triton Server?" | 💳 ~2 | ⬜ optional |
 | F23 | Users per $/hour on L40S / H100 (Vast.ai) | F19 | cost table | $ ~2–3 | ⬜ optional |
 | F22 | Final report, slides, two videos, seminar documents | F20 | deliverables | 🖥 | ⬜ **due 12/12** |
 
