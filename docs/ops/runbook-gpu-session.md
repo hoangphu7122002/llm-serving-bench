@@ -51,6 +51,31 @@ ssh inference-devbox-gcp 'cd ~/llm-serving-bench && tmux new -d -s run "bash scr
 # …wait for the batch; copy results/ back (scp) or commit from the Studio (ssh -A for GitHub)
 python scripts/studio.py --studio inference-devbox-gcp stop                     # ALWAYS
 ```
+### One-shot session 3 (probe → winner → quality → capacity → validation)
+```bash
+python scripts/gpu_session_watch.py --dry-run        # rehearse on the laptop: fake engine, no Studio, no cost
+python scripts/gpu_session_watch.py --studio inference-devbox-gcp   # real: starts L4, runs, ALWAYS stops
+```
+- Watcher (laptop): start L4 → `ssh -A` `git pull` → driver in tmux `session3` → poll `DONE` / `FAILED` in
+  `results/session3/<id>/` → copy `results/session3/<id>` + `~/session3.log` back to `results/session3-back/`
+  **before** stopping (a stopped Studio can't be copied) → stop. Stop also runs on the 2 h 15 cap, Ctrl-C and errors;
+  if the stop itself fails 3 times it says so loudly: run `make studio-stop`.
+- Driver: `scripts/session3/run_all.sh` on the Studio runs the six steps below in order (log `~/session3.log`,
+  marker `DONE` / `FAILED`). Each step also runs alone: `SESSION_DIR=results/session3/<id> bash scripts/session3/0N_x.sh`
+  (header of each file: purpose · inputs · outputs · how to read). A finished step is skipped on re-run
+  (`.done/` markers; `FORCE=1` redoes it); an interrupted probe / capacity run resumes its levels. `DRY=1` skips 01, 04, 06.
+
+| Step | File | Output (in `results/session3/<id>/`) | Question it answers |
+|---|---|---|---|
+| 01 | `01_record.sh` | `git-log.txt`, `sglang-help.txt`, `nvidia-smi.txt` | which code / SGLang version, and does it have the flags we use? |
+| 02 | `02_probe.sh` | `probe/probe.parquet` | which engine variant keeps TTFT / TPOT lowest at fixed concurrency? |
+| 03 | `03_winner.sh` | `probe/winner.json`, `configs/*` | which variant wins the standard SLO, and what are the F7 / F8 configs? |
+| 04 | `04_quality.sh` | `quality.json` (`within_noise`) | does FP8 change answers more than run-to-run noise? |
+| 05 | `05_capacity.sh` | `capacity-*/capacity.json`, `best.txt` | C_max, R and users U per SLO tier: baseline vs best (± FP8)? |
+| 06 | `06_validate.sh` | `validate/levels/U=<U>.json` | does the predicted U hold the SLO with real think time? |
+
+- Order of work: prepare on CPU, run the dry run, then the real start. If the driver fails, read the log, fix on
+  CPU, and re-launch with the same `SESSION_ID`.
 - The GPU-side scripts stage the venv (`stage_env.sh`) and run a **preflight** that aborts in seconds if the env is broken.
 - If something fails: fix on CPU, not on the GPU clock.
 - Every run records its command, resolved config, metadata and logs automatically — see [structure §4](../reference/structure.md).
