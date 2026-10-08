@@ -21,6 +21,7 @@ IO_LIBS = {
     "urllib",
     "polars",
     "duckdb",
+    "matplotlib",
     "tokenizers",
     "huggingface_hub",
     "dotenv",
