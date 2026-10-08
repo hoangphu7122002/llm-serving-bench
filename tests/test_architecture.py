@@ -1,9 +1,10 @@
 """Architecture rules, enforced (docs/reference/structure.md §2).
 
-    kernel/        imports nothing first-party
-    */domain/      pure: stdlib, kernel, other domains, yaml parsing — no adapters, no infra, no I/O libraries
-    */adapters/    may import domain + infra
-    entrypoints    (*/__main__.py, bench/run.py) wire everything
+    shared/types.py        pure shared types: imports nothing first-party
+    domain  (domain.py or */domain/)   pure: stdlib, shared.types, other domains, yaml parsing —
+                                       no adapters, no shared I/O (config, hf), no I/O libraries, no cli
+    adapters                           may import domain + shared, any library — not cli
+    cli/                               the entrypoints (one per make command) wire everything
 
 The second test proves the checker still REJECTS violations, so a broken rule can't pass silently.
 """
@@ -12,7 +13,8 @@ import ast
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[1] / "src"
-FIRST_PARTY = {"kernel", "infra", "predict", "workloads", "bench", "quality", "analysis", "gateway"}
+FIRST_PARTY = {"shared", "cli", "workload", "predict", "measure", "quality", "gateway"}
+SHARED_IO = {"shared.config", "shared.hf"}
 IO_LIBS = {
     "httpx",
     "requests",
@@ -43,15 +45,18 @@ def imported_modules(source: str) -> set[str]:
 
 def violations(source: str, rel_path: str) -> list[str]:
     parts = rel_path.split("/")
+    is_domain = "domain" in parts[:-1] or parts[-1] == "domain.py"
     out = []
     for mod in imported_modules(source):
         top = mod.split(".")[0]
-        if parts[0] == "kernel" and top in FIRST_PARTY - {"kernel"}:
-            out.append(f"{rel_path}: kernel must not import {mod}")
-        if "domain" in parts[:-1]:
+        if rel_path == "shared/types.py" and top in FIRST_PARTY:
+            out.append(f"{rel_path}: shared types must not import {mod}")
+        if top == "cli" and parts[0] != "cli":
+            out.append(f"{rel_path}: only cli/ may import the entrypoint {mod}")
+        if is_domain:
             if top in IO_LIBS:
                 out.append(f"{rel_path}: domain must not import I/O library {mod}")
-            if top == "infra" or ".adapters" in mod or mod.endswith(("__main__", "bench.run")):
+            if mod in SHARED_IO or mod.endswith(".adapters") or ".adapters." in mod:
                 out.append(f"{rel_path}: domain must not import {mod}")
     return out
 
@@ -65,9 +70,18 @@ def test_source_tree_follows_the_dependency_rules():
 
 
 def test_the_checker_rejects_violations():
-    assert violations("import httpx\n", "bench/domain/x.py")
-    assert violations("from bench.adapters.client import stream_chat\n", "bench/domain/x.py")
-    assert violations("from infra.config import read_yaml\n", "workloads/domain/x.py")
-    assert violations("from predict.domain.capacity import prefill_s\n", "kernel/x.py")
-    assert not violations("import asyncio\nfrom kernel.types import SLO\nimport yaml\n", "bench/domain/x.py")
-    assert not violations("import httpx\nfrom bench.domain.metrics import ttft\n", "bench/adapters/x.py")
+    assert violations("import httpx\n", "measure/domain/x.py")
+    assert violations("import polars\n", "workload/traces/domain.py")
+    assert violations("from measure.adapters.client import stream_chat\n", "measure/domain/x.py")
+    assert violations("from workload.spec.adapters import load_tokenizer\n", "workload/traces/domain.py")
+    assert violations("from shared.config import read_yaml\n", "workload/spec/domain/x.py")
+    assert violations("from predict.domain.capacity import prefill_s\n", "shared/types.py")
+    assert violations("from cli.run import ROOT\n", "measure/adapters/x.py")
+    assert not violations(
+        "import asyncio\nfrom shared.types import SLO\nimport yaml\n", "measure/domain/x.py"
+    )
+    assert not violations("import httpx\nfrom measure.domain.metrics import ttft\n", "measure/adapters/x.py")
+    assert not violations(
+        "import polars\nfrom workload.traces.domain import COLUMNS\n", "workload/traces/adapters.py"
+    )
+    assert not violations("from cli.run import ROOT\n", "cli/probe.py")

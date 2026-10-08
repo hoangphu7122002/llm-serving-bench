@@ -2,7 +2,6 @@
 
 import pytest
 
-from kernel.types import SLO
 from predict.domain.capacity import (
     decode_step_s,
     kv_capacity_tokens,
@@ -13,6 +12,7 @@ from predict.domain.capacity import (
 )
 from predict.domain.hardware import GPU
 from predict.domain.model_spec import ModelSpec
+from shared.types import SLO
 
 L4 = GPU(name="L4", mem_bytes=24e9, bw_bytes_s=300e9, flops_bf16=121e12, flops_fp8=242e12)
 QWEN3_4B = ModelSpec(params=4_022_468_096, layers=36, kv_heads=8, head_dim=128)

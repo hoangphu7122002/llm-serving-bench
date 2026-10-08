@@ -28,9 +28,9 @@ from pathlib import Path
 
 import httpx
 
-from bench.adapters.client import stream_chat
-from bench.adapters.engine import Engine, EngineError
-from bench.domain.metrics import tpot, ttft
+from measure.adapters.client import stream_chat
+from measure.adapters.engine import Engine, EngineError
+from measure.domain.metrics import tpot, ttft
 from quality.adapters.logprobs import greedy_positions
 
 HOME = Path.home()

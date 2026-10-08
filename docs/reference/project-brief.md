@@ -35,7 +35,7 @@ prefill–decode disaggregation, multi-LoRA serving, across SGLang, vLLM and Ten
 | 12/12/2026 | Seminar: slides + documents + video (20 %) — *KV Cache Management Techniques for Efficient LLM Inference* (theory) |
 
 ## 3. Data: traces and workloads
-- **Traces** (record exact source URL, version and license in `src/workloads/README.md`):
+- **Traces** (record exact source URL, version and license in `src/workload/README.md`):
   Azure LLM Inference Traces (timestamps + token counts) · BurstGPT (bursty arrivals) · ShareGPT (real prompts).
 - **Trace analysis:** length distributions (input, output, ratio: histograms, CDFs, percentiles), arrival patterns
   (rate over time, burstiness, inter-arrival times) → 3–4 workload classes; plots in `results/traces/`.
@@ -43,7 +43,7 @@ prefill–decode disaggregation, multi-LoRA serving, across SGLang, vLLM and Ten
   ∈ {1, 4, 16, 64, 128} and open-loop Poisson rates.
 - **Trace replay:** time-compressed / rate-scaled real traces. Extra class: **rl-rollout** (see [note 02](../notes/02-verl-and-rl-rollout.md)).
 
-## 4. Metrics and fairness rules (`src/bench/domain/metrics.py`)
+## 4. Metrics and fairness rules (`src/measure/domain/metrics.py`)
 - **TTFT**, **TPOT** = (E2E − TTFT) / (output_tokens − 1), **ITL** distribution, **E2E** — mean, p50, p90, p99.
 - **Throughput** (req/s, output tok/s, total tok/s) · **goodput** (req/s meeting a configurable SLO, e.g. TTFT ≤ 1 s,
   TPOT ≤ 100 ms) · prefix hit rate · makespan (rl-rollout) · gateway overhead · GPU util/memory (NVML, 500 ms).

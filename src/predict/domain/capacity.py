@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from kernel.types import SLO
 from predict.domain.hardware import GPU
 from predict.domain.model_spec import ModelSpec
+from shared.types import SLO
 
 
 def kv_capacity_tokens(model: ModelSpec, gpu: GPU, mem_fraction: float) -> int:

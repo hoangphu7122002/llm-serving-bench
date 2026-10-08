@@ -1,0 +1,27 @@
+# src/ — where to start
+
+Folders follow the study, in order. Start in `cli/`: one file per `make` command, each only wires the parts below.
+
+```
+src/
+├── cli/          START HERE — make predict · traces · corpus · analysis · run · probe · quality
+├── workload/     ① what users send
+│   ├── traces/       download + normalize real request traces        (make traces)
+│   ├── analysis/     s1_lengths/ s2_… — one folder per analysis step  (make analysis STEP=…)
+│   ├── corpus/       real text used as prompt content                (make corpus / data-pull)
+│   └── spec/         workload spec → sessions → token-exact prompts
+├── predict/      ② paper model: roofline, KV cache, Little's law     (make predict)
+├── measure/      ③ real measurement: simulated users, capacity search, engine, GPU, records (make run / probe)
+├── quality/      ④ do FP8 / LoRA change the answers?                 (make quality)
+└── shared/       types (pure) · config loading · HF config fetch
+```
+
+Inside every feature the same two layers (rules enforced by `tests/test_architecture.py`):
+
+| file / folder | what | may import |
+|---|---|---|
+| `domain.py` or `domain/` | pure logic — tested in milliseconds, no GPU, no network | stdlib, `shared.types`, other domains, yaml |
+| `adapters.py` or `adapters/` | the outside world — HTTP, processes, files, polars, matplotlib | domain, `shared`, any library |
+
+Reading one feature = open its folder: `domain` first (the rules), then `adapters` (how data gets in and out),
+then its test in `tests/unit/<area>/`.
