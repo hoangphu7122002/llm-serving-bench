@@ -7,6 +7,7 @@ from workload.analysis.s7_export_spec.adapters import model_z, validate
 from workload.analysis.s7_export_spec.domain import (
     ks_statistic,
     render_yaml,
+    request_mix,
     session_shares,
     tune_pause,
     turn_stats,
@@ -67,3 +68,9 @@ def test_validation_matches_a_spec_fitted_on_its_own_samples():
     assert t.filter(t["measure"] == "think_z_s")["spec_p50"][0] == pytest.approx(
         np.median(model_z(spec, "chat", 50_000))
     )
+
+
+def test_request_mix_fixes_code_and_keeps_chat_rag_ratio():
+    m = request_mix(0.10, {"chat": 0.85, "rag": 0.15})
+    assert m == {"chat": pytest.approx(0.765), "rag": pytest.approx(0.135), "code": 0.10}
+    assert request_mix(0, {"chat": 0.5, "rag": 0.5})["code"] == 0

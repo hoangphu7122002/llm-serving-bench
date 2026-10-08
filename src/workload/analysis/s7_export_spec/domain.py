@@ -23,6 +23,16 @@ def turn_stats(turns: np.ndarray, sessions: np.ndarray) -> dict:
     }
 
 
+def request_mix(code_share: float, chat_rag: dict[str, float]) -> dict[str, float]:
+    """Request mix with code fixed by assumption; chat : rag keeps the trace ratio."""
+    rest = 1 - code_share
+    return {
+        "chat": rest * chat_rag["chat"] / (chat_rag["chat"] + chat_rag["rag"]),
+        "rag": rest * chat_rag["rag"] / (chat_rag["chat"] + chat_rag["rag"]),
+        "code": code_share,
+    }
+
+
 def session_shares(request_share: dict[str, float], mean_turns: dict[str, float]) -> dict[str, float]:
     """Share of requests → share of sessions: a class with longer sessions makes more requests per session.
 
@@ -75,7 +85,7 @@ def render_yaml(
     return (
         '# "Internal assistant" mix, fitted on the real traces: make analysis STEP=export_spec (F3 s7).\n'
         f"{source_note}\n"
-        "# Lengths: {median, p90, max} = lognormal clipped to max. share = share of SESSIONS.\n"
+        "# Lengths: {median, p90, max} = lognormal clipped to max.\n"
         "name: assistant-mix\nclasses:\n" + "\n".join(rows) + "\n"
         f"turns: {{median: {turns['median']}, p90: {turns_p90}, max: {turns['max']}}}\n"
         f"think: {{read_wpm: 250, type_wpm: 40, pause_s: {pause_s:.0f}, type_cap_s: 60}}\n"
