@@ -43,11 +43,6 @@ def session_shares(request_share: dict[str, float], mean_turns: dict[str, float]
     return {c: v / total for c, v in w.items()}
 
 
-def tune_pause(base_z: np.ndarray, target_median: float) -> float:
-    """pause_s so that median(read + type + pause) = target (the pause is additive: shifts the median 1:1)."""
-    return max(0.0, float(target_median - np.median(base_z)))
-
-
 def ks_statistic(a: np.ndarray, b: np.ndarray) -> float:
     """Two-sample Kolmogorov–Smirnov: largest gap between the two empirical CDFs (0 = same, 1 = disjoint)."""
     a, b = np.sort(a), np.sort(b)
@@ -69,7 +64,7 @@ def render_yaml(
     shares: dict[str, float],
     lengths: dict[str, dict[str, float]],
     turns: dict,
-    pause_s: float,
+    think: tuple[float, float],
     source_note: str,
 ) -> str:
     """The spec file. `lengths[class]` has in_p50 in_p90 in_cap out_p50 out_p90 out_cap."""
@@ -88,5 +83,5 @@ def render_yaml(
         "# Lengths: {median, p90, max} = lognormal clipped to max.\n"
         "name: assistant-mix\nclasses:\n" + "\n".join(rows) + "\n"
         f"turns: {{median: {turns['median']}, p90: {turns_p90}, max: {turns['max']}}}\n"
-        f"think: {{read_wpm: 250, type_wpm: 40, pause_s: {pause_s:.0f}, type_cap_s: 60}}\n"
+        f"think: {{median_s: {think[0]:.0f}, p90_s: {think[1]:.0f}}}\n"
     )
