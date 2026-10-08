@@ -1,7 +1,8 @@
 """Winner rule for a probe run: which engine variant serves the most concurrent requests inside the SLO.
 
 A level (variant × C) passes when its p90 TTFT and p90 TPOT are within the "standard" tier limits
-(p90 <= limit is the proxy for >= 90 % attainment). A variant's score is the largest passing C (0 if none).
+(p90 <= limit is the proxy for >= 90 % attainment). A variant's score is the largest C such that this level
+AND every smaller measured C pass (0 if none): a lone pass above a failure is noise, not capacity.
 Winner = highest score; tie -> fewer engine flags (simpler config), then lower p90 TPOT at the score level.
 """
 
@@ -61,8 +62,12 @@ def rank(
         by_variant.setdefault(lv.variant, []).append(lv)
     out = []
     for variant, lvs in by_variant.items():
-        ok = [lv for lv in lvs if passes(lv, ttft_limit_ms, tpot_limit_ms)]
-        best = max(ok, key=lambda lv: lv.concurrency) if ok else None
+        ok: list[Level] = []
+        for lv in sorted(lvs, key=lambda lv: lv.concurrency):  # monotone: stop at the first failing level
+            if not passes(lv, ttft_limit_ms, tpot_limit_ms):
+                break
+            ok.append(lv)
+        best = ok[-1] if ok else None
         out.append(
             Ranked(
                 variant=variant,

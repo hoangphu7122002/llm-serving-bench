@@ -27,10 +27,15 @@ def test_highest_passing_c_wins_and_failing_levels_do_not_count():
             L("a", 32, 2000, 45),
             L("b", 4, 500, 30),
             L("b", 16, 900, 60),
-            L("b", 32, 500, 20),  # non-monotonic: C=32 passes
+            L("b", 32, 500, 20),  # passes, but C=16 failed: not capacity
         ]
     )
-    assert [(x.variant, x.score) for x in r] == [("b", 32), ("a", 16)]
+    assert [(x.variant, x.score) for x in r] == [("a", 16), ("b", 4)]
+
+
+def test_score_is_monotone_pass_4_fail_8_pass_16_scores_4():
+    r = rank([L("a", 16, 10, 10), L("a", 8, 5000, 10), L("a", 4, 10, 10)])  # input order must not matter
+    assert r[0].score == 4 and r[0].tpot_p90_ms == 10
 
 
 def test_tie_prefers_fewer_flags_then_lower_tpot():
