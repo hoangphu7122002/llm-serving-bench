@@ -1,0 +1,4 @@
+source,requests,span_h,mean_rpm,peak_minute_rpm,peak_minute_factor,peak_hour_factor,cv
+azure-code,16803695,168,1667.033,5884,3.530,3.010,1.963
+azure-conv,27303999,168,2708.730,5112,1.887,1.657,1.692
+burstgpt,4956058,2640,31.288,918,29.340,19.865,17.229
