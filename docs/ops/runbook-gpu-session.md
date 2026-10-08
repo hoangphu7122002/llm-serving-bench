@@ -37,6 +37,8 @@ Budget: **30 free credits** (org pool). A Studio is bound to one cloud; scripts 
 - GPU run expected > 20 min → state the estimate and ask first.
 - Log every session in [compute-log.md](compute-log.md) (credits from Lightning UI → Activity).
 - Free-tier Studios restart every 4 h → scripts resumable, results written incrementally.
+- **Storage is billed every day, even while the Studio is stopped** (~65 GB cost 0.18 credits/day, 2026-10-08).
+  Keep one Studio only; keep the disk lean (§6); check `du -sh ~/* ~/.cache/*` once a week.
 
 ## 3. The session
 ```bash
@@ -60,7 +62,7 @@ python scripts/studio.py --studio <name> start --machine CPU
 set -a; source <(grep -E '^LIGHTNING_(USER_ID|API_KEY)=' .env); set +a       # personal key for ssh-gen
 .venv/bin/lightning ssh configure --name <name> --teamspace hoangphu7122002ai/inference-optimization-project
 ssh -A <name> 'ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts; git clone git@github.com:hoangphu7122002/llm-serving-bench.git'
-ssh <name> 'cd llm-serving-bench && MODELS=Qwen/Qwen2.5-0.5B-Instruct bash scripts/setup_studio.sh'
+ssh <name> 'cd llm-serving-bench && SLIM=1 bash scripts/setup_studio.sh'    # venv + archive + study models
 ```
 
 ## 5. What is stored where
@@ -68,7 +70,27 @@ ssh <name> 'cd llm-serving-bench && MODELS=Qwen/Qwen2.5-0.5B-Instruct bash scrip
 |---|---|
 | Code, scripts, configs, docs, small results | GitHub (`results/`) |
 | Secrets | `.env` (git-ignored) / platform secrets; read via `os.environ`, never printed |
-| SGLang venv + archive | Studio disk `~/venvs/sglang`, `~/cache/sglang-venv.tar.zst`; staged to `/tmp` on GPU |
+| SGLang venv | **archive only**: `~/cache/sglang-venv.tar.zst` (3.5 GB); staged to `/tmp` on GPU; `~/venvs/sglang` restored from it by `setup_studio.sh` when needed |
 | Model weights | Studio disk `~/models/` — re-downloadable, never committed |
 | TRT-LLM engines | rebuilt by script (tied to GPU + TRT-LLM version), never committed |
 | Large logs / profiles | private HF dataset repo or Drive, never committed |
+
+## 6. Lean disk (storage costs credits every day)
+
+```
+ kept on the Studio (~19 GB)                         deleted, restored on demand
+ ~/models  qwen3-0.6b · 4b · 4b-fp8 · eagle3-2507    ~/.cache/uv      (pip wheels, never needed again)
+ ~/cache/sglang-venv.tar.zst  (3.5 GB)               ~/venvs/sglang   (8.7 GB) ← unpacked from the archive
+ ~/loras · ~/llm-serving-bench · ~/.uv (python)      unused models    ← hf download again
+```
+
+| Need | Command | Time |
+|---|---|---|
+| Run on GPU | `bash scripts/stage_env.sh` (archive → `/tmp`, as always) | ~1 min |
+| venv on the Studio (to change deps) | `bash scripts/setup_studio.sh` (restores from the archive, then repacks if changed) | ~1 min |
+| Missing model | `bash scripts/setup_studio.sh` (default `MODELS` = the study models) or `MODELS="org/repo=dir"` | ~1–3 min / model |
+| Missing random LoRAs | `scripts/make_random_lora.py` | seconds |
+| Studio lost entirely | §4 (fresh install ~15 min on free CPU) | ~20 min |
+
+Rules: after installs → `uv cache clean` (setup does it) · delete a model as soon as it is out of the plan ·
+`SLIM=1` when re-running setup · one Studio only.

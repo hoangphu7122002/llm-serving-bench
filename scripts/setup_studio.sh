@@ -2,18 +2,25 @@
 # Set up the Lightning Studio for serving experiments. Idempotent: safe to re-run after a restart.
 #
 # Runs on the Studio (free CPU-4 is enough — nothing here needs a GPU):
-#   bash scripts/setup_studio.sh            # venv + SGLang + dev models
+#   bash scripts/setup_studio.sh            # venv + SGLang + study models
 #   MODELS="Qwen/Qwen2.5-7B-Instruct" bash scripts/setup_studio.sh   # add a model later (ask first: > 5 GB)
+#   SLIM=1 bash scripts/setup_studio.sh     # also delete ~/venvs/sglang after packing (archive is enough)
 #
 # Outputs:
 #   ~/venvs/sglang     SGLang runtime venv (separate from the repo's laptop-side .venv)
 #   ~/models/<name>    model weights (safetensors + json + tokenizer only; never committed)
+#   ~/cache/sglang-venv.tar.zst   the venv as one archive (stage_env.sh; also restores a deleted venv)
+#
+# Storage is billed per GB per day even while the Studio is stopped (2026-10-08: ~65 GB → 0.18 credits/day),
+# so the uv download cache is cleaned at the end and unused models should be deleted.
 set -euo pipefail
 
 SGLANG_VERSION="${SGLANG_VERSION:-0.5.20}"   # pinned; change deliberately (see CLAUDE.md "ask before")
 VENV="${VENV:-$HOME/venvs/sglang}"
 MODEL_DIR="${MODEL_DIR:-$HOME/models}"
-MODELS="${MODELS:-Qwen/Qwen2.5-0.5B-Instruct Qwen/Qwen2.5-1.5B-Instruct}"
+# repo or repo=dir (dir under $MODEL_DIR; default: lowercase repo basename)
+MODELS="${MODELS:-Qwen/Qwen3-0.6B Qwen/Qwen3-4B-Instruct-2507 Qwen/Qwen3-4B-Instruct-2507-FP8 andyjjrt/Qwen3-4B-Instruct-2507-Eagle3=eagle3-qwen3-4b-2507}"
+ARCHIVE="$HOME/cache/sglang-venv.tar.zst"
 
 log() { printf '\n[setup] %s\n' "$*"; }
 
@@ -26,6 +33,12 @@ export UV_LINK_MODE=copy
 log "venv: $VENV (uv-managed python 3.12 in $UV_PYTHON_INSTALL_DIR)"
 if [ -x "$VENV/bin/python" ] && [[ "$(readlink -f "$VENV/bin/python")" != "$UV_PYTHON_INSTALL_DIR"/* ]]; then
   log "venv python is outside $UV_PYTHON_INSTALL_DIR — recreating"; rm -rf "$VENV"
+fi
+# fast path: the venv was deleted to save storage but the archive is there → unpack it (~1 min, not ~15)
+if [ ! -x "$VENV/bin/python" ] && [ -f "$ARCHIVE" ]; then
+  log "restoring venv from $ARCHIVE"
+  mkdir -p "$(dirname "$VENV")"
+  zstd -q -d -T0 -c "$ARCHIVE" | tar -C "$(dirname "$VENV")" -xf -
 fi
 [ -x "$VENV/bin/python" ] || uv venv -q --clear --managed-python -p 3.12 "$VENV"
 
@@ -43,8 +56,10 @@ fi
 uv pip uninstall -q -p "$VENV" sgl-deep-ep 2>/dev/null || true
 
 mkdir -p "$MODEL_DIR"
-for model in $MODELS; do
-  dest="$MODEL_DIR/$(basename "$model" | tr '[:upper:]' '[:lower:]')"
+for entry in $MODELS; do
+  model="${entry%%=*}"
+  if [[ "$entry" == *=* ]]; then dest="$MODEL_DIR/${entry#*=}"
+  else dest="$MODEL_DIR/$(basename "$model" | tr '[:upper:]' '[:lower:]')"; fi
   if ls "$dest"/*.safetensors >/dev/null 2>&1; then
     log "model $model already at $dest"
   else
@@ -57,7 +72,6 @@ done
 
 # Pack the venv into one archive. On a freshly switched GPU machine, reading ~70k small files from the synced
 # Studio disk takes minutes (lazy fetch); one sequential archive → local disk is much faster (scripts/stage_env.sh).
-ARCHIVE="$HOME/cache/sglang-venv.tar.zst"
 mkdir -p "$(dirname "$ARCHIVE")"
 if [ ! -f "$ARCHIVE" ] || [ -n "$(find "$VENV" -newer "$ARCHIVE" -print -quit)" ]; then
   log "packing venv -> $ARCHIVE"
@@ -70,4 +84,7 @@ ls -lh "$ARCHIVE"
 
 log "done. versions:"
 "$VENV/bin/python" -c "import sglang, torch; print('sglang', sglang.__version__, '| torch', torch.__version__, '| cuda build', torch.version.cuda)"
-du -sh "$MODEL_DIR"/* 2>/dev/null
+
+uv cache clean -q 2>/dev/null || true   # ~9 GB of downloaded wheels, billed as storage, never needed again
+if [ "${SLIM:-0}" = 1 ]; then log "SLIM=1: removing $VENV (restored from the archive next time)"; rm -rf "$VENV"; fi
+du -sh "$MODEL_DIR"/* "$HOME/cache" "$(dirname "$VENV")" 2>/dev/null

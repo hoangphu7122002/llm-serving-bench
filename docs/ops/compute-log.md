@@ -16,3 +16,9 @@ One row per GPU session. Credits from the Lightning UI balance before/after.
 | 2026-09-27 | Lightning GCP | L4 | ~0.85 | ~0.67 (est.) | GPU #1: feasibility spike (14 cases) + first g1-dev capacity run (note 03) |
 | 2026-09-27 | Lightning GCP | L4 | ~0.22 | ~0.17 (est.) | spike re-run: base-4b, LoRA ×2 OK; EAGLE3 still blocked by our env bug |
 | 2026-09-27 | Lightning GCP | L4 | ~1.6 | ~1.3 (est.) | GPU #2: g1-dev steady-state (0.6B: 104/136/176) + baseline 4B bf16 (0/16/30); hit 23:15 cap (note 04) |
+
+**Storage check 2026-10-08:** balance **24.56** (5.44 spent). Since 2026-09-29 the only charge is *Teamspace daily
+storage* 0.18/day (~1.8 so far): two Studios held ~65 GB (GCP ~40 GB, old AWS ~25 GB). Cleaned: AWS Studio
+deleted; on GCP removed uv cache (9.2 GB), venv dir (8.7 GB, archive kept and verified), unused models (2.7 GB)
+→ ~19 GB. Project key now returns 401 → `studio.py` falls back to the personal key. Runbook §6.
+| 2026-10-08 | Lightning GCP + AWS | CPU | ~0.3 | ≈ 0 | storage audit + cleanup (65 → 19 GB) |
