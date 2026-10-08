@@ -1,6 +1,6 @@
 """Laptop side of GPU session 3: start the L4 Studio, run the driver, and ALWAYS stop the Studio.
 
-    python scripts/gpu_session_watch.py [--studio NAME (default inference-devbox-gcp)] [--session-id ID] [--dest results/]
+    python scripts/gpu_session_watch.py [--studio NAME] [--session-id ID] [--dest results/]   # default Studio: inference-devbox-gcp
     python scripts/gpu_session_watch.py --dry-run     # whole chain on this machine, fake engine, no Studio
 
 Flow: start L4 → `ssh -A` git pull → driver in tmux (scripts/session3/run_all.sh) → poll the DONE / FAILED
