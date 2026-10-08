@@ -71,6 +71,7 @@ def test_validation_runs_once_at_the_predicted_u():
     assert u == 124
     assert exp["search"]["start"] == exp["search"]["max_users"] == 124
     assert "min_requests" not in exp["search"] and exp["name"] == "b-validate"
+    assert exp["search"]["fixed"] and exp["search"]["stationary_start"]  # one level, steady-state start
 
 
 def test_fp8_gate_uses_the_noise_verdict():

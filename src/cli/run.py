@@ -148,14 +148,19 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
     try:
         with engine:
             engine.wait_ready(timeout_s=search_cfg.get("ready_timeout_s", 900))
-            search = CapacitySearch(
-                measure,
-                pass_ratio,
-                start=search_cfg.get("start", 8),
-                max_users=search_cfg.get("max_users", 1024),
-                rel_tol=search_cfg.get("rel_tol", 0.05),
-            )
-            users = {slo.name: search.max_users(slo.name) for slo in slos}
+            if search_cfg.get("fixed"):  # one level only (validation): no search below a failing U
+                u = search_cfg["start"]
+                att = measure(u)
+                users = {slo.name: (u if att[slo.name] >= pass_ratio else 0) for slo in slos}
+            else:
+                search = CapacitySearch(
+                    measure,
+                    pass_ratio,
+                    start=search_cfg.get("start", 8),
+                    max_users=search_cfg.get("max_users", 1024),
+                    rel_tol=search_cfg.get("rel_tol", 0.05),
+                )
+                users = {slo.name: search.max_users(slo.name) for slo in slos}
         status = "ok"
     finally:
         rows = [json.loads(p.read_text()) for p in sorted(levels_dir.glob("U=*.json"))]
@@ -218,6 +223,7 @@ async def _simulate(
             min_requests=cfg.get("min_requests", 0),
             max_measure_s=cfg.get("max_measure_s"),
             stats=stats,
+            stationary=cfg.get("stationary_start", False),  # users start mid-think, as in steady state
         )
 
 

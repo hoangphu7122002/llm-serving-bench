@@ -170,3 +170,26 @@ think: {fixed_s: 0}
 
     asyncio.run(go())
     assert prompts.kinds[:3] == ["rag", "chat", "chat"]
+
+
+def test_stationary_delays_are_the_residual_think_time():
+    # steady state: delay = U · Z*, Z* length-biased → mean E[Z²] / (2 E[Z]); fixed Z → uniform over [0, Z]
+    from measure.domain.users import stationary_delays
+
+    d = stationary_delays(spec(think_s=100.0), 20000, seed=1)
+    assert max(d) <= 100 and abs(sum(d) / len(d) - 50) < 2
+    assert stationary_delays(spec(think_s=0.0), 5) == [0.0] * 5
+
+
+def test_stationary_delays_with_a_heavy_tail_wait_longer_than_the_mean_think_time():
+    from measure.domain.users import stationary_delays
+
+    heavy = WorkloadSpec.from_yaml("""
+name: t
+classes:
+  chat: {share: 1.0, first_tok: 5, followup_tok: 3, out_tok: 4}
+turns: 1
+think: {median_s: 116, p90_s: 1567, max_s: 3600}
+""")
+    d = stationary_delays(heavy, 20000, seed=2)
+    assert 600 < sum(d) / len(d) < 780  # residual mean ≈ 684 s vs mean Z ≈ 352 s

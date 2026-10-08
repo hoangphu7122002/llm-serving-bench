@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import random
 
 import numpy as np
@@ -74,11 +75,29 @@ def _len(median: float, p90: float, cap: float) -> str:
     return f"{{median: {median}, p90: {p90}, max: {max(p90, round(cap))}}}"
 
 
+def fit_truncated_lognormal(median: float, p90: float, max_s: float, iters: int = 60) -> tuple[float, float]:
+    """(median, p90) of the UNtruncated lognormal whose truncation at max_s has the given median and p90.
+
+    Truncated CDF = Φ((ln x − μ)/σ) / Φ((ln max − μ)/σ); fixed-point iteration on μ, σ (converges in a few
+    dozen steps for p90 < max_s). s6: 103 / 1032 / 3600 → ≈ 116 / 1567 (truncated mean ≈ 352 s,
+    trace 351.5)."""
+    from statistics import NormalDist
+
+    nd, z90 = NormalDist(), NormalDist().inv_cdf(0.9)
+    mu, sigma = math.log(median), math.log(p90 / median) / z90
+    for _ in range(iters):
+        top = nd.cdf((math.log(max_s) - mu) / sigma)
+        q50, q90 = nd.inv_cdf(0.5 * top), nd.inv_cdf(0.9 * top)  # truncated quantiles in z units
+        sigma = (math.log(p90) - math.log(median)) / (q90 - q50)
+        mu = math.log(median) - q50 * sigma
+    return math.exp(mu), math.exp(mu + z90 * sigma)
+
+
 def render_yaml(
     shares: dict[str, float],
     lengths: dict[str, dict[str, float]],
     turns: dict,
-    think: tuple[float, float],
+    think: tuple[float, float, float],
     source_note: str,
 ) -> str:
     """The spec file. `lengths[class]` has in_p50 in_p90 in_cap out_p50 out_p90 out_cap."""
@@ -98,5 +117,5 @@ def render_yaml(
         "# Lengths: {median, p90, max} = lognormal clipped to max.\n"
         "name: assistant-mix\nclasses:\n" + "\n".join(rows) + "\n"
         f"turns: {{median: {turns['median']}, p90: {turns_p90}, max: {turns['max']}}}\n"
-        f"think: {{median_s: {think[0]:.0f}, p90_s: {think[1]:.0f}}}\n"
+        f"think: {{median_s: {think[0]:.0f}, p90_s: {think[1]:.0f}, max_s: {think[2]:.0f}}}\n"
     )

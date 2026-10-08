@@ -6,7 +6,9 @@
 # trace mean 3.82 from s5; rag, code: turns 1).
 # Lengths: chat, rag from azure-conv; code from azure-code. Turns: s5.
 # followup_tok: placeholder (not in traces).
-# think: lognormal, median / p90 of Z from s6 (group=all).
+# think: lognormal truncated at 3600 s (longer gaps = a new visit in s6);
+# median_s / p90_s fitted so the TRUNCATED Z has s6's median 103 s /
+# p90 1032 s (mean ≈ the trace mean, as Little's law needs).
 # Lengths: {median, p90, max} = lognormal clipped to max.
 name: assistant-mix
 classes:
@@ -14,4 +16,4 @@ classes:
   rag: {share: 0.3947, first_tok: {median: 3354, p90: 5996, max: 7954}, followup_tok: {median: 40, p90: 150}, out_tok: {median: 15, p90: 60, max: 100}, turns: 1}
   code: {share: 0.0000, first_tok: {median: 1930, p90: 6251, max: 7686}, followup_tok: {median: 80, p90: 400}, out_tok: {median: 8, p90: 43, max: 1008}, turns: 1}
 turns: {median: 2, p90: 9, max: 20}
-think: {median_s: 103, p90_s: 1032}
+think: {median_s: 116, p90_s: 1567, max_s: 3600}

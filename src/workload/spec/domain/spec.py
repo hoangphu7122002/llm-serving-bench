@@ -68,6 +68,9 @@ class ThinkTime:
     fixed_s: float | None = None  # controlled experiments: constant Z, ignores the model above
     median_s: float | None = None  # trace-fitted: lognormal Z from median and p90, ignores the model above
     p90_s: float | None = None
+    # truncation (redraw above it): the traces count a gap > max_s as a new visit, not a think time, so an
+    # untruncated lognormal has a far larger mean (532 s vs 351.5 s for the s6 fit); Little needs the mean
+    max_s: float | None = None
 
     def __post_init__(self) -> None:
         if (self.median_s is None) != (self.p90_s is None):
@@ -79,7 +82,10 @@ class ThinkTime:
         if self.median_s is not None and self.p90_s is not None:
             if rng is None:
                 raise ValueError("lognormal think time needs an rng")
-            return _lognormal(rng, self.median_s, self.p90_s)
+            while True:
+                z = _lognormal(rng, self.median_s, self.p90_s)
+                if self.max_s is None or z <= self.max_s:
+                    return z
         read = out_tok * WORDS_PER_TOKEN / self.read_wpm * 60
         typing = min(next_tok * WORDS_PER_TOKEN / self.type_wpm * 60, self.type_cap_s)
         return read + typing + self.pause_s
