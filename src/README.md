@@ -13,6 +13,7 @@ src/
 ├── predict/      ② paper model: roofline, KV cache, Little's law     (make predict)
 ├── measure/      ③ real measurement: simulated users, capacity search, engine, GPU, records (make run / probe)
 ├── quality/      ④ do FP8 / LoRA change the answers?                 (make quality)
+├── report/       ⑤ one page per GPU session: tables, figure, verdicts (make report)
 └── shared/       types (pure) · config loading · HF config fetch
 ```
 
