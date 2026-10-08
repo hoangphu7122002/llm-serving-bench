@@ -32,8 +32,8 @@ llm-serving-bench/
 │   │   ├── spec/               #     domain/{spec,sampler,prompts}.py · adapters.py (HF tokenizer)
 │   │   └── README.md           #     data sources, versions, licenses
 │   ├── predict/                #   ② paper model: domain/{hardware,model_spec,capacity}.py · adapters.py (config)
-│   ├── measure/                #   ③ measurement: domain/{metrics,search,users}.py ·
-│   │                           #     adapters/{client,engine,gpu,record}.py
+│   ├── measure/                #   ③ measurement: domain/{metrics,search,users,little}.py ·
+│   │                           #     adapters/{client,engine,gpu,record,closed_loop}.py
 │   ├── quality/                #   ④ guardrail: domain/{compare,gsm8k}.py · adapters/{logprobs,gsm8k_data}.py
 │   ├── shared/                 #   types.py (PURE: RequestRecord · SLO · …) · config.py · hf.py
 │   └── gateway/                #   (planned, F21c) routing by model / LoRA / session + admission
