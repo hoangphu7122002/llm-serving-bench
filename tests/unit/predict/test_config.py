@@ -2,7 +2,7 @@
 
 import pytest
 
-from predict.adapters.config import load_gpu, load_model_spec
+from predict.adapters import load_gpu, load_model_spec
 
 
 def test_gpu_numbers_are_converted_from_datasheet_units(tmp_path):

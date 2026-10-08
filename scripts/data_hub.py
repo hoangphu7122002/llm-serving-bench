@@ -37,7 +37,7 @@ license: other
 # llm-serving-bench data
 
 Derived data for the LLM serving capacity study in https://github.com/hoangphu7122002/llm-serving-bench,
-built by `src/workloads/corpus.py` (sources, versions and licenses: `src/workloads/README.md`).
+built by `make corpus` (sources, versions and licenses: `src/workload/README.md`).
 Each file keeps the license of its source:
 
 - `corpus/chat.jsonl` — user turns sampled from ShareGPT V3 (anon8231489123/ShareGPT_Vicuna_unfiltered,

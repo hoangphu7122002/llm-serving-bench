@@ -1,0 +1,58 @@
+"""Streaming client: timestamps every token, reports errors as a status."""
+
+import asyncio
+
+import httpx
+import pytest
+from fake_llm import FakeLLM
+
+from measure.adapters.client import stream_chat
+
+MSGS = [{"role": "user", "content": "hello"}]
+
+
+def run(fake: FakeLLM, **kw):
+    async def go():
+        async with httpx.AsyncClient(transport=fake.transport(), base_url="http://fake") as http:
+            return await stream_chat(
+                http, model="m", messages=MSGS, max_tokens=kw.pop("max_tokens", 20), **kw
+            )
+
+    return asyncio.run(go())
+
+
+def test_client_timestamps_tokens_so_ttft_and_tpot_match_the_server_delays():
+    from measure.domain.metrics import tpot, ttft
+
+    record, text = run(FakeLLM(prefill_s=0.10, decode_s=0.02), max_tokens=20)
+    assert len(record.token_times) == 20
+    assert ttft(record) == pytest.approx(0.10, abs=0.02)
+    assert tpot(record) == pytest.approx(0.02, abs=0.005)
+    assert text.startswith("t0 t1 ")
+
+
+def test_server_error_comes_back_as_a_failed_record_not_an_exception():
+    record, text = run(FakeLLM(fail_with=503))
+    assert (record.status, record.token_times, text) == ("503", (), "")
+
+
+def test_client_asks_for_exact_length_and_streams_usage():
+    fake = FakeLLM(prefill_s=0.0, decode_s=0.0)
+    run(fake, max_tokens=7, sampling={"temperature": 0.7, "top_p": 0.8})
+    sent = fake.requests[0]
+    assert sent["stream"] and sent["ignore_eos"] and sent["min_tokens"] == 7 and sent["max_tokens"] == 7
+    assert (sent["temperature"], sent["top_p"]) == (0.7, 0.8)  # production sampling, not greedy
+
+
+def test_an_empty_content_chunk_still_counts_as_a_token():
+    # a token can decode to "" (an incomplete UTF-8 byte sequence) — it is still one generated token
+    class EmptyChunkLLM(FakeLLM):
+        async def _stream(self, body):
+            import json as _json
+
+            for c in ["a", "", "b"]:
+                yield f"data: {_json.dumps({'choices': [{'delta': {'content': c}}]})}\n\n".encode()
+            yield b"data: [DONE]\n\n"
+
+    record, text = run(EmptyChunkLLM(), max_tokens=3)
+    assert len(record.token_times) == 3 and text == "ab"

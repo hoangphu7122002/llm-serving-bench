@@ -1,0 +1,136 @@
+"""Fixed-concurrency probe: compare engine variants cheaply before running full capacity searches.
+
+    PYTHONPATH=src python -m cli.probe config/experiments/<probe>.yaml [--run-dir …]   (make probe EXP=…)
+
+For each variant (engine_args merged over the preset; an optional `_env` map sets its environment) start the
+engine once, then for each concurrency C keep exactly C requests in flight (users with zero think time) and
+record TTFT, TPOT, the inter-token rhythm (p50 / p99 / max, share of stalls > 100 ms — prefill interruptions)
+and throughput. Output: probe.parquet (one row per variant × C, written incrementally, resumable) + one server
+log per variant + the usual record files.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import dataclasses
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+import polars as pl
+
+from cli.run import ROOT, _model, _prompts, _simulate
+from measure.adapters.engine import Engine
+from measure.adapters.record import write_run_files
+from measure.domain.metrics import itl_summary, summarize
+from shared.config import CONFIG_DIR, read_yaml
+from shared.types import SLO
+from workload.spec.domain.spec import ThinkTime, WorkloadSpec
+
+_ANY = [SLO("any", 1e9, 1e9)]  # probes don't judge SLOs; attainment comes from capacity searches
+
+
+def run_probe(exp_path: Path, argv: list[str], run_dir: Path | None = None) -> dict:
+    exp = read_yaml(exp_path)
+    model_path, model_entry = _model(exp)
+    preset = (
+        exp["engine"]
+        if isinstance(exp["engine"], dict)
+        else read_yaml(CONFIG_DIR / "engines" / f"{exp['engine']}.yaml")
+    )
+    spec = dataclasses.replace(
+        WorkloadSpec.from_yaml(Path(exp["workload"]).read_text()), think=ThinkTime(fixed_s=0)
+    )
+    cfg = exp.get("probe", {})
+    results = Path(exp.get("results_dir", ROOT / "results"))
+    run_dir = run_dir or results / exp["name"] / time.strftime("%Y%m%d-%H%M%S")
+    prompts = _prompts(exp, model_entry)
+    python = os.environ.get("ENGINE_PYTHON", sys.executable)
+    out_file = run_dir / "probe.parquet"
+    write_run_files(
+        run_dir,
+        command=argv,
+        engine_cmd=["(one per variant, see <variant>.server.log)"],
+        config=exp,
+        extra={
+            "experiment": exp["name"],
+            "gpu": os.environ.get("BENCH_GPU", "unknown"),
+            "platform": os.environ.get("BENCH_PLATFORM", "unknown"),
+        },
+        repo=ROOT,
+        env=os.environ,
+    )
+    rows = pl.read_parquet(out_file).to_dicts() if out_file.exists() else []
+    done = {(r["variant"], r["concurrency"]) for r in rows}
+    measured_now = []
+    search_like = {
+        "warmup_s": cfg.get("warmup_s", 20),
+        "measure_s": cfg.get("measure_s", 60),
+        "start_spread_s": cfg.get("start_spread_s", 2.0),
+        "min_requests": cfg.get("min_requests", 0),
+        "max_measure_s": cfg.get("max_measure_s"),
+    }
+    for variant, args in exp["variants"].items():
+        todo = [c for c in cfg.get("concurrency", [1, 4, 8, 16]) if (variant, c) not in done]
+        if not todo:
+            continue
+        args = dict(args or {})
+        env = args.pop("_env", {})  # per-variant environment (e.g. SGLang overrides)
+        engine = Engine(
+            preset,
+            python=python,
+            model_path=model_path,
+            port=0,
+            log_path=run_dir / f"{variant}.server.log",
+            overrides={**exp.get("engine_args", {}), **args},
+            env=env,
+        )
+        with engine:
+            engine.wait_ready(timeout_s=cfg.get("ready_timeout_s", 900))
+            for c in todo:
+                window: dict = {}
+                records = asyncio.run(_simulate(engine.base_url, c, spec, prompts, exp, search_like, window))
+                s, itl = summarize(records, _ANY, window_s=window["window_s"]), itl_summary(records)
+                ms = lambda d, k: round(getattr(d, k) * 1e3, 1) if d else None  # noqa: E731
+                rows.append(
+                    {
+                        "variant": variant,
+                        "concurrency": c,
+                        "n": s.n,
+                        "n_failed": s.n_failed,
+                        "ttft_p50_ms": ms(s.ttft, "p50"),
+                        "ttft_p90_ms": ms(s.ttft, "p90"),
+                        "tpot_p50_ms": ms(s.tpot, "p50"),
+                        "tpot_p90_ms": ms(s.tpot, "p90"),
+                        "itl_p50_ms": ms(itl, "p50"),
+                        "itl_p99_ms": ms(itl, "p99"),
+                        "itl_max_ms": ms(itl, "max"),
+                        "stall_pct": round(itl.stall_share * 100, 2) if itl else None,
+                        "total_tps": round(s.total_tps, 1),
+                        "window_s": round(window["window_s"], 1),
+                        "engine_cmd": " ".join(engine.command),
+                    }
+                )
+                pl.DataFrame(rows).write_parquet(out_file)  # incremental: survives Studio restarts
+                measured_now.append((variant, c))
+    table = pl.DataFrame(rows).drop("engine_cmd").sort("variant", "concurrency")
+    (run_dir / "probe.json").write_text(json.dumps(table.to_dicts(), indent=2))
+    return {"run_dir": str(run_dir), "measured_now": measured_now, "table": table}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("experiment", type=Path)
+    ap.add_argument("--run-dir", type=Path, help="resume into an existing run directory")
+    a = ap.parse_args()
+    out = run_probe(a.experiment, argv=["python", "-m", "cli.probe", *sys.argv[1:]], run_dir=a.run_dir)
+    with pl.Config(tbl_rows=100, tbl_cols=20, tbl_width_chars=200):
+        print(out["table"])
+    print(out["run_dir"])
+
+
+if __name__ == "__main__":
+    main()

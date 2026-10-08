@@ -29,7 +29,7 @@ of engine variants (ADR-0004), trace analysis. Progress: [roadmap §0](docs/plan
 | Asking *why* a choice was made | [`docs/ADR/`](docs/ADR) — 0001 project key · 0002 work mode · 0003 capacity planning first · 0004 optimization order |
 | Course context, metrics, fairness rules | [`docs/reference/project-brief.md`](docs/reference/project-brief.md) |
 | **Touching a GPU / spending credits** | [`docs/ops/runbook-gpu-session.md`](docs/ops/runbook-gpu-session.md) + log in [`docs/ops/compute-log.md`](docs/ops/compute-log.md) |
-| Data sources and licenses | [`src/workloads/README.md`](src/workloads/README.md) |
+| Data sources and licenses | [`src/workload/README.md`](src/workload/README.md) |
 | What went wrong before | [`docs/notes/01-environment-setup.md`](docs/notes/01-environment-setup.md) (Studio pitfalls) · [`03`](docs/notes/03-gpu-session-1-spike.md) (spike) · [`04`](docs/notes/04-gpu-session-2-baseline.md) (baseline) |
 
 ---
@@ -37,14 +37,13 @@ of engine variants (ADR-0004), trace analysis. Progress: [roadmap §0](docs/plan
 ## Layout
 
 ```
-src/                     PYTHONPATH=src, not installed
-├─ kernel/               PURE shared types (RequestRecord, SLO, …); imports nothing first-party
-├─ infra/                shared I/O: config YAML loading, HF config fetch
-└─ <module>/             predict · workloads · bench (quality · analysis · gateway later)
-    ├─ domain/             PURE logic: stdlib, kernel, other domains — no I/O libraries, no adapters
-    ├─ adapters/           talks to the outside world: HTTP, processes, files, git, Hugging Face
-    └─ __main__.py / run.py  entrypoint: the only place that wires domain + adapters
-tests/  unit/<module>/ (pure, fast) · integration/<module>/ (processes, git, network) · fakes/ · test_architecture.py
+src/                     PYTHONPATH=src, not installed — map: src/README.md
+├─ cli/                  START HERE: one entrypoint per make command; the only place that wires parts
+├─ workload/             ① what users send: traces/ · analysis/s1_…/ · corpus/ · spec/
+├─ predict/              ② paper model          ├─ measure/   ③ real measurement
+├─ quality/              ④ quality guardrail    └─ shared/    types (pure) · config · HF
+   each feature: domain.py|domain/ (PURE, no I/O libraries) · adapters.py|adapters/ (outside world)
+tests/  unit/<area>/ (pure, fast) · integration/<area>/ (processes, git, network) · fakes/ · test_architecture.py
 config/ (hardware · models · slo · engines · experiments) · workloads/specs/ · scripts/ (ops) · results/ · docs/
 ```
 
@@ -71,7 +70,7 @@ RunPod as fallback. AWS Studio `inference-devbox` = free-CPU fallback.
 ## Non-negotiable rules
 
 - **Secrets:** only in `.env` (git-ignored) or platform secrets; read via `os.environ`. Never print, log or commit
-  tokens (`bench/adapters/record.py` filters them out of `env.txt`). `.env.example` lists names only.
+  tokens (`measure/adapters/record.py` filters them out of `env.txt`). `.env.example` lists names only.
 - **Lightning automation uses `LIGHTNING_PROJECT_KEY`** — [ADR-0001](docs/ADR/0001-project-key-for-automation.md).
   Never call Lightning's Model API (`/api/v1/chat/...`): it burns credits and is out of scope.
 - **Cost:** stop the Studio at the end of every session. Before any GPU run expected to take > 20 min, state the
@@ -85,7 +84,8 @@ RunPod as fallback. AWS Studio `inference-devbox` = free-CPU fallback.
 ## Coding conventions
 
 - Python 3.12 via `uv`; type hints; `ruff` (line length 110). Tests first for domain logic (TDD).
-- New pure logic → `<module>/domain/`; anything touching HTTP, processes, files, git or the Hub → `<module>/adapters/`.
+- New pure logic → `<feature>/domain.py`; anything touching HTTP, processes, files, git or the Hub → `<feature>/adapters.py`;
+  a new command → `cli/<command>.py` + a make target.
 - Every command has `--help` and a docstring stating purpose and outputs.
 - Scripts are **idempotent + resumable** and write results **incrementally** — free-tier Studios restart every 4 h.
 - Config via YAML in `config/` + CLI overrides; no magic constants.

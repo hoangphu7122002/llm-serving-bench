@@ -29,26 +29,26 @@ ci: lint test-all  ## the gate before pushing: lint + every test
 
 # --- study commands ------------------------------------------------------------------------------
 predict:  ## paper-model users per SLO tier, e.g. ARGS="--model qwen3-4b-fp8 --kv-dtype fp8"
-	PYTHONPATH=src uv run python -m predict $(ARGS)
+	PYTHONPATH=src uv run python -m cli.predict $(ARGS)
 
 run:  ## one capacity experiment: EXP=config/experiments/<x>.yaml (ARGS="--run-dir …" resumes)
-	PYTHONPATH=src uv run python -m bench.run $(EXP) $(ARGS)
+	PYTHONPATH=src uv run python -m cli.run $(EXP) $(ARGS)
 
 probe:  ## compare engine variants at fixed concurrency: EXP=config/experiments/<probe>.yaml
-	PYTHONPATH=src uv run python -m bench.probe $(EXP) $(ARGS)
+	PYTHONPATH=src uv run python -m cli.probe $(EXP) $(ARGS)
 
 quality:  ## quality guardrail against running servers, e.g. ARGS="kl --reference URL --candidate URL"
-	PYTHONPATH=src uv run python -m quality $(ARGS)
+	PYTHONPATH=src uv run python -m cli.quality $(ARGS)
 
 corpus:  ## rebuild data/corpus from the public datasets (usually use data-pull instead)
-	PYTHONPATH=src uv run python -m workloads.adapters.corpus $(ARGS)
+	PYTHONPATH=src uv run python -m cli.corpus $(ARGS)
 
 traces:  ## F3 step 0: download request traces (~2 GB once) → data/traces/requests.parquet, ARGS="--sources burstgpt"
-	PYTHONPATH=src uv run python -m workloads.adapters.traces $(ARGS)
+	PYTHONPATH=src uv run python -m cli.traces $(ARGS)
 
 STEP ?= lengths
 analysis:  ## trace analysis step → results/traces/, e.g. STEP=lengths
-	PYTHONPATH=src uv run python -m analysis $(STEP) $(ARGS)
+	PYTHONPATH=src uv run python -m cli.analysis $(STEP) $(ARGS)
 
 DATA_TAG ?= v2
 data-pull:  ## fetch the published data snapshot (DATA_TAG=v2: corpus + traces), no token needed

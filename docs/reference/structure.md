@@ -22,45 +22,25 @@ llm-serving-bench/
 ├── Makefile                    # named commands — `make` lists them
 ├── pyproject.toml              # deps (uv groups) + ruff / pytest config
 │
-├── src/                        # ── ALL FIRST-PARTY CODE (PYTHONPATH=src) ──
-│   ├── kernel/                 #   PURE shared types; imports nothing first-party
-│   │   └── types.py            #     RequestRecord · SLO · Distribution · LoadSummary
-│   ├── infra/                  #   shared I/O used by several modules
-│   │   ├── config.py           #     read_yaml, load_slos (config/slo.yaml)
-│   │   └── hf.py               #     fetch a model's config.json from the Hub, cached (no weights)
-│   │
-│   ├── predict/                #   paper model: predicted users before measuring
-│   │   ├── domain/             #     hardware.py · model_spec.py (KV bytes/token) · capacity.py (roofline, max C, Little)
-│   │   ├── adapters/           #     config.py: GPU + ModelSpec from hardware.yaml / models.yaml + HF config
-│   │   └── __main__.py         #     make predict
-│   │
-│   ├── workloads/              #   what simulated users send
-│   │   ├── domain/             #     spec.py (WorkloadSpec) · sampler.py (sessions) · prompts.py (token-exact messages) ·
-│   │   │                       #     trace_schema.py (one schema for every request trace + sources)
-│   │   ├── adapters/           #     tokenizer.py (HF tokenizer) · corpus.py (build data/corpus) ·
-│   │   │                       #     traces.py (make traces: download + normalize → data/traces/requests.parquet)
+├── src/                        # ── ALL FIRST-PARTY CODE (PYTHONPATH=src) — map: src/README.md ──
+│   ├── cli/                    #   START HERE: one entrypoint per make command (predict · traces · corpus ·
+│   │                           #   analysis · run · probe · quality); the only place that wires the parts
+│   ├── workload/               #   ① what simulated users send
+│   │   ├── traces/             #     domain.py (schema, sources, validity) · adapters.py (download, polars)
+│   │   ├── analysis/           #     one folder per trace-analysis step: s1_lengths/{domain,adapters}.py …
+│   │   ├── corpus/             #     adapters.py (build data/corpus from public datasets)
+│   │   ├── spec/               #     domain/{spec,sampler,prompts}.py · adapters.py (HF tokenizer)
 │   │   └── README.md           #     data sources, versions, licenses
-│   │
-│   ├── bench/                  #   measurement
-│   │   ├── domain/             #     metrics.py (TTFT/TPOT/SLO) · search.py (capacity search) · users.py (simulator)
-│   │   ├── adapters/           #     client.py (HTTP streaming) · engine.py (processes) · record.py (files, git) ·
-│   │   │                       #     gpu.py (NVML sampler; no-op without a GPU)
-│   │   ├── run.py              #     make run — capacity search: engine + users + search + record
-│   │   └── probe.py            #     make probe — engine variants × fixed concurrency (cheap comparison)
-│   │
-│   ├── quality/                #   quality guardrail for numerics-changing options
-│   │   ├── domain/             #     compare.py (top-k KL, top-1 agreement, noise verdict) · gsm8k.py (scoring)
-│   │   ├── adapters/           #     logprobs.py (OpenAI API top-k) · gsm8k_data.py (official test split)
-│   │   └── __main__.py         #     make quality ARGS="kl …" | "gsm8k …"
-│   ├── analysis/               #   trace analysis (F3) → results/traces/ tables + figures
-│   │   ├── domain/             #     lengths.py (quantiles, log bins, reference workload)
-│   │   ├── adapters/           #     lengths.py (polars tables, matplotlib figures)
-│   │   └── __main__.py         #     make analysis STEP=lengths
-│   └── gateway/                #   (planned, extension) routing by model / LoRA / session + admission
+│   ├── predict/                #   ② paper model: domain/{hardware,model_spec,capacity}.py · adapters.py (config)
+│   ├── measure/                #   ③ measurement: domain/{metrics,search,users}.py ·
+│   │                           #     adapters/{client,engine,gpu,record}.py
+│   ├── quality/                #   ④ guardrail: domain/{compare,gsm8k}.py · adapters/{logprobs,gsm8k_data}.py
+│   ├── shared/                 #   types.py (PURE: RequestRecord · SLO · …) · config.py · hf.py
+│   └── gateway/                #   (planned, F21c) routing by model / LoRA / session + admission
 │
 ├── tests/
-│   ├── unit/<module>/          # pure and fast (no processes, no network) — `make test`
-│   ├── integration/<module>/   # real processes, git, tokenizer download — `make ci`
+│   ├── unit/<area>/            # pure and fast (no processes, no network) — `make test`
+│   ├── integration/<area>/     # real processes, git, tokenizer download — `make ci`
 │   ├── fakes/                  # fake_llm.py (in-process OpenAI stream) · fake_engine.py (a real process)
 │   └── test_architecture.py    # enforces §2 and proves the checker still rejects violations
 │
@@ -100,22 +80,22 @@ llm-serving-bench/
 ## 2. Layers and dependency rules (enforced by `tests/test_architecture.py`)
 
 ```
-kernel  ◄──  <module>/domain  ◄──  <module>/adapters  ◄──  entrypoint (__main__.py, bench/run.py)
-                  ▲                       ▲
-       other modules' domain         infra (shared I/O)
+shared/types  ◄──  domain (domain.py | domain/)  ◄──  adapters (adapters.py | adapters/)  ◄──  cli/
+                         ▲                                  ▲
+               other features' domain             shared/config · shared/hf (I/O)
 ```
 
 | Layer | May import | Must not import | Tested by |
 |---|---|---|---|
-| `kernel/` | stdlib | anything first-party | unit |
-| `<module>/domain/` | stdlib, `kernel`, other modules' `domain`, `yaml` (parsing only) | `adapters`, `infra`, entrypoints, I/O libraries (httpx, subprocess, socket, urllib, polars, tokenizers, huggingface_hub, dotenv, pynvml, sglang, vllm) | unit — milliseconds, no GPU |
-| `<module>/adapters/` | domain, `infra`, any library | entrypoints | unit with fakes, or integration |
-| entrypoint | everything | — | integration |
+| `shared/types.py` | stdlib | anything first-party | unit |
+| domain | stdlib, `shared.types`, other features' domain, `yaml` (parsing only) | adapters, `shared.config` / `shared.hf`, `cli`, I/O libraries (httpx, subprocess, socket, urllib, polars, duckdb, matplotlib, tokenizers, huggingface_hub, dotenv, pynvml, sglang, vllm) | unit — milliseconds, no GPU |
+| adapters | domain, `shared`, any library | `cli` | unit with fakes, or integration |
+| `cli/` | everything | — | integration |
 
 In practice:
-- Changing **logic** (a metric, the search, the paper model, a workload rule) → `domain/`, `make test` in seconds.
-- Changing **how we talk to the outside world** (a new engine, an API, a file format) → `adapters/`.
-- Understanding **what a command does** → read its entrypoint; it is the only place where the pieces are wired.
+- Changing **logic** (a metric, the search, the paper model, a workload rule) → `domain`, `make test` in seconds.
+- Changing **how we talk to the outside world** (a new engine, an API, a file format) → `adapters`.
+- Understanding **what a command does** → read `cli/<command>.py`; it is the only place where the pieces are wired.
 - Development runs use `qwen3-0.6b`; switching `model:` in the experiment YAML is the only change for real runs.
 
 ## 3. What goes where — quick rules
@@ -127,9 +107,9 @@ In practice:
 | A procedure I'll repeat | `docs/ops/runbook-*.md` |
 | A finished step (what, result, why) | one section in `CHANGELOG.md` |
 | Something I just understood / an experiment's takeaway (with the command to re-run it) | `docs/notes/NN-*.md` |
-| Pure logic | `src/<module>/domain/` + a test in `tests/unit/<module>/` |
-| Code that touches HTTP, processes, files, git, the Hub | `src/<module>/adapters/` (+ integration test if it spawns something) |
-| A new command | `src/<module>/__main__.py` or a named entrypoint + a `make` target |
+| Pure logic | `src/<area>/<feature>/domain.py` (or `domain/`) + a test in `tests/unit/<area>/` |
+| Code that touches HTTP, processes, files, git, the Hub | `src/<area>/<feature>/adapters.py` (+ integration test if it spawns something) |
+| A new command | `src/cli/<command>.py` + a `make` target |
 | Engine flags for a preset | `config/engines/<name>.yaml` |
 | One experiment (model, engine, GPUs, workload, SLO, search) | `config/experiments/<name>.yaml` |
 | A workload | `workloads/specs/<name>.yaml` |
@@ -139,7 +119,7 @@ In practice:
 
 ## 4. Recording runs (every run must be reproducible)
 
-- **Written automatically by `bench/adapters/record.py` into `results/<exp>/<run_id>/`** before measuring starts
+- **Written automatically by `measure/adapters/record.py` into `results/<exp>/<run_id>/`** before measuring starts
   - `command.txt` — the exact command typed
   - `engine_cmd.txt` — the full engine launch command after all overrides
   - `config.resolved.yaml` — the experiment config as run
