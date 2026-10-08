@@ -24,7 +24,7 @@ class Session:
 
 def sample_session(spec: WorkloadSpec, rng: random.Random) -> Session:
     cls = rng.choices(spec.classes, weights=[c.share for c in spec.classes])[0]
-    n_turns = max(1, spec.turns.sample(rng))
+    n_turns = max(1, (cls.turns or spec.turns).sample(rng))
     news = [cls.first_tok.sample(rng)] + [cls.followup_tok.sample(rng) for _ in range(n_turns - 1)]
     outs = [cls.out_tok.sample(rng) for _ in range(n_turns)]
     turns, context = [], 0

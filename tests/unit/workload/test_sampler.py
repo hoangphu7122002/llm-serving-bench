@@ -53,3 +53,22 @@ def test_same_seed_gives_the_same_sessions():
     a = [sample_session(MIX, random.Random(42)) for _ in range(3)]
     b = [sample_session(MIX, random.Random(42)) for _ in range(3)]
     assert a == b
+
+
+MIXED = WorkloadSpec.from_yaml("""
+name: mixed
+classes:
+  chat: {share: 0.5, first_tok: 600, followup_tok: 50, out_tok: 40}
+  rag: {share: 0.5, first_tok: 3000, followup_tok: 40, out_tok: 15, turns: 1}
+turns: {median: 3, p90: 8, max: 20}
+think: {fixed_s: 0}
+""")
+
+
+def test_a_class_can_override_the_number_of_turns():
+    rng = random.Random(0)
+    sessions = [sample_session(MIXED, rng) for _ in range(2000)]
+    rag = [s for s in sessions if s.class_name == "rag"]
+    chat = [s for s in sessions if s.class_name == "chat"]
+    assert rag and all(len(s.turns) == 1 for s in rag)  # single request, like the Azure rows it came from
+    assert sum(len(s.turns) for s in chat) / len(chat) > 2  # chat keeps the shared multi-turn distribution

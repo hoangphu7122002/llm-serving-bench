@@ -2,15 +2,16 @@
 # Request mix: chat 85.1% / rag 14.9% / code 0.0%.
 # chat:rag = azure-conv (s2). Code share is an ASSUMPTION:
 # no trace says how much code an assistant gets (0% here).
-# share = SESSION share = request share / mean turns (chat 3.82 from s5, rag/code 1).
+# share = SESSION share = request share / mean turns (chat 3.74 from the turns fit,
+# trace mean 3.82 from s5; rag, code: turns 1).
 # Lengths: chat, rag from azure-conv; code from azure-code. Turns: s5.
 # followup_tok: placeholder (not in traces).
 # think: lognormal, median / p90 of Z from s6 (group=all).
 # Lengths: {median, p90, max} = lognormal clipped to max.
 name: assistant-mix
 classes:
-  chat: {share: 0.6003, first_tok: {median: 632, p90: 2824, max: 7480}, followup_tok: {median: 60, p90: 250}, out_tok: {median: 46, p90: 370, max: 1024}}
-  rag: {share: 0.3997, first_tok: {median: 3354, p90: 5996, max: 7954}, followup_tok: {median: 40, p90: 150}, out_tok: {median: 15, p90: 60, max: 100}}
-  code: {share: 0.0000, first_tok: {median: 1930, p90: 6251, max: 7686}, followup_tok: {median: 80, p90: 400}, out_tok: {median: 8, p90: 43, max: 1008}}
+  chat: {share: 0.6053, first_tok: {median: 632, p90: 2824, max: 7480}, followup_tok: {median: 60, p90: 250}, out_tok: {median: 46, p90: 370, max: 1024}}
+  rag: {share: 0.3947, first_tok: {median: 3354, p90: 5996, max: 7954}, followup_tok: {median: 40, p90: 150}, out_tok: {median: 15, p90: 60, max: 100}, turns: 1}
+  code: {share: 0.0000, first_tok: {median: 1930, p90: 6251, max: 7686}, followup_tok: {median: 80, p90: 400}, out_tok: {median: 8, p90: 43, max: 1008}, turns: 1}
 turns: {median: 2, p90: 9, max: 20}
 think: {median_s: 103, p90_s: 1032}

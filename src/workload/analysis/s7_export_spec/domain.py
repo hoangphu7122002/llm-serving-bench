@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import random
+
 import numpy as np
+
+from workload.spec.domain.spec import Length
 
 PLACEHOLDER_FOLLOWUP = {
     "chat": {"median": 60, "p90": 250},
@@ -31,6 +35,16 @@ def request_mix(code_share: float, chat_rag: dict[str, float]) -> dict[str, floa
         "rag": rest * chat_rag["rag"] / (chat_rag["chat"] + chat_rag["rag"]),
         "code": code_share,
     }
+
+
+SINGLE_TURN = ("rag", "code")  # their trace rows are independent requests, not conversations
+
+
+def spec_mean_turns(turns: dict, n: int = 200_000, seed: int = 0) -> float:
+    """Mean turns the spec will actually generate from {median, p90, max} (lognormal, rounded, clipped)."""
+    p90 = max(turns["p90"], turns["median"] + 1)
+    length, rng = Length.lognormal(turns["median"], p90, max=turns["max"]), random.Random(seed)
+    return sum(max(1, length.sample(rng)) for _ in range(n)) / n
 
 
 def session_shares(request_share: dict[str, float], mean_turns: dict[str, float]) -> dict[str, float]:
@@ -72,10 +86,11 @@ def render_yaml(
     rows = []
     for c, share in shares.items():
         L, f = lengths[c], PLACEHOLDER_FOLLOWUP[c]
+        single = ", turns: 1" if c in SINGLE_TURN else ""
         rows.append(
             f"  {c}: {{share: {share:.4f}, first_tok: {_len(L['in_p50'], L['in_p90'], L['in_cap'])}, "
             f"followup_tok: {{median: {f['median']}, p90: {f['p90']}}}, "
-            f"out_tok: {_len(L['out_p50'], L['out_p90'], L['out_cap'])}}}"
+            f"out_tok: {_len(L['out_p50'], L['out_p90'], L['out_cap'])}{single}}}"
         )
     return (
         '# "Internal assistant" mix, fitted on the real traces: make analysis STEP=export_spec (F3 s7).\n'

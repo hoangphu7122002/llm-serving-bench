@@ -54,6 +54,7 @@ class RequestClass:
     first_tok: Length  # new tokens in the first user message (e.g. a pasted document for RAG)
     followup_tok: Length  # new tokens in each later user message
     out_tok: Length  # answer length
+    turns: Length | None = None  # per-class override of the spec's turns (e.g. rag / code: single requests)
 
 
 @dataclass(frozen=True)
@@ -101,6 +102,7 @@ class WorkloadSpec:
                 first_tok=_length(c["first_tok"]),
                 followup_tok=_length(c.get("followup_tok", c["first_tok"])),
                 out_tok=_length(c["out_tok"]),
+                turns=_length(c["turns"]) if "turns" in c else None,
             )
             for name, c in cfg["classes"].items()
         )
