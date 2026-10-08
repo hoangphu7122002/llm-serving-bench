@@ -61,3 +61,63 @@ def test_fp8_gate_uses_the_noise_verdict():
     worse = {"compared": 100, "matched": 80, "top1_agree": 0.8, "mean_kl": 0.2}
     assert steps.quality_verdict(same, same)["within_noise"]
     assert not steps.quality_verdict(worse, same)["within_noise"]
+
+
+def test_skip_decision_before_the_deadline():
+    now, need = 1_000.0, 25
+    assert steps.skip_reason(now, None, need) is None  # no deadline: always run
+    assert steps.skip_reason(now, now + 31 * 60, need) is None  # 31 min ≥ 25 + 5 margin
+    why = steps.skip_reason(now, now + 29 * 60, need)
+    assert why == "skipped: 29 min left, needs ~25 (+5 margin)"
+    assert steps.skip_reason(now, now - 60, need).startswith("skipped: 0 min left")  # already past
+
+
+def test_validation_u_is_clamped_only_when_asked():
+    cap = {"tiers": [{"tier": "standard", "users_mean_z": 3500.0}]}
+    assert steps.build_validation({"name": "b"}, cap)[1] == 3500
+    exp, u = steps.build_validation({"name": "b"}, cap, measure_s=1, max_users=8)
+    assert u == 8 and exp["search"]["measure_s"] == 1
+
+
+class _Engine:
+    exited = []
+
+    def __init__(self, name, fail_ready=False):
+        self.name, self.fail_ready, self.base_url = name, fail_ready, "http://x"
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        _Engine.exited.append(self.name)
+
+    def wait_ready(self, timeout):
+        if self.fail_ready:
+            raise RuntimeError("CUDA out of memory")
+
+
+def test_quality_failure_is_soft_records_it_and_kills_both_engines(tmp_path, monkeypatch):
+    _Engine.exited = []
+    monkeypatch.setattr(steps, "_engine", lambda d, name, *a, **k: _Engine(name, fail_ready=name == "fp8"))
+    f7 = {"model_ref": {}, "model_cand": {}, "reference": {}, "candidate": {}, "env": {}}
+    prompts = tmp_path / "p.txt"
+    prompts.write_text("hi\n")
+    r = steps.run_quality_soft(f7, tmp_path, n_prompts=1, prompts_file=prompts)
+    assert r["ok"] is False and "out of memory" in r["error"] and r["within_noise"] is False
+    assert sorted(_Engine.exited) == ["bf16", "fp8"]
+    saved = __import__("json").loads((tmp_path / "quality.json").read_text())
+    assert saved["ok"] is False and not steps.fp8_ok(tmp_path / "quality.json")
+
+
+def test_fp8_ok_reads_the_verdict_and_missing_means_off(tmp_path):
+    import json
+
+    q = tmp_path / "quality.json"
+    assert steps.fp8_ok(q) is False
+    q.write_text(json.dumps({"ok": True, "within_noise": True}))
+    assert steps.fp8_ok(q) is True
+    q.write_text("not json")
+    import pytest
+
+    with pytest.raises(ValueError):
+        steps.fp8_ok(q)  # the CLI turns this into a loud warning + exit 2

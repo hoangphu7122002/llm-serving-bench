@@ -47,8 +47,9 @@ class FakeRemote:
         self.events.append("pull")
         return 0, ""
 
-    def launch(self, session_id):
+    def launch(self, session_id, deadline):
         self.events.append("launch")
+        self.deadline = deadline
         if self.launch_error:
             raise self.launch_error
 
@@ -67,7 +68,7 @@ def make(tmp_path, studio_kw=None, remote_kw=None, **kw):
         FakeRemote(events, **(remote_kw or {})),
         "s1",
         tmp_path,
-        clock=watch.Clock(now=clock.now, sleep=clock.sleep),
+        clock=watch.Clock(now=clock.now, sleep=clock.sleep, wall=lambda: 1_000_000.0 + clock.t),
         log=lambda *_: None,
         **kw,
     )
@@ -81,12 +82,29 @@ def test_marker_ends_the_session_copy_then_stop(tmp_path, marker):
     assert events == ["start L4", "pull", "launch", "copy", "stop"]
 
 
-def test_cap_stops_the_studio_and_bounds_the_copy(tmp_path):
+def test_cap_stops_the_studio_without_copying(tmp_path):
     w, events, clock = make(tmp_path, cap_s=1000, poll_s=100, copy_timeout_s=600)
     assert w.run() == "CAP"
-    assert events[-2:] == ["copy", "stop"]
+    assert events[-1] == "stop" and "copy" not in events  # nothing left under the cap: stop first
     assert clock.t >= 1000
-    assert w.remote.copy_timeout == 30.0  # nothing left under the cap → minimal copy window
+
+
+def test_slow_copy_near_the_cap_never_delays_the_stop_past_the_cap(tmp_path):
+    """DONE ~100 s before the cap while scp would take 1000 s: the copy gets only the time that is left."""
+    w, events, clock = make(
+        tmp_path, cap_s=1000, poll_s=100, copy_timeout_s=600, remote_kw={"marker_after": 8}
+    )
+    real_copy = w.remote.copy_back
+
+    def slow_copy(session_id, dest, timeout):
+        real_copy(session_id, dest, timeout)
+        clock.t += min(timeout, 1000)  # scp runs until its timeout fires
+
+    w.remote.copy_back = slow_copy
+    stopped_at = []
+    w.studio.stop = lambda: stopped_at.append(clock.t)
+    assert w.run() == "DONE"
+    assert w.remote.copy_timeout <= 200 and stopped_at[0] <= 1000 + 100  # cap + one poll interval
 
 
 def test_ctrl_c_while_polling_still_stops(tmp_path):
@@ -144,3 +162,19 @@ def test_flaky_marker_poll_does_not_end_the_session(tmp_path):
 def test_importing_the_module_touches_no_studio():
     assert not hasattr(watch, "Studio")  # real adapters exist but are only built by main()
     assert watch.CAP_S == 8100
+
+
+def test_default_studio_is_the_gcp_one_and_its_name_is_printed_before_start(tmp_path):
+    assert watch.parse_args([]).studio == "inference-devbox-gcp"
+    assert watch.parse_args(["--studio", "x"]).studio == "x"
+    w, events, _ = make(tmp_path, remote_kw={"marker_after": 0})
+    lines = []
+    w.log = lines.append
+    w.run()
+    assert "inference-devbox-gcp" in lines[0] and "starting" in lines[0]
+
+
+def test_deadline_is_start_plus_cap_in_epoch_seconds(tmp_path):
+    w, _, _ = make(tmp_path, remote_kw={"marker_after": 0}, cap_s=8100)
+    w.run()
+    assert w.remote.deadline == 1_000_000.0 + 8100

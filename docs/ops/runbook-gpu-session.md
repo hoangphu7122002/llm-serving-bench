@@ -51,6 +51,10 @@ ssh inference-devbox-gcp 'cd ~/llm-serving-bench && tmux new -d -s run "bash scr
 # …wait for the batch; copy results/ back (scp) or commit from the Studio (ssh -A for GitHub)
 python scripts/studio.py --studio inference-devbox-gcp stop                     # ALWAYS
 ```
+- The GPU-side scripts stage the venv (`stage_env.sh`) and run a **preflight** that aborts in seconds if the env is broken.
+- If something fails: fix on CPU, not on the GPU clock.
+- Every run records its command, resolved config, metadata and logs automatically — see [structure §4](../reference/structure.md).
+
 ### One-shot session 3 (probe → winner → quality → capacity → validation)
 
 Step-by-step instructions with checks after every step: [runbook-gpu-session-3.md](runbook-gpu-session-3.md).
@@ -60,12 +64,14 @@ python scripts/gpu_session_watch.py --studio inference-devbox-gcp   # real: star
 ```
 - Watcher (laptop): start L4 → `ssh -A` `git pull` → driver in tmux `session3` → poll `DONE` / `FAILED` in
   `results/session3/<id>/` → copy `results/session3/<id>` + `~/session3.log` back to `results/session3-back/`
-  **before** stopping (a stopped Studio can't be copied) → stop. Stop also runs on the 2 h 15 cap, Ctrl-C and errors;
+  **before** stopping (a stopped Studio can't be copied; one shared deadline for both `scp`, none once the cap is
+  reached) → stop. Stop also runs on the 2 h 15 cap, Ctrl-C and errors;
   if the stop itself fails 3 times it says so loudly: run `make studio-stop`.
 - Driver: `scripts/session3/run_all.sh` on the Studio runs the six steps below in order (log `~/session3.log`,
   marker `DONE` / `FAILED`). Each step also runs alone: `SESSION_DIR=results/session3/<id> bash scripts/session3/0N_x.sh`
   (header of each file: purpose · inputs · outputs · how to read). A finished step is skipped on re-run
-  (`.done/` markers; `FORCE=1` redoes it); an interrupted probe / capacity run resumes its levels. `DRY=1` skips 01, 04, 06.
+  (`.done/` markers; `FORCE=1` redoes it); step 04 fails soft (`quality.json` `ok: false`, FP8 off, session continues); an interrupted probe / capacity run resumes its levels. 
+  `DRY=1` skips only 01 (fake engine; 04 uses a fixture prompt list, 06 a tiny window; watcher polls every 2 s).
 
 | Step | File | Output (in `results/session3/<id>/`) | Question it answers |
 |---|---|---|---|
@@ -76,11 +82,11 @@ python scripts/gpu_session_watch.py --studio inference-devbox-gcp   # real: star
 | 05 | `05_capacity.sh` | `capacity-*/capacity.json`, `best.txt` | C_max, R and users U per SLO tier: baseline vs best (± FP8)? |
 | 06 | `06_validate.sh` | `validate/levels/U=<U>.json` | does the predicted U hold the SLO with real think time? |
 
+- Time budget: the watcher passes `SESSION_DEADLINE` (epoch s = start + 2 h 15). Before `capacity-best-fp8` (~25 min) and
+  `06_validate` (~15 min) the driver checks the time left against the estimate + 5 min (copy + stop); too little →
+  `skipped: N min left, needs ~M` in the log, the step is not marked done. `--studio` defaults to `inference-devbox-gcp`.
 - Order of work: prepare on CPU, run the dry run, then the real start. If the driver fails, read the log, fix on
   CPU, and re-launch with the same `SESSION_ID`.
-- The GPU-side scripts stage the venv (`stage_env.sh`) and run a **preflight** that aborts in seconds if the env is broken.
-- If something fails: fix on CPU, not on the GPU clock.
-- Every run records its command, resolved config, metadata and logs automatically — see [structure §4](../reference/structure.md).
 
 ## 4. New Studio from scratch
 ```bash

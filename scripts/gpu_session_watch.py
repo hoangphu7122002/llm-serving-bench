@@ -1,6 +1,7 @@
 """Laptop side of GPU session 3: start the L4 Studio, run the driver, and ALWAYS stop the Studio.
 
-    python scripts/gpu_session_watch.py [--studio inference-devbox-gcp] [--session-id ID] [--dest results/]
+    python scripts/gpu_session_watch.py [--studio NAME] [--session-id ID] [--dest results/]
+        (--studio defaults to inference-devbox-gcp)
     python scripts/gpu_session_watch.py --dry-run     # whole chain on this machine, fake engine, no Studio
 
 Flow: start L4 → `ssh -A` git pull → driver in tmux (scripts/session3/run_all.sh) → poll the DONE / FAILED
@@ -25,10 +26,14 @@ from pathlib import Path
 
 CAP_S = 2 * 3600 + 15 * 60
 POLL_S = 60
+DRY_POLL_S = 2
 COPY_TIMEOUT_S = 600
 REPO_DIR = "~/llm-serving-bench"
 TMUX_SESSION = "session3"
 MACHINE = "L4"
+DEFAULT_STUDIO = (
+    "inference-devbox-gcp"  # same as the Makefile's STUDIO ?=; studio.py's own default is deleted
+)
 SCRIPTS = Path(__file__).resolve().parent
 ROOT = SCRIPTS.parent
 
@@ -37,6 +42,7 @@ ROOT = SCRIPTS.parent
 class Clock:
     now: callable = time.monotonic
     sleep: callable = time.sleep
+    wall: callable = time.time  # epoch seconds, for SESSION_DEADLINE (the driver runs on another machine)
 
 
 @dataclass
@@ -50,6 +56,7 @@ class Watcher:
     poll_s: float = POLL_S
     copy_timeout_s: float = COPY_TIMEOUT_S
     marker_dir: str = ""
+    studio_name: str = DEFAULT_STUDIO
     log: callable = print
     stop_retries: int = 3
 
@@ -70,12 +77,13 @@ class Watcher:
     def run(self) -> str:
         """Returns DONE, FAILED, CAP, INTERRUPTED or ERROR. The Studio is stopped on every path."""
         start = self.clock.now()
+        deadline = self.clock.wall() + self.cap_s  # the driver skips steps that no longer fit before this
         status = "ERROR"
         try:
-            self.log(f"[watch] starting Studio on {MACHINE} (GPU billing starts)")
+            self.log(f"[watch] Studio: {self.studio_name} — starting on {MACHINE} (GPU billing starts)")
             self.studio.start(MACHINE)
             self.remote.run(f"cd {REPO_DIR} && git pull --ff-only", 300)
-            self.remote.launch(self.session_id)
+            self.remote.launch(self.session_id, deadline)
             status = "CAP"
             while self.clock.now() - start < self.cap_s:
                 m = self.marker()
@@ -91,8 +99,11 @@ class Watcher:
         finally:
             self.log(f"[watch] status={status}; copy back, then stop the Studio")
             try:
-                left = self.cap_s - (self.clock.now() - start)
-                self.remote.copy_back(self.session_id, self.dest, max(30.0, min(self.copy_timeout_s, left)))
+                left = self.cap_s - (self.clock.now() - start)  # no floor: past the cap we stop, not copy
+                if left > 0:
+                    self.remote.copy_back(self.session_id, self.dest, min(self.copy_timeout_s, left))
+                else:
+                    self.log("[watch] cap reached: skipping the copy, stopping now (copy by hand if needed)")
             except BaseException as e:  # incl. Ctrl-C and timeouts: never skip the stop
                 self.log(f"[watch] copy back failed: {e!r}")
             finally:
@@ -135,17 +146,22 @@ class SshRemote:
         p = subprocess.run(["ssh", "-A", self.host, cmd], capture_output=True, text=True, timeout=timeout)
         return p.returncode, p.stdout
 
-    def launch(self, session_id: str) -> None:
-        inner = f"SESSION_ID={session_id} bash scripts/session3/run_all.sh"
+    def launch(self, session_id: str, deadline: float) -> None:
+        inner = f"SESSION_ID={session_id} SESSION_DEADLINE={int(deadline)} bash scripts/session3/run_all.sh"
         cmd = f"cd {REPO_DIR} && tmux new -d -s {TMUX_SESSION} {shlex.quote(inner)}"
         code, out = self.run(cmd, 120)
         if code != 0:
             raise RuntimeError(f"could not start the driver in tmux: {out}")
 
     def copy_back(self, session_id: str, dest: Path, timeout: float) -> None:
+        """Both scp calls share ONE deadline of `timeout` seconds."""
         dest.mkdir(parents=True, exist_ok=True)
+        deadline = time.monotonic() + timeout
         for src in (f"{REPO_DIR}/results/session3/{session_id}", "~/session3.log"):
-            subprocess.run(["scp", "-r", f"{self.host}:{src}", str(dest)], timeout=timeout, check=False)
+            left = deadline - time.monotonic()
+            if left <= 0:
+                raise TimeoutError("copy deadline reached")
+            subprocess.run(["scp", "-r", f"{self.host}:{src}", str(dest)], timeout=left, check=False)
 
 
 class LocalDryRun:
@@ -185,8 +201,9 @@ def write_dry_run_configs(out: Path) -> dict[str, str]:
 
     out.mkdir(parents=True, exist_ok=True)
     spec = out / "spec.yaml"
-    spec.write_text(
-        "name: s\nclasses:\n  chat: {share: 1.0, first_tok: 20, out_tok: 8}\nturns: 1\nthink: {fixed_s: 30}\n"
+    spec.write_text(  # short think time: the dry validation window is ~1 s
+        "name: s\nclasses:\n  chat: {share: 1.0, first_tok: 20, out_tok: 8}\n"
+        "turns: 1\nthink: {fixed_s: 0.2}\n"
     )
     fake = str(ROOT / "tests" / "fakes" / "fake_engine.py")
     engine = {
@@ -223,7 +240,16 @@ def write_dry_run_configs(out: Path) -> dict[str, str]:
         },
         "BEST_TEMPLATE": {**common, "name": "dry-best", "search": search},
     }
-    env = {}
+    prompts = out / "quality_prompts.txt"
+    prompts.write_text(
+        "Explain what a KV cache is.\nSummarise the plot of Hamlet in two lines.\nWrite a haiku about GPUs.\n"
+    )
+    env = {  # dry-run sizes for steps 04 / 06 (real values: 200 corpus prompts, 900 s at the predicted U)
+        "QUALITY_PROMPTS_FILE": str(prompts),
+        "QUALITY_N_PROMPTS": "3",
+        "VALIDATION_MEASURE_S": "1",
+        "VALIDATION_MAX_U": "8",
+    }
     for key, exp in files.items():
         path = out / f"{key.lower()}.yaml"
         path.write_text(yaml.safe_dump(exp))
@@ -231,16 +257,20 @@ def write_dry_run_configs(out: Path) -> dict[str, str]:
     return env
 
 
-def main() -> None:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--studio", help="Studio name (default: LIGHTNING_STUDIO from .env)")
+    ap.add_argument("--studio", default=DEFAULT_STUDIO, help="Studio name (default: %(default)s)")
     ap.add_argument("--host", default="inference-devbox-gcp", help="ssh host alias of the Studio")
     ap.add_argument("--session-id", default=time.strftime("%Y%m%d-%H%M"))
     ap.add_argument("--dest", type=Path, default=ROOT / "results" / "session3-back")
     ap.add_argument("--dry-run", action="store_true", help="run the driver locally against the fake engine")
     ap.add_argument("--cap-s", type=float, default=CAP_S)
-    ap.add_argument("--poll-s", type=float, default=POLL_S)
-    a = ap.parse_args()
+    ap.add_argument("--poll-s", type=float, help=f"marker poll interval (default {POLL_S}, 2 with --dry-run)")
+    return ap.parse_args(argv)
+
+
+def main() -> None:
+    a = parse_args()
     if a.dry_run:
         mk = ROOT / "results" / "session3" / a.session_id
         import tempfile
@@ -250,7 +280,14 @@ def main() -> None:
     else:
         studio, remote, marker_dir = LightningStudio(a.studio), SshRemote(a.host), ""
     status = Watcher(
-        studio, remote, a.session_id, a.dest, cap_s=a.cap_s, poll_s=a.poll_s, marker_dir=marker_dir
+        studio,
+        remote,
+        a.session_id,
+        a.dest,
+        cap_s=a.cap_s,
+        poll_s=a.poll_s or (DRY_POLL_S if a.dry_run else POLL_S),
+        marker_dir=marker_dir,
+        studio_name="(dry run: none)" if a.dry_run else a.studio,
     ).run()
     print(f"session {a.session_id}: {status}")
     sys.exit(0 if status == "DONE" else 1)
