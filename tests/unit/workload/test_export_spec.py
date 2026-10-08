@@ -1,0 +1,69 @@
+"""F3 step 7: spec export + validation maths on tiny inputs."""
+
+import numpy as np
+import pytest
+
+from workload.analysis.s7_export_spec.adapters import model_z, validate
+from workload.analysis.s7_export_spec.domain import (
+    ks_statistic,
+    render_yaml,
+    session_shares,
+    tune_pause,
+    turn_stats,
+)
+from workload.spec.domain.spec import WorkloadSpec
+
+
+def test_turn_stats_from_histogram():
+    s = turn_stats(np.array([1, 2, 3, 4]), np.array([50, 30, 10, 10]))
+    assert s == {"median": 1, "p90": 3, "max": 4, "mean": pytest.approx(1.8)}
+
+
+def test_session_shares_divide_by_turns_and_normalise():
+    s = session_shares({"chat": 0.6, "code": 0.4}, {"chat": 3.0, "code": 1.0})
+    assert sum(s.values()) == pytest.approx(1) and s["chat"] == pytest.approx(0.2 / 0.6)
+
+
+def test_tune_pause_shifts_the_median_and_never_goes_negative():
+    z = np.array([10.0, 20.0, 30.0])
+    assert tune_pause(z, 25) == 5 and tune_pause(z, 5) == 0
+
+
+def test_ks_is_zero_for_same_and_one_for_disjoint():
+    a = np.arange(100)
+    assert ks_statistic(a, a) == 0
+    assert ks_statistic(a, a + 1000) == 1
+
+
+L = {"in_p50": 500, "in_p90": 2000, "in_cap": 8000, "out_p50": 50, "out_p90": 300, "out_cap": 1500}
+TURNS = {"median": 2, "p90": 9, "max": 20, "mean": 3.0}
+
+
+def _text(pause=10.0):
+    return render_yaml(
+        {"chat": 0.5, "rag": 0.3, "code": 0.2}, {c: L for c in ("chat", "rag", "code")}, TURNS, pause, "# n"
+    )
+
+
+def test_rendered_yaml_loads_as_a_workload_spec():
+    spec = WorkloadSpec.from_yaml(_text())
+    assert [c.name for c in spec.classes] == ["chat", "rag", "code"]
+    assert spec.classes[0].first_tok.median == 500 and spec.classes[0].first_tok.max == 8000
+    assert spec.turns.p90 == 9 and spec.think.pause_s == 10
+
+
+def test_validation_matches_a_spec_fitted_on_its_own_samples():
+    spec = WorkloadSpec.from_yaml(_text())
+    rng = np.random.default_rng(0)
+    data = {
+        c: {
+            "in_tok": rng.lognormal(np.log(500), 0.9, 5000).astype(int) + 1,
+            "out_tok": rng.lognormal(np.log(50), 1.4, 5000).astype(int) + 1,
+        }
+        for c in ("chat", "rag", "code")
+    }
+    t = validate(spec, data, (50.0, 500.0))
+    assert t.height == 3 * 2 + 1 and t.filter(t["measure"] == "in_tok")["ks"].max() < 0.1
+    assert t.filter(t["measure"] == "think_z_s")["spec_p50"][0] == pytest.approx(
+        np.median(model_z(spec, "chat", 50_000))
+    )

@@ -1,9 +1,12 @@
-# "Internal assistant" mix (roadmap §2). PLACEHOLDER numbers — to be replaced by the trace analysis
-# (src/workloads/traces, G1). Lengths: int = fixed; {median, p90, min, max} = lognormal.
+# "Internal assistant" mix, fitted on the real traces: make analysis STEP=export_spec (F3 s7).
+# Shares: request shares (s2) ÷ mean turns (chat from s5, rag/code 1), normalised. Turns: s5.
+# pause_s tuned so the modelled median think time = trace (s6).
+# followup_tok: placeholder (not in traces).
+# Lengths: {median, p90, max} = lognormal clipped to max. share = share of SESSIONS.
 name: assistant-mix
 classes:
-  chat: {share: 0.6, first_tok: {median: 800, p90: 3000, max: 16000}, followup_tok: {median: 60, p90: 250}, out_tok: {median: 250, p90: 700, max: 4000}}
-  rag:  {share: 0.3, first_tok: {median: 4000, p90: 8000, max: 16000}, followup_tok: {median: 40, p90: 150}, out_tok: {median: 150, p90: 400, max: 2000}}
-  code: {share: 0.1, first_tok: {median: 600, p90: 2500, max: 16000}, followup_tok: {median: 80, p90: 400}, out_tok: {median: 500, p90: 1500, max: 4000}}
-turns: {median: 3, p90: 8, max: 20}
-think: {read_wpm: 250, type_wpm: 40, pause_s: 5, type_cap_s: 60}
+  chat: {share: 0.2610, first_tok: {median: 588, p90: 2668, max: 7497}, followup_tok: {median: 60, p90: 250}, out_tok: {median: 43, p90: 353, max: 1612}}
+  code: {share: 0.5941, first_tok: {median: 1930, p90: 6251, max: 7686}, followup_tok: {median: 80, p90: 400}, out_tok: {median: 8, p90: 43, max: 1008}}
+  rag: {share: 0.1449, first_tok: {median: 3348, p90: 6004, max: 7998}, followup_tok: {median: 40, p90: 150}, out_tok: {median: 15, p90: 61, max: 100}}
+turns: {median: 2, p90: 9, max: 20}
+think: {read_wpm: 250, type_wpm: 40, pause_s: 40, type_cap_s: 60}
