@@ -10,7 +10,9 @@ import polars as pl
 
 from shared.paths import SPECS_DIR
 from workload.analysis.s2_classes.adapters import class_expr
+from workload.analysis.s6_think_time.domain import MAX_GAP_S
 from workload.analysis.s7_export_spec.domain import (
+    fit_truncated_lognormal,
     ks_statistic,
     render_yaml,
     request_mix,
@@ -118,7 +120,8 @@ def run(traces: Path, out: Path, specs_dir: Path = SPECS_DIR) -> None:
     # session share ∝ request share ÷ mean turns. Chat: the mean the spec GENERATES (lognormal fit of s5),
     # so the simulated request mix hits the target; rag / code: `turns: 1` (azure rows are single requests)
     mean_turns = {"chat": spec_mean_turns(inp["turns"]), "rag": 1.0, "code": 1.0}
-    think = (inp["z_median"], inp["z_p90"])
+    # the trace drops gaps > MAX_GAP_S (a new visit): fit the lognormal so its TRUNCATION matches s6
+    think = (*fit_truncated_lognormal(inp["z_median"], inp["z_p90"], MAX_GAP_S), MAX_GAP_S)
     for name, code in VARIANTS.items():
         req = request_mix(code, inp["chat_rag"])
         shares = session_shares(req, mean_turns)
@@ -132,7 +135,9 @@ def run(traces: Path, out: Path, specs_dir: Path = SPECS_DIR) -> None:
                 f"# trace mean {mt_trace:.2f} from s5; rag, code: turns 1).",
                 "# Lengths: chat, rag from azure-conv; code from azure-code. Turns: s5.",
                 "# followup_tok: placeholder (not in traces).",
-                "# think: lognormal, median / p90 of Z from s6 (group=all).",
+                f"# think: lognormal truncated at {MAX_GAP_S:.0f} s (longer gaps = a new visit in s6);",
+                f"# median_s / p90_s fitted so the TRUNCATED Z has s6's median {inp['z_median']:.0f} s /",
+                f"# p90 {inp['z_p90']:.0f} s (mean ≈ the trace mean, as Little's law needs).",
             ]
         )
         text = render_yaml(shares, lengths, inp["turns"], think, note)

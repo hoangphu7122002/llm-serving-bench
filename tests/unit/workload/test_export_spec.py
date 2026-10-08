@@ -34,7 +34,7 @@ L = {"in_p50": 500, "in_p90": 2000, "in_cap": 8000, "out_p50": 50, "out_p90": 30
 TURNS = {"median": 2, "p90": 9, "max": 20, "mean": 3.0}
 
 
-def _text(think=(103.0, 1032.0)):
+def _text(think=(103.0, 1032.0, 3600.0)):
     return render_yaml(
         {"chat": 0.5, "rag": 0.3, "code": 0.2}, {c: L for c in ("chat", "rag", "code")}, TURNS, think, "# n"
     )
@@ -71,7 +71,10 @@ def test_request_mix_fixes_code_and_keeps_chat_rag_ratio():
 
 
 def test_generated_think_time_matches_median_and_p90_targets():
-    z = model_z(WorkloadSpec.from_yaml(_text()), "chat", 50_000)
+    from workload.analysis.s7_export_spec.domain import fit_truncated_lognormal
+
+    think = (*fit_truncated_lognormal(103, 1032, 3600), 3600.0)  # what the exporter writes
+    z = model_z(WorkloadSpec.from_yaml(_text(think)), "chat", 50_000)
     assert np.median(z) == pytest.approx(103, rel=0.03)
     assert np.quantile(z, 0.9) == pytest.approx(1032, rel=0.05)
 
@@ -86,7 +89,7 @@ def test_rag_and_code_are_single_turn_and_the_generated_request_mix_hits_the_tar
     target = {"chat": 0.765, "rag": 0.135, "code": 0.10}
     mt = {"chat": spec_mean_turns(TURNS), "rag": 1.0, "code": 1.0}
     spec = WorkloadSpec.from_yaml(
-        render_yaml(session_shares(target, mt), {c: L for c in target}, TURNS, (103.0, 1032.0), "# n")
+        render_yaml(session_shares(target, mt), {c: L for c in target}, TURNS, (103.0, 1032.0, 3600.0), "# n")
     )
     assert {c.name: (c.turns.median if c.turns else None) for c in spec.classes} == {
         "chat": None,
@@ -100,3 +103,20 @@ def test_rag_and_code_are_single_turn_and_the_generated_request_mix_hits_the_tar
     total = sum(reqs.values())
     for c, share in target.items():
         assert reqs[c] / total == pytest.approx(share, abs=0.015)
+
+
+def test_truncated_lognormal_fit_reproduces_the_trace_think_time():
+    # s6: gaps > 1 h are a new visit, so the trace's Z is truncated at 3600 s (median 103, p90 1032,
+    # mean 351.5)
+    from workload.analysis.s7_export_spec.domain import fit_truncated_lognormal
+
+    med, p90 = fit_truncated_lognormal(103, 1032, 3600)
+    assert 110 < med < 125 and 1450 < p90 < 1650
+    spec = WorkloadSpec.from_yaml(_text((med, p90, 3600.0)))
+    import random
+
+    r = random.Random(0)
+    z = np.array([spec.think.seconds(1, 1, r) for _ in range(60000)])
+    assert z.max() <= 3600
+    assert abs(np.median(z) / 103 - 1) < 0.03 and abs(np.quantile(z, 0.9) / 1032 - 1) < 0.04
+    assert abs(z.mean() / 351.5 - 1) < 0.05  # Little needs the mean: the untruncated fit gives ~532 s

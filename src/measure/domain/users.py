@@ -29,6 +29,22 @@ def mean_think_s(spec: WorkloadSpec, samples: int = 200, seed: int = 0) -> float
     return statistics.mean(t.think_s for _ in range(samples) for t in sample_session(spec, rng).turns)
 
 
+def stationary_delays(spec: WorkloadSpec, n_users: int, seed: int = 0, pool: int = 5000) -> list[float]:
+    """First-request delays that put the users in steady state from t = 0.
+
+    In steady state a user is (almost always) in the middle of a think time; which one is length-biased
+    (a long Z covers more of the clock) and the part still to wait is uniform over it:
+    delay = U · Z*, Z* drawn with probability ∝ Z. Starting everyone "fresh" instead (uniform spread over
+    the mean Z) lets the short thinkers cycle many times before the long ones return: run #3b's
+    validation saw 0.92 req/s vs the steady-state 0.60 and a mean C of 6.1 vs ~4."""
+    rng = random.Random(seed)
+    zs = [t.think_s for _ in range(pool) for t in sample_session(spec, rng).turns][:pool]
+    if not any(zs):  # Z = 0 (closed loop at fixed C): nobody waits
+        return [0.0] * n_users
+    picks = rng.choices(zs, weights=zs, k=n_users)
+    return [z * rng.random() for z in picks]
+
+
 FOLLOWUP_KIND = (
     "chat"  # later turns are plain questions; the class template (e.g. a <document>) is turn 1 only
 )
@@ -95,11 +111,13 @@ async def run_users(
     min_requests: int = 0,
     max_measure_s: float | None = None,
     stats: dict | None = None,
+    stationary: bool = False,
 ) -> list[RequestRecord]:
     """Run n_users concurrently; return records of requests sent in the measurement window.
 
     start_spread_s: users' first requests are spread uniformly over [0, start_spread_s]
-    (default: the spec's mean think time). The window is [warmup_s, warmup_s + measure_s], extended until
+    (default: the spec's mean think time); stationary=True replaces that by stationary_delays.
+    The window is [warmup_s, warmup_s + measure_s], extended until
     min_requests were sent in it or max_measure_s (default 4 × measure_s) is reached.
     If given, `stats` receives the actual window length (window_s) — throughput must be divided by it.
     """
@@ -109,8 +127,13 @@ async def run_users(
     records: list[RequestRecord] = []
     t0 = time.perf_counter()
     rngs = [random.Random(seed * 1_000_003 + u) for u in range(n_users)]
+    delays = (
+        stationary_delays(spec, n_users, seed)
+        if stationary
+        else [rngs[u].uniform(0, spread) for u in range(n_users)]
+    )
     tasks = [
-        asyncio.create_task(_user(u, spec, prompts, send, rngs[u], rngs[u].uniform(0, spread), stop, records))
+        asyncio.create_task(_user(u, spec, prompts, send, rngs[u], delays[u], stop, records))
         for u in range(n_users)
     ]
     window_start = t0 + warmup_s

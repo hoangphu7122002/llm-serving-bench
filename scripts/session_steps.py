@@ -98,12 +98,14 @@ def build_validation(
     measure_s: float = VALIDATION_MEASURE_S,
     max_users: int | None = None,
 ) -> tuple[dict, int]:
-    """One run at the predicted U (Little, mean Z) with the REAL think time: search.start = max_users = U."""
+    """One run at the predicted U (Little, mean Z) with the REAL think time, exactly that level (`fixed`; a
+    plain search would go on below a failing U), users starting in steady state (`stationary_start`)."""
     row = next(t for t in capacity["tiers"] if t["tier"] == tier)
     u = int(round(row["users_mean_z"]))
     if max_users:  # dry-run guard: the fake engine's R is tiny, so Little's U would be huge
         u = min(u, max_users)
     search = {**experiment.get("search", {}), "start": u, "max_users": u, "rel_tol": 0}
+    search.update(fixed=True, stationary_start=True)
     search.update(measure_s=measure_s, max_measure_s=measure_s + 300)
     search.pop("min_requests", None)
     return {**experiment, "name": f"{experiment['name']}-validate", "search": search}, u
