@@ -31,7 +31,7 @@ make studio-status STUDIO=inference-devbox-gcp                # must say Stopped
 ```
 
 Check:
-- [ ] dry run ends with `session dry: DONE` and `results/session3/dry/` has `probe/winner.json` and `capacity-*/capacity.json`
+- [ ] dry run ends with `session dry: DONE` and `results/session3/dry/` has `probe/winner.json`, `quality.json`, `capacity-*/capacity.json` and `validate/` (the dry run covers every step except 01)
 - [ ] Lightning UI → Activity: balance noted here: `____` credits (needs ≥ 3)
 - [ ] `ssh inference-devbox-gcp` alias exists (`~/.ssh/config`, set up in note 01)
 
@@ -128,6 +128,7 @@ cat $SESSION_DIR/quality.json
 Check:
 - [ ] `noise` (bf16 vs bf16 re-run): mean KL close to 0 (≤ ~0.005), top-1 agreement ≥ ~0.95
 - [ ] `kl` (bf16 vs FP8): mean KL and top-1 agreement are reported
+- [ ] `ok` = true. `ok` = false means the step failed soft (e.g. OOM with two engines): `error` says why, FP8 is off, the session goes on to 05
 - [ ] `within_noise` = true → step 05 also measures best + FP8 · false → FP8 is reported as "changes answers", not used
 - Red flag: noise KL large (> 0.05) → sampling is not deterministic in the check; the verdict is not trustworthy.
 
@@ -194,7 +195,9 @@ python scripts/gpu_session_watch.py --studio inference-devbox-gcp --session-id $
 
 It starts the L4, pulls, runs `scripts/session3/run_all.sh` in tmux, polls for `DONE` / `FAILED` every minute, copies
 `results/session3/<id>` + the log to `results/session3-back/`, and **always** stops the Studio (also on the 2 h 15 cap,
-Ctrl-C or an error). Always pass `--studio inference-devbox-gcp` explicitly. Watch it live:
+Ctrl-C or an error; the copy gets only the time left under the cap and is skipped past it). `--studio` defaults to
+`inference-devbox-gcp` and the name is printed before the start. The watcher gives the driver a deadline (`SESSION_DEADLINE`):
+when under ~25 min (+5) are left it skips the FP8 capacity run, under ~15 min (+5) the validation (see the log). Watch it live:
 `ssh inference-devbox-gcp 'tail -f ~/session3.log'`. Then do the checks of A3–A8 on the copied files.
 
 ---
