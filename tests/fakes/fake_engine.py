@@ -15,7 +15,9 @@ ap.add_argument("--delay", type=float, default=0.0, help="seconds before /health
 ap.add_argument("--prefill-s", type=float, default=0.02)
 ap.add_argument("--decode-s", type=float, default=0.005)
 ap.add_argument("--slowdown-at", type=float, default=4.0)
-a = ap.parse_args()
+a, _ = (
+    ap.parse_known_args()
+)  # engine flags of other variants (e.g. --kv-cache-dtype) are accepted and ignored
 ready_at = time.time() + a.delay
 lock, active = threading.Lock(), [0]
 
@@ -31,6 +33,8 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if body.get("logprobs") and not body.get("stream"):  # quality check: greedy tokens + top-k logprobs
+            return self._logprobs(body)
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Transfer-Encoding", "chunked")
@@ -54,6 +58,23 @@ class H(BaseHTTPRequestHandler):
         finally:
             with lock:
                 active[0] -= 1
+
+    def _logprobs(self, body):
+        top_k = body.get("top_logprobs", 2)
+        content = [
+            {
+                "token": f"t{i}",
+                "top_logprobs": [{"token": f"t{i}", "logprob": -0.1}]
+                + [{"token": f"alt{i}-{j}", "logprob": -2.5 - j} for j in range(top_k - 1)],
+            }
+            for i in range(body.get("max_tokens", 16))
+        ]
+        raw = json.dumps({"choices": [{"index": 0, "logprobs": {"content": content}}]}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
 
     def log_message(self, *_):
         pass

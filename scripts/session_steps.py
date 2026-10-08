@@ -3,6 +3,7 @@
     PYTHONPATH=src python scripts/session_steps.py configs  --winner W --probe-exp P --template T --out DIR
     PYTHONPATH=src python scripts/session_steps.py quality  --f7 DIR/f7.json --out DIR
     PYTHONPATH=src python scripts/session_steps.py fp8-ok   DIR/quality.json          (exit 0 = within noise)
+    PYTHONPATH=src python scripts/session_steps.py time-left --step validate  (exit 1 = skip)
     PYTHONPATH=src python scripts/session_steps.py validate --capacity-json C --experiment E --out FILE
 
 Outputs (in DIR): capacity-best.yaml (bf16 winner), capacity-best-fp8.yaml (winner + FP8 weights + FP8 KV),
@@ -15,9 +16,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shlex
-import subprocess
 import sys
+import time
 from pathlib import Path
 
 import yaml
@@ -26,6 +28,8 @@ F7_MEM_FRACTION = 0.42  # two engines share one 24 GB L4
 FP8_MODEL = "qwen3-4b-fp8"
 FP8_KV_FLAGS = {"kv-cache-dtype": "fp8_e4m3"}  # verified against `launch_server --help` at session start
 VALIDATION_MEASURE_S = 900  # ~15 min with the real think time
+STEP_ESTIMATE_MIN = {"capacity-best-fp8": 25, "validate": 15}  # from the GPU3 time budget (2 h 15 cap)
+MARGIN_MIN = 5  # copy results back + stop the Studio
 
 
 def winner_args(winner: dict, probe_exp: dict) -> tuple[dict, dict]:
@@ -57,6 +61,7 @@ def build_configs(winner: dict, probe_exp: dict, template: dict) -> dict[str, di
     f7 = {
         "model_ref": ref_model,
         "model_cand": cand_model,
+        "engine": template["engine"],  # preset name or inline dict (the fake engine in the dry run)
         "mem_fraction_static": F7_MEM_FRACTION,
         "reference": {**args, "mem-fraction-static": F7_MEM_FRACTION},
         "candidate": {**args, **FP8_KV_FLAGS, "mem-fraction-static": F7_MEM_FRACTION},
@@ -70,12 +75,32 @@ def env_lines(env: dict[str, str]) -> str:
     return "".join(f"export {k}={shlex.quote(v)}\n" for k, v in env.items())
 
 
-def build_validation(experiment: dict, capacity: dict, tier: str = "standard") -> tuple[dict, int]:
+def skip_reason(
+    now: float, deadline: float | None, needs_min: float, margin_min: float = MARGIN_MIN
+) -> str | None:
+    """Why a step must be skipped (not enough time before the session deadline), or None to run it."""
+    if deadline is None:
+        return None
+    left_min = (deadline - now) / 60
+    if left_min < needs_min + margin_min:
+        return f"skipped: {max(left_min, 0):.0f} min left, needs ~{needs_min:g} (+{margin_min:g} margin)"
+    return None
+
+
+def build_validation(
+    experiment: dict,
+    capacity: dict,
+    tier: str = "standard",
+    measure_s: float = VALIDATION_MEASURE_S,
+    max_users: int | None = None,
+) -> tuple[dict, int]:
     """One run at the predicted U (Little, mean Z) with the REAL think time: search.start = max_users = U."""
     row = next(t for t in capacity["tiers"] if t["tier"] == tier)
     u = int(round(row["users_mean_z"]))
+    if max_users:  # dry-run guard: the fake engine's R is tiny, so Little's U would be huge
+        u = min(u, max_users)
     search = {**experiment.get("search", {}), "start": u, "max_users": u, "rel_tol": 0}
-    search.update(measure_s=VALIDATION_MEASURE_S, max_measure_s=VALIDATION_MEASURE_S + 300)
+    search.update(measure_s=measure_s, max_measure_s=measure_s + 300)
     search.pop("min_requests", None)
     return {**experiment, "name": f"{experiment['name']}-validate", "search": search}, u
 
@@ -89,15 +114,13 @@ def quality_verdict(kl: dict, noise: dict) -> dict:
     return {"kl": kl, "noise": noise, "within_noise": within_noise(cand, floor)}
 
 
-def _engine(exp_dir: Path, name: str, model: dict, args: dict, env: dict):
-    import os
-
+def _engine(exp_dir: Path, name: str, model: dict, args: dict, env: dict, engine="sglang-default"):
     from cli.run import _model
     from measure.adapters.engine import Engine
     from shared.config import CONFIG_DIR, read_yaml
 
     path, _ = _model(model)
-    preset = read_yaml(CONFIG_DIR / "engines" / "sglang-default.yaml")
+    preset = engine if isinstance(engine, dict) else read_yaml(CONFIG_DIR / "engines" / f"{engine}.yaml")
     return Engine(
         preset,
         python=os.environ.get("ENGINE_PYTHON", sys.executable),
@@ -109,20 +132,48 @@ def _engine(exp_dir: Path, name: str, model: dict, args: dict, env: dict):
     )
 
 
-def _kl(ref_url: str, cand_url: str, out: Path, n_prompts: int) -> dict:
-    cmd = [sys.executable, "-m", "cli.quality", "kl", "--reference", ref_url, "--candidate", cand_url]
-    subprocess.run([*cmd, "--n-prompts", str(n_prompts), "--out", str(out)], check=True)
-    return json.loads(out.read_text())
+def _kl(ref_url: str, cand_url: str, out: Path, prompts: list[str]) -> dict:
+    import asyncio
+
+    import httpx
+
+    from cli.quality import run_kl
+
+    async def go():
+        async with httpx.AsyncClient(base_url=ref_url) as ref, httpx.AsyncClient(base_url=cand_url) as cand:
+            return await run_kl(ref, cand, "default", prompts, n_tokens=32, top_k=5)
+
+    result = {"check": "kl", **asyncio.run(go()).__dict__}
+    out.write_text(json.dumps(result, indent=2))
+    return result
 
 
-def run_quality(f7: dict, out_dir: Path, n_prompts: int = 200, ready_timeout_s: float = 900) -> dict:
-    ref = _engine(out_dir, "bf16", f7["model_ref"], f7["reference"], f7["env"])
-    cand = _engine(out_dir, "fp8", f7["model_cand"], f7["candidate"], f7["env"])
+def load_prompts(n: int, prompts_file: Path | None) -> list[str]:
+    """Real corpus text (the session) or one prompt per line from a fixture file (dry run / offline)."""
+    if prompts_file:
+        lines = [x for x in prompts_file.read_text().splitlines() if x.strip()]
+        return [lines[i % len(lines)] for i in range(n)]
+    from cli.quality import _kl_prompts
+
+    return _kl_prompts(n, 0)
+
+
+def run_quality(
+    f7: dict,
+    out_dir: Path,
+    n_prompts: int = 200,
+    ready_timeout_s: float = 900,
+    prompts_file: Path | None = None,
+) -> dict:
+    engine = f7.get("engine", "sglang-default")
+    ref = _engine(out_dir, "bf16", f7["model_ref"], f7["reference"], f7["env"], engine)
+    cand = _engine(out_dir, "fp8", f7["model_cand"], f7["candidate"], f7["env"], engine)
+    prompts = load_prompts(n_prompts, prompts_file)
     with ref, cand:
         ref.wait_ready(ready_timeout_s)
         cand.wait_ready(ready_timeout_s)
-        kl = _kl(ref.base_url, cand.base_url, out_dir / "kl.json", n_prompts)
-        noise = _kl(ref.base_url, ref.base_url, out_dir / "kl-noise.json", n_prompts)  # bf16 vs bf16
+        kl = _kl(ref.base_url, cand.base_url, out_dir / "kl.json", prompts)
+        noise = _kl(ref.base_url, ref.base_url, out_dir / "kl-noise.json", prompts)  # bf16 vs bf16
     result = quality_verdict(kl, noise)
     (out_dir / "quality.json").write_text(json.dumps(result, indent=2) + "\n")
     return result
@@ -140,6 +191,9 @@ def main() -> None:
     q.add_argument("--f7", type=Path, required=True)
     q.add_argument("--out", type=Path, required=True)
     q.add_argument("--n-prompts", type=int, default=200)
+    q.add_argument(
+        "--prompts-file", type=Path, help="one prompt per line (dry run); default: the real corpus"
+    )
     f = sub.add_parser("fp8-ok")
     f.add_argument("quality_json", type=Path)
     v = sub.add_parser("validate")
@@ -147,6 +201,10 @@ def main() -> None:
     v.add_argument("--experiment", type=Path, required=True)
     v.add_argument("--out", type=Path, required=True)
     v.add_argument("--tier", default="standard")
+    v.add_argument("--measure-s", type=float, default=VALIDATION_MEASURE_S)
+    v.add_argument("--max-users", type=int, help="clamp U (dry run only)")
+    t = sub.add_parser("time-left", help="exit 1 when the session deadline leaves too little time for a step")
+    t.add_argument("--step", required=True, choices=sorted(STEP_ESTIMATE_MIN))
     a = ap.parse_args()
 
     if a.cmd == "configs":
@@ -161,15 +219,25 @@ def main() -> None:
         (a.out / "f7.json").write_text(json.dumps(cfgs["f7"], indent=2) + "\n")
         (a.out / "best.env").write_text(env_lines(cfgs["env"]))
     elif a.cmd == "quality":
-        r = run_quality(json.loads(a.f7.read_text()), a.out, a.n_prompts)
+        r = run_quality(json.loads(a.f7.read_text()), a.out, a.n_prompts, prompts_file=a.prompts_file)
         print(json.dumps({"within_noise": r["within_noise"], "kl": r["kl"]["mean_kl"]}))
     elif a.cmd == "fp8-ok":
         ok = json.loads(a.quality_json.read_text())["within_noise"] if a.quality_json.exists() else False
         print("fp8 within noise" if ok else "fp8 NOT within noise (or no verdict)")
         sys.exit(0 if ok else 1)
+    elif a.cmd == "time-left":
+        deadline = float(os.environ["SESSION_DEADLINE"]) if os.environ.get("SESSION_DEADLINE") else None
+        why = skip_reason(time.time(), deadline, STEP_ESTIMATE_MIN[a.step])
+        if why:
+            print(f"{a.step} {why}")
+        sys.exit(1 if why else 0)
     else:
         exp, u = build_validation(
-            yaml.safe_load(a.experiment.read_text()), json.loads(a.capacity_json.read_text()), a.tier
+            yaml.safe_load(a.experiment.read_text()),
+            json.loads(a.capacity_json.read_text()),
+            a.tier,
+            a.measure_s,
+            a.max_users,
         )
         if u <= 0:
             sys.exit("predicted U is 0: nothing to validate")
