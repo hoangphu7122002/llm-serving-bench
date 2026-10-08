@@ -3,7 +3,7 @@
 # studio-* targets use LIGHTNING_PROJECT_KEY (docs/ADR/0001-project-key-for-automation.md).
 
 .DEFAULT_GOAL := help
-.PHONY: help setup fmt lint test test-all ci predict run capacity probe quality corpus traces analysis data-pull data-push \
+.PHONY: help setup fmt lint test test-all ci predict run capacity probe quality corpus traces analysis report data-pull data-push \
         studio-status studio-start studio-switch studio-stop
 
 help:  ## list the commands
@@ -51,6 +51,9 @@ corpus:  ## rebuild data/corpus from the public datasets (usually use data-pull 
 
 traces:  ## F3 step 0: download request traces (~2 GB once) → data/traces/requests.parquet, ARGS="--sources burstgpt"
 	PYTHONPATH=src uv run python -m cli.traces $(ARGS)
+
+report:  ## one-page report of a GPU session: SESSION=results/session3/<id>
+	PYTHONPATH=src uv run python -m cli.report $(SESSION)
 
 STEP ?= lengths
 analysis:  ## trace analysis step → results/traces/, e.g. STEP=lengths

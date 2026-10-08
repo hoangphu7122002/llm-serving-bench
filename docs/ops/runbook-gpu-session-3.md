@@ -220,7 +220,9 @@ Ctrl-C or an error). Always pass `--studio inference-devbox-gcp` explicitly. Wat
 2. **Results into git** (small files only — the run dirs are already the right size):
    `git switch -c results/session3 && git add results/session3/<SESSION_ID> && git commit -m "results: GPU session #3"`,
    push, open a PR.
-3. **Tell Claude the `SESSION_ID`** — we read the probe table, the quality verdict and the capacity table together,
+3. **Report:** `make report SESSION=results/session3/<SESSION_ID>` → `report/report.md` + `fig_probe.png`
+   (every table above in one page; steps that did not run say "not run").
+4. **Tell Claude the `SESSION_ID`** — we read the probe table, the quality verdict and the capacity table together,
    compare with the predictions (note 05, L4 Scheduler Lab), write note 06 + CHANGELOG step 12.
 
 **Ready for the next step when:**

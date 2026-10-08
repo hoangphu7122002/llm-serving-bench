@@ -13,7 +13,7 @@ import ast
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[1] / "src"
-FIRST_PARTY = {"shared", "cli", "workload", "predict", "measure", "quality", "gateway"}
+FIRST_PARTY = {"shared", "cli", "workload", "predict", "measure", "quality", "report", "gateway"}
 SHARED_IO = {"shared.config", "shared.hf"}
 IO_LIBS = {
     "httpx",
