@@ -139,3 +139,13 @@ def test_fp8_ok_reads_the_verdict_and_missing_means_off(tmp_path):
 
     with pytest.raises(ValueError):
         steps.fp8_ok(q)  # the CLI turns this into a loud warning + exit 2
+
+
+def test_f7_engines_get_one_gpu_each_when_two_are_visible():
+    f7 = steps.build_configs({"variant": "fi-chunk"}, PROBE, TEMPLATE)["f7"]
+    same = steps.f7_placement(f7, "")
+    assert same[0]["mem-fraction-static"] == 0.42 and "CUDA_VISIBLE_DEVICES" not in same[2]
+    ref, cand, ref_env, cand_env = steps.f7_placement(f7, "0,1")
+    assert "mem-fraction-static" not in ref and "mem-fraction-static" not in cand  # engine default
+    assert cand["kv-cache-dtype"] == "fp8_e4m3"
+    assert (ref_env["CUDA_VISIBLE_DEVICES"], cand_env["CUDA_VISIBLE_DEVICES"]) == ("0", "1")

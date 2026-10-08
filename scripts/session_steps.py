@@ -164,6 +164,23 @@ def load_prompts(n: int, prompts_file: Path | None) -> list[str]:
     return _kl_prompts(n, 0)
 
 
+def f7_placement(f7: dict, gpus: str) -> tuple[dict, dict, dict, dict]:
+    """(ref args, cand args, ref env, cand env). With two GPUs (F7_GPUS="0,1") each engine gets its own GPU
+    and the engine's default memory fraction; otherwise both share one GPU at mem-fraction 0.42 each. SGLang
+    0.5.20 sizes the KV pool from the memory free at start, so the second engine on a shared L4 OOMs (run #3b,
+    twice)."""
+    ids = [g.strip() for g in gpus.split(",") if g.strip()]
+    if len(ids) < 2:
+        return f7["reference"], f7["candidate"], f7["env"], f7["env"]
+    own = lambda args: {k: v for k, v in args.items() if k != "mem-fraction-static"}  # noqa: E731
+    return (
+        own(f7["reference"]),
+        own(f7["candidate"]),
+        {**f7["env"], "CUDA_VISIBLE_DEVICES": ids[0]},
+        {**f7["env"], "CUDA_VISIBLE_DEVICES": ids[1]},
+    )
+
+
 def run_quality(
     f7: dict,
     out_dir: Path,
@@ -172,8 +189,9 @@ def run_quality(
     prompts_file: Path | None = None,
 ) -> dict:
     engine = f7.get("engine", "sglang-default")
-    ref = _engine(out_dir, "bf16", f7["model_ref"], f7["reference"], f7["env"], engine)
-    cand = _engine(out_dir, "fp8", f7["model_cand"], f7["candidate"], f7["env"], engine)
+    ref_args, cand_args, ref_env, cand_env = f7_placement(f7, os.environ.get("F7_GPUS", ""))
+    ref = _engine(out_dir, "bf16", f7["model_ref"], ref_args, ref_env, engine)
+    cand = _engine(out_dir, "fp8", f7["model_cand"], cand_args, cand_env, engine)
     prompts = load_prompts(n_prompts, prompts_file)
     with ref, cand:
         ref.wait_ready(ready_timeout_s)
