@@ -1,0 +1,104 @@
+# Roadmap by feature
+
+The same plan as [roadmap.md](roadmap.md), cut into features with dependencies. One feature = one unit of work that
+ends with a result (numbers, a tool, or a deliverable). Phases G1–G7 and the reasoning stay in `roadmap.md`;
+decisions in [ADR/](../ADR). Status 2026-10-08. Where this file and `roadmap.md` §8 differ, this file wins.
+
+Legend: ✅ done · ⏳ in progress / approved · ⬜ not started · 💳 needs GPU credits · 🖥 CPU only
+
+## Dependency graph
+
+```
+ F0 env + harness ──┬──► F4 spike 1×L4 ──┐
+ F1 paper model ────┤                    ├──► F5 baseline + diagnosis ──► F6 probe ──► F7 FP8 + quality KL
+ F2 synthetic       │                    │                                                   │
+    workload ───────┴────────────────────┘                                                   ▼
+    │                                                                         F8 best 1-GPU capacity
+    └──► F3 trace analysis ──► real workload spec ────────────────────────────────►  (synthetic + real)
+              │                                                                              │
+              ├──► F13 slides 08/11 ◄── F5 (+ F8 if ready)                                   │
+              │                                                                              │
+              └──► F9 prefix cache, multi-turn ◄─────────────────────────────────────────────┤
+                                                                                             │
+ F1 ──► F11 predict MoE mode ──┐                                                             │
+                               ▼                                                             │
+          F12 2×L4: replica vs TP · PD feasibility · MoE spike ◄─────────────────────────────┤
+                │                                                                            │
+                ├──► F16 full PD + Dynamo ──┐                                                │
+                │                           ▼                                                │
+                └──────────────────► F18 4×L4 validation + MoE comparison                    │
+                                            │                                                │
+ F10 backlog techniques ◄── F8 (optional)   │      F14 vLLM / TRT-LLM ◄── F8                 │
+ F17 Docker image (before credits < 5)      │      F15 multi-LoRA sweep ◄── F8 ──────────────┘
+                                            ▼             │
+                              F19 final config matrix + GSM8K ◄── F14, F15
+                                            │
+                              F20 analysis figures ──► F22 report · video · seminar (12/12)
+                                            ▲
+ 3-model platform (core):                   │
+ F0 ──► F21a Embedding capacity ──┐         │
+ F8 ──► F21b VL capacity ─────────┼──► F21d platform run: co-locate (A) vs dedicate (B) ──┘
+ F0 ──► F21c minimal gateway ─────┘         ▲
+ F12 ───────────────────────────────────────┘
+ F19 ──► F23 $/user on L40S / H100 — optional
+```
+
+```
+ F21 target system
+                    ┌──────────── gateway (OpenAI-compatible) ────────────┐
+ employee ───────►  │ route by request kind / LoRA / session · admission  │
+                    └──────┬───────────────┬──────────────────┬───────────┘
+                           ▼               ▼                  ▼
+                   Qwen3-4B-Instruct  Qwen3-Embedding-0.6B  Qwen3-VL-4B
+                   chat · code · RAG  embeds RAG queries    requests with images
+```
+
+## Waves (same wave = can run in parallel)
+
+| Wave | Features | Parallel? | Phase |
+|---|---|---|---|
+| 1 | F0, F1, F2, F4, F5 | – | G1 ✅ |
+| 2 | **F3, F6, F11, F21c** | **yes**: F3 + F11 + F21c on the laptop/CPU, F6 on 1×L4 | G1–G2 |
+| 3 | F7 | – | G2 |
+| 4 | **F8, F13** | **yes**: F13 uses F3 + F5 numbers | G2–G3 |
+| 5 | **F9, F10, F12, F14, F15, F17, F21a, F21b** | **yes**, pick by credits; F12 is the 2×L4 session | G3–G4 |
+| 6 | **F16, F21d** | **yes** (both multi-GPU; can share a session) | G4 |
+| 7 | F18 | – | G5 |
+| 8 | F19 | – | G5 |
+| 9 | **F20, F23** | **yes** | G6 |
+| 10 | F22 | – | G7 |
+
+## Features
+
+| id | feature | needs | output | cost | status |
+|---|---|---|---|---|---|
+| F0 | Environment (Lightning Studio, SGLang 0.5.20, venv staging) + harness (simulator, metrics, capacity search, recording, quality tools, probe) | – | `make run` / `make probe` / `make quality` | 🖥 | ✅ notes 01, 03 |
+| F1 | Paper model: roofline, KV bytes/token, Little's law | – | `make predict` | 🖥 | ✅ |
+| F2 | Synthetic workload + token-exact prompts from real text (corpus v1 on HF) | – | `workloads/specs/*`, `make data-pull` | 🖥 | ✅ |
+| F3 | Trace analysis (Azure 2024, BurstGPT, ShareGPT; 7 steps, DuckDB/Polars) → real workload spec | F2 | `assistant-mix.yaml` with real numbers, plots for slides | 🖥 | ⬜ **due 11/10** |
+| F4 | Feasibility spike 1×L4 (FP8, prefix cache, chunked prefill, LoRA, FlashInfer, NGRAM, EAGLE3) | F0 | OK/FAIL list | 💳 ~0.8 | ✅ EAGLE3 left to F6 |
+| F5 | Baseline Qwen3-4B bf16 1×L4 + diagnosis | F0, F1, F2, F4 | 0 / 16 / 30 users; causes (a) + (b) | 💳 ~1.3 | ✅ note 04 |
+| F6 | Probe 7 engine variants × C = 1/4/8/16 (backends, mixed chunk, chunk 512, mem fraction, max running, EAGLE3) | F5 | winning engine config | 💳 ~0.6 | ⏳ approved, not run |
+| F7 | FP8 weights + FP8 KV on the winner + quality KL vs bf16 | F6 | numerics-safe "best" config | 💳 ~0.5 | ⬜ |
+| F8 | Full capacity search of the best 1-GPU config (synthetic + real workload) | F7, F3 | users per tier vs baseline | 💳 ~1.5 | ⬜ |
+| F9 | Prefix cache on the multi-turn workload (on vs off) | F3, F8 | users gained by caching | 💳 ~1 | ⬜ |
+| F10 | Backlog: torch.compile, INT4 AWQ, W8A8, schedule policy | F8 | extra rows in the technique table | 💳 ~1–2 | ⬜ optional |
+| F11 | `make predict` MoE mode (experts touched per step: 1 − (15/16)^B) | F1 | paper numbers for 30B-A3B | 🖥 | ⬜ |
+| F12 | 2×L4 session: 2 replicas vs TP=2 · PD feasibility (mooncake) · MoE 30B-A3B FP8 TP=2 / EP=2 spike | F8, F11 | 2-GPU table + MoE OK/FAIL | 💳 ~3 | ⬜ |
+| F13 | Introduction slides: topic · data · problems | F3, F5 | 3 slides | 🖥 | ⬜ **due 08/11** |
+| F14 | vLLM + TensorRT-LLM: setup on CUDA 13, best config each, same workload | F8 | engine comparison | 💳 ~3 | ⬜ |
+| F15 | Multi-LoRA sweep: rank 8/16/64 × adapters 1/4/16/64 × uniform/Zipf | F8 | users lost per LoRA setting | 💳 ~2 | ⬜ |
+| F16 | Full PD disaggregation (+ Dynamo) on 2×L4, 1P+1D vs colocated, RAG-heavy traffic | F12 | headline PD result | 💳 ~3 | ⬜ |
+| F17 | Portable Docker image for Vast.ai / RunPod | F0 | image + runbook | 🖥 | ⬜ before credits < 5 |
+| F18 | 4×L4 validation (replicas vs 2×TP2, 1P+3D / 2P+2D) + 30B-A3B vs 4B replicas | F12, F16 | "more users or better answers" | 💳 ~5 | ⬜ |
+| F19 | Final configuration: 3 tiers × 3 classes × 3 repeats + GSM8K | F14, F15, F18 | report tables | 💳 ~5 | ⬜ |
+| F20 | Analysis: figures, roofline, prediction vs measurement | F19 | report figures | 🖥 | ⬜ |
+| F21a | Qwen3-Embedding-0.6B capacity on its own (requests/s and latency vs batch) | F0 | embed load per RAG request | 💳 ~0.5 | ⬜ |
+| F21b | Qwen3-VL-4B capacity on its own: "vision" class (image ≈ 1000 tokens), image-encode cost in TTFT | F8 | users lost vs text-only | 💳 ~1.5 | ⬜ |
+| F21c | Minimal gateway: OpenAI-compatible proxy, streaming, route by model / LoRA / session, admission at N | F0 | `src/gateway/`, tested with the fake engine | 🖥 | ⬜ |
+| F21d | 3-model platform run with the mixed workload: co-locate (A) vs dedicate (B) on 2–4×L4; gateway demo at 1.5 N | F21a, F21b, F21c, F12 | "N employees need X GPUs" | 💳 ~4 | ⬜ |
+| F23 | Users per $/hour on L40S / H100 (Vast.ai) | F19 | cost table | $ ~2–3 | ⬜ optional |
+| F22 | Final report, slides, two videos, seminar documents | F20 | deliverables | 🖥 | ⬜ **due 12/12** |
+
+Credits: ~26 left; 💳 estimates add up to ~33 → the user plans the split between Lightning and Vast.ai / RunPod.
+Decided 2026-10-08: the 3-model platform (F21a–d) is **core**, no longer an optional extension.

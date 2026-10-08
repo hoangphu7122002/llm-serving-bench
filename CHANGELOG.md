@@ -136,4 +136,6 @@ Details live in `docs/notes/NN-*.md`; this file is the storyline for the report 
 - **Backlog:** torch.compile, INT4 AWQ, W8A8, cache-aware router, HiCache, schedule policy, admission control.
 - **MoE kept:** 30B-A3B does not fit 1×L4 in FP8; FP8 TP=2 on 2×L4 is the main option. Fast at few users,
   approaches a dense 30B as the batch touches more experts (1 − (15/16)^B).
+- **3-model platform is core** (Instruct + Embedding + VL behind a minimal gateway) — F21a–d in
+  [roadmap-features.md](docs/plan/roadmap-features.md).
 - **Status:** GPU session #3 approved in principle, not started.
