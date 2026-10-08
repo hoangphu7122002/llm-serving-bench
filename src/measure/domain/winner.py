@@ -3,7 +3,8 @@
 A level (variant × C) passes when its p90 TTFT and p90 TPOT are within the "standard" tier limits
 (p90 <= limit is the proxy for >= 90 % attainment). A variant's score is the largest C such that this level
 AND every smaller measured C pass (0 if none): a lone pass above a failure is noise, not capacity.
-Winner = highest score; tie -> fewer engine flags (simpler config), then lower p90 TPOT at the score level.
+Winner = highest score; tie -> higher mean standard-tier attainment over all levels (when recorded; it also
+decides when nothing passes), then fewer engine flags (simpler config), then lower p90 TPOT at that level.
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ class Ranked:
     tpot_p90_ms: float | None  # at the score level
     engine_flags: list[str]  # ["--chunked-prefill-size 512", ...]
     levels_measured: int
+    mean_att: float | None = None  # mean standard-tier attainment over the measured levels (if recorded)
 
 
 def passes(
@@ -86,12 +88,14 @@ def rank(
                 tpot_p90_ms=best.tpot_p90_ms if best else None,
                 engine_flags=engine_flags(lvs[0].engine_cmd),
                 levels_measured=len(lvs),
+                mean_att=_mean_att(lvs),
             )
         )
     return sorted(
         out,
         key=lambda r: (
             -r.score,
+            -(r.mean_att if r.mean_att is not None else -1.0),  # all fail → most requests inside the SLO
             len(r.engine_flags),
             r.tpot_p90_ms if r.tpot_p90_ms is not None else 0.0,
             r.variant,
@@ -99,16 +103,26 @@ def rank(
     )
 
 
+def _mean_att(lvs: list[Level]) -> float | None:
+    vals = [0.0 if lv.failed else lv.att_standard for lv in lvs if lv.failed or lv.att_standard is not None]
+    return round(sum(vals) / len(vals), 4) if vals else None
+
+
 def reason(ranking: list[Ranked]) -> str:
     """One line saying why ranking[0] won."""
     w = ranking[0]
     if w.score == 0:
+        if w.mean_att is not None:
+            return f"no variant passed the standard SLO at any C; highest mean attainment {w.mean_att:.3f}"
         return "no variant passed the standard SLO at any measured C; first listed by rule only"
     rivals = [r for r in ranking[1:] if r.score == w.score]
     if not rivals:
         runner = f"; next best {ranking[1].variant} at C={ranking[1].score}" if len(ranking) > 1 else ""
         return f"highest score: C={w.score}{runner}"
     r = rivals[0]
+    if w.mean_att is not None and r.mean_att is not None and w.mean_att != r.mean_att:
+        better = f"{w.mean_att:.3f} > {r.mean_att:.3f}"
+        return f"tie at C={w.score} with {r.variant}; higher mean attainment ({better})"
     if len(r.engine_flags) != len(w.engine_flags):
         n, m = len(w.engine_flags), len(r.engine_flags)
         return f"tie at C={w.score} with {r.variant}; fewer engine flags ({n} < {m})"
