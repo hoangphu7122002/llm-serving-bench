@@ -56,3 +56,11 @@ def test_an_empty_content_chunk_still_counts_as_a_token():
 
     record, text = run(EmptyChunkLLM(), max_tokens=3)
     assert len(record.token_times) == 3 and text == "ab"
+
+
+def test_cached_prompt_tokens_from_the_usage_chunk_are_recorded():
+    # SGLang with --enable-cache-report puts usage.prompt_tokens_details.cached_tokens in the last chunk
+    record, _ = run(FakeLLM(prefill_s=0.0, decode_s=0.0, cached_tokens=120), max_tokens=3)
+    assert record.cached_tok == 120
+    record, _ = run(FakeLLM(prefill_s=0.0, decode_s=0.0), max_tokens=3)
+    assert record.cached_tok == -1  # the engine did not report it

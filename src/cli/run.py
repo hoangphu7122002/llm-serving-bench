@@ -26,7 +26,7 @@ from measure.adapters.client import stream_chat
 from measure.adapters.engine import Engine
 from measure.adapters.gpu import GpuSampler
 from measure.adapters.record import append_run_index, write_run_files
-from measure.domain.metrics import summarize
+from measure.domain.metrics import prefix_hit_share, summarize
 from measure.domain.search import CapacitySearch
 from measure.domain.users import run_users
 from shared.config import CONFIG_DIR, load_slos, read_yaml
@@ -136,6 +136,7 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
                         "n_failed": s.n_failed,
                         "total_tps": s.total_tps,
                         "window_s": window["window_s"],
+                        "prefix_hit": prefix_hit_share(records),
                         "gpu": gpu.unavailable or "sampled",
                     }
                 )

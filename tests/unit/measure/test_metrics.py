@@ -122,3 +122,13 @@ def test_a_tier_can_give_one_class_a_longer_ttft_limit():
     chat = RequestRecord(t_send=0.0, token_times=(1.5, 1.52), in_tok=600, klass="chat")
     assert m.meets(rag, slo) and not m.meets(chat, slo)
     assert slo.ttft_for("rag") == 2.0 and slo.ttft_for("code") == 1.0
+
+
+def test_prefix_hit_share_counts_only_requests_with_a_cache_report():
+    recs = [
+        RequestRecord(0.0, (0.1,), in_tok=1000, cached_tok=900),
+        RequestRecord(0.0, (0.1,), in_tok=1000, cached_tok=0),
+        RequestRecord(0.0, (0.1,), in_tok=5000, cached_tok=-1),  # not reported → ignored
+    ]
+    assert m.prefix_hit_share(recs) == 0.45
+    assert m.prefix_hit_share(recs[2:]) is None

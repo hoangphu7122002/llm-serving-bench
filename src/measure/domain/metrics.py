@@ -47,6 +47,14 @@ def attainment(records: Sequence[RequestRecord], slo: SLO) -> float:
     return sum(meets(r, slo) for r in records) / len(records)
 
 
+def prefix_hit_share(records: Sequence[RequestRecord]) -> float | None:
+    """Share of prompt tokens served from the prefix cache, over requests whose engine reported it."""
+    seen = [r for r in records if r.cached_tok >= 0 and r.in_tok > 0]
+    if not seen:
+        return None
+    return sum(r.cached_tok for r in seen) / sum(r.in_tok for r in seen)
+
+
 def _percentile(sorted_values: Sequence[float], q: float) -> float:
     """Linear interpolation between closest ranks (numpy's default method)."""
     pos = q * (len(sorted_values) - 1)
