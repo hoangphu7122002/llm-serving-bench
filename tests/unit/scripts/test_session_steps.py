@@ -149,3 +149,14 @@ def test_f7_engines_get_one_gpu_each_when_two_are_visible():
     assert "mem-fraction-static" not in ref and "mem-fraction-static" not in cand  # engine default
     assert cand["kv-cache-dtype"] == "fp8_e4m3"
     assert (ref_env["CUDA_VISIBLE_DEVICES"], cand_env["CUDA_VISIBLE_DEVICES"]) == ("0", "1")
+
+
+def test_noise_floor_is_a_bf16_variant_with_the_other_attention_kernel():
+    # re-querying the same deterministic engine gives KL 0 → every change "fails" (run #3b FP8: KL 0.027 vs 0)
+    f7 = steps.build_configs({"variant": "fi-chunk"}, PROBE, TEMPLATE)["f7"]
+    assert f7["reference"]["attention-backend"] == "flashinfer"
+    assert f7["noise"]["attention-backend"] == "triton" and "kv-cache-dtype" not in f7["noise"]
+    _, noise, _, env = steps.f7_placement(f7, "0,1", side="noise")
+    assert noise["attention-backend"] == "triton" and env["CUDA_VISIBLE_DEVICES"] == "1"
+    old = {k: v for k, v in f7.items() if k != "noise"}  # f7.json written before this change
+    assert steps.f7_placement(old, "", side="noise")[1] == f7["reference"]
