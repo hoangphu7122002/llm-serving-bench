@@ -5,6 +5,8 @@ A level (variant × C) passes when its p90 TTFT and p90 TPOT are within the "sta
 AND every smaller measured C pass (0 if none): a lone pass above a failure is noise, not capacity.
 Winner = highest score; tie -> higher mean standard-tier attainment over all levels (when recorded; it also
 decides when nothing passes), then fewer engine flags (simpler config), then lower p90 TPOT at that level.
+Levels with fewer successful requests than the probe's `min_requests` are ignored for both: at C = 1 a probe
+window holds only ~25 requests, so one request moves attainment by 4 points (run #3b: eagle3 "won" on 40/44).
 """
 
 from __future__ import annotations
@@ -28,6 +30,12 @@ class Level:
         None  # share of requests meeting the standard tier (per-class limits), if recorded
     )
     failed: bool = False  # the variant's engine did not start / the level could not be measured
+    n: int | None = None  # successful requests at this level, if recorded
+
+
+def reliable(level: Level, min_requests: int = 0) -> bool:
+    """Enough requests to score the level (failed levels always count: they are a real failure)."""
+    return level.failed or level.n is None or level.n >= min_requests
 
 
 @dataclass(frozen=True)
@@ -67,16 +75,20 @@ def engine_flags(cmd: str) -> list[str]:
 
 
 def rank(
-    levels: list[Level], ttft_limit_ms: float = TTFT_P90_LIMIT_MS, tpot_limit_ms: float = TPOT_P90_LIMIT_MS
+    levels: list[Level],
+    ttft_limit_ms: float = TTFT_P90_LIMIT_MS,
+    tpot_limit_ms: float = TPOT_P90_LIMIT_MS,
+    min_requests: int = 0,
 ) -> list[Ranked]:
-    """Best first. Empty input -> empty list."""
+    """Best first. Empty input -> empty list. Levels with too few requests are left out of score and mean."""
     by_variant: dict[str, list[Level]] = {}
     for lv in levels:
         by_variant.setdefault(lv.variant, []).append(lv)
     out = []
     for variant, lvs in by_variant.items():
+        scored = [lv for lv in lvs if reliable(lv, min_requests)]
         ok: list[Level] = []
-        for lv in sorted(lvs, key=lambda lv: lv.concurrency):  # monotone: stop at the first failing level
+        for lv in sorted(scored, key=lambda lv: lv.concurrency):  # monotone: stop at the first failing level
             if not passes(lv, ttft_limit_ms, tpot_limit_ms):
                 break
             ok.append(lv)
@@ -88,7 +100,7 @@ def rank(
                 tpot_p90_ms=best.tpot_p90_ms if best else None,
                 engine_flags=engine_flags(lvs[0].engine_cmd),
                 levels_measured=len(lvs),
-                mean_att=_mean_att(lvs),
+                mean_att=_mean_att(scored),
             )
         )
     return sorted(
