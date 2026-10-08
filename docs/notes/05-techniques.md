@@ -1,0 +1,141 @@
+# 05 — The optimization techniques, one picture each
+
+Legend: time runs left → right · `▓` = prefill · `■` = one decode step (one token).
+Baseline diagnosis (note 04): **(a)** slow decode step, **(b)** prefill interrupts running decodes (dominant).
+
+| # | Technique | Targets | Status | Plan |
+|---|---|---|---|---|
+| 1 | Continuous batching | throughput | on in baseline | — |
+| 2 | CUDA graphs | CPU launch overhead | on in baseline | — |
+| 3 | Prefix (radix) cache | prefill | on, no effect on 1-turn workload | G4, multi-turn workload |
+| 4 | Chunked prefill | (b) | spike OK | G3 probe |
+| 5 | Mixed chunk | (b) | — | G3 probe |
+| 6 | Attention / sampling backend | (a) | spike OK | G3 probe |
+| 7 | Speculative decoding | TPOT | NGRAM ⚠️, EAGLE3 pending | G3 probe (EAGLE3) |
+| 8 | FP8 weights | (a), strict tier | spike OK | G4 |
+| 9 | FP8 KV cache | memory | spike OK | G4 |
+| 10 | Multi-LoRA | per-department models | spike OK (~9 %) | G5 |
+| 11 | 2 GPUs: replica vs TP | capacity | — | G5 |
+| 12 | Prefill–decode disaggregation | (b), fully | — | G5 |
+
+---
+
+## 1. Continuous batching
+```
+ static:      A ■■■■■■ │wait for the whole batch│ C ■■■
+              B ■■■    ░░░░░░ (idle slot)
+ continuous:  A ■■■■■■
+              B ■■■ ✓
+              C     ▓■■■   ← joins as soon as a slot frees
+```
+
+## 2. CUDA graphs
+```
+ without:  CPU: launch k1 → launch k2 → launch k3 → …  (µs each, GPU waits)
+ with:     CPU: "replay graph" → GPU runs k1 k2 k3 … back to back
+```
+
+## 3. Prefix (radix) cache
+```
+ req 1: [system | document X | question 1]  ▓▓▓▓▓▓▓▓▓▓  → KV stored in a radix tree
+ req 2: [system | document X | question 2]  ░░░░░░░░▓▓  ← only the new suffix is prefilled
+        └──── shared prefix → KV reused ───┘
+```
+
+## 4. Chunked prefill
+```
+ chunk 4096 (baseline; a 1000-token prompt goes in one piece):
+   decode A ■■ ┊          ┊ ■■      ← A stalls ~200 ms → high ITL p99
+   new P       ▓▓▓▓▓▓▓▓▓▓
+ chunk 512:
+   decode A ■■ ┊▓▓▓▓▓┊ ■ ┊▓▓▓▓▓┊ ■■   ← shorter, more frequent stalls
+```
+
+## 5. Mixed chunk
+```
+ off:  step 1 [prefill P]          step 2 [decode A, B]   ← one after the other
+ on:   step 1 [prefill P + decode A, B]                   ← one GPU pass, weights read once
+```
+
+## 6. Attention / sampling backend
+```
+ same math, different kernels:
+   Triton attention + PyTorch sampling     step ≈ 34 ms + ~1 ms per request (measured)
+   FlashInfer attention + FI sampling      step ≈ ?  (probe)
+ sampling picks 1 token out of 151k: a full-vocabulary sort per request is the suspect for (a)
+```
+
+## 7. Speculative decoding (EAGLE3 / NGRAM)
+```
+ normal:  target ■ → 1 token, ■ → 1 token, ■ → 1 token        (3 steps)
+ spec:    draft guesses t1 t2 t3 t4  (small head / n-grams, cheap)
+          target verifies in one step ■ → accepts t1 t2 t3, rejects t4
+          → 3 tokens per target step
+ at high load the batch is already full → verification cost eats the gain
+```
+
+## 8. FP8 weights
+```
+ each decode step reads every weight (bandwidth-bound, 300 GB/s on L4)
+   bf16: 8 GB / 300 GB/s ≈ 27 ms   (measured 31 ms)
+   fp8 : 4 GB / 300 GB/s ≈ 13 ms   (measured 21 ms) → the only way into the strict tier
+```
+
+## 9. FP8 KV cache
+```
+ 24 GB: [ weights ][ graphs / activations ][ KV cache ............ ]
+   bf16 KV: ~52k tokens
+   fp8  KV: ~104k tokens → twice the requests or longer contexts
+```
+
+## 10. Multi-LoRA
+```
+              ┌─ adapter HR     (small, ~100 MB)
+ base 4B ─────┼─ adapter Legal
+ (one copy)   └─ adapter Sales  ← max-loras-per-batch = 2 → swapped in/out of GPU
+ HR + Legal requests share a batch: base computed once, each adds its own LoRA delta (~9 %)
+```
+
+## 11. Two GPUs: replica vs tensor parallel
+```
+ replica:  LB ─┬─► GPU0 [full model]   → ~2× users, same per-request speed
+               └─► GPU1 [full model]
+ TP = 2:   req ──► GPU0 [½ model] ⇄ GPU1 [½ model]   → faster step, plus all-reduce over PCIe
+                                                       (L4 has no NVLink)
+```
+
+## 12. Prefill–decode disaggregation
+```
+ req ──► GPU0 PREFILL ▓▓▓▓ ──KV via mooncake──► GPU1 DECODE ■■■■■■■
+         (prefill only)                         (decode only, never interrupted)
+ cost: one GPU does only prefill + KV transfer → G5 question: does PD beat 2 replicas?
+```
+
+---
+
+## Combinations
+
+```
+ stack (additive):
+   FlashInfer + chunk 512 + mixed chunk      → one probe variant
+   FP8 weights + FP8 KV                      → spike OK
+   G3 winner + FP8                           → "best 1-GPU" config
+   best 1-GPU × 2 replicas                   → the 2-GPU baseline
+   prefix cache + session routing (gateway)  → higher hit rate
+
+ trade-offs / to verify:
+   speculative decoding at high load         → useful mainly for strict tier / few users
+   speculative decoding + mixed chunk        → may be mutually exclusive in SGLang (check --help)
+   LoRA + FP8 weights                        → support unknown, spike it
+   PD vs 2 replicas                          → no interference vs one GPU spent on prefill
+```
+
+## Order
+
+```
+ G3 probe (5 variants) ──► winner ──► + FP8 ──► capacity search ──► quality KL
+                                                    │
+                          2 GPUs: replica vs TP vs PD ◄┘
+                                                    │
+                                          multi-LoRA ──► gateway
+```

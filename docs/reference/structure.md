@@ -18,6 +18,7 @@ llm-serving-bench/
 ├── CLAUDE.md                   # points to AGENTS.md
 ├── README.md                   # what this is + how to reproduce
 ├── GLOSSARY.md                 # the vocabulary — prefill, decode, TTFT, TPOT, KV cache, capacity, …
+├── CHANGELOG.md                # study journal: each step, result and why (storyline for the report)
 ├── Makefile                    # named commands — `make` lists them
 ├── pyproject.toml              # deps (uv groups) + ruff / pytest config
 │
@@ -85,7 +86,7 @@ llm-serving-bench/
     ├── ADR/                    # decisions: 0001 project key · 0002 work mode · 0003 capacity planning first
     ├── reference/              # structure.md (this) · architecture.md (diagrams) · project-brief.md (course context)
     ├── ops/                    # runbook-gpu-session.md · compute-log.md
-    ├── notes/                  # learning journal: 01 environment setup · 02 verl / RL rollout · 03 GPU session 1 (+ img/)
+    ├── notes/                  # learning journal: 01 env · 02 verl · 03 spike · 04 baseline · 05 techniques (+ img/)
     └── course/                 # (planned) report ↔ course-criteria mapping, slides
 ```
 
@@ -117,6 +118,7 @@ In practice:
 | A new term we keep using | `GLOSSARY.md` |
 | A choice between alternatives, with a reason | `docs/ADR/NNNN-*.md` (Status · Context · Decision · Consequences) |
 | A procedure I'll repeat | `docs/ops/runbook-*.md` |
+| A finished step (what, result, why) | one section in `CHANGELOG.md` |
 | Something I just understood / an experiment's takeaway (with the command to re-run it) | `docs/notes/NN-*.md` |
 | Pure logic | `src/<module>/domain/` + a test in `tests/unit/<module>/` |
 | Code that touches HTTP, processes, files, git, the Hub | `src/<module>/adapters/` (+ integration test if it spawns something) |
