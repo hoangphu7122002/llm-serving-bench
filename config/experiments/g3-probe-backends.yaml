@@ -1,9 +1,11 @@
-# G3 diagnostic probe (notes/04 §4): why is the bf16 baseline ~9× below the paper model?
+# GPU session #3 probe (notes/04 §4, ADR-0004, note 05): why is the bf16 baseline ~9× below the paper model,
+# and which engine configuration wins on the REAL request mix (F3: short outputs, long prompts, prefill-heavy)?
 # Fixed concurrency (think time 0), ~1 min per level — cheap enough to compare variants before full searches.
+# Variants ② … ⑨ each differ from `flashinfer` by ONE flag, so each effect can be read on its own.
 name: g3-probe-backends
 model: qwen3-4b
 engine: sglang-default             # preset: Triton attention + PyTorch sampling (the G2 baseline)
-workload: workloads/specs/synthetic-1000x250.yaml
+workload: workloads/specs/assistant-mix.yaml   # F3 s7; probe forces Z = 0
 prompts: corpus
 sampling: {temperature: 0.7, top_p: 0.8, top_k: 20}
 probe: {concurrency: [1, 4, 8, 16], warmup_s: 15, measure_s: 45, start_spread_s: 2.0}
@@ -12,6 +14,9 @@ variants:
   flashinfer: {attention-backend: flashinfer, sampling-backend: flashinfer}   # SGLang's own defaults
   flashinfer-mixed: {attention-backend: flashinfer, sampling-backend: flashinfer, enable-mixed-chunk: true}
   flashinfer-chunk512: {attention-backend: flashinfer, sampling-backend: flashinfer, chunked-prefill-size: 512}
+  flashinfer-chunk512-mixed:                                           # ⑧ stall-free batching (Sarathi-Serve)
+    {attention-backend: flashinfer, sampling-backend: flashinfer, chunked-prefill-size: 512, enable-mixed-chunk: true}
+  flashinfer-attn-pytorch-sampling: {attention-backend: flashinfer}    # ⑨ splits cause (a): attention vs sampling
   flashinfer-memfrac085: {attention-backend: flashinfer, sampling-backend: flashinfer, mem-fraction-static: 0.85}  # G2 left only 3.95 GB for KV
   flashinfer-maxrun8: {attention-backend: flashinfer, sampling-backend: flashinfer, max-running-requests: 8}      # cap the batch → fewer prefill stalls?
   eagle3-2507:                                                         # technique 6 with the SGLang-format draft
