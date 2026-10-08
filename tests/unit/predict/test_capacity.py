@@ -89,3 +89,35 @@ def test_predicted_users_for_qwen3_4b_on_one_l4_at_standard_slo():
     assert p.concurrency.requests == 41
     assert p.busy_s == pytest.approx(12.45, abs=0.02)
     assert p.users == pytest.approx(41 * (12.45 + 30) / 12.45, rel=2e-3)  # ≈ 140 users
+
+
+MOE = ModelSpec(
+    params=30_532_122_624,
+    layers=48,
+    kv_heads=4,
+    head_dim=128,
+    weight_bytes=1,
+    hidden=2048,
+    experts=128,
+    experts_per_tok=8,
+    expert_params=48 * 128 * 3 * 2048 * 768,
+)
+L4_PCIE = GPU("L4", 24e9, 300e9, 121e12, 242e12, interconnect_bytes_s=25e9, collective_latency_s=15e-6)
+
+
+def test_moe_decode_is_fast_at_batch_1_and_slows_as_more_experts_are_touched():
+    one, sixteen, thirty_two = (decode_step_s(MOE, L4_PCIE, b, 1500, tp=2) for b in (1, 16, 32))
+    assert one < 0.010 < sixteen < thirty_two  # ~6 ms → ~35 ms → ~46 ms on 2 × L4
+    # batch 1 reads (1.54 + 28.99/16) GB over 2 GPUs at 300 GB/s, + 2 all-reduces × 48 layers
+    assert abs(one - (MOE.weight_bytes_read(1) / 2 / 300e9 + 2 * 48 * 15e-6)) < 0.001
+
+
+def test_tensor_parallel_halves_the_read_and_adds_all_reduce():
+    dense = ModelSpec(params=4_022_468_096, layers=36, kv_heads=8, head_dim=128, hidden=2560)
+    tp1, tp2 = decode_step_s(dense, L4_PCIE, 8, 1500), decode_step_s(dense, L4_PCIE, 8, 1500, tp=2)
+    assert tp2 < tp1 and tp2 > tp1 / 2  # faster, but not 2× (all-reduce over PCIe)
+
+
+def test_kv_capacity_counts_every_gpu_with_tp():
+    expected = int((2 * 24e9 * 0.9 - MOE.weight_bytes_total) // (96 * 1024))
+    assert kv_capacity_tokens(MOE, L4_PCIE, 0.9, tp=2) == expected

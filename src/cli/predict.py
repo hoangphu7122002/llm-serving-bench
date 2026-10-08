@@ -26,17 +26,26 @@ def main() -> None:
     p.add_argument("--out-tok", type=int, default=250, help="output tokens per request")
     p.add_argument("--think-s", type=float, default=30.0, help="think time Z between a user's requests")
     p.add_argument("--mem-fraction", type=float, default=0.9, help="GPU memory share for weights + KV")
+    p.add_argument("--tp", type=int, default=1, help="tensor-parallel GPUs per engine (e.g. 2 for 30B-A3B)")
     a = p.parse_args()
 
     gpu = load_gpu(a.gpu)
     model = load_model_spec(a.model, kv_dtype=a.kv_dtype)
     slos, _ = load_slos()
     weights_gb, kv_kib = model.weight_bytes_total / 1e9, model.kv_bytes_per_token / 1024
-    print(f"{a.model} (KV {a.kv_dtype}) on {a.gpu}: in {a.in_tok}, out {a.out_tok} tok, think {a.think_s:g}s")
+    gpus = f"{a.tp} × {a.gpu}" if a.tp > 1 else a.gpu
+    print(f"{a.model} (KV {a.kv_dtype}) on {gpus}: in {a.in_tok}, out {a.out_tok} tok, think {a.think_s:g}s")
     print(f"weights {weights_gb:.1f} GB · KV {kv_kib:.0f} KiB/token")
+    if model.experts:
+        gb = [model.weight_bytes_read(b) / 1e9 for b in (1, 16)]
+        print(
+            f"MoE: {model.experts} experts, {model.experts_per_tok}/token"
+            f" · active {model.active_params / 1e9:.2f} B"
+            f" · weights read per step at batch 1 / 16: {gb[0]:.1f} / {gb[1]:.1f} GB (all GPUs)"
+        )
     print(f"{'tier':10}{'C':>6}  {'limit':6}{'TTFT':>9}{'TPOT':>9}{'R':>8}{'users':>8}")
     for slo in slos:
-        u = predict_users(model, gpu, slo, a.in_tok, a.out_tok, a.think_s, a.mem_fraction)
+        u = predict_users(model, gpu, slo, a.in_tok, a.out_tok, a.think_s, a.mem_fraction, a.tp)
         print(
             f"{slo.name:10}{u.concurrency.requests:>6}  {u.concurrency.limited_by:6}"
             f"{u.ttft_s * 1e3:>7.0f}ms{u.tpot_s * 1e3:>7.1f}ms{u.busy_s:>7.1f}s{u.users:>8.0f}"

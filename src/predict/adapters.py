@@ -21,6 +21,7 @@ def load_gpu(name: str, path: Path = CONFIG_DIR / "hardware.yaml") -> GPU:
         bw_bytes_s=g["bw_gb_s"] * 1e9,
         flops_bf16=g["tflops_bf16"] * 1e12,
         flops_fp8=(fp8 if fp8 is not None else g["tflops_bf16"]) * 1e12,  # no FP8 cores → BF16 speed
+        interconnect_bytes_s=g.get("interconnect_gb_s", 25) * 1e9,
     )
 
 

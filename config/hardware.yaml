@@ -5,6 +5,7 @@ L4:
   bw_gb_s: 300
   tflops_bf16: 121
   tflops_fp8: 242
+  interconnect_gb_s: 25  # PCIe 4.0 x16, no NVLink: what tensor-parallel all-reduce gets
 L40S:
   mem_gb: 48
   bw_gb_s: 864
