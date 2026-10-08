@@ -1,0 +1,92 @@
+"""Winner rule: largest passing C wins; ties go to the simpler config, then the lower TPOT."""
+
+import json
+
+import polars as pl
+
+from cli.winner import pick
+from measure.domain.winner import Level, engine_flags, passes, rank, reason
+
+
+def L(v, c, ttft, tpot, cmd=""):
+    return Level(v, c, ttft, tpot, cmd)
+
+
+def test_limits_are_inclusive():
+    assert passes(L("a", 1, 1000, 50))
+    assert not passes(L("a", 1, 1000.1, 50))
+    assert not passes(L("a", 1, 1000, 50.1))
+    assert not passes(L("a", 1, None, None))
+
+
+def test_highest_passing_c_wins_and_failing_levels_do_not_count():
+    r = rank(
+        [
+            L("a", 4, 500, 30),
+            L("a", 16, 900, 45),
+            L("a", 32, 2000, 45),
+            L("b", 4, 500, 30),
+            L("b", 16, 900, 60),
+            L("b", 32, 500, 20),  # non-monotonic: C=32 passes
+        ]
+    )
+    assert [(x.variant, x.score) for x in r] == [("b", 32), ("a", 16)]
+
+
+def test_tie_prefers_fewer_flags_then_lower_tpot():
+    cmd2, cmd1 = "py -m s --port 1 --a 1 --b 2", "py -m s --port 2 --a 1"
+    r = rank([L("x", 8, 1, 40, cmd2), L("y", 8, 1, 45, cmd1), L("z", 8, 1, 30, cmd1)])
+    assert [x.variant for x in r] == ["z", "y", "x"]
+    assert "lower tpot" in reason(r)
+    assert "fewer engine flags" in reason(rank([L("x", 8, 1, 40, cmd2), L("y", 8, 1, 45, cmd1)]))
+
+
+def test_variant_failing_everywhere_scores_zero_and_ranks_last():
+    r = rank([L("bad", 1, 5000, 90), L("bad", 4, 5000, 90), L("ok", 1, 10, 10)])
+    assert [(x.variant, x.score, x.tpot_p90_ms) for x in r] == [("ok", 1, 10), ("bad", 0, None)]
+
+
+def test_all_fail_reason_and_missing_levels():
+    r = rank([L("a", 1, 5000, 90), L("b", 1, None, None)])
+    assert all(x.score == 0 for x in r)
+    assert "no variant passed" in reason(r)
+    assert rank([]) == []
+    # variants measured at different C sets compare on what exists
+    r = rank([L("a", 4, 1, 1), L("b", 4, 1, 1), L("b", 8, 1, 1)])
+    assert r[0].variant == "b" and r[0].levels_measured == 2
+
+
+def test_engine_flags_drop_per_run_flags_and_keep_values():
+    cmd = "python -m sglang.launch_server --model-path /m --port 123 --chunked-prefill-size 512 --enable-x"
+    assert engine_flags(cmd) == ["--chunked-prefill-size 512", "--enable-x"]
+
+
+def test_cli_pick_writes_winner_json(tmp_path):
+    rows = [
+        {
+            "variant": "a",
+            "concurrency": 8,
+            "ttft_p90_ms": 100.0,
+            "tpot_p90_ms": 20.0,
+            "engine_cmd": "p --port 1 --x 1",
+        },
+        {
+            "variant": "b",
+            "concurrency": 8,
+            "ttft_p90_ms": 100.0,
+            "tpot_p90_ms": 20.0,
+            "engine_cmd": "p --port 2",
+        },
+        {
+            "variant": "b",
+            "concurrency": 16,
+            "ttft_p90_ms": 9000.0,
+            "tpot_p90_ms": 20.0,
+            "engine_cmd": "p --port 2",
+        },
+    ]
+    pl.DataFrame(rows).write_parquet(tmp_path / "probe.parquet")
+    out = pick(tmp_path)
+    saved = json.loads((tmp_path / "winner.json").read_text())
+    assert saved["variant"] == out["variant"] == "b" and saved["score"] == 8
+    assert saved["engine_flags"] == [] and "reason" in saved

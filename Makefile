@@ -37,6 +37,9 @@ run:  ## one capacity experiment: EXP=config/experiments/<x>.yaml (ARGS="--run-d
 probe:  ## compare engine variants at fixed concurrency: EXP=config/experiments/<probe>.yaml
 	PYTHONPATH=src uv run python -m cli.probe $(EXP) $(ARGS)
 
+winner:  ## pick the winning variant of a probe run: RUN=results/<probe run>
+	PYTHONPATH=src uv run python -m cli.winner $(RUN) $(ARGS)
+
 quality:  ## quality guardrail against running servers, e.g. ARGS="kl --reference URL --candidate URL"
 	PYTHONPATH=src uv run python -m cli.quality $(ARGS)
 

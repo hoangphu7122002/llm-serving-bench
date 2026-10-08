@@ -1,0 +1,99 @@
+"""Winner rule for a probe run: which engine variant serves the most concurrent requests inside the SLO.
+
+A level (variant × C) passes when its p90 TTFT and p90 TPOT are within the "standard" tier limits
+(p90 <= limit is the proxy for >= 90 % attainment). A variant's score is the largest passing C (0 if none).
+Winner = highest score; tie -> fewer engine flags (simpler config), then lower p90 TPOT at the score level.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+TTFT_P90_LIMIT_MS = 1000.0
+TPOT_P90_LIMIT_MS = 50.0
+_IGNORED_FLAGS = {"--port", "--host", "--model-path", "--model"}  # identical in meaning across variants
+
+
+@dataclass(frozen=True)
+class Level:
+    variant: str
+    concurrency: int
+    ttft_p90_ms: float | None
+    tpot_p90_ms: float | None
+    engine_cmd: str = ""
+
+
+@dataclass(frozen=True)
+class Ranked:
+    variant: str
+    score: int  # largest passing C, 0 if none
+    tpot_p90_ms: float | None  # at the score level
+    engine_flags: list[str]  # ["--chunked-prefill-size 512", ...]
+    levels_measured: int
+
+
+def passes(
+    level: Level, ttft_limit_ms: float = TTFT_P90_LIMIT_MS, tpot_limit_ms: float = TPOT_P90_LIMIT_MS
+) -> bool:
+    """Missing metrics (no successful request) never pass."""
+    if level.ttft_p90_ms is None or level.tpot_p90_ms is None:
+        return False
+    return level.ttft_p90_ms <= ttft_limit_ms and level.tpot_p90_ms <= tpot_limit_ms
+
+
+def engine_flags(cmd: str) -> list[str]:
+    """`--flag value ...` groups of an engine command line, minus per-run ones (port, model path)."""
+    groups: list[list[str]] = []
+    for tok in cmd.split():
+        if tok.startswith("--"):
+            groups.append([tok])
+        elif groups:
+            groups[-1].append(tok)
+    return [" ".join(g) for g in groups if g[0] not in _IGNORED_FLAGS]
+
+
+def rank(
+    levels: list[Level], ttft_limit_ms: float = TTFT_P90_LIMIT_MS, tpot_limit_ms: float = TPOT_P90_LIMIT_MS
+) -> list[Ranked]:
+    """Best first. Empty input -> empty list."""
+    by_variant: dict[str, list[Level]] = {}
+    for lv in levels:
+        by_variant.setdefault(lv.variant, []).append(lv)
+    out = []
+    for variant, lvs in by_variant.items():
+        ok = [lv for lv in lvs if passes(lv, ttft_limit_ms, tpot_limit_ms)]
+        best = max(ok, key=lambda lv: lv.concurrency) if ok else None
+        out.append(
+            Ranked(
+                variant=variant,
+                score=best.concurrency if best else 0,
+                tpot_p90_ms=best.tpot_p90_ms if best else None,
+                engine_flags=engine_flags(lvs[0].engine_cmd),
+                levels_measured=len(lvs),
+            )
+        )
+    return sorted(
+        out,
+        key=lambda r: (
+            -r.score,
+            len(r.engine_flags),
+            r.tpot_p90_ms if r.tpot_p90_ms is not None else 0.0,
+            r.variant,
+        ),
+    )
+
+
+def reason(ranking: list[Ranked]) -> str:
+    """One line saying why ranking[0] won."""
+    w = ranking[0]
+    if w.score == 0:
+        return "no variant passed the standard SLO at any measured C; first listed by rule only"
+    rivals = [r for r in ranking[1:] if r.score == w.score]
+    if not rivals:
+        runner = f"; next best {ranking[1].variant} at C={ranking[1].score}" if len(ranking) > 1 else ""
+        return f"highest score: C={w.score}{runner}"
+    r = rivals[0]
+    if len(r.engine_flags) != len(w.engine_flags):
+        n, m = len(w.engine_flags), len(r.engine_flags)
+        return f"tie at C={w.score} with {r.variant}; fewer engine flags ({n} < {m})"
+    return f"tie at C={w.score} with {r.variant}; lower tpot_p90_ms ({w.tpot_p90_ms} < {r.tpot_p90_ms})"
