@@ -15,7 +15,6 @@ from workload.analysis.s7_export_spec.domain import (
     render_yaml,
     request_mix,
     session_shares,
-    tune_pause,
     turn_stats,
 )
 from workload.spec.domain.spec import WorkloadSpec
@@ -61,10 +60,12 @@ def trace_lengths(traces: Path) -> dict[str, dict]:
 
 
 def model_z(spec: WorkloadSpec, cls: str, n: int, seed: int = SEED) -> np.ndarray:
-    """Think time the spec's model gives after a `cls` answer: read it + type the next message + pause."""
+    """Think time the spec gives after a `cls` answer (lognormal spec: independent of the class)."""
     c = next(c for c in spec.classes if c.name == cls)
     rng = random.Random(seed)
-    return np.array([spec.think.seconds(c.out_tok.sample(rng), c.followup_tok.sample(rng)) for _ in range(n)])
+    return np.array(
+        [spec.think.seconds(c.out_tok.sample(rng), c.followup_tok.sample(rng), rng) for _ in range(n)]
+    )
 
 
 def validate(spec: WorkloadSpec, data: dict, z_trace: tuple[float, float]) -> pl.DataFrame:
@@ -114,7 +115,7 @@ def run(traces: Path, out: Path, specs_dir: Path = SPECS_DIR) -> None:
     keys = ("in_p50", "in_p90", "in_cap", "out_p50", "out_p90", "out_cap")
     lengths = {c: {k: data[c][k] for k in keys} for c in CLASSES}
     mean_turns = {"chat": inp["turns"]["mean"], "rag": 1.0, "code": 1.0}  # azure rows are single requests
-    pause = None
+    think = (inp["z_median"], inp["z_p90"])
     for name, code in VARIANTS.items():
         req = request_mix(code, inp["chat_rag"])
         shares = session_shares(req, mean_turns)
@@ -127,15 +128,10 @@ def run(traces: Path, out: Path, specs_dir: Path = SPECS_DIR) -> None:
                 f"# share = SESSION share = request share / mean turns (chat {mt:.2f} from s5, rag/code 1).",
                 "# Lengths: chat, rag from azure-conv; code from azure-code. Turns: s5.",
                 "# followup_tok: placeholder (not in traces).",
-                "# pause_s tuned so the modelled median think time = trace (s6).",
+                "# think: lognormal, median / p90 of Z from s6 (group=all).",
             ]
         )
-        if pause is None:  # chat lengths do not depend on the variant: tune once
-            base = model_z(
-                WorkloadSpec.from_yaml(render_yaml(shares, lengths, inp["turns"], 0.0, note)), "chat", 50_000
-            )
-            pause = tune_pause(base, inp["z_median"])
-        text = render_yaml(shares, lengths, inp["turns"], pause, note)
+        text = render_yaml(shares, lengths, inp["turns"], think, note)
         spec = WorkloadSpec.from_yaml(text)  # must load
         (specs_dir / f"{name}.yaml").write_text(text)
         print(f"{name}: request mix {req} → session mix { {c: round(v, 4) for c, v in shares.items()} }")

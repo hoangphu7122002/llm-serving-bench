@@ -9,7 +9,6 @@ from workload.analysis.s7_export_spec.domain import (
     render_yaml,
     request_mix,
     session_shares,
-    tune_pause,
     turn_stats,
 )
 from workload.spec.domain.spec import WorkloadSpec
@@ -25,11 +24,6 @@ def test_session_shares_divide_by_turns_and_normalise():
     assert sum(s.values()) == pytest.approx(1) and s["chat"] == pytest.approx(0.2 / 0.6)
 
 
-def test_tune_pause_shifts_the_median_and_never_goes_negative():
-    z = np.array([10.0, 20.0, 30.0])
-    assert tune_pause(z, 25) == 5 and tune_pause(z, 5) == 0
-
-
 def test_ks_is_zero_for_same_and_one_for_disjoint():
     a = np.arange(100)
     assert ks_statistic(a, a) == 0
@@ -40,9 +34,9 @@ L = {"in_p50": 500, "in_p90": 2000, "in_cap": 8000, "out_p50": 50, "out_p90": 30
 TURNS = {"median": 2, "p90": 9, "max": 20, "mean": 3.0}
 
 
-def _text(pause=10.0):
+def _text(think=(103.0, 1032.0)):
     return render_yaml(
-        {"chat": 0.5, "rag": 0.3, "code": 0.2}, {c: L for c in ("chat", "rag", "code")}, TURNS, pause, "# n"
+        {"chat": 0.5, "rag": 0.3, "code": 0.2}, {c: L for c in ("chat", "rag", "code")}, TURNS, think, "# n"
     )
 
 
@@ -50,7 +44,7 @@ def test_rendered_yaml_loads_as_a_workload_spec():
     spec = WorkloadSpec.from_yaml(_text())
     assert [c.name for c in spec.classes] == ["chat", "rag", "code"]
     assert spec.classes[0].first_tok.median == 500 and spec.classes[0].first_tok.max == 8000
-    assert spec.turns.p90 == 9 and spec.think.pause_s == 10
+    assert spec.turns.p90 == 9 and (spec.think.median_s, spec.think.p90_s) == (103, 1032)
 
 
 def test_validation_matches_a_spec_fitted_on_its_own_samples():
@@ -74,3 +68,9 @@ def test_request_mix_fixes_code_and_keeps_chat_rag_ratio():
     m = request_mix(0.10, {"chat": 0.85, "rag": 0.15})
     assert m == {"chat": pytest.approx(0.765), "rag": pytest.approx(0.135), "code": 0.10}
     assert request_mix(0, {"chat": 0.5, "rag": 0.5})["code"] == 0
+
+
+def test_generated_think_time_matches_median_and_p90_targets():
+    z = model_z(WorkloadSpec.from_yaml(_text()), "chat", 50_000)
+    assert np.median(z) == pytest.approx(103, rel=0.03)
+    assert np.quantile(z, 0.9) == pytest.approx(1032, rel=0.05)
