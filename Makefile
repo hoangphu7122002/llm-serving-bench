@@ -3,7 +3,7 @@
 # studio-* targets use LIGHTNING_PROJECT_KEY (docs/ADR/0001-project-key-for-automation.md).
 
 .DEFAULT_GOAL := help
-.PHONY: help setup fmt lint test test-all ci predict run probe quality corpus traces analysis data-pull data-push \
+.PHONY: help setup fmt lint test test-all ci predict run capacity probe quality corpus traces analysis data-pull data-push \
         studio-status studio-start studio-switch studio-stop
 
 help:  ## list the commands
@@ -33,6 +33,9 @@ predict:  ## paper-model users per SLO tier, e.g. ARGS="--model qwen3-4b-fp8 --k
 
 run:  ## one capacity experiment: EXP=config/experiments/<x>.yaml (ARGS="--run-dir …" resumes)
 	PYTHONPATH=src uv run python -m cli.run $(EXP) $(ARGS)
+
+capacity:  ## capacity in concurrent requests C (Z=0) + users by Little's law: EXP=config/experiments/<x>.yaml
+	PYTHONPATH=src uv run python -m cli.capacity $(EXP) $(ARGS)
 
 probe:  ## compare engine variants at fixed concurrency: EXP=config/experiments/<probe>.yaml
 	PYTHONPATH=src uv run python -m cli.probe $(EXP) $(ARGS)
