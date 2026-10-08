@@ -31,6 +31,6 @@ def sample_session(spec: WorkloadSpec, rng: random.Random) -> Session:
     for i, (new, out) in enumerate(zip(news, outs, strict=True)):
         context += new
         next_new = news[i + 1] if i + 1 < n_turns else 0  # after the last answer: read, then leave
-        turns.append(Turn(new, context, out, spec.think.seconds(out, next_new)))
+        turns.append(Turn(new, context, out, spec.think.seconds(out, next_new, rng)))
         context += out
     return Session(cls.name, tuple(turns))

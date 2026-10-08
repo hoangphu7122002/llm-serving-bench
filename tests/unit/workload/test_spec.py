@@ -66,3 +66,24 @@ def test_long_messages_are_pasted_not_typed():
 
 def test_fixed_think_time_overrides_the_reading_and_typing_model():
     assert ThinkTime(fixed_s=30).seconds(out_tok=5000, next_tok=4000) == 30
+
+
+def test_lognormal_think_time_hits_median_and_p90():
+    z = ThinkTime(median_s=103, p90_s=1032)
+    rng = random.Random(0)
+    xs = sorted(z.seconds(100, 50, rng) for _ in range(20000))
+    assert xs[len(xs) // 2] == pytest.approx(103, rel=0.04)
+    assert xs[int(len(xs) * 0.9)] == pytest.approx(1032, rel=0.06)
+
+
+def test_lognormal_think_time_loads_from_yaml_and_needs_an_rng():
+    old = "think: {read_wpm: 250, type_wpm: 40, pause_s: 5}"
+    spec = WorkloadSpec.from_yaml(MIX_YAML.replace(old, "think: {median_s: 103, p90_s: 1032}"))
+    assert (spec.think.median_s, spec.think.p90_s) == (103, 1032)
+    with pytest.raises(ValueError, match="rng"):
+        spec.think.seconds(1, 1)
+
+
+def test_lognormal_think_time_needs_both_median_and_p90():
+    with pytest.raises(ValueError, match="together"):
+        ThinkTime(median_s=103)
