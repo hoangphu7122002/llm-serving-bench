@@ -58,3 +58,18 @@ def test_probe_resumes_without_remeasuring(tmp_path):
     first = run_probe(exp, argv=["x"])
     again = run_probe(exp, argv=["x"], run_dir=Path(first["run_dir"]))
     assert again["measured_now"] == []
+
+
+def test_a_variant_that_cannot_start_is_recorded_and_the_probe_goes_on(tmp_path):
+    exp_path = probe_yaml(tmp_path)
+    exp = yaml.safe_load(exp_path.read_text())
+    # "broken" never becomes ready (like an engine that OOMs at start-up) → EngineError after the timeout
+    exp["variants"] = {"broken": {"delay": "60"}, "fast": {"decode-s": "0.002"}}
+    exp["probe"]["ready_timeout_s"] = 3
+    exp_path.write_text(yaml.safe_dump(exp))
+    out = run_probe(exp_path, argv=["x"])
+    df = pl.read_parquet(Path(out["run_dir"]) / "probe.parquet")
+    broken = df.filter(pl.col("variant") == "broken")
+    assert broken["status"].to_list() == ["failed", "failed"] and broken["error"][0]
+    assert df.filter(pl.col("variant") == "fast")["status"].to_list() == ["ok", "ok"]
+    assert {"att_strict", "att_standard", "att_relaxed"} <= set(df.columns)

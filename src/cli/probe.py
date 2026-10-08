@@ -22,15 +22,16 @@ from pathlib import Path
 
 import polars as pl
 
-from cli.run import ROOT, _model, _prompts, _simulate
+from cli.run import ROOT, _model, _prompts, _simulate, _slos
 from measure.adapters.engine import Engine
 from measure.adapters.record import write_run_files
 from measure.domain.metrics import itl_summary, summarize
 from shared.config import CONFIG_DIR, read_yaml
-from shared.types import SLO
 from workload.spec.domain.spec import ThinkTime, WorkloadSpec
 
-_ANY = [SLO("any", 1e9, 1e9)]  # probes don't judge SLOs; attainment comes from capacity searches
+
+def _save(rows: list[dict], path: Path) -> None:
+    pl.from_dicts(rows, infer_schema_length=None).write_parquet(path)
 
 
 def run_probe(exp_path: Path, argv: list[str], run_dir: Path | None = None) -> dict:
@@ -64,7 +65,9 @@ def run_probe(exp_path: Path, argv: list[str], run_dir: Path | None = None) -> d
         env=os.environ,
     )
     rows = pl.read_parquet(out_file).to_dicts() if out_file.exists() else []
+    rows = [r for r in rows if r.get("status", "ok") == "ok"]  # failed levels are retried on resume
     done = {(r["variant"], r["concurrency"]) for r in rows}
+    slos, _ = _slos(exp)
     measured_now = []
     search_like = {
         "warmup_s": cfg.get("warmup_s", 20),
@@ -88,35 +91,60 @@ def run_probe(exp_path: Path, argv: list[str], run_dir: Path | None = None) -> d
             overrides={**exp.get("engine_args", {}), **args},
             env=env,
         )
-        with engine:
-            engine.wait_ready(timeout_s=cfg.get("ready_timeout_s", 900))
-            for c in todo:
-                window: dict = {}
-                records = asyncio.run(_simulate(engine.base_url, c, spec, prompts, exp, search_like, window))
-                s, itl = summarize(records, _ANY, window_s=window["window_s"]), itl_summary(records)
-                ms = lambda d, k: round(getattr(d, k) * 1e3, 1) if d else None  # noqa: E731
+        pending = list(todo)
+        try:
+            with engine:
+                engine.wait_ready(timeout_s=cfg.get("ready_timeout_s", 900))
+                for c in todo:
+                    window: dict = {}
+                    records = asyncio.run(
+                        _simulate(engine.base_url, c, spec, prompts, exp, search_like, window)
+                    )
+                    s, itl = summarize(records, slos, window_s=window["window_s"]), itl_summary(records)
+                    ms = lambda d, k: round(getattr(d, k) * 1e3, 1) if d else None  # noqa: E731
+                    rows.append(
+                        {
+                            "variant": variant,
+                            "concurrency": c,
+                            "status": "ok",
+                            "error": None,
+                            "n": s.n,
+                            "n_failed": s.n_failed,
+                            "ttft_p50_ms": ms(s.ttft, "p50"),
+                            "ttft_p90_ms": ms(s.ttft, "p90"),
+                            "tpot_p50_ms": ms(s.tpot, "p50"),
+                            "tpot_p90_ms": ms(s.tpot, "p90"),
+                            "itl_p50_ms": ms(itl, "p50"),
+                            "itl_p99_ms": ms(itl, "p99"),
+                            "itl_max_ms": ms(itl, "max"),
+                            "stall_pct": round(itl.stall_share * 100, 2) if itl else None,
+                            "total_tps": round(s.total_tps, 1),
+                            "window_s": round(window["window_s"], 1),
+                            **{f"att_{t}": round(v, 4) for t, v in s.attainment.items()},
+                            "engine_cmd": " ".join(engine.command),
+                        }
+                    )
+                    _save(rows, out_file)  # incremental: survives Studio restarts
+                    measured_now.append((variant, c))
+                    pending.remove(c)
+        except Exception as e:  # one broken variant (OOM, bad flag) must not end the whole probe
+            err = f"{type(e).__name__}: {e}".strip()[-400:]
+            print(
+                f"[probe] variant {variant} FAILED, continuing: {err.splitlines()[-1] if err else ''}",
+                flush=True,
+            )
+            for c in pending:
                 rows.append(
                     {
                         "variant": variant,
                         "concurrency": c,
-                        "n": s.n,
-                        "n_failed": s.n_failed,
-                        "ttft_p50_ms": ms(s.ttft, "p50"),
-                        "ttft_p90_ms": ms(s.ttft, "p90"),
-                        "tpot_p50_ms": ms(s.tpot, "p50"),
-                        "tpot_p90_ms": ms(s.tpot, "p90"),
-                        "itl_p50_ms": ms(itl, "p50"),
-                        "itl_p99_ms": ms(itl, "p99"),
-                        "itl_max_ms": ms(itl, "max"),
-                        "stall_pct": round(itl.stall_share * 100, 2) if itl else None,
-                        "total_tps": round(s.total_tps, 1),
-                        "window_s": round(window["window_s"], 1),
+                        "status": "failed",
+                        "error": err,
                         "engine_cmd": " ".join(engine.command),
                     }
                 )
-                pl.DataFrame(rows).write_parquet(out_file)  # incremental: survives Studio restarts
-                measured_now.append((variant, c))
-    table = pl.DataFrame(rows).drop("engine_cmd").sort("variant", "concurrency")
+            _save(rows, out_file)
+    table = pl.from_dicts(rows, infer_schema_length=None).drop("engine_cmd").sort("variant", "concurrency")
     (run_dir / "probe.json").write_text(json.dumps(table.to_dicts(), indent=2))
     return {"run_dir": str(run_dir), "measured_now": measured_now, "table": table}
 

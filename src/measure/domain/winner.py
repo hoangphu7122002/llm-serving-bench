@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 TTFT_P90_LIMIT_MS = 1000.0
 TPOT_P90_LIMIT_MS = 50.0
+PASS_RATIO = 0.90  # config/slo.yaml pass_ratio
 _IGNORED_FLAGS = {"--port", "--host", "--model-path", "--model"}  # identical in meaning across variants
 
 
@@ -22,6 +23,10 @@ class Level:
     ttft_p90_ms: float | None
     tpot_p90_ms: float | None
     engine_cmd: str = ""
+    att_standard: float | None = (
+        None  # share of requests meeting the standard tier (per-class limits), if recorded
+    )
+    failed: bool = False  # the variant's engine did not start / the level could not be measured
 
 
 @dataclass(frozen=True)
@@ -36,7 +41,13 @@ class Ranked:
 def passes(
     level: Level, ttft_limit_ms: float = TTFT_P90_LIMIT_MS, tpot_limit_ms: float = TPOT_P90_LIMIT_MS
 ) -> bool:
-    """Missing metrics (no successful request) never pass."""
+    """Recorded attainment decides (≥ 0.90, per-class TTFT limits); else the p90 proxy.
+
+    Failed levels and missing metrics (no successful request) never pass."""
+    if level.failed:
+        return False
+    if level.att_standard is not None:
+        return level.att_standard >= PASS_RATIO
     if level.ttft_p90_ms is None or level.tpot_p90_ms is None:
         return False
     return level.ttft_p90_ms <= ttft_limit_ms and level.tpot_p90_ms <= tpot_limit_ms

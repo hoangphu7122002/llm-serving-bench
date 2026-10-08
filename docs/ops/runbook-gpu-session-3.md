@@ -10,13 +10,13 @@ ADR-0004 · the `L4 Scheduler Lab` artifact · scripts: `scripts/session3/0N_*.s
  0 pre-flight (free)                                                                                  0
  1 start L4  ───────────────────────────► boot (~3–5 min)                                             0.79 / h
  2 pull + tmux                            01 record   flags · git · GPU               ~3 min
-                                          02 probe    9 variants × C 1/4/8/16          ~45–55 min
+                                          02 probe    5 variants × C 1/4/8/16          ~85 min (≥ 100 req/level)
                                           03 winner   rule → configs (CPU, seconds)
                                           04 quality  bf16 vs FP8 winner + noise floor ~15 min
                                           05 capacity baseline · best (· best+FP8)     ~20–30 min each
                                           06 validate closed loop at predicted U       ~15 min
  3 copy results back ◄────────────────────
- 4 STOP  ────────────────────────────────► Stopped                                     total ≈ 2–2.5 h ≈ 1.6–2 credits
+ 4 STOP  ────────────────────────────────► Stopped                                     total ≈ 2 h 50–3 h 15 ≈ 2.3–2.6 credits
 ```
 
 ---
@@ -93,13 +93,14 @@ Check (plausible values come from GPU session #2 and the paper model):
 
 | What | Plausible | Stop and look if |
 |---|---|---|
-| rows | 9 variants × 4 C = 36 | a variant is missing → read `$SESSION_DIR/probe/<variant>.server.log` (EAGLE3 is the most likely to fail; the others must run) |
+| rows | 5 variants × 4 C = 20 (config `g3-probe-v2.yaml`) | a row with `status = failed` → read its `error` and `$SESSION_DIR/probe/<variant>.server.log`; the probe goes on with the next variant (memfrac / EAGLE3 are the likely ones) |
 | `n_failed` | 0 | > 0 anywhere |
-| `triton-pytorch`, C = 1, `tpot_p50_ms` | 30–36 (G2: 33.8) | outside 25–45 → GPU or engine not as in G2 |
-| `ttft_p90_ms` at C = 1 | ~0.3–1 s (rag prompts are 3–6k tokens) | > 2 s at C = 1 |
+| `triton-pytorch`, C = 1, `tpot_p50_ms` | 30–36 (G2: 33.8 · run #3a: 33.5) | outside 25–45 → GPU or engine not as in G2 |
+| `n` per level | ≥ 100 (run #3a had 5–90) | < 100 → the level hit `max_measure_s`; p90 is noisy |
+| `att_standard` | the winner rule uses it (≥ 0.90); RAG may take 2 s TTFT (`config/slo.yaml`) | — |
+| `ttft_p90_ms` at C = 1 | ~0.8–1.3 s (run #3a; rag prompts are 3–6k tokens) | > 2 s at C = 1 |
 | `tpot_p90_ms` rises with C | yes, for every variant | falls with C (measurement problem) |
-| `flashinfer` vs `triton-pytorch` at C = 16 | lower TPOT (prediction: ~5–10 ms less) | — just note it, it is a result |
-| `flashinfer-chunk512-mixed` | lowest `itl_p99_ms` / `stall_pct` | — result either way |
+| `flashinfer-chunk512-mixed` at C = 16 | lowest `itl_p99_ms` (run #3a: 151 vs ~800 ms) | — result either way |
 
 Write down: the 3 best variants and their TPOT p90 at C = 8: `______`.
 

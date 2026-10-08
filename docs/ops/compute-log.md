@@ -22,3 +22,4 @@ storage* 0.18/day (~1.8 so far): two Studios held ~65 GB (GCP ~40 GB, old AWS ~2
 deleted; on GCP removed uv cache (9.2 GB), venv dir (8.7 GB, archive kept and verified), unused models (2.7 GB)
 → ~19 GB. Project key now returns 401 → `studio.py` falls back to the personal key. Runbook §6.
 | 2026-10-08 | Lightning GCP + AWS | CPU | ~0.3 | ≈ 0 | storage audit + cleanup (65 → 19 GB) |
+| 2026-10-08 | Lightning GCP | L4 | ~0.9 | ~0.7 (est.) | GPU #3a: record + probe 6/9 variants (assistant-mix); memfrac 0.85 OOM aborted the probe → Studio self-stopped (results/session3/20261008-1845) |

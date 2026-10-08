@@ -1,7 +1,9 @@
 # SLO tiers (roadmap §2). A request passes a tier if it meets BOTH limits;
 # a load level passes if >= pass_ratio of all requests (failures included) pass.
+# ttft_by_class: RAG prompts are 3–6k tokens, ~1 s of prefill on one L4 even at C = 1 (GPU session #3), so RAG
+# gets twice the TTFT of its tier (decided 2026-10-08); TPOT stays the same for every class.
 pass_ratio: 0.90
 tiers:
-  strict:   {ttft_s: 0.5, tpot_s: 0.030}
-  standard: {ttft_s: 1.0, tpot_s: 0.050}
-  relaxed:  {ttft_s: 2.0, tpot_s: 0.100}
+  strict:   {ttft_s: 0.5, tpot_s: 0.030, ttft_by_class: {rag: 1.0}}
+  standard: {ttft_s: 1.0, tpot_s: 0.050, ttft_by_class: {rag: 2.0}}
+  relaxed:  {ttft_s: 2.0, tpot_s: 0.100, ttft_by_class: {rag: 4.0}}
