@@ -102,3 +102,36 @@ Legend: ✅ done · ⏳ in progress / approved · ⬜ not started · 💳 needs 
 
 Credits: ~26 left; 💳 estimates add up to ~33 → the user plans the split between Lightning and Vast.ai / RunPod.
 Decided 2026-10-08: the 3-model platform (F21a–d) is **core**, no longer an optional extension.
+
+---
+
+## F3
+
+**Trace analysis → a real workload spec.** CPU only (laptop), no GPU. Input: `data/traces/requests.parquet`
+(49 M requests: Azure 2024 conv + code, BurstGPT v2.0 with sessions), from `make traces` or `make data-pull`.
+Steps 0–1 are merged (PR #2, #3). Remaining steps, one PR each:
+
+```
+ s2 classes ──► s3 prefill vs decode ──┐
+ s4 arrivals ──────────────────────────┼──► s7 export spec
+ s5 sessions ──► s6 think time ────────┘
+```
+
+| id | step | blockedBy | output (`results/traces/`) | acceptance |
+|---|---|---|---|---|
+| `f3-s2-classes` | Split requests into chat / rag / code. Rule: `azure-code` → code; prompt ≥ 2048 and output ≤ 100 → rag; else chat. Print a sensitivity table for prompt thresholds 1024 / 2048 / 4096. Cross-check with k-means (k = 3) on (log in, log out), **written in numpy (~20 lines), no scikit-learn** → % agreement | – | `classes.csv` (share per source + overall) · `class_lengths.csv` (median / p90 of in and out per class) · `fig_classes.png` | shares add up to 1 per source; sensitivity table printed; agreement % reported |
+| `f3-s3-prefill-decode` | Prefill vs decode share per class and hour: Σ prompt vs Σ output tokens, and the same weighted by **GPU time** using the paper model (`predict` domain: prefill time per token vs decode step time on L4 for Qwen3-4B) | s2 | `prefill_decode.csv` · `fig_prefill_decode.png` | token share and GPU-time share both shown; states which phase dominates per class |
+| `f3-s4-arrivals` | Requests per minute over the day/week, peak ÷ mean (per hour), inter-arrival CV (> 1 = bursty), per source | – | `arrivals.csv` · `fig_arrivals.png` | peak factor and CV per source |
+| `f3-s5-sessions` | BurstGPT conversation sessions: turns per session, prompt growth per turn (history re-sent → prefix-cache potential = share of prompt tokens repeated from earlier turns) | – | `sessions.csv` · `fig_sessions.png` | turns distribution + estimated reusable-prefix share |
+| `f3-s6-think-time` | Think time Z per turn = `ts[next] − (ts + elapsed_s)` within a session; drop negatives and gaps > 1 h (a new visit); fit median / p90 | s5 | `think_time.csv` · `fig_think_time.png` | Z median / p90; share dropped |
+| `f3-s7-export-spec` | Write `workloads/specs/assistant-mix.yaml` from s2 (shares, lognormal median / p90 per class), s5 (turns), s6 (think time); validate generated sessions against the traces (KS test on in / out per class) | s2, s3, s4, s6 | updated spec + `validation.csv` | `WorkloadSpec.from_yaml` loads it; KS statistic per class reported |
+
+**Rules for every task**
+- Folder: `src/workload/analysis/s<N>_<name>/` with `domain.py` (pure rules: thresholds, formulas — no polars,
+  numpy allowed) and `adapters.py` (polars + matplotlib) that defines `run(traces: Path, out: Path)`.
+  `make analysis STEP=<name>` discovers it — **do not edit `src/cli/analysis.py` or the Makefile**.
+- Tests: `tests/unit/workload/test_<name>.py` on a few hand-made rows (see `test_lengths.py`).
+- Run the step on the full data before opening the PR; commit its `results/traces/*` outputs.
+- Paths from `shared.paths` (`TRACES`, `RESULTS_DIR`, `SPECS_DIR`); never `parents[N]`.
+- PR body: What · Why · Results (table) · How to read · How it was tested; ASCII diagram; ~10 min to review.
+- `make lint` and `make test` green. No GPU, no new dependency (numpy, polars, matplotlib are there).
