@@ -12,6 +12,8 @@ variants:
   flashinfer: {attention-backend: flashinfer, sampling-backend: flashinfer}   # SGLang's own defaults
   flashinfer-mixed: {attention-backend: flashinfer, sampling-backend: flashinfer, enable-mixed-chunk: true}
   flashinfer-chunk512: {attention-backend: flashinfer, sampling-backend: flashinfer, chunked-prefill-size: 512}
+  flashinfer-memfrac085: {attention-backend: flashinfer, sampling-backend: flashinfer, mem-fraction-static: 0.85}  # G2 left only 3.95 GB for KV
+  flashinfer-maxrun8: {attention-backend: flashinfer, sampling-backend: flashinfer, max-running-requests: 8}      # cap the batch → fewer prefill stalls?
   eagle3-2507:                                                         # technique 6 with the SGLang-format draft
     attention-backend: flashinfer
     sampling-backend: flashinfer

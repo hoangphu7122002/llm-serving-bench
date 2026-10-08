@@ -130,6 +130,51 @@ Baseline diagnosis (note 04): **(a)** slow decode step, **(b)** prefill interrup
    PD vs 2 replicas                          → no interference vs one GPU spent on prefill
 ```
 
+## Not in the 12 yet (backlog, try when there is time)
+
+| Technique | What it does | Worth | When |
+|---|---|---|---|
+| `mem-fraction-static` | more VRAM for KV (G2 left only 3.95 GB ≈ 52k tokens) | ⭐⭐⭐ | **G3 probe** (`flashinfer-memfrac085`) |
+| `max-running-requests` / `schedule-conservativeness` | cap the running batch / how eagerly prefills are admitted | ⭐⭐⭐ | **G3 probe** (`flashinfer-maxrun8`) |
+| `enable-torch-compile` | fused kernels for small decode batches | ⭐⭐ | G4 |
+| INT4 AWQ / GPTQ (w4a16) | 4-bit weights → ~2 GB read per step | ⭐⭐ | G4, with quality KL |
+| W8A8 FP8 | FP8 tensor cores (Ada) speed up prefill; check whether our FP8 checkpoint already is | ⭐⭐ | G4 |
+| Cache-aware router (`sgl-router`) | same prefix → same replica → higher cache hit | ⭐⭐ | G5, 2 GPUs + multi-turn |
+| HiCache (KV offload to CPU RAM) | evicted KV kept in RAM instead of recomputed | ⭐ | multi-turn, long sessions |
+| `schedule-policy lpm` | serve longest cached prefix first | ⭐ | with prefix cache |
+| Admission control / priorities | queue or reject above measured capacity | ⭐⭐ | gateway |
+| Other engines (vLLM, TRT-LLM) | same workload, other engine | ⭐⭐ | roadmap |
+
+Skipped: pipeline parallel (4B is too small), MTP (Qwen3-4B has no MTP head).
+
+## MoE — can we host Qwen3-30B-A3B-Instruct-2507?
+
+30.5B total params, 128 experts, 8 active per token → 3.3B active. 48 layers, 4 KV heads × 128.
+
+```
+ memory (24 GB per L4)                     weights          KV left      fits?
+   1×L4  FP8   ~31 GB                       ██████████████▓  —            ✗
+   1×L4  INT4 AWQ ~17 GB                    ████████░        ~3–4 GB      tight
+   2×L4  FP8  TP=2 (~15.5 GB each)          ███████░░░ ×2    ~10 GB       ✓  ← main option
+   2×L4  FP8  EP=2 (experts split)          same memory, different traffic          to try
+ KV per token: 2·48·4·128·2 B ≈ 96 KB (bf16)  vs 144 KB for Qwen3-4B → more tokens per GB
+```
+
+```
+ why MoE is fast at batch 1 but not at high load:
+   each token touches 8 / 128 experts; a batch of B tokens touches 1 − (15/16)^B of them
+     B =  1 →   6 %  → reads ~3.3 GB  per step  → very fast
+     B =  8 →  40 %
+     B = 16 →  64 %
+     B = 32 →  87 %  → reads almost all 31 GB → step ≈ 15.5 GB / 300 GB/s ≈ 52 ms per GPU (TP=2)
+   → great TPOT for few users, converges toward a dense 30B as users grow
+```
+
+- **Company question:** on 2×L4, two 4B replicas (more users) or one 30B-A3B (better answers)?
+- **Needs:** `make predict` extended for MoE (expected experts touched per step instead of all params);
+  a 2×L4 spike (2.37 credits/h): FP8 TP=2 starts? EP=2? INT4 on 1×L4?; quality comparison (GSM8K) vs 4B.
+- **When:** G5, together with the replica / TP / PD comparison (same 2-GPU session).
+
 ## Order
 
 ```
