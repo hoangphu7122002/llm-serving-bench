@@ -15,6 +15,7 @@ from workload.analysis.s7_export_spec.domain import (
     render_yaml,
     request_mix,
     session_shares,
+    spec_mean_turns,
     turn_stats,
 )
 from workload.spec.domain.spec import WorkloadSpec
@@ -114,18 +115,21 @@ def run(traces: Path, out: Path, specs_dir: Path = SPECS_DIR) -> None:
     data = trace_lengths(traces)
     keys = ("in_p50", "in_p90", "in_cap", "out_p50", "out_p90", "out_cap")
     lengths = {c: {k: data[c][k] for k in keys} for c in CLASSES}
-    mean_turns = {"chat": inp["turns"]["mean"], "rag": 1.0, "code": 1.0}  # azure rows are single requests
+    # session share ∝ request share ÷ mean turns. Chat: the mean the spec GENERATES (lognormal fit of s5),
+    # so the simulated request mix hits the target; rag / code: `turns: 1` (azure rows are single requests)
+    mean_turns = {"chat": spec_mean_turns(inp["turns"]), "rag": 1.0, "code": 1.0}
     think = (inp["z_median"], inp["z_p90"])
     for name, code in VARIANTS.items():
         req = request_mix(code, inp["chat_rag"])
         shares = session_shares(req, mean_turns)
-        mt = inp["turns"]["mean"]
+        mt, mt_trace = mean_turns["chat"], inp["turns"]["mean"]
         note = "\n".join(
             [
                 f"# Request mix: chat {req['chat']:.1%} / rag {req['rag']:.1%} / code {req['code']:.1%}.",
                 "# chat:rag = azure-conv (s2). Code share is an ASSUMPTION:",
                 f"# no trace says how much code an assistant gets ({code:.0%} here).",
-                f"# share = SESSION share = request share / mean turns (chat {mt:.2f} from s5, rag/code 1).",
+                f"# share = SESSION share = request share / mean turns (chat {mt:.2f} from the turns fit,",
+                f"# trace mean {mt_trace:.2f} from s5; rag, code: turns 1).",
                 "# Lengths: chat, rag from azure-conv; code from azure-code. Turns: s5.",
                 "# followup_tok: placeholder (not in traces).",
                 "# think: lognormal, median / p90 of Z from s6 (group=all).",

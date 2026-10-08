@@ -74,3 +74,29 @@ def test_generated_think_time_matches_median_and_p90_targets():
     z = model_z(WorkloadSpec.from_yaml(_text()), "chat", 50_000)
     assert np.median(z) == pytest.approx(103, rel=0.03)
     assert np.quantile(z, 0.9) == pytest.approx(1032, rel=0.05)
+
+
+def test_rag_and_code_are_single_turn_and_the_generated_request_mix_hits_the_target():
+    import random
+    from collections import Counter
+
+    from workload.analysis.s7_export_spec.domain import spec_mean_turns
+    from workload.spec.domain.sampler import sample_session
+
+    target = {"chat": 0.765, "rag": 0.135, "code": 0.10}
+    mt = {"chat": spec_mean_turns(TURNS), "rag": 1.0, "code": 1.0}
+    spec = WorkloadSpec.from_yaml(
+        render_yaml(session_shares(target, mt), {c: L for c in target}, TURNS, (103.0, 1032.0), "# n")
+    )
+    assert {c.name: (c.turns.median if c.turns else None) for c in spec.classes} == {
+        "chat": None,
+        "rag": 1,
+        "code": 1,
+    }
+    rng, reqs = random.Random(0), Counter()
+    for _ in range(50_000):
+        s = sample_session(spec, rng)
+        reqs[s.class_name] += len(s.turns)
+    total = sum(reqs.values())
+    for c, share in target.items():
+        assert reqs[c] / total == pytest.approx(share, abs=0.015)

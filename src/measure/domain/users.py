@@ -29,6 +29,15 @@ def mean_think_s(spec: WorkloadSpec, samples: int = 200, seed: int = 0) -> float
     return statistics.mean(t.think_s for _ in range(samples) for t in sample_session(spec, rng).turns)
 
 
+FOLLOWUP_KIND = (
+    "chat"  # later turns are plain questions; the class template (e.g. a <document>) is turn 1 only
+)
+
+
+def _kind(class_name: str, turn: int) -> str:
+    return class_name if turn == 0 else FOLLOWUP_KIND
+
+
 async def _user(
     uid: int,
     spec: WorkloadSpec,
@@ -51,7 +60,7 @@ async def _user(
             if stop.is_set():
                 return
             messages.append(
-                {"role": "user", "content": prompts.message(session.class_name, turn.new_tok, rng)}
+                {"role": "user", "content": prompts.message(_kind(session.class_name, i), turn.new_tok, rng)}
             )
             record, answer = await send(messages, turn.out_tok)
             out.append(

@@ -135,3 +135,38 @@ def test_measurement_stops_at_the_cap_even_if_the_minimum_is_not_reached():
         max_measure_s=0.3,
     )
     assert time.perf_counter() - t0 < 1.0
+
+
+class KindPrompts:
+    """Records which template each message used."""
+
+    def __init__(self):
+        self.kinds = []
+
+    def message(self, kind, n_tok, rng):
+        self.kinds.append(kind)
+        return " ".join(["w"] * n_tok)
+
+
+def test_follow_up_turns_are_plain_questions_not_the_class_template():
+    # a RAG follow-up is a short question about the same document, not a new <document> wrapper
+    workload = WorkloadSpec.from_yaml("""
+name: t
+classes:
+  rag: {share: 1.0, first_tok: 30, followup_tok: 3, out_tok: 2}
+turns: 3
+think: {fixed_s: 0}
+""")
+    prompts = KindPrompts()
+
+    async def go():
+        fake = FakeLLM(prefill_s=0.0, decode_s=0.0)
+        async with httpx.AsyncClient(transport=fake.transport(), base_url="http://fake") as http:
+
+            async def send(messages, max_tokens):
+                return await stream_chat(http, model="m", messages=messages, max_tokens=max_tokens)
+
+            return await run_users(1, workload, prompts, send, 0.0, 0.02, seed=0)
+
+    asyncio.run(go())
+    assert prompts.kinds[:3] == ["rag", "chat", "chat"]
