@@ -111,3 +111,18 @@ def test_attainment_decides_when_the_probe_recorded_it():
 
 def test_a_failed_variant_never_passes():
     assert not passes(Level("a", 1, 10, 10, failed=True))
+
+
+def test_when_no_variant_passes_the_highest_mean_attainment_wins_not_the_fewest_flags():
+    # session #3b: even the baseline misses 90 % at C = 1 (long code prompts) → every score is 0
+    base = [
+        Level("triton", c, 900, 40, "--a 1", att_standard=a) for c, a in ((1, 0.87), (4, 0.84), (8, 0.66))
+    ]
+    tuned = [
+        Level("mixed", c, 900, 40, "--a 1 --b 2 --c 3", att_standard=a)
+        for c, a in ((1, 0.88), (4, 0.86), (8, 0.80))
+    ]
+    r = rank(base + tuned)
+    assert [x.score for x in r] == [0, 0]
+    assert r[0].variant == "mixed"  # more flags, but more requests inside the SLO
+    assert "attainment" in reason(r)
