@@ -30,3 +30,16 @@ Known limits: code is Python only; chat is ShareGPT's language mix (mostly Engli
 | ShareGPT (same file as above) | multi-turn structure: turns per session, context growth |
 
 Exact URLs, versions and licenses are recorded here when the download scripts are added.
+
+## Request traces (`make traces` → `data/traces/requests.parquet`, F3 step 0)
+
+Lengths and arrival times only (no text). One schema for all: `ts, source, kind, in_tok, out_tok, session_id,
+elapsed_s` (see `src/workloads/domain/trace_schema.py`).
+
+| Source | File / version | License | Rows (raw) | What we take |
+|---|---|---|---|---|
+| [Azure LLM inference trace 2024](https://github.com/Azure/AzurePublicDataset/blob/master/AzureLLMInferenceDataset2024.md) | release `dataset-llm-2024`: `…_conv_1week.csv` (1.1 GB), `…_code_1week.csv` (0.7 GB), May 2024 | CC-BY-4.0, cite DynamoLLM (HPCA 2025) | millions | timestamp, context + generated tokens |
+| [BurstGPT](https://github.com/HPMLL/BurstGPT) | release `v2.0`: `BurstGPT_3.csv` (0.23 GB, 110 days) | CC-BY-4.0 | 5.34 M | timestamp, request/response tokens, conversation vs API, **Session ID + Elapsed time** (→ real think time) |
+
+Dropped rows: `in_tok ≤ 0` or `out_tok ≤ 0` (BurstGPT marks failed requests with 0 response tokens).
+

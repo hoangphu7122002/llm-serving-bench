@@ -35,8 +35,10 @@ llm-serving-bench/
 │   │   └── __main__.py         #     make predict
 │   │
 │   ├── workloads/              #   what simulated users send
-│   │   ├── domain/             #     spec.py (WorkloadSpec) · sampler.py (sessions) · prompts.py (token-exact messages)
-│   │   ├── adapters/           #     tokenizer.py (HF tokenizer) · corpus.py (build data/corpus) · traces/ (planned)
+│   │   ├── domain/             #     spec.py (WorkloadSpec) · sampler.py (sessions) · prompts.py (token-exact messages) ·
+│   │   │                       #     trace_schema.py (one schema for every request trace + sources)
+│   │   ├── adapters/           #     tokenizer.py (HF tokenizer) · corpus.py (build data/corpus) ·
+│   │   │                       #     traces.py (make traces: download + normalize → data/traces/requests.parquet)
 │   │   └── README.md           #     data sources, versions, licenses
 │   │
 │   ├── bench/                  #   measurement
