@@ -26,6 +26,7 @@ from pathlib import Path
 
 CAP_S = 2 * 3600 + 15 * 60
 POLL_S = 60
+DRY_POLL_S = 2
 COPY_TIMEOUT_S = 600
 REPO_DIR = "~/llm-serving-bench"
 TMUX_SESSION = "session3"
@@ -98,8 +99,11 @@ class Watcher:
         finally:
             self.log(f"[watch] status={status}; copy back, then stop the Studio")
             try:
-                left = self.cap_s - (self.clock.now() - start)
-                self.remote.copy_back(self.session_id, self.dest, max(30.0, min(self.copy_timeout_s, left)))
+                left = self.cap_s - (self.clock.now() - start)  # no floor: past the cap we stop, not copy
+                if left > 0:
+                    self.remote.copy_back(self.session_id, self.dest, min(self.copy_timeout_s, left))
+                else:
+                    self.log("[watch] cap reached: skipping the copy, stopping now (copy by hand if needed)")
             except BaseException as e:  # incl. Ctrl-C and timeouts: never skip the stop
                 self.log(f"[watch] copy back failed: {e!r}")
             finally:
@@ -150,9 +154,14 @@ class SshRemote:
             raise RuntimeError(f"could not start the driver in tmux: {out}")
 
     def copy_back(self, session_id: str, dest: Path, timeout: float) -> None:
+        """Both scp calls share ONE deadline of `timeout` seconds."""
         dest.mkdir(parents=True, exist_ok=True)
+        deadline = time.monotonic() + timeout
         for src in (f"{REPO_DIR}/results/session3/{session_id}", "~/session3.log"):
-            subprocess.run(["scp", "-r", f"{self.host}:{src}", str(dest)], timeout=timeout, check=False)
+            left = deadline - time.monotonic()
+            if left <= 0:
+                raise TimeoutError("copy deadline reached")
+            subprocess.run(["scp", "-r", f"{self.host}:{src}", str(dest)], timeout=left, check=False)
 
 
 class LocalDryRun:
@@ -256,7 +265,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--dest", type=Path, default=ROOT / "results" / "session3-back")
     ap.add_argument("--dry-run", action="store_true", help="run the driver locally against the fake engine")
     ap.add_argument("--cap-s", type=float, default=CAP_S)
-    ap.add_argument("--poll-s", type=float, default=POLL_S)
+    ap.add_argument("--poll-s", type=float, help=f"marker poll interval (default {POLL_S}, 2 with --dry-run)")
     return ap.parse_args(argv)
 
 
@@ -276,7 +285,7 @@ def main() -> None:
         a.session_id,
         a.dest,
         cap_s=a.cap_s,
-        poll_s=a.poll_s,
+        poll_s=a.poll_s or (DRY_POLL_S if a.dry_run else POLL_S),
         marker_dir=marker_dir,
         studio_name="(dry run: none)" if a.dry_run else a.studio,
     ).run()
