@@ -10,3 +10,7 @@ hf_cache/
 
 # downloaded datasets and built corpora (re-created by scripts)
 data/
+.focus/state/
+
+# bach pr-team run state (plan.md, watcher state)
+.claude/pr-team/

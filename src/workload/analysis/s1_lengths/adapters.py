@@ -11,7 +11,9 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import polars as pl  # noqa: E402
 
+from shared.paths import SPECS_DIR  # noqa: E402
 from workload.analysis.s1_lengths.domain import QUANTILES, Reference, log_edges  # noqa: E402
+from workload.spec.domain.spec import WorkloadSpec  # noqa: E402
 
 MEASURES = {"in_tok": "prompt tokens", "out_tok": "output tokens"}
 
@@ -81,3 +83,18 @@ def plot_in_out(lf: pl.LazyFrame, ref: Reference, path: Path, sample: int = 2_00
     fig.tight_layout()
     fig.savefig(path, dpi=130)
     plt.close(fig)
+
+
+def run(traces: Path, out: Path, spec_path: Path = SPECS_DIR / "synthetic-1000x250.yaml") -> None:
+    """Step 1 → lengths.csv · fig_lengths_cdf.png · fig_lengths_in_out.png (reference = measured workload)."""
+    spec = WorkloadSpec.from_yaml(spec_path.read_text())
+    c = spec.classes[0]
+    ref = Reference(spec.name, int(c.first_tok.median), int(c.out_tok.median))
+    lf = pl.scan_parquet(traces)
+    table = length_table(lf)
+    table.write_csv(out / "lengths.csv", float_precision=1)
+    plot_cdf(lf, ref, out / "fig_lengths_cdf.png")
+    plot_in_out(lf, ref, out / "fig_lengths_in_out.png")
+    with pl.Config(tbl_rows=-1, tbl_cols=-1, float_precision=0, tbl_hide_dataframe_shape=True):
+        print(table)
+    print(f"[analysis] lengths → {out}/lengths.csv, fig_lengths_cdf.png, fig_lengths_in_out.png")
