@@ -3,11 +3,10 @@
     python scripts/gpu_session_watch.py [--studio inference-devbox-gcp] [--session-id ID] [--dest results/]
     python scripts/gpu_session_watch.py --dry-run     # whole chain on this machine, fake engine, no Studio
 
-Flow: start L4 → `ssh -A` git pull → driver in tmux (scripts/session3/run_all.sh) →
-poll the DONE / FAILED marker → copy the session's results + log back → stop the Studio. The stop sits in a `finally`: it runs on DONE,
-FAILED,
-the 2 h 15 cap, Ctrl-C, or any error (also a failed or hung copy). Copy comes BEFORE stop (a stopped
-Studio can't be copied from) and has its own timeout, bounded by the time left under the cap.
+Flow: start L4 → `ssh -A` git pull → driver in tmux (scripts/session3/run_all.sh) → poll the DONE / FAILED
+marker → copy the session's results + log back → stop the Studio. The stop sits in a `finally`: it runs on
+DONE, FAILED, the 2 h 15 cap, Ctrl-C, or any error (also a failed or hung copy). Copy comes BEFORE stop
+(a stopped Studio can't be copied from) and has its own timeout, bounded by the time left under the cap.
 
 The real Studio / ssh adapters are created only in main(); the Watcher takes any objects with the same methods
 (see FakeStudio in tests/unit/scripts). Never run this against a real Studio without the human's go-ahead.
