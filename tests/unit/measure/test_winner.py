@@ -95,3 +95,8 @@ def test_cli_pick_writes_winner_json(tmp_path):
     saved = json.loads((tmp_path / "winner.json").read_text())
     assert saved["variant"] == out["variant"] == "b" and saved["score"] == 8
     assert saved["engine_flags"] == [] and "reason" in saved
+
+
+def test_smallest_c_failing_scores_zero_and_unmeasured_c_is_skipped():
+    assert rank([L("a", 1, 5000, 10), L("a", 4, 10, 10)])[0].score == 0
+    assert rank([L("a", 1, 10, 10), L("a", 16, 10, 10)])[0].score == 16  # C=4 never measured: not a fail
