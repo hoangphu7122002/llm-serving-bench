@@ -28,7 +28,7 @@
   - Only numerics-changing options (FP8 weights, FP8 KV, LoRA) are checked
   - Logprob KL vs bf16 for each; GSM8K for the final configuration
 - **Scope**
-  - Core: trace analysis, nine optimization techniques (incl. prefill–decode disaggregation), three engines
+  - Core: trace analysis, the optimization techniques (incl. prefill–decode disaggregation; nine at first, twelve since ADR-0004), three engines
     (SGLang, vLLM, TensorRT-LLM; Dynamo for disaggregation), multi-LoRA overhead with random-weight adapters
   - Extensions: minimal gateway (LoRA/session routing + admission at the measured capacity), hardware cost
     comparison, embedding model sharing the GPU, and a menu of further ideas

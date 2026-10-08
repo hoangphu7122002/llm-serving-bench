@@ -12,8 +12,8 @@ This file is the entry point for every coding agent. `CLAUDE.md` points here.
 > The user is **learning while building** and codes alongside: explain the *why* briefly, keep the layout obvious,
 > and record what was learned in `docs/notes/`.
 
-**Status:** plan agreed 2026-09-27. Harness works end to end against a fake engine (predict · workloads · bench).
-Environment works on GCP L4. Next in G1: quality tools, GPU sampler, trace analysis, feasibility spike.
+**Status (2026-10-08):** harness, spike and baseline done (Qwen3-4B bf16, 1×L4: 0 / 16 / 30 users). Next: G2 probe
+of engine variants (ADR-0004), trace analysis. Progress: [roadmap §0](docs/plan/roadmap.md) · story: [CHANGELOG.md](CHANGELOG.md).
 
 ---
 

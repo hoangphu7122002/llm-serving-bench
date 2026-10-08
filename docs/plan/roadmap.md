@@ -1,7 +1,20 @@
 # Roadmap
 
-The plan for the whole project, agreed on 2026-09-27. Decisions and reasons: [adr/](../ADR) · system and measurement
+The plan for the whole project, agreed on 2026-09-27, updated 2026-10-08 after the baseline (ADR-0004). Decisions and reasons: [adr/](../ADR) · system and measurement
 diagrams: [architecture.md](../reference/architecture.md) · course context: [project-brief.md](../reference/project-brief.md).
+
+## 0. Where we are (2026-10-08)
+
+```
+ G1 foundations ──────────────────────────────── G2 single GPU ─────────► G3 2×L4 …
+ ✅ paper model  ✅ harness  ✅ spike  ✅ baseline  ▶ probe (session #3, approved, not run)
+ ✗ trace analysis   ✗ vLLM / TRT-LLM setup
+```
+
+- Baseline Qwen3-4B bf16, 1×L4: **0 / 16 / 30 users** (strict / standard / relaxed) vs 25 / 140 / 203 on paper
+- Cause: (a) decode step +~1 ms per running request; (b) prefill pauses running decodes (dominant) — note 04
+- Next: probe 7 engine variants → winner + FP8 → full capacity search → quality KL — ADR-0004
+- Story so far: [CHANGELOG.md](../../CHANGELOG.md) · technique pictures: [note 05](../notes/05-techniques.md)
 
 ## 1. The scenario
 
@@ -23,7 +36,8 @@ diagrams: [architecture.md](../reference/architecture.md) · course context: [pr
 - **Models**
   - Main: **Qwen3-4B-Instruct-2507** (8 GB bf16 / 4 GB FP8; beats GPT-4.1-nano on its model card)
   - Development and smoke tests: **Qwen3-0.6B** (same family → same tokenizer, chat template, LoRA layout)
-  - Comparison at the end: **Qwen3-30B-A3B-Instruct-2507 FP8** (MoE, 3.3B active; needs ≥ 2 L4)
+  - Comparison at the end: **Qwen3-30B-A3B-Instruct-2507 FP8** (MoE, 3.3B active; ~31 GB → needs ≥ 2 L4, TP=2)
+    - Fast at few users; approaches a dense 30B as the batch touches more experts (note 05)
     - Company question: *4 replicas of 4B, or 2 replicas of 30B-A3B — more users or better answers?*
   - Rule: write and debug everything on 0.6B; switch `MODEL=` to 4B and run once
 - **SLO tiers** (a load level "passes" when ≥ 90 % of all requests, failures included, meet both limits —
@@ -62,22 +76,29 @@ diagrams: [architecture.md](../reference/architecture.md) · course context: [pr
 
 ## 3. What we measure
 
-- **Baseline**: SGLang defaults, Qwen3-4B bf16, 1 L4
-- **Nine optimization techniques** — each one is measured on its own against the baseline
-  1. FP8 weights (8 → 4 GB; ~2× faster decode, more room for KV) — quality check
-  2. FP8 KV cache (2× the tokens in memory) — quality check
-  3. Prefix caching (shared system prompts, RAG documents, multi-turn history)
-  4. Chunked prefill size (long RAG prompts stop stalling other users' tokens)
-  5. Request limits and memory fraction (`max-running-requests`, `mem-fraction-static`)
-  6. Speculative decoding (EAGLE3 draft for Qwen3-4B) — helps at low load, may hurt at high load
-  7. 2×L4: tensor parallel (TP=2) vs 2 replicas
-  8. 4×L4: 4 replicas vs 2×TP2 (mostly extrapolated from 1–2 GPU runs; one validation run)
-  9. **Prefill–decode disaggregation** — the project's headline experiment
-     - 2×L4: 1 prefill + 1 decode GPU vs colocated
-     - 4×L4: 1P + 3D and 2P + 2D
-     - Expectation: loses at Relaxed SLO, wins at Strict SLO with RAG-heavy traffic
-     - KV transfer over PCIe (~25 GB/s): a 4k-token prompt of 4B = ~590 MB ≈ 25 ms
-     - Also run through NVIDIA Dynamo; Dynamo is the fallback if SGLang's own PD mode fails
+- **Baseline** ✅: SGLang (Triton attention, PyTorch sampling), Qwen3-4B bf16, 1 L4 → 0 / 16 / 30 users
+- **Twelve techniques** (pictures: [note 05](../notes/05-techniques.md)) — each measured against the baseline,
+  then stacked. (a) = slow decode step, (b) = prefill interference
+  1. Continuous batching — on in the baseline
+  2. CUDA graphs — on in the baseline
+  3. Prefix caching (shared system prompts, RAG documents, multi-turn history) — needs the multi-turn workload
+  4. Chunked prefill size — (b), long prompts stop stalling other users' tokens
+  5. Mixed chunk (prefill + decode in one batch) — (b)
+  6. Attention / sampling backend (Triton vs FlashInfer) — (a)
+  7. Speculative decoding (EAGLE3 2507 draft; NGRAM) — helps at low load, may hurt at high load
+  8. FP8 weights (8 → 4 GB; spike TPOT 31 → 21 ms; the only way into the strict tier) — quality check
+  9. FP8 KV cache (2× the tokens in memory) — quality check
+  10. Multi-LoRA — see below
+  11. 2×L4: tensor parallel (TP=2) vs 2 replicas; 4×L4: 4 replicas vs 2×TP2 (one validation run)
+  12. **Prefill–decode disaggregation** — the project's headline experiment, removes (b) entirely
+      - 2×L4: 1 prefill + 1 decode GPU vs colocated
+      - 4×L4: 1P + 3D and 2P + 2D
+      - Expectation: loses at Relaxed SLO, wins at Strict SLO with RAG-heavy traffic
+      - KV transfer over PCIe (~25 GB/s): a 4k-token prompt of 4B = ~590 MB ≈ 25 ms
+      - Also run through NVIDIA Dynamo; Dynamo is the fallback if SGLang's own PD mode fails
+- **Engine knobs** (in the probe): `mem-fraction-static` (baseline left only 3.95 GB for KV), `max-running-requests`
+- **Backlog** (as time allows, ADR-0004): torch.compile · INT4 AWQ · W8A8 FP8 · schedule policy ·
+  cache-aware router · HiCache · admission control
 - **Engines**: SGLang (main) · vLLM · TensorRT-LLM (`trtllm-serve`)
   - Same model, dtype, workload and client; compare each engine's **best** configuration
 - **Multi-LoRA** (random-weight adapters — same compute as trained ones, no training cost)
@@ -112,18 +133,23 @@ diagrams: [architecture.md](../reference/architecture.md) · course context: [pr
 ## 5. Schedule
 
 - **G1 — Foundations** (28/09 → 11/10) · CPU, free
-  - Download and analyze the traces → workload spec
-  - Paper model: roofline, KV bytes per token, Little's law → predicted users
-  - Harness: user simulator, metrics, capacity search, quality tools (KL, GSM8K)
-  - Download Qwen3-0.6B, 4B, 4B-FP8 on CPU
-  - **Feasibility spike** (~1.5 credits): multi-LoRA on Qwen3, EAGLE3 for 4B-2507, PD over PCIe,
-    MoE FP8 on L4, TRT-LLM container, vLLM with CUDA 13 → OK / FAIL list, adjust the plan
-- **G2 — Baseline + single-GPU techniques** (12/10 → 25/10) · 1×L4
-  - Baseline → compare with the paper prediction
-  - Techniques 1–6 + quality checks
+  - ✗ Download and analyze the traces → workload spec (still `assistant-mix` placeholder)
+  - ✅ Paper model: roofline, KV bytes per token, Little's law → predicted users
+  - ✅ Harness: user simulator, metrics, capacity search, quality tools (KL, GSM8K), probe
+  - ✅ Download Qwen3-0.6B, 4B, 4B-FP8 on CPU; prompt corpus v1 on HF
+  - ✅ **Feasibility spike** (1×L4): FP8 weights/KV, prefix cache, chunked prefill, multi-LoRA, FlashInfer OK;
+    NGRAM slow first request; EAGLE3 → new 2507 draft, still to run
+  - ✗ vLLM with CUDA 13, TRT-LLM container (moved to G4) · PD over PCIe, MoE (moved to the G3 2×L4 session)
+  - ✅ Baseline done early (0 / 16 / 30) + diagnosis (note 04)
+- **G2 — Single-GPU techniques** (12/10 → 25/10) · 1×L4
+  - ▶ Probe 7 variants (GPU session #3, ~0.6 credits): backends, mixed chunk, chunk 512, mem fraction,
+    max running, EAGLE3
+  - Winner + FP8 weights / FP8 KV → full capacity search → quality KL vs bf16
+  - Prefix cache on the multi-turn workload (needs the trace-based spec)
+  - Backlog techniques as time allows
 - **G3 — Multi-GPU + slides** (26/10 → 08/11) · 2×L4
-  - Technique 7 (TP vs replicas), PD feasibility run
-  - MoE spike on the same 2×L4: 30B-A3B FP8 TP=2 / EP=2 (ADR-0004)
+  - Technique 11 (TP vs replicas), technique 12 PD feasibility run
+  - MoE spike on the same 2×L4: 30B-A3B FP8 TP=2 / EP=2 / INT4 on 1×L4; `make predict` MoE mode (ADR-0004)
   - **08/11: three introduction slides** — topic · data · problems (research questions + first baseline numbers)
 - **G4 — Engines, LoRA, PD** (09/11 → 22/11) · 1–2×L4, some 4×L4
   - vLLM, TensorRT-LLM · multi-LoRA sweep · full PD + Dynamo
@@ -140,7 +166,7 @@ diagrams: [architecture.md](../reference/architecture.md) · course context: [pr
 
 ## 6. Credits and money
 
-- ~28 Lightning credits left (≈ 1.5 spent on setup)
+- ~26 Lightning credits left on 2026-10-08 (≈ 4 spent: setup, spike, baseline — see compute log)
 - Planned Lightning spend
   - G1–G2: ~4 · G3: ~3 · G4: ~8 · G5: ~12 → credits run out around the end of G5
 - After that: Vast.ai / RunPod, about $5–10 for reruns, the hardware comparison and extensions
@@ -162,12 +188,12 @@ diagrams: [architecture.md](../reference/architecture.md) · course context: [pr
   3. Which techniques and which engine add the most users without losing quality?
   4. On 2–4 L4: many 4B replicas or a 30B-A3B MoE? And how many users does multi-LoRA cost?
 - **Seminar: KV Cache Management Techniques for Efficient LLM Inference** — each part backed by our own numbers
-  1. What the KV cache is and how big it gets — KV bytes/token table, "89k tokens fit on one L4"
+  1. What the KV cache is and how big it gets — KV bytes/token table, 89k tokens on paper vs ~52k measured on one L4
   2. Memory management: PagedAttention, RadixAttention / prefix caching — technique 3
-  3. Compression: MQA/GQA, MLA, FP8 / INT4 (KIVI), hybrid linear attention — technique 2
+  3. Compression: MQA/GQA, MLA, FP8 / INT4 (KIVI), hybrid linear attention — technique 9
   4. Eviction and sparsity: StreamingLLM, H2O, SnapKV, MagicPIG (LSH) — links to course chapters
   5. Tiered storage: CPU/SSD offload (LMCache, HiCache), Mooncake
-  6. KV transfer for PD disaggregation: DistServe, Splitwise, Mooncake — technique 9
+  6. KV transfer for PD disaggregation: DistServe, Splitwise, Mooncake — technique 12
 - **12/12**: final report, slides, videos, source code, seminar documents
 
 ## 8. Extensions
@@ -211,7 +237,9 @@ diagrams: [architecture.md](../reference/architecture.md) · course context: [pr
 ## 9. Open items
 
 - MLPerf latency targets to justify the SLO tiers
-- Attention backend for report runs: FlashInfer (default, JIT cache) vs Triton
+- Attention backend for report runs: FlashInfer (default, JIT cache) vs Triton → decided by the probe
 - Exact class shares, think time and peak factor — from the trace analysis
-- Feasibility-spike results may change techniques 6 and 9, the engine list and the MoE comparison
+- EAGLE3 with the 2507 draft: does it start, and does it help at our load? (probe)
+- NGRAM first-request TTFT of 122 s — investigate before using technique 7 with NGRAM
+- vLLM / TRT-LLM on CUDA 13 — not checked yet
 - Post-baseline order, technique backlog and MoE plan: [ADR-0004](../ADR/0004-optimization-order-after-baseline-diagnosis.md)
