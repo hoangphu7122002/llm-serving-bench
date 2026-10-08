@@ -21,7 +21,15 @@ from measure.domain.winner import TPOT_P90_LIMIT_MS, TTFT_P90_LIMIT_MS, Level, r
 def pick(run_dir: Path, ttft_ms: float = TTFT_P90_LIMIT_MS, tpot_ms: float = TPOT_P90_LIMIT_MS) -> dict:
     df = pl.read_parquet(run_dir / "probe.parquet")
     levels = [
-        Level(r["variant"], r["concurrency"], r["ttft_p90_ms"], r["tpot_p90_ms"], r.get("engine_cmd") or "")
+        Level(
+            r["variant"],
+            r["concurrency"],
+            r["ttft_p90_ms"],
+            r["tpot_p90_ms"],
+            r.get("engine_cmd") or "",
+            att_standard=r.get("att_standard"),
+            failed=r.get("status", "ok") != "ok",
+        )
         for r in df.to_dicts()
     ]
     ranking = rank(levels, ttft_ms, tpot_ms)

@@ -26,6 +26,12 @@ class SLO:
     name: str
     ttft_s: float
     tpot_s: float
+    ttft_by_class: tuple[
+        tuple[str, float], ...
+    ] = ()  # e.g. (("rag", 2.0),): long prompts need longer prefill
+
+    def ttft_for(self, klass: str) -> float:
+        return dict(self.ttft_by_class).get(klass, self.ttft_s)
 
 
 @dataclass(frozen=True)

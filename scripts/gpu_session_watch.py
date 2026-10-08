@@ -184,10 +184,10 @@ class LocalDryRun:
         p = subprocess.run(["bash", "-c", cmd], capture_output=True, text=True, timeout=timeout, cwd=ROOT)
         return p.returncode, p.stdout
 
-    def launch(self, session_id: str) -> None:
+    def launch(self, session_id: str, deadline: float) -> None:
         self.proc = subprocess.Popen(
             ["bash", str(SCRIPTS / "session3" / "run_all.sh")],
-            env={**self.env, "SESSION_ID": session_id},
+            env={**self.env, "SESSION_ID": session_id, "SESSION_DEADLINE": str(int(deadline))},
             cwd=ROOT,
         )
 
@@ -224,9 +224,16 @@ def write_dry_run_configs(out: Path) -> dict[str, str]:
     probe = {
         **common,
         "name": "dry-probe",
-        "probe": {"concurrency": [1, 4], "warmup_s": 0.2, "measure_s": 0.8, "start_spread_s": 0.05},
+        "probe": {
+            "concurrency": [1, 4],
+            "warmup_s": 0.2,
+            "measure_s": 0.8,
+            "start_spread_s": 0.05,
+            "ready_timeout_s": 3,
+        },
         "variants": {
             "slow": {"decode-s": "0.008"},
+            "broken": {"delay": "60"},  # never ready, like an OOM at start-up: the probe must go on
             "fast": {"decode-s": "0.002", "_env": {"SESSION3_DRY_MARK": "1"}},
         },
     }

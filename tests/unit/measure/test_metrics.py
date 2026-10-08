@@ -113,3 +113,12 @@ def test_itl_summary_pools_every_gap_and_counts_stalls():
     assert s.p50 == pytest.approx(0.02)
     assert s.max == pytest.approx(0.30)
     assert s.stall_share == pytest.approx(1 / 6)  # 1 of 6 gaps is longer than 100 ms
+
+
+def test_a_tier_can_give_one_class_a_longer_ttft_limit():
+    # long RAG prompts need ~1 s of prefill alone: standard allows them 2 s, chat keeps 1 s
+    slo = SLO(name="standard", ttft_s=1.0, tpot_s=0.050, ttft_by_class=(("rag", 2.0),))
+    rag = RequestRecord(t_send=0.0, token_times=(1.5, 1.52), in_tok=4000, klass="rag")
+    chat = RequestRecord(t_send=0.0, token_times=(1.5, 1.52), in_tok=600, klass="chat")
+    assert m.meets(rag, slo) and not m.meets(chat, slo)
+    assert slo.ttft_for("rag") == 2.0 and slo.ttft_for("code") == 1.0

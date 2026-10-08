@@ -39,7 +39,7 @@ def meets(r: RequestRecord, slo: SLO) -> bool:
     if r.status != "ok" or not r.token_times:
         return False
     per_token = tpot(r)
-    return ttft(r) <= slo.ttft_s and (per_token is None or per_token <= slo.tpot_s)
+    return ttft(r) <= slo.ttft_for(r.klass) and (per_token is None or per_token <= slo.tpot_s)
 
 
 def attainment(records: Sequence[RequestRecord], slo: SLO) -> float:

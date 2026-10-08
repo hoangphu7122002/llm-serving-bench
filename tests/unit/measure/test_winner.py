@@ -100,3 +100,14 @@ def test_cli_pick_writes_winner_json(tmp_path):
 def test_smallest_c_failing_scores_zero_and_unmeasured_c_is_skipped():
     assert rank([L("a", 1, 5000, 10), L("a", 4, 10, 10)])[0].score == 0
     assert rank([L("a", 1, 10, 10), L("a", 16, 10, 10)])[0].score == 16  # C=4 never measured: not a fail
+
+
+def test_attainment_decides_when_the_probe_recorded_it():
+    # p90 TTFT 1.3 s would fail the proxy, but RAG may take 2 s: 95 % of requests met their own limits
+    lv = Level("a", 4, 1300, 40, att_standard=0.95)
+    assert passes(lv)
+    assert not passes(Level("a", 4, 500, 20, att_standard=0.80))
+
+
+def test_a_failed_variant_never_passes():
+    assert not passes(Level("a", 1, 10, 10, failed=True))

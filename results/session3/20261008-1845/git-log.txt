@@ -1,0 +1,8 @@
+commit bbc011bb65daae39c95a83d88860fe9790918d7f
+Merge: ce88ae2 949d4b4
+Author: Nguyễn Đắc Hoàng Phú <74962711+hoangphu7122002@users.noreply.github.com>
+Date:   Thu Oct 8 18:38:12 2026 +0700
+
+    Merge pull request #23 from hoangphu7122002/gpu3-c2-session-fixes
+    
+    fix(scripts): session 3 follow-ups (default Studio, deadline skips, soft-fail F7, dry run covers F7 + validate)
