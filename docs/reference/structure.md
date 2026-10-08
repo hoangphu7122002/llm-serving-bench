@@ -72,7 +72,7 @@ llm-serving-bench/
     ├── plan/roadmap-features.md # the same plan as features F0–F22 + dependency graph + waves
     ├── ADR/                    # decisions: 0001 project key · 0002 work mode · 0003 capacity planning first · 0004 optimization order
     ├── reference/              # structure.md (this) · architecture.md (diagrams) · project-brief.md (course context)
-    ├── ops/                    # runbook-gpu-session.md · compute-log.md
+    ├── ops/                    # runbook-gpu-session.md · runbook-gpu-session-3.md · compute-log.md
     ├── notes/                  # learning journal: 01 env · 02 verl · 03 spike · 04 baseline · 05 techniques (+ img/)
     └── course/                 # (planned) report ↔ course-criteria mapping, slides
 ```

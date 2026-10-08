@@ -52,6 +52,8 @@ ssh inference-devbox-gcp 'cd ~/llm-serving-bench && tmux new -d -s run "bash scr
 python scripts/studio.py --studio inference-devbox-gcp stop                     # ALWAYS
 ```
 ### One-shot session 3 (probe → winner → quality → capacity → validation)
+
+Step-by-step instructions with checks after every step: [runbook-gpu-session-3.md](runbook-gpu-session-3.md).
 ```bash
 python scripts/gpu_session_watch.py --dry-run        # rehearse on the laptop: fake engine, no Studio, no cost
 python scripts/gpu_session_watch.py --studio inference-devbox-gcp   # real: starts L4, runs, ALWAYS stops
