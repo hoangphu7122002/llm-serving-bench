@@ -1,7 +1,7 @@
 """Push / pull the project's derived data to a public Hugging Face dataset repo.
 
-    uv run python scripts/data_hub.py push --tag v1     # data/corpus → HF, tagged
-    uv run python scripts/data_hub.py pull --tag v1     # HF → data/  (GPU machines, other laptops)
+    uv run python scripts/data_hub.py push --tag v2     # data/corpus + data/traces → HF, tagged
+    uv run python scripts/data_hub.py pull --tag v2     # HF → data/  (GPU machines, other laptops)
 
 One fixed snapshot means every platform (Lightning, Vast.ai, RunPod) builds the same prompts.
 Record the tag in each run's metadata. Pull needs no token; push needs HF_TOKEN (write) in .env or the
@@ -24,7 +24,13 @@ OWNER = "hoangphu7122002ai"
 REPOS = {  # repo → (private?, files under data/, dataset card)
     f"{OWNER}/llm-serving-bench-data": (
         False,
-        ["corpus/chat.jsonl", "corpus/rag.jsonl", "corpus/code.jsonl", "corpus/code_instructions.jsonl"],
+        [
+            "corpus/chat.jsonl",
+            "corpus/rag.jsonl",
+            "corpus/code.jsonl",
+            "corpus/code_instructions.jsonl",
+            "traces/requests.parquet",  # from tag v2
+        ],
         """---
 license: other
 ---
@@ -39,6 +45,15 @@ Each file keeps the license of its source:
 - `corpus/rag.jsonl` — English Wikipedia 20231101 articles. CC BY-SA 3.0, attribution: Wikipedia contributors.
 - `corpus/code.jsonl` — codeparrot-clean-valid Python files, only MIT / Apache-2.0 / BSD / ISC licensed files.
 - `corpus/code_instructions.jsonl` — CodeAlpaca-20k instructions (sahil2801/CodeAlpaca-20k), CC BY 4.0.
+- `traces/requests.parquet` (from tag `v2`) — request lengths and arrival times only, no text.
+  Schema `ts, source, kind, in_tok, out_tok, session_id, elapsed_s`, built by `workloads/adapters/traces.py`.
+  CC BY 4.0:
+  - Azure LLM inference trace 2024 (Azure/AzurePublicDataset, conv + code, 1 week). Cite: Stojkovic et al.,
+    "DynamoLLM: Designing LLM Inference Clusters for Performance and Energy Efficiency", HPCA 2025.
+  - BurstGPT v2.0 `BurstGPT_3.csv` (HPMLL/BurstGPT). Cite: Wang et al., "BurstGPT: A Real-world Workload
+    Dataset to Optimize LLM Serving Systems".
+
+Versions: `v1` = corpus only · `v2` = v1 corpus unchanged + traces.
 """,
     ),
 }

@@ -52,7 +52,10 @@ llm-serving-bench/
 │   │   ├── domain/             #     compare.py (top-k KL, top-1 agreement, noise verdict) · gsm8k.py (scoring)
 │   │   ├── adapters/           #     logprobs.py (OpenAI API top-k) · gsm8k_data.py (official test split)
 │   │   └── __main__.py         #     make quality ARGS="kl …" | "gsm8k …"
-│   ├── analysis/               #   (planned) reads results → figures and tables
+│   ├── analysis/               #   trace analysis (F3) → results/traces/ tables + figures
+│   │   ├── domain/             #     lengths.py (quantiles, log bins, reference workload)
+│   │   ├── adapters/           #     lengths.py (polars tables, matplotlib figures)
+│   │   └── __main__.py         #     make analysis STEP=lengths
 │   └── gateway/                #   (planned, extension) routing by model / LoRA / session + admission
 │
 ├── tests/
@@ -80,6 +83,7 @@ llm-serving-bench/
 │
 ├── results/
 │   ├── runs.csv                # run index: one row per run
+│   ├── traces/                 # trace-analysis tables + figures (make analysis)
 │   ├── explore/…               # quick trial runs
 │   └── <experiment>/<run_id>/  # one capacity run (see §4)
 │
@@ -162,6 +166,6 @@ In practice:
 | *(base)* | pyyaml, python-dotenv | everywhere |
 | `dev` | ruff, pytest | laptop / Studio |
 | `cloud` | lightning-sdk | laptop (controls the Studio) |
-| `data` | polars, huggingface_hub (+ planned duckdb, scipy, scikit-learn, matplotlib) | laptop / Studio CPU |
+| `data` | polars, huggingface_hub, matplotlib (+ planned duckdb, scipy, scikit-learn) | laptop / Studio CPU |
 | `bench` | tokenizers, httpx, nvidia-ml-py | laptop / GPU machine |
 | GPU engines | SGLang / vLLM / TRT-LLM — installed on the GPU machine by setup scripts or a Docker image | Lightning / Vast.ai / RunPod |

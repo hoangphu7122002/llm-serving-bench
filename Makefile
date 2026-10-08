@@ -3,7 +3,7 @@
 # studio-* targets use LIGHTNING_PROJECT_KEY (docs/ADR/0001-project-key-for-automation.md).
 
 .DEFAULT_GOAL := help
-.PHONY: help setup fmt lint test test-all ci predict run probe quality corpus traces data-pull data-push \
+.PHONY: help setup fmt lint test test-all ci predict run probe quality corpus traces analysis data-pull data-push \
         studio-status studio-start studio-switch studio-stop
 
 help:  ## list the commands
@@ -46,8 +46,12 @@ corpus:  ## rebuild data/corpus from the public datasets (usually use data-pull 
 traces:  ## F3 step 0: download request traces (~2 GB once) → data/traces/requests.parquet, ARGS="--sources burstgpt"
 	PYTHONPATH=src uv run python -m workloads.adapters.traces $(ARGS)
 
-DATA_TAG ?= v1
-data-pull:  ## fetch the published corpus snapshot (DATA_TAG=v1), no token needed
+STEP ?= lengths
+analysis:  ## trace analysis step → results/traces/, e.g. STEP=lengths
+	PYTHONPATH=src uv run python -m analysis $(STEP) $(ARGS)
+
+DATA_TAG ?= v2
+data-pull:  ## fetch the published data snapshot (DATA_TAG=v2: corpus + traces), no token needed
 	uv run python scripts/data_hub.py pull --tag $(DATA_TAG)
 
 data-push:  ## publish data/corpus as DATA_TAG (needs HF_TOKEN with write)
