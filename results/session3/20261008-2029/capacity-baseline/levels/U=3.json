@@ -1,0 +1,1 @@
+{"users": 3, "attainment": {"strict": 0.07142857142857142, "standard": 0.9166666666666666, "relaxed": 0.9940476190476191}, "n": 168, "n_failed": 0, "total_tps": 66.36065830541827, "window_s": 300.02716230399983, "gpu": "sampled"}

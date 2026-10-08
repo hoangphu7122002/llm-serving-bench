@@ -1,0 +1,85 @@
+{
+  "variant": "eagle3-2507",
+  "engine_flags": [
+    "--attention-backend flashinfer",
+    "--sampling-backend flashinfer",
+    "--speculative-algorithm EAGLE3",
+    "--speculative-draft-model-path /teamspace/studios/this_studio/models/eagle3-qwen3-4b-2507",
+    "--speculative-num-steps 3",
+    "--speculative-eagle-topk 1",
+    "--speculative-num-draft-tokens 4"
+  ],
+  "engine_cmd": "/tmp/venvs/sglang/bin/python -m sglang.launch_server --model-path /teamspace/studios/this_studio/models/qwen3-4b-instruct-2507 --host 127.0.0.1 --port 50813 --attention-backend flashinfer --sampling-backend flashinfer --speculative-algorithm EAGLE3 --speculative-draft-model-path /teamspace/studios/this_studio/models/eagle3-qwen3-4b-2507 --speculative-num-steps 3 --speculative-eagle-topk 1 --speculative-num-draft-tokens 4",
+  "score": 1,
+  "reason": "highest score: C=1; next best flashinfer-mixed at C=0",
+  "ranking": [
+    {
+      "variant": "eagle3-2507",
+      "score": 1,
+      "tpot_p90_ms": 45.2,
+      "engine_flags": [
+        "--attention-backend flashinfer",
+        "--sampling-backend flashinfer",
+        "--speculative-algorithm EAGLE3",
+        "--speculative-draft-model-path /teamspace/studios/this_studio/models/eagle3-qwen3-4b-2507",
+        "--speculative-num-steps 3",
+        "--speculative-eagle-topk 1",
+        "--speculative-num-draft-tokens 4"
+      ],
+      "levels_measured": 4,
+      "mean_att": 0.4252
+    },
+    {
+      "variant": "flashinfer-mixed",
+      "score": 0,
+      "tpot_p90_ms": null,
+      "engine_flags": [
+        "--attention-backend flashinfer",
+        "--sampling-backend flashinfer",
+        "--enable-mixed-chunk"
+      ],
+      "levels_measured": 4,
+      "mean_att": 0.6742
+    },
+    {
+      "variant": "triton-pytorch",
+      "score": 0,
+      "tpot_p90_ms": null,
+      "engine_flags": [
+        "--attention-backend triton",
+        "--sampling-backend pytorch"
+      ],
+      "levels_measured": 4,
+      "mean_att": 0.6509
+    },
+    {
+      "variant": "flashinfer-memfrac080",
+      "score": 0,
+      "tpot_p90_ms": null,
+      "engine_flags": [
+        "--attention-backend flashinfer",
+        "--sampling-backend flashinfer",
+        "--mem-fraction-static 0.8"
+      ],
+      "levels_measured": 4,
+      "mean_att": 0.6467
+    },
+    {
+      "variant": "flashinfer-chunk512-mixed",
+      "score": 0,
+      "tpot_p90_ms": null,
+      "engine_flags": [
+        "--attention-backend flashinfer",
+        "--sampling-backend flashinfer",
+        "--chunked-prefill-size 512",
+        "--enable-mixed-chunk"
+      ],
+      "levels_measured": 4,
+      "mean_att": 0.6318
+    }
+  ],
+  "limits": {
+    "ttft_p90_ms": 1000.0,
+    "tpot_p90_ms": 50.0
+  }
+}

@@ -1,0 +1,26 @@
+name: g3-capacity-best
+model: qwen3-4b
+engine: sglang-default
+engine_args:
+  attention-backend: flashinfer
+  sampling-backend: flashinfer
+  speculative-algorithm: EAGLE3
+  speculative-draft-model-path: /teamspace/studios/this_studio/models/eagle3-qwen3-4b-2507
+  speculative-num-steps: 3
+  speculative-eagle-topk: 1
+  speculative-num-draft-tokens: 4
+workload: workloads/specs/assistant-mix.yaml
+prompts: corpus
+sampling:
+  temperature: 0.7
+  top_p: 0.8
+  top_k: 20
+search:
+  start: 4
+  max_users: 256
+  warmup_s: 30
+  measure_s: 90
+  min_requests: 300
+  max_measure_s: 300
+  rel_tol: 0.05
+seed: 0

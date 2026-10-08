@@ -174,3 +174,23 @@ Details live in `docs/notes/NN-*.md`; this file is the storyline for the report 
   think time median 102 s / p90 1025 s vs trace 103 s / 1032 s.
 - Open for F8: Z has no cap (p99 ≈ 1.9 h vs gaps > 1 h dropped in s6); mean Z ≈ 350–500 s makes warm-up per
   load level ~10 min.
+
+## Step 12 — GPU session #3 on the real mix: decode bandwidth is the wall (2026-10-08) · `results/session3/`
+
+```
+ probe 5 variants × C ──► winner ──► capacity (Z = 0) ──► Little → users ──► validation (real Z)
+ TPOT 34 ms at C = 1 for every backend · TPOT limit 50 ms · strict 30 ms < floor 27–34 ms
+```
+
+| Finding | Number | So what |
+|---|---|---|
+| Backends barely matter | attainment at C = 8: 0.60–0.70 for all; TPOT p50 at C = 16: 59–68 ms | prediction "FlashInfer fixes TPOT" refuted |
+| Misses are TPOT, not TTFT | at C = 4: TTFT met 95–97 %, TPOT 77–90 % | bf16 weights read per step (8 GB) set the floor |
+| Capacity (standard) | C 3 → ~201 users (baseline) · ~214 (flashinfer-mixed); relaxed C 11–12 → 471–556 | strict = 0 in bf16 |
+| EAGLE3 | worst variant under load; slower at C = 1 | dropped |
+| Chunk 512 + mixed | ITL p99 162 ms vs ~700 ms | smooth stream, same attainment |
+| Validation U = 214 | 0.42 — not steady state (untruncated Z, fresh start) | fixed in #31; re-run |
+
+- Fixes: winner ignores levels below `min_requests` (#29) · FP8 quality one GPU per engine (#32) · steady-state
+  validation (#31) · Modal runner with parity to the Studio (#30, TPOT 33.6 vs 33.9 ms).
+- Note: `docs/notes/06-gpu-session-3-assistant-mix.md`.

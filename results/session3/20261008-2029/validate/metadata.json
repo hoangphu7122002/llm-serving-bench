@@ -1,0 +1,14 @@
+{
+  "git_commit": "27186bf902c4aaa78fae971e3e0b0245df9fd38f",
+  "git_dirty": false,
+  "host": "cs-01m4dv0zvj14cqt2q2gfrvknfv",
+  "python": "3.12.13",
+  "started_at": "2026-10-08T16:09:37+0000",
+  "experiment": "g3-capacity-best-validate",
+  "gpu": "L4",
+  "platform": "lightning-gcp",
+  "data_version": "unknown",
+  "status": "fail",
+  "finished_at": "2026-10-08T16:38:19+0000",
+  "users": {}
+}

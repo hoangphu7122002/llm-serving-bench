@@ -89,7 +89,14 @@ def build_report(session: Path) -> Path:
     quality = _json(session / "quality.json")
     if quality:
         q = [[k, quality[k]["mean_kl"], quality[k]["top1_agree"]] for k in ("noise", "kl") if k in quality]
-        verdict = "FP8 within noise → used in F8" if quality.get("within_noise") else "FP8 NOT within noise"
+        if quality.get("ok") is False:  # the step failed (e.g. OOM): nothing was compared
+            err = str(quality.get("error", "")).replace("\\n", "\n").strip().splitlines()
+            why = [x for x in err if "Error:" in x] or err  # the exception line, not the stack's last line
+            verdict = f"not measured — the step failed: {why[-1].strip()[:200] if why else 'unknown error'}"
+        elif quality.get("within_noise"):
+            verdict = "FP8 within noise → used in F8"
+        else:
+            verdict = "FP8 NOT within noise"
         parts += ["## Quality (F7)", verdict, md_table(["check", "mean KL", "top-1 agreement"], q)]
     else:
         parts.append("## Quality (F7): not run")
