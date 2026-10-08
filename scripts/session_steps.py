@@ -59,13 +59,16 @@ def build_configs(winner: dict, probe_exp: dict, template: dict) -> dict[str, di
         {"model_path": template["model_path"]} if "model_path" in template else {"model": template["model"]}
     )
     cand_model = ref_model if "model_path" in template else {"model": FP8_MODEL}
+    # F7 compares the model's answers, not speed: drop speculative decoding (lossless in theory), whose draft
+    # model does not fit next to the target at 0.42 of an L4 (run #3b: eagle3 winner → OOM, FP8 never ran)
+    plain = {k: v for k, v in args.items() if not k.startswith("speculative-")}
     f7 = {
         "model_ref": ref_model,
         "model_cand": cand_model,
         "engine": template["engine"],  # preset name or inline dict (the fake engine in the dry run)
         "mem_fraction_static": F7_MEM_FRACTION,
-        "reference": {**args, "mem-fraction-static": F7_MEM_FRACTION},
-        "candidate": {**args, **FP8_KV_FLAGS, "mem-fraction-static": F7_MEM_FRACTION},
+        "reference": {**plain, "mem-fraction-static": F7_MEM_FRACTION},
+        "candidate": {**plain, **FP8_KV_FLAGS, "mem-fraction-static": F7_MEM_FRACTION},
         "env": env,
         "winner": winner["variant"],
     }

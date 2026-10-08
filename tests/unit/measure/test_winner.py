@@ -126,3 +126,24 @@ def test_when_no_variant_passes_the_highest_mean_attainment_wins_not_the_fewest_
     assert [x.score for x in r] == [0, 0]
     assert r[0].variant == "mixed"  # more flags, but more requests inside the SLO
     assert "attainment" in reason(r)
+
+
+def test_levels_with_too_few_requests_do_not_score():
+    # run #3b: at C = 1 only 24-44 requests; eagle3 passed on 40/44 and "won" though worst at C >= 4
+    att = {
+        "eagle3": ((1, 44, 0.909), (4, 104, 0.51), (8, 108, 0.20)),
+        "mixed": ((1, 25, 0.84), (4, 104, 0.85), (8, 108, 0.70)),
+    }
+    levels = [
+        Level(v, c, 900, 40, "--a 1", att_standard=a, n=n) for v, rows in att.items() for c, n, a in rows
+    ]
+    assert rank(levels)[0].variant == "eagle3"  # without a threshold C = 1 decides
+    ranking = rank(levels, min_requests=100)
+    assert ranking[0].variant == "mixed" and ranking[0].mean_att == 0.775
+    assert [r.score for r in ranking] == [0, 0]
+    assert ranking[0].levels_measured == 3  # still reported, just not scored
+
+
+def test_a_small_but_failed_level_still_counts_as_failure():
+    lv = Level("a", 1, None, None, failed=True, n=0)
+    assert rank([lv, Level("a", 4, 900, 40, att_standard=0.95, n=120)], min_requests=100)[0].score == 0

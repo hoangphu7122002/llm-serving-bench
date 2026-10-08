@@ -41,6 +41,23 @@ def test_fp8_config_and_f7_engines_share_the_gpu():
     assert "kv-cache-dtype" not in f7["reference"]
 
 
+def test_f7_drops_speculative_decoding_but_capacity_keeps_it():
+    probe = {
+        "variants": {
+            "eagle": {
+                "attention-backend": "flashinfer",
+                "speculative-algorithm": "EAGLE3",
+                "speculative-num-steps": 3,
+            }
+        }
+    }
+    cfg = steps.build_configs({"variant": "eagle"}, probe, TEMPLATE)
+    for side in ("reference", "candidate"):
+        assert not any(k.startswith("speculative-") for k in cfg["f7"][side])
+        assert cfg["f7"][side]["attention-backend"] == "flashinfer"
+    assert cfg["capacity-best"]["engine_args"]["speculative-algorithm"] == "EAGLE3"
+
+
 def test_unknown_winner_is_an_error():
     import pytest
 

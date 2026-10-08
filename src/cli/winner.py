@@ -14,12 +14,22 @@ import json
 from pathlib import Path
 
 import polars as pl
+import yaml
 
 from measure.domain.winner import TPOT_P90_LIMIT_MS, TTFT_P90_LIMIT_MS, Level, rank, reason
 
 
+def _min_requests(run_dir: Path) -> int:
+    """The probe's own `min_requests` (config.resolved.yaml): levels below it are too noisy to score."""
+    cfg = run_dir / "config.resolved.yaml"
+    if not cfg.exists():
+        return 0
+    return int(((yaml.safe_load(cfg.read_text()) or {}).get("probe") or {}).get("min_requests", 0))
+
+
 def pick(run_dir: Path, ttft_ms: float = TTFT_P90_LIMIT_MS, tpot_ms: float = TPOT_P90_LIMIT_MS) -> dict:
     df = pl.read_parquet(run_dir / "probe.parquet")
+    min_requests = _min_requests(run_dir)
     levels = [
         Level(
             r["variant"],
@@ -29,10 +39,11 @@ def pick(run_dir: Path, ttft_ms: float = TTFT_P90_LIMIT_MS, tpot_ms: float = TPO
             r.get("engine_cmd") or "",
             att_standard=r.get("att_standard"),
             failed=r.get("status", "ok") != "ok",
+            n=r.get("n"),
         )
         for r in df.to_dicts()
     ]
-    ranking = rank(levels, ttft_ms, tpot_ms)
+    ranking = rank(levels, ttft_ms, tpot_ms, min_requests)
     if not ranking:
         raise SystemExit(f"no rows in {run_dir / 'probe.parquet'}")
     w = ranking[0]
@@ -44,7 +55,7 @@ def pick(run_dir: Path, ttft_ms: float = TTFT_P90_LIMIT_MS, tpot_ms: float = TPO
         "score": w.score,
         "reason": reason(ranking),
         "ranking": [dataclasses.asdict(r) for r in ranking],
-        "limits": {"ttft_p90_ms": ttft_ms, "tpot_p90_ms": tpot_ms},
+        "limits": {"ttft_p90_ms": ttft_ms, "tpot_p90_ms": tpot_ms, "min_requests": min_requests},
     }
     (run_dir / "winner.json").write_text(json.dumps(out, indent=2))
     return out
