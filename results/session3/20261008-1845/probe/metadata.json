@@ -1,0 +1,10 @@
+{
+  "git_commit": "bbc011bb65daae39c95a83d88860fe9790918d7f",
+  "git_dirty": false,
+  "host": "cs-01m4dn1g3fq0551x9stt2bffe8",
+  "python": "3.12.13",
+  "started_at": "2026-10-08T12:01:19+0000",
+  "experiment": "g3-probe-backends",
+  "gpu": "L4",
+  "platform": "lightning-gcp"
+}
