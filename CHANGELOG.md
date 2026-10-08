@@ -123,3 +123,17 @@ Details live in `docs/notes/NN-*.md`; this file is the storyline for the report 
 - **Why:** comparing variants with a full capacity search costs ~30 min each; the probe costs ~5.
 - **Next:** GPU session #3 runs `config/experiments/g3-probe-backends.yaml`
   (triton-pytorch · flashinfer · flashinfer-mixed · flashinfer-chunk512 · eagle3-2507).
+
+## Step 9 — Decisions after the diagnosis (2026-10-08) · ADR-0004, note 05
+
+```
+ probe 7 variants ──► winner ──► + FP8 ──► capacity search ──► quality KL        (G2, 1×L4)
+                                               │
+                       replica vs TP vs PD + MoE spike (30B-A3B FP8 TP=2)        (G3, 2×L4)
+```
+
+- **Probe** gained two variants: `mem-fraction-static 0.85` (more KV) and `max-running-requests 8` (fewer stalls).
+- **Backlog:** torch.compile, INT4 AWQ, W8A8, cache-aware router, HiCache, schedule policy, admission control.
+- **MoE kept:** 30B-A3B does not fit 1×L4 in FP8; FP8 TP=2 on 2×L4 is the main option. Fast at few users,
+  approaches a dense 30B as the batch touches more experts (1 − (15/16)^B).
+- **Status:** GPU session #3 approved in principle, not started.

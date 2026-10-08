@@ -1,22 +1,23 @@
 # 05 — The optimization techniques, one picture each
 
 Legend: time runs left → right · `▓` = prefill · `■` = one decode step (one token).
+Phases G1–G7 = [roadmap](../plan/roadmap.md) §5. (`g3-probe-backends.yaml` is named after GPU session #3, it runs in phase G2.)
 Baseline diagnosis (note 04): **(a)** slow decode step, **(b)** prefill interrupts running decodes (dominant).
 
 | # | Technique | Targets | Status | Plan |
 |---|---|---|---|---|
 | 1 | Continuous batching | throughput | on in baseline | — |
 | 2 | CUDA graphs | CPU launch overhead | on in baseline | — |
-| 3 | Prefix (radix) cache | prefill | on, no effect on 1-turn workload | G4, multi-turn workload |
-| 4 | Chunked prefill | (b) | spike OK | G3 probe |
-| 5 | Mixed chunk | (b) | — | G3 probe |
-| 6 | Attention / sampling backend | (a) | spike OK | G3 probe |
-| 7 | Speculative decoding | TPOT | NGRAM ⚠️, EAGLE3 pending | G3 probe (EAGLE3) |
-| 8 | FP8 weights | (a), strict tier | spike OK | G4 |
-| 9 | FP8 KV cache | memory | spike OK | G4 |
-| 10 | Multi-LoRA | per-department models | spike OK (~9 %) | G5 |
-| 11 | 2 GPUs: replica vs TP | capacity | — | G5 |
-| 12 | Prefill–decode disaggregation | (b), fully | — | G5 |
+| 3 | Prefix (radix) cache | prefill | on, no effect on 1-turn workload | G2, multi-turn workload |
+| 4 | Chunked prefill | (b) | spike OK | G2 probe |
+| 5 | Mixed chunk | (b) | — | G2 probe |
+| 6 | Attention / sampling backend | (a) | spike OK | G2 probe |
+| 7 | Speculative decoding | TPOT | NGRAM ⚠️, EAGLE3 pending | G2 probe (EAGLE3) |
+| 8 | FP8 weights | (a), strict tier | spike OK | G2 |
+| 9 | FP8 KV cache | memory | spike OK | G2 |
+| 10 | Multi-LoRA | per-department models | spike OK (~9 %) | G4 |
+| 11 | 2 GPUs: replica vs TP | capacity | — | G3 |
+| 12 | Prefill–decode disaggregation | (b), fully | — | G3 feasibility, G4 full |
 
 ---
 
@@ -108,7 +109,7 @@ Baseline diagnosis (note 04): **(a)** slow decode step, **(b)** prefill interrup
 ```
  req ──► GPU0 PREFILL ▓▓▓▓ ──KV via mooncake──► GPU1 DECODE ■■■■■■■
          (prefill only)                         (decode only, never interrupted)
- cost: one GPU does only prefill + KV transfer → G5 question: does PD beat 2 replicas?
+ cost: one GPU does only prefill + KV transfer → G3 question: does PD beat 2 replicas?
 ```
 
 ---
@@ -119,7 +120,7 @@ Baseline diagnosis (note 04): **(a)** slow decode step, **(b)** prefill interrup
  stack (additive):
    FlashInfer + chunk 512 + mixed chunk      → one probe variant
    FP8 weights + FP8 KV                      → spike OK
-   G3 winner + FP8                           → "best 1-GPU" config
+   probe winner + FP8                           → "best 1-GPU" config
    best 1-GPU × 2 replicas                   → the 2-GPU baseline
    prefix cache + session routing (gateway)  → higher hit rate
 
@@ -134,12 +135,12 @@ Baseline diagnosis (note 04): **(a)** slow decode step, **(b)** prefill interrup
 
 | Technique | What it does | Worth | When |
 |---|---|---|---|
-| `mem-fraction-static` | more VRAM for KV (G2 left only 3.95 GB ≈ 52k tokens) | ⭐⭐⭐ | **G3 probe** (`flashinfer-memfrac085`) |
-| `max-running-requests` / `schedule-conservativeness` | cap the running batch / how eagerly prefills are admitted | ⭐⭐⭐ | **G3 probe** (`flashinfer-maxrun8`) |
-| `enable-torch-compile` | fused kernels for small decode batches | ⭐⭐ | G4 |
-| INT4 AWQ / GPTQ (w4a16) | 4-bit weights → ~2 GB read per step | ⭐⭐ | G4, with quality KL |
-| W8A8 FP8 | FP8 tensor cores (Ada) speed up prefill; check whether our FP8 checkpoint already is | ⭐⭐ | G4 |
-| Cache-aware router (`sgl-router`) | same prefix → same replica → higher cache hit | ⭐⭐ | G5, 2 GPUs + multi-turn |
+| `mem-fraction-static` | more VRAM for KV (GPU session #2 left only 3.95 GB ≈ 52k tokens) | ⭐⭐⭐ | **G2 probe** (`flashinfer-memfrac085`) |
+| `max-running-requests` / `schedule-conservativeness` | cap the running batch / how eagerly prefills are admitted | ⭐⭐⭐ | **G2 probe** (`flashinfer-maxrun8`) |
+| `enable-torch-compile` | fused kernels for small decode batches | ⭐⭐ | G2 |
+| INT4 AWQ / GPTQ (w4a16) | 4-bit weights → ~2 GB read per step | ⭐⭐ | G2, with quality KL |
+| W8A8 FP8 | FP8 tensor cores (Ada) speed up prefill; check whether our FP8 checkpoint already is | ⭐⭐ | G2 |
+| Cache-aware router (`sgl-router`) | same prefix → same replica → higher cache hit | ⭐⭐ | G3–G4, 2 GPUs + multi-turn |
 | HiCache (KV offload to CPU RAM) | evicted KV kept in RAM instead of recomputed | ⭐ | multi-turn, long sessions |
 | `schedule-policy lpm` | serve longest cached prefix first | ⭐ | with prefix cache |
 | Admission control / priorities | queue or reject above measured capacity | ⭐⭐ | gateway |
@@ -173,12 +174,12 @@ Skipped: pipeline parallel (4B is too small), MTP (Qwen3-4B has no MTP head).
 - **Company question:** on 2×L4, two 4B replicas (more users) or one 30B-A3B (better answers)?
 - **Needs:** `make predict` extended for MoE (expected experts touched per step instead of all params);
   a 2×L4 spike (2.37 credits/h): FP8 TP=2 starts? EP=2? INT4 on 1×L4?; quality comparison (GSM8K) vs 4B.
-- **When:** G5, together with the replica / TP / PD comparison (same 2-GPU session).
+- **When:** spike in G3 (same 2×L4 session as replica / TP / PD); full comparison in G5.
 
 ## Order
 
 ```
- G3 probe (5 variants) ──► winner ──► + FP8 ──► capacity search ──► quality KL
+ probe (7 variants) ──► winner ──► + FP8 ──► capacity search ──► quality KL
                                                     │
                           2 GPUs: replica vs TP vs PD ◄┘
                                                     │

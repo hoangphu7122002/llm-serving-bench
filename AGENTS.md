@@ -26,7 +26,7 @@ Environment works on GCP L4. Next in G1: quality tools, GPU sampler, trace analy
 | **Adding or moving code** | [`docs/reference/structure.md`](docs/reference/structure.md) — layout, layers, dependency rules, what goes where |
 | Understanding the system and measurement | [`docs/reference/architecture.md`](docs/reference/architecture.md) — diagrams |
 | Planning / "what's next" | [`docs/plan/roadmap.md`](docs/plan/roadmap.md) — scenario, decisions, techniques, schedule G1–G7, extensions |
-| Asking *why* a choice was made | [`docs/ADR/`](docs/ADR) — 0001 project key · 0002 work mode · 0003 capacity planning first |
+| Asking *why* a choice was made | [`docs/ADR/`](docs/ADR) — 0001 project key · 0002 work mode · 0003 capacity planning first · 0004 optimization order |
 | Course context, metrics, fairness rules | [`docs/reference/project-brief.md`](docs/reference/project-brief.md) |
 | **Touching a GPU / spending credits** | [`docs/ops/runbook-gpu-session.md`](docs/ops/runbook-gpu-session.md) + log in [`docs/ops/compute-log.md`](docs/ops/compute-log.md) |
 | Data sources and licenses | [`src/workloads/README.md`](src/workloads/README.md) |

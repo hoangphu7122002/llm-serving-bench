@@ -123,6 +123,7 @@ diagrams: [architecture.md](../reference/architecture.md) · course context: [pr
   - Techniques 1–6 + quality checks
 - **G3 — Multi-GPU + slides** (26/10 → 08/11) · 2×L4
   - Technique 7 (TP vs replicas), PD feasibility run
+  - MoE spike on the same 2×L4: 30B-A3B FP8 TP=2 / EP=2 (ADR-0004)
   - **08/11: three introduction slides** — topic · data · problems (research questions + first baseline numbers)
 - **G4 — Engines, LoRA, PD** (09/11 → 22/11) · 1–2×L4, some 4×L4
   - vLLM, TensorRT-LLM · multi-LoRA sweep · full PD + Dynamo
@@ -213,3 +214,4 @@ diagrams: [architecture.md](../reference/architecture.md) · course context: [pr
 - Attention backend for report runs: FlashInfer (default, JIT cache) vs Triton
 - Exact class shares, think time and peak factor — from the trace analysis
 - Feasibility-spike results may change techniques 6 and 9, the engine list and the MoE comparison
+- Post-baseline order, technique backlog and MoE plan: [ADR-0004](../ADR/0004-optimization-order-after-baseline-diagnosis.md)
