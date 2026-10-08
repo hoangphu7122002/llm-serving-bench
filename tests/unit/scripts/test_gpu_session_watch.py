@@ -47,8 +47,9 @@ class FakeRemote:
         self.events.append("pull")
         return 0, ""
 
-    def launch(self, session_id):
+    def launch(self, session_id, deadline):
         self.events.append("launch")
+        self.deadline = deadline
         if self.launch_error:
             raise self.launch_error
 
@@ -67,7 +68,7 @@ def make(tmp_path, studio_kw=None, remote_kw=None, **kw):
         FakeRemote(events, **(remote_kw or {})),
         "s1",
         tmp_path,
-        clock=watch.Clock(now=clock.now, sleep=clock.sleep),
+        clock=watch.Clock(now=clock.now, sleep=clock.sleep, wall=lambda: 1_000_000.0 + clock.t),
         log=lambda *_: None,
         **kw,
     )
@@ -144,3 +145,19 @@ def test_flaky_marker_poll_does_not_end_the_session(tmp_path):
 def test_importing_the_module_touches_no_studio():
     assert not hasattr(watch, "Studio")  # real adapters exist but are only built by main()
     assert watch.CAP_S == 8100
+
+
+def test_default_studio_is_the_gcp_one_and_its_name_is_printed_before_start(tmp_path):
+    assert watch.parse_args([]).studio == "inference-devbox-gcp"
+    assert watch.parse_args(["--studio", "x"]).studio == "x"
+    w, events, _ = make(tmp_path, remote_kw={"marker_after": 0})
+    lines = []
+    w.log = lines.append
+    w.run()
+    assert "inference-devbox-gcp" in lines[0] and "starting" in lines[0]
+
+
+def test_deadline_is_start_plus_cap_in_epoch_seconds(tmp_path):
+    w, _, _ = make(tmp_path, remote_kw={"marker_after": 0}, cap_s=8100)
+    w.run()
+    assert w.remote.deadline == 1_000_000.0 + 8100

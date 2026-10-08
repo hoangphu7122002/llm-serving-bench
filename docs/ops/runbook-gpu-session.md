@@ -65,7 +65,7 @@ python scripts/gpu_session_watch.py --studio inference-devbox-gcp   # real: star
 - Driver: `scripts/session3/run_all.sh` on the Studio runs the six steps below in order (log `~/session3.log`,
   marker `DONE` / `FAILED`). Each step also runs alone: `SESSION_DIR=results/session3/<id> bash scripts/session3/0N_x.sh`
   (header of each file: purpose · inputs · outputs · how to read). A finished step is skipped on re-run
-  (`.done/` markers; `FORCE=1` redoes it); an interrupted probe / capacity run resumes its levels. `DRY=1` skips 01, 04, 06.
+  (`.done/` markers; `FORCE=1` redoes it); an interrupted probe / capacity run resumes its levels. `DRY=1` skips only 01 (fake engine; 04 uses a fixture prompt list, 06 a tiny window).
 
 | Step | File | Output (in `results/session3/<id>/`) | Question it answers |
 |---|---|---|---|
@@ -76,6 +76,9 @@ python scripts/gpu_session_watch.py --studio inference-devbox-gcp   # real: star
 | 05 | `05_capacity.sh` | `capacity-*/capacity.json`, `best.txt` | C_max, R and users U per SLO tier: baseline vs best (± FP8)? |
 | 06 | `06_validate.sh` | `validate/levels/U=<U>.json` | does the predicted U hold the SLO with real think time? |
 
+- Time budget: the watcher passes `SESSION_DEADLINE` (epoch s = start + 2 h 15). Before `capacity-best-fp8` (~25 min) and
+  `06_validate` (~15 min) the driver checks the time left against the estimate + 5 min (copy + stop); too little →
+  `skipped: N min left, needs ~M` in the log, the step is not marked done. `--studio` defaults to `inference-devbox-gcp`.
 - Order of work: prepare on CPU, run the dry run, then the real start. If the driver fails, read the log, fix on
   CPU, and re-launch with the same `SESSION_ID`.
 - The GPU-side scripts stage the venv (`stage_env.sh`) and run a **preflight** that aborts in seconds if the env is broken.

@@ -61,3 +61,19 @@ def test_fp8_gate_uses_the_noise_verdict():
     worse = {"compared": 100, "matched": 80, "top1_agree": 0.8, "mean_kl": 0.2}
     assert steps.quality_verdict(same, same)["within_noise"]
     assert not steps.quality_verdict(worse, same)["within_noise"]
+
+
+def test_skip_decision_before_the_deadline():
+    now, need = 1_000.0, 25
+    assert steps.skip_reason(now, None, need) is None  # no deadline: always run
+    assert steps.skip_reason(now, now + 31 * 60, need) is None  # 31 min ≥ 25 + 5 margin
+    why = steps.skip_reason(now, now + 29 * 60, need)
+    assert why == "skipped: 29 min left, needs ~25 (+5 margin)"
+    assert steps.skip_reason(now, now - 60, need).startswith("skipped: 0 min left")  # already past
+
+
+def test_validation_u_is_clamped_only_when_asked():
+    cap = {"tiers": [{"tier": "standard", "users_mean_z": 3500.0}]}
+    assert steps.build_validation({"name": "b"}, cap)[1] == 3500
+    exp, u = steps.build_validation({"name": "b"}, cap, measure_s=1, max_users=8)
+    assert u == 8 and exp["search"]["measure_s"] == 1
