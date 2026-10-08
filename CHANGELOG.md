@@ -139,3 +139,38 @@ Details live in `docs/notes/NN-*.md`; this file is the storyline for the report 
 - **3-model platform is core** (Instruct + Embedding + VL behind a minimal gateway) — F21a–d in
   [roadmap-features.md](docs/plan/roadmap-features.md).
 - **Status:** GPU session #3 approved in principle, not started.
+
+## Step 10 — Working mode: PRs, worktrees, parallel agents (2026-10-08)
+
+```
+ plan (chat) ──► worktree + branch ──► PR (what · why · results · how to read) ──► human merges ──► run
+                                         ▲
+ bach pr-team (tmux): lead ──► 3 builders in parallel · reviewer · watcher      (F3: PRs #6–#13)
+```
+
+- Every change is a small PR reviewed and merged by the human; agents work in `~/Triton-wt/<branch>`.
+- `src/` reorganized by the study flow (PR #4): `cli/` (start here) · `workload/` · `predict/` · `measure/` ·
+  `quality/` · `shared/`. Trace-analysis steps are folders discovered by `make analysis STEP=…` (PR #5).
+- Storage audit: Lightning bills disk daily; two Studios held ~65 GB → cleaned to ~19 GB (PR #1).
+
+## Step 11 — F3 trace analysis → a real workload (2026-10-08) · `results/traces/`
+
+```
+ Azure 2024 conv + code (1 week) ─┐                                  ┌─► s1 lengths   s2 classes   s3 prefill/decode
+ BurstGPT v2.0 (110 days, sessions)┼─► requests.parquet (49 M rows) ─┼─► s4 arrivals  s5 sessions  s6 think time
+                                   ┘   HF data tag v2                 └─► s7 assistant-mix.yaml (+ code0 / code30)
+```
+
+| Finding | Number | So what |
+|---|---|---|
+| Answers are short | output p50 8 (code) · 41 (chat); synthetic used 250 | real traffic is far more prefill-heavy |
+| Class mix (azure-conv) | 85 % chat / 15 % rag; code = **assumption** 10 % | sensitivity runs at code 0 % / 30 % |
+| GPU-time share (paper model, B = 16) | chat: **decode** 75 %; code / rag: **prefill** 74–76 % | different techniques per class |
+| Peak hour ÷ mean | Azure 1.7× (conv) – 3.0× (code); CV 1.7–2.0 | size for the busy hour; traffic is bursty |
+| Multi-turn | 35 % one turn; mean 3.8 turns (chat); **90 %** of prompt tokens repeat earlier turns | prefix cache matters on real sessions |
+| Think time Z | median **103 s**, p90 1032 s (baseline assumed 30 s) | Little's law → more users per concurrent request |
+
+- Spec validation: per-class lengths match the trace at median / p90 (KS 0.04–0.21: lognormal ≠ exact shape);
+  think time median 102 s / p90 1025 s vs trace 103 s / 1032 s.
+- Open for F8: Z has no cap (p99 ≈ 1.9 h vs gaps > 1 h dropped in s6); mean Z ≈ 350–500 s makes warm-up per
+  load level ~10 min.

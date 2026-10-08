@@ -2,7 +2,7 @@
 
 The same plan as [roadmap.md](roadmap.md), cut into features with dependencies. One feature = one unit of work that
 ends with a result (numbers, a tool, or a deliverable). Phases G1–G7 and the reasoning stay in `roadmap.md`;
-decisions in [ADR/](../ADR). Status 2026-10-08. Where this file and `roadmap.md` §8 differ, this file wins.
+decisions in [ADR/](../ADR). Status 2026-10-08 (F3 done). Where this file and `roadmap.md` §8 differ, this file wins.
 
 Legend: ✅ done · ⏳ in progress / approved · ⬜ not started · 💳 needs GPU credits · 🖥 CPU only
 
@@ -75,7 +75,7 @@ Legend: ✅ done · ⏳ in progress / approved · ⬜ not started · 💳 needs 
 | F0 | Environment (Lightning Studio, SGLang 0.5.20, venv staging) + harness (simulator, metrics, capacity search, recording, quality tools, probe) | – | `make run` / `make probe` / `make quality` | 🖥 | ✅ notes 01, 03 |
 | F1 | Paper model: roofline, KV bytes/token, Little's law | – | `make predict` | 🖥 | ✅ |
 | F2 | Synthetic workload + token-exact prompts from real text (corpus v1 on HF) | – | `workloads/specs/*`, `make data-pull` | 🖥 | ✅ |
-| F3 | Trace analysis (Azure 2024, BurstGPT, ShareGPT; 7 steps, DuckDB/Polars) → real workload spec | F2 | `assistant-mix.yaml` with real numbers, plots for slides | 🖥 | ⬜ **due 11/10** |
+| F3 | Trace analysis (Azure 2024, BurstGPT, ShareGPT; 7 steps, DuckDB/Polars) → real workload spec | F2 | `assistant-mix.yaml` with real numbers, plots for slides | 🖥 | ✅ PRs #2 #3 #6–#13 |
 | F4 | Feasibility spike 1×L4 (FP8, prefix cache, chunked prefill, LoRA, FlashInfer, NGRAM, EAGLE3) | F0 | OK/FAIL list | 💳 ~0.8 | ✅ EAGLE3 left to F6 |
 | F5 | Baseline Qwen3-4B bf16 1×L4 + diagnosis | F0, F1, F2, F4 | 0 / 16 / 30 users; causes (a) + (b) | 💳 ~1.3 | ✅ note 04 |
 | F6 | Probe 7 engine variants × C = 1/4/8/16 (backends, mixed chunk, chunk 512, mem fraction, max running, EAGLE3) | F5 | winning engine config | 💳 ~0.6 | ⏳ approved, not run |
