@@ -83,7 +83,7 @@ Legend: ✅ done · ⏳ in progress / approved · ⬜ not started · 💳 needs 
 | F7 | FP8 weights + FP8 KV on the winner + quality KL vs bf16 | F6 | numerics-safe "best" config | 💳 ~0.5 | ⬜ |
 | F8 | Full capacity search of the best 1-GPU config (synthetic + real workload) | F7, F3 | users per tier vs baseline | 💳 ~1.5 | ⬜ |
 | F9 | Prefix cache on the multi-turn workload (on vs off) | F3, F8 | users gained by caching | 💳 ~1 | ⬜ |
-| F10 | Backlog: torch.compile, INT4 AWQ, W8A8, schedule policy | F8 | extra rows in the technique table | 💳 ~1–2 | ⬜ optional |
+| F10 | Backlog: torch.compile (INT4 → F24, scheduler → F26; W8A8 dropped: same bytes as FP8 on L4) | F8 | extra rows in the technique table | 💳 ~0.5 | ⬜ optional |
 | F11 | `make predict` MoE mode (experts touched per step: 1 − (15/16)^B) | F1 | paper numbers for 30B-A3B | 🖥 | ⬜ |
 | F12 | 2×L4 session: 2 replicas vs TP=2 · PD feasibility (mooncake) · MoE 30B-A3B FP8 TP=2 / EP=2 spike | F8, F11 | 2-GPU table + MoE OK/FAIL | 💳 ~3 | ⬜ |
 | F13 | Introduction slides: topic · data · problems | F3, F5 | 3 slides | 🖥 | ⬜ **due 08/11** |
@@ -101,6 +101,11 @@ Legend: ✅ done · ⏳ in progress / approved · ⬜ not started · 💳 needs 
 | F21e | NVIDIA Triton Inference Server as the platform front (TRT-LLM backend for the LLM, PyTorch/ONNX for embedding, ensemble embed → LLM) vs our gateway + SGLang | F21d, F14 | "should the company use Triton Server?" | 💳 ~2 | ⬜ optional |
 | F23 | Users per $/hour on L40S / H100 (Vast.ai) | F19 | cost table | $ ~2–3 | ⬜ optional |
 | F22 | Final report, slides, two videos, seminar documents | F20 | deliverables | 🖥 | ⬜ **due 12/12** |
+| F24 | INT4 weights (W4A16, `qwen3-4b-w4a16`, 3.4 GB) ± FP8 KV: quality (KL + GSM8K) and capacity | F7 | the cheapest bytes per decode step | 💳 ~1 | ⬜ GPU #4 |
+| F25 | HiCache: KV offloaded to host RAM on the multi-turn workload (users think ~6 min → GPU KV is evicted) | F9 | users gained by keeping KV on the host | 💳 ~0.5 | ⬜ GPU #4 |
+| F26 | Scheduler tuning: max-running-requests 8/16, chunk 256, schedule-policy fcfs vs lpm, conservativeness | F8 | TPOT protected vs TTFT paid | 💳 ~0.5 | ⬜ GPU #4 |
+| F27 | Cache-aware routing (SGLang router) across replicas | F12 | prefix hits kept when scaling out | 💳 in F12 / F18 | ⬜ GPU #5 |
+| F28 | Admission control in the gateway: queue / reject beyond N in flight | F21c | SLO kept for admitted users | 🖥 + in F21d | ⬜ |
 
 Credits: ~26 left; 💳 estimates add up to ~33 → the user plans the split between Lightning and Vast.ai / RunPod.
 Decided 2026-10-08: the 3-model platform (F21a–d) is **core**, no longer an optional extension.
@@ -137,3 +142,18 @@ Steps 0–1 are merged (PR #2, #3). Remaining steps, one PR each:
 - Paths from `shared.paths` (`TRACES`, `RESULTS_DIR`, `SPECS_DIR`); never `parents[N]`.
 - PR body: What · Why · Results (table) · How to read · How it was tested; ASCII diagram; ~10 min to review.
 - `make lint` and `make test` green. No GPU, no new dependency (numpy, polars, matplotlib are there).
+
+## GPU sessions after #3 (decided 2026-10-09)
+
+Lesson of #3 (note 06): the L4 is decode-bandwidth-bound (TPOT 34 ms at C = 1 for every backend), so the
+levers are fewer bytes per step (FP8, INT4), shorter prefill stalls (chunking, scheduler) and reuse (prefix
+cache, HiCache). Platform rule: 1×L4 on Lightning, multi-GPU on Modal (`scripts/vendors/`).
+
+| session | where | content | question |
+|---|---|---|---|
+| #4 | Lightning 1×L4 | F7 (fixed noise floor) + F24 quality & GSM8K · probe bf16 / FP8 / INT4 × chunk 256 / max-running (F26) · capacity of the best + steady-state validation · F9 + F25 · F15 · F21a | how many users do quantization and caching add? |
+| #5 | Modal 2×L4 | F12 replicas vs TP=2 + F27 routing · PD feasibility · MoE 30B-A3B spike (MOE=1, cut first) | how to use a second GPU? |
+| #6 | Lightning 1×L4 | F14 vLLM + TRT-LLM · F21b VL-4B | is SGLang the right engine? |
+| #7 | Modal 2×L4 | F16 full PD · F21d 3-model platform (+ F28 admission) | does PD pay off; how many GPUs for N employees? |
+| #8 | Modal 4×L4 | F18 (replicas vs 2×TP2 vs 1P+3D / 2P+2D; 30B-A3B vs 4B replicas) | more users or better answers? |
+| #9 | Modal / Lightning | F19 final matrix (3 tiers × 3 classes × 3 repeats + GSM8K) | report tables |
