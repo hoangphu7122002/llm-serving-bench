@@ -1,0 +1,9 @@
+source,class,count,share
+all,chat,28162804,0.5740
+all,code,16803695,0.3425
+all,rag,4097253,0.0835
+azure-code,code,16803695,1.0000
+azure-conv,chat,23245927,0.8514
+azure-conv,rag,4058072,0.1486
+burstgpt,chat,4916877,0.9921
+burstgpt,rag,39181,0.0079
