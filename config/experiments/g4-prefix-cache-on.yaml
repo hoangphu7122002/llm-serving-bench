@@ -1,0 +1,17 @@
+# F9 prefix cache, radix cache ON — TEMPLATE for GPU session #4 (fill the two TODOs from session #3b).
+# Question: real multi-turn chat re-sends ~90 % of its prompt (F3 s5). How much of that does the radix cache serve,
+# and how many users does it buy? Closed loop with REAL think time (lognormal 103 s / 1032 s) at one fixed U, so
+# the cache has to survive minutes between a user's turns (a Z = 0 capacity search keeps it artificially warm).
+# Compare with the twin file g4-prefix-cache-off.yaml: attainment, TTFT of turns ≥ 2, and levels/U=*.json "prefix_hit".
+name: g4-prefix-cache-on
+model: qwen3-4b
+engine: sglang-default
+engine_args:                     # TODO: the best engine flags from session #3b (winner.json / capacity-best.yaml)
+  enable-cache-report: true      # usage.prompt_tokens_details.cached_tokens → RequestRecord.cached_tok
+workload: workloads/specs/assistant-mix.yaml
+prompts: corpus
+sampling: {temperature: 0.7, top_p: 0.8, top_k: 20}
+# one level: U = the validated users of session #3b (TODO). Warm-up 10 min so sessions reach turns ≥ 2;
+# ≥ 300 requests measured (≈ 3–5 min at a few requests/s).
+search: {start: 0, max_users: 0, warmup_s: 600, measure_s: 300, min_requests: 300, max_measure_s: 600, rel_tol: 0}
+seed: 0

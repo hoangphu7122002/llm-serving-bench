@@ -17,6 +17,9 @@ class RequestRecord:
     klass: str = ""  # request class: chat / rag / code
     turn: int = 0  # turn index within the user's session
     out_tok: int = 0  # answer length requested
+    cached_tok: int = (
+        -1
+    )  # prompt tokens served from the prefix cache (engine's cache report); -1 = not reported
 
 
 @dataclass(frozen=True)

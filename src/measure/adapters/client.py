@@ -40,6 +40,7 @@ async def stream_chat(
         body |= {"ignore_eos": True, "min_tokens": max_tokens}
     token_times: list[float] = []
     parts: list[str] = []
+    cached = -1
     t_send = time.perf_counter()
     try:
         async with http.stream("POST", "/v1/chat/completions", json=body, timeout=timeout_s) as resp:
@@ -50,7 +51,11 @@ async def stream_chat(
                 if not line.startswith("data: ") or line == "data: [DONE]":
                     continue
                 now = time.perf_counter()
-                for choice in json.loads(line[6:]).get("choices", []):
+                chunk = json.loads(line[6:])
+                details = (chunk.get("usage") or {}).get("prompt_tokens_details") or {}
+                if details.get("cached_tokens") is not None:  # SGLang --enable-cache-report
+                    cached = details["cached_tokens"]
+                for choice in chunk.get("choices", []):
                     content = choice.get("delta", {}).get("content")
                     if (
                         content is not None
@@ -59,4 +64,4 @@ async def stream_chat(
                         parts.append(content)
     except (httpx.HTTPError, TimeoutError) as e:
         return RequestRecord(t_send, tuple(token_times), in_tok=0, status=type(e).__name__), "".join(parts)
-    return RequestRecord(t_send, tuple(token_times), in_tok=0), "".join(parts)
+    return RequestRecord(t_send, tuple(token_times), in_tok=0, cached_tok=cached), "".join(parts)

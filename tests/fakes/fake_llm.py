@@ -13,8 +13,15 @@ import httpx
 
 
 class FakeLLM:
-    def __init__(self, prefill_s: float = 0.05, decode_s: float = 0.01, fail_with: int | None = None):
+    def __init__(
+        self,
+        prefill_s: float = 0.05,
+        decode_s: float = 0.01,
+        fail_with: int | None = None,
+        cached_tokens: int | None = None,
+    ):
         self.prefill_s, self.decode_s, self.fail_with = prefill_s, decode_s, fail_with
+        self.cached_tokens = cached_tokens  # reported like SGLang's --enable-cache-report when set
         self.requests: list[dict] = []
         self.active = 0
         self.max_active = 0
@@ -41,6 +48,8 @@ class FakeLLM:
                 chunk = {"choices": [{"index": 0, "delta": {"content": f"t{i} "}}]}
                 yield f"data: {json.dumps(chunk)}\n\n".encode()
             usage = {"prompt_tokens": 0, "completion_tokens": n}
+            if self.cached_tokens is not None:
+                usage["prompt_tokens_details"] = {"cached_tokens": self.cached_tokens}
             yield f"data: {json.dumps({'choices': [], 'usage': usage})}\n\n".encode()
             yield b"data: [DONE]\n\n"
         finally:
