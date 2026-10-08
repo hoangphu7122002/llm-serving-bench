@@ -3,7 +3,7 @@
 import pytest
 from script_loader import load_script
 
-watch = load_script("gpu_session_watch")
+watch = load_script("vendors/lightning/gpu_session_watch")
 
 
 class FakeClock:

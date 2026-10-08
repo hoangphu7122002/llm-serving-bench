@@ -2,9 +2,9 @@
 # Set up the Lightning Studio for serving experiments. Idempotent: safe to re-run after a restart.
 #
 # Runs on the Studio (free CPU-4 is enough — nothing here needs a GPU):
-#   bash scripts/setup_studio.sh            # venv + SGLang + study models
-#   MODELS="Qwen/Qwen2.5-7B-Instruct" bash scripts/setup_studio.sh   # add a model later (ask first: > 5 GB)
-#   SLIM=1 bash scripts/setup_studio.sh     # also delete ~/venvs/sglang after packing (archive is enough)
+#   bash scripts/vendors/lightning/setup_studio.sh            # venv + SGLang + study models
+#   MODELS="Qwen/Qwen2.5-7B-Instruct" bash scripts/vendors/lightning/setup_studio.sh   # add a model later (ask first: > 5 GB)
+#   SLIM=1 bash scripts/vendors/lightning/setup_studio.sh     # also delete ~/venvs/sglang after packing (archive is enough)
 #
 # Outputs:
 #   ~/venvs/sglang     SGLang runtime venv (separate from the repo's laptop-side .venv)
@@ -71,7 +71,7 @@ for entry in $MODELS; do
 done
 
 # Pack the venv into one archive. On a freshly switched GPU machine, reading ~70k small files from the synced
-# Studio disk takes minutes (lazy fetch); one sequential archive → local disk is much faster (scripts/stage_env.sh).
+# Studio disk takes minutes (lazy fetch); one sequential archive → local disk is much faster (scripts/vendors/lightning/stage_env.sh).
 mkdir -p "$(dirname "$ARCHIVE")"
 if [ ! -f "$ARCHIVE" ] || [ -n "$(find "$VENV" -newer "$ARCHIVE" -print -quit)" ]; then
   log "packing venv -> $ARCHIVE"

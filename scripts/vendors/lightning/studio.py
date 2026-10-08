@@ -4,12 +4,12 @@ Authenticates with LIGHTNING_PROJECT_KEY from .env (teamspace-scoped, budget-cap
 docs/ADR/0001-project-key-for-automation.md). Studio/teamspace names come from .env with defaults.
 
 Usage:
-    python scripts/studio.py [--studio NAME] status  # default studio from .env / DEFAULTS
-    python scripts/studio.py --studio inference-devbox-gcp create --cloud GCP   # new Studio on another cloud
-    python scripts/studio.py start [--machine L4]   # costs credits while running
-    python scripts/studio.py switch CPU             # change machine, keep disk
-    python scripts/studio.py stop
-    python scripts/studio.py exec "nvidia-smi"
+    python scripts/vendors/lightning/studio.py [--studio NAME] status  # default studio from .env / DEFAULTS
+    python scripts/vendors/lightning/studio.py --studio inference-devbox-gcp create --cloud GCP  # new Studio
+    python scripts/vendors/lightning/studio.py start [--machine L4]   # costs credits while running
+    python scripts/vendors/lightning/studio.py switch CPU             # change machine, keep disk
+    python scripts/vendors/lightning/studio.py stop
+    python scripts/vendors/lightning/studio.py exec "nvidia-smi"
 
 Outputs: human-readable status / command output on stdout. Never prints secrets.
 """
@@ -23,7 +23,7 @@ from pathlib import Path
 
 from dotenv import dotenv_values
 
-ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
+ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
 DEFAULTS = {
     "LIGHTNING_TEAMSPACE": "inference-optimization-project",
     "LIGHTNING_STUDIO": "inference-devbox",

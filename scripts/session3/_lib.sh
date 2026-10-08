@@ -32,7 +32,7 @@ begin() {
 }
 engine_python() {  # the staged SGLang venv's python; not needed (and not staged) in a dry run
   [ "$DRY" = "1" ] && return 0
-  export ENGINE_PYTHON="${ENGINE_PYTHON:-$(bash scripts/stage_env.sh)}"
+  export ENGINE_PYTHON="${ENGINE_PYTHON:-$(bash scripts/vendors/lightning/stage_env.sh)}"
   export BENCH_GPU="${BENCH_GPU:-L4}" BENCH_PLATFORM="${BENCH_PLATFORM:-lightning-gcp}"
 }
 finish_step() { touch "$SESSION_DIR/.done/$STEP_NAME"; log "done $STEP_NAME"; }

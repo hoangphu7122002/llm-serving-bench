@@ -43,13 +43,13 @@ Budget: **30 free credits** (org pool). A Studio is bound to one cloud; scripts 
 ## 3. The session
 ```bash
 # laptop — S = --studio inference-devbox-gcp (or omit for the AWS default)
-python scripts/studio.py --studio inference-devbox-gcp start --machine CPU     # prepare: free/cheap
+python scripts/vendors/lightning/studio.py --studio inference-devbox-gcp start --machine CPU     # prepare: free/cheap
 ssh -A inference-devbox-gcp                                                     # git pull, edit, setup_studio.sh
-python scripts/studio.py --studio inference-devbox-gcp stop                     # flush disk (~8 min) if big files changed
-python scripts/studio.py --studio inference-devbox-gcp start --machine L4       # GPU billing starts
-ssh inference-devbox-gcp 'cd ~/llm-serving-bench && tmux new -d -s run "bash scripts/smoke_test.sh 2>&1 | tee ~/run.log"'
+python scripts/vendors/lightning/studio.py --studio inference-devbox-gcp stop                     # flush disk (~8 min) if big files changed
+python scripts/vendors/lightning/studio.py --studio inference-devbox-gcp start --machine L4       # GPU billing starts
+ssh inference-devbox-gcp 'cd ~/llm-serving-bench && tmux new -d -s run "bash scripts/vendors/lightning/smoke_test.sh 2>&1 | tee ~/run.log"'
 # …wait for the batch; copy results/ back (scp) or commit from the Studio (ssh -A for GitHub)
-python scripts/studio.py --studio inference-devbox-gcp stop                     # ALWAYS
+python scripts/vendors/lightning/studio.py --studio inference-devbox-gcp stop                     # ALWAYS
 ```
 - The GPU-side scripts stage the venv (`stage_env.sh`) and run a **preflight** that aborts in seconds if the env is broken.
 - If something fails: fix on CPU, not on the GPU clock.
@@ -59,8 +59,8 @@ python scripts/studio.py --studio inference-devbox-gcp stop                     
 
 Step-by-step instructions with checks after every step: [runbook-gpu-session-3.md](runbook-gpu-session-3.md).
 ```bash
-python scripts/gpu_session_watch.py --dry-run        # rehearse on the laptop: fake engine, no Studio, no cost
-python scripts/gpu_session_watch.py --studio inference-devbox-gcp   # real: starts L4, runs, ALWAYS stops
+python scripts/vendors/lightning/gpu_session_watch.py --dry-run        # rehearse on the laptop: fake engine, no Studio, no cost
+python scripts/vendors/lightning/gpu_session_watch.py --studio inference-devbox-gcp   # real: starts L4, runs, ALWAYS stops
 ```
 - Watcher (laptop): start L4 → `ssh -A` `git pull` → driver in tmux `session3` → poll `DONE` / `FAILED` in
   `results/session3/<id>/` → copy `results/session3/<id>` + `~/session3.log` back to `results/session3-back/`
@@ -90,12 +90,12 @@ python scripts/gpu_session_watch.py --studio inference-devbox-gcp   # real: star
 
 ## 4. New Studio from scratch
 ```bash
-python scripts/studio.py --studio <name> create --cloud GCP
-python scripts/studio.py --studio <name> start --machine CPU
+python scripts/vendors/lightning/studio.py --studio <name> create --cloud GCP
+python scripts/vendors/lightning/studio.py --studio <name> start --machine CPU
 set -a; source <(grep -E '^LIGHTNING_(USER_ID|API_KEY)=' .env); set +a       # personal key for ssh-gen
 .venv/bin/lightning ssh configure --name <name> --teamspace hoangphu7122002ai/inference-optimization-project
 ssh -A <name> 'ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts; git clone git@github.com:hoangphu7122002/llm-serving-bench.git'
-ssh <name> 'cd llm-serving-bench && SLIM=1 bash scripts/setup_studio.sh'    # venv + archive + study models
+ssh <name> 'cd llm-serving-bench && SLIM=1 bash scripts/vendors/lightning/setup_studio.sh'    # venv + archive + study models
 ```
 
 ## 5. What is stored where
@@ -119,9 +119,9 @@ ssh <name> 'cd llm-serving-bench && SLIM=1 bash scripts/setup_studio.sh'    # ve
 
 | Need | Command | Time |
 |---|---|---|
-| Run on GPU | `bash scripts/stage_env.sh` (archive → `/tmp`, as always) | ~1 min |
-| venv on the Studio (to change deps) | `bash scripts/setup_studio.sh` (restores from the archive, then repacks if changed) | ~1 min |
-| Missing model | `bash scripts/setup_studio.sh` (default `MODELS` = the study models) or `MODELS="org/repo=dir"` | ~1–3 min / model |
+| Run on GPU | `bash scripts/vendors/lightning/stage_env.sh` (archive → `/tmp`, as always) | ~1 min |
+| venv on the Studio (to change deps) | `bash scripts/vendors/lightning/setup_studio.sh` (restores from the archive, then repacks if changed) | ~1 min |
+| Missing model | `bash scripts/vendors/lightning/setup_studio.sh` (default `MODELS` = the study models) or `MODELS="org/repo=dir"` | ~1–3 min / model |
 | Missing random LoRAs | `scripts/make_random_lora.py` | seconds |
 | Studio lost entirely | §4 (fresh install ~15 min on free CPU) | ~20 min |
 

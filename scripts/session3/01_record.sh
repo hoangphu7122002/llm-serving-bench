@@ -6,7 +6,8 @@
 # Read it:  sglang-help.txt = the engine's own flag list for this version. The step fails in seconds if a flag the
 #           session uses is missing (cheaper than discovering it after the probe). Skipped when DRY=1.
 source "$(dirname "$0")/_lib.sh"; begin 01_record
-git log -1 | tee "$SESSION_DIR/git-log.txt"
+{ git log -1 2>/dev/null || echo "commit ${BENCH_GIT_COMMIT:-unknown} (dirty=${BENCH_GIT_DIRTY:-?}, no .git here)"; } \
+  | tee "$SESSION_DIR/git-log.txt"
 engine_python
 nvidia-smi | tee "$SESSION_DIR/nvidia-smi.txt"
 "$ENGINE_PYTHON" -m sglang.launch_server --help >"$SESSION_DIR/sglang-help.txt" 2>&1 || true

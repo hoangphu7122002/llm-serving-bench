@@ -26,7 +26,7 @@ ADR-0004 · the `L4 Scheduler Lab` artifact · scripts: `scripts/session3/0N_*.s
 ```bash
 cd ~/Triton && git pull --ff-only && git log -1 --oneline     # main, after the session-fix PR (task #5) is merged
 make ci                                                       # lint + all tests green
-python scripts/gpu_session_watch.py --dry-run --session-id dry # whole chain on the fake engine, no Studio, no cost
+python scripts/vendors/lightning/gpu_session_watch.py --dry-run --session-id dry # whole chain on the fake engine, no Studio, no cost
 make studio-status STUDIO=inference-devbox-gcp                # must say Stopped
 ```
 
@@ -190,7 +190,7 @@ date                                                # end time: ______
 ## Way B — one command (after you have done Way A once)
 
 ```bash
-python scripts/gpu_session_watch.py --studio inference-devbox-gcp --session-id $(date +%Y%m%d-%H%M)
+python scripts/vendors/lightning/gpu_session_watch.py --studio inference-devbox-gcp --session-id $(date +%Y%m%d-%H%M)
 ```
 
 It starts the L4, pulls, runs `scripts/session3/run_all.sh` in tmux, polls for `DONE` / `FAILED` every minute, copies
