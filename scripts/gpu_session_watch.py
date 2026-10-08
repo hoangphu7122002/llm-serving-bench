@@ -3,8 +3,8 @@
     python scripts/gpu_session_watch.py [--studio inference-devbox-gcp] [--session-id ID] [--dest results/]
     python scripts/gpu_session_watch.py --dry-run     # whole chain on this machine, fake engine, no Studio
 
-Flow: start L4 → `ssh -A` git pull → driver in tmux (scripts/gpu_session.sh) → poll the DONE / FAILED marker →
-copy the session's results + log back → stop the Studio. The stop sits in a `finally`: it runs on DONE,
+Flow: start L4 → `ssh -A` git pull → driver in tmux (scripts/session3/run_all.sh) →
+poll the DONE / FAILED marker → copy the session's results + log back → stop the Studio. The stop sits in a `finally`: it runs on DONE,
 FAILED,
 the 2 h 15 cap, Ctrl-C, or any error (also a failed or hung copy). Copy comes BEFORE stop (a stopped
 Studio can't be copied from) and has its own timeout, bounded by the time left under the cap.
@@ -137,7 +137,7 @@ class SshRemote:
         return p.returncode, p.stdout
 
     def launch(self, session_id: str) -> None:
-        inner = f"SESSION_ID={session_id} bash scripts/gpu_session.sh"
+        inner = f"SESSION_ID={session_id} bash scripts/session3/run_all.sh"
         cmd = f"cd {REPO_DIR} && tmux new -d -s {TMUX_SESSION} {shlex.quote(inner)}"
         code, out = self.run(cmd, 120)
         if code != 0:
@@ -150,10 +150,10 @@ class SshRemote:
 
 
 class LocalDryRun:
-    """Runs the driver on this machine (DRY_RUN=1, fake engine) and stands in for the Studio."""
+    """Runs the driver on this machine (DRY=1, fake engine) and stands in for the Studio."""
 
     def __init__(self, env: dict[str, str]):
-        self.env, self.proc = {**os.environ, **env, "DRY_RUN": "1"}, None
+        self.env, self.proc = {**os.environ, **env, "DRY": "1"}, None
 
     def start(self, machine: str) -> None:
         print(f"[dry-run] (no Studio) would start {machine}")
@@ -171,7 +171,9 @@ class LocalDryRun:
 
     def launch(self, session_id: str) -> None:
         self.proc = subprocess.Popen(
-            ["bash", str(SCRIPTS / "gpu_session.sh")], env={**self.env, "SESSION_ID": session_id}, cwd=ROOT
+            ["bash", str(SCRIPTS / "session3" / "run_all.sh")],
+            env={**self.env, "SESSION_ID": session_id},
+            cwd=ROOT,
         )
 
     def copy_back(self, session_id: str, dest: Path, timeout: float) -> None:
@@ -207,7 +209,10 @@ def write_dry_run_configs(out: Path) -> dict[str, str]:
         **common,
         "name": "dry-probe",
         "probe": {"concurrency": [1, 4], "warmup_s": 0.2, "measure_s": 0.8, "start_spread_s": 0.05},
-        "variants": {"slow": {"decode-s": "0.008"}, "fast": {"decode-s": "0.002", "_env": {"DRY": "1"}}},
+        "variants": {
+            "slow": {"decode-s": "0.008"},
+            "fast": {"decode-s": "0.002", "_env": {"SESSION3_DRY_MARK": "1"}},
+        },
     }
     files = {
         "PROBE_EXP": probe,

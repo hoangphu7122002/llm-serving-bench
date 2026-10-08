@@ -1,4 +1,4 @@
-"""Helpers for scripts/gpu_session.sh (GPU session 3): build configs from winner.json, F7 quality, validation.
+"""Helpers for scripts/session3/*.sh (GPU session 3): build configs from winner.json, F7 quality, validation.
 
     PYTHONPATH=src python scripts/session_steps.py configs  --winner W --probe-exp P --template T --out DIR
     PYTHONPATH=src python scripts/session_steps.py quality  --f7 DIR/f7.json --out DIR
