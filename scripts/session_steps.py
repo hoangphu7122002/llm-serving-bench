@@ -1,0 +1,181 @@
+"""Helpers for scripts/gpu_session.sh (GPU session 3): build configs from winner.json, F7 quality, validation.
+
+    PYTHONPATH=src python scripts/session_steps.py configs  --winner W --probe-exp P --template T --out DIR
+    PYTHONPATH=src python scripts/session_steps.py quality  --f7 DIR/f7.json --out DIR
+    PYTHONPATH=src python scripts/session_steps.py fp8-ok   DIR/quality.json          (exit 0 = within noise)
+    PYTHONPATH=src python scripts/session_steps.py validate --capacity-json C --experiment E --out FILE
+
+Outputs (in DIR): capacity-best.yaml (bf16 winner), capacity-best-fp8.yaml (winner + FP8 weights + FP8 KV),
+best.env (the winner's `_env`, `source` it before running), f7.json (two engines for the quality check);
+quality.json (kl, noise floor, verdict); validation.yaml (one run at the predicted U, real think time).
+The pure builders are importable and unit-tested; engines are only started by `quality`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+import yaml
+
+F7_MEM_FRACTION = 0.42  # two engines share one 24 GB L4
+FP8_MODEL = "qwen3-4b-fp8"
+FP8_KV_FLAGS = {"kv-cache-dtype": "fp8_e4m3"}  # verified against `launch_server --help` at session start
+VALIDATION_MEASURE_S = 900  # ~15 min with the real think time
+
+
+def winner_args(winner: dict, probe_exp: dict) -> tuple[dict, dict]:
+    """(engine_args, env) of the winning variant, from the probe experiment that defined it."""
+    variants = probe_exp["variants"]
+    if winner["variant"] not in variants:
+        raise KeyError(f"winner {winner['variant']!r} is not a variant of the probe experiment")
+    args = dict(variants[winner["variant"]] or {})
+    env = {k: str(v) for k, v in (args.pop("_env", None) or {}).items()}
+    return {**probe_exp.get("engine_args", {}), **args}, env
+
+
+def build_configs(winner: dict, probe_exp: dict, template: dict) -> dict[str, dict]:
+    """Capacity experiments for the best config (bf16 and FP8) and the F7 quality-check engines."""
+    args, env = winner_args(winner, probe_exp)
+    bf16 = {**template, "name": "g3-capacity-best", "engine_args": args}
+    fp8 = {
+        **template,
+        "name": "g3-capacity-best-fp8",
+        "model": FP8_MODEL,
+        "engine_args": {**args, **FP8_KV_FLAGS},
+    }
+    fp8.pop("model_path", None)
+    # a template with a literal model_path (tests, dry run) has no FP8 sibling: both engines use it
+    ref_model = (
+        {"model_path": template["model_path"]} if "model_path" in template else {"model": template["model"]}
+    )
+    cand_model = ref_model if "model_path" in template else {"model": FP8_MODEL}
+    f7 = {
+        "model_ref": ref_model,
+        "model_cand": cand_model,
+        "mem_fraction_static": F7_MEM_FRACTION,
+        "reference": {**args, "mem-fraction-static": F7_MEM_FRACTION},
+        "candidate": {**args, **FP8_KV_FLAGS, "mem-fraction-static": F7_MEM_FRACTION},
+        "env": env,
+        "winner": winner["variant"],
+    }
+    return {"capacity-best": bf16, "capacity-best-fp8": fp8, "f7": f7, "env": env}
+
+
+def env_lines(env: dict[str, str]) -> str:
+    return "".join(f"export {k}={shlex.quote(v)}\n" for k, v in env.items())
+
+
+def build_validation(experiment: dict, capacity: dict, tier: str = "standard") -> tuple[dict, int]:
+    """One run at the predicted U (Little, mean Z) with the REAL think time: search.start = max_users = U."""
+    row = next(t for t in capacity["tiers"] if t["tier"] == tier)
+    u = int(round(row["users_mean_z"]))
+    search = {**experiment.get("search", {}), "start": u, "max_users": u, "rel_tol": 0}
+    search.update(measure_s=VALIDATION_MEASURE_S, max_measure_s=VALIDATION_MEASURE_S + 300)
+    search.pop("min_requests", None)
+    return {**experiment, "name": f"{experiment['name']}-validate", "search": search}, u
+
+
+def quality_verdict(kl: dict, noise: dict) -> dict:
+    from quality.domain.compare import Comparison, within_noise
+
+    fields = ("compared", "matched", "top1_agree", "mean_kl")
+    cand = Comparison(**{k: kl[k] for k in fields})
+    floor = Comparison(**{k: noise[k] for k in fields})
+    return {"kl": kl, "noise": noise, "within_noise": within_noise(cand, floor)}
+
+
+def _engine(exp_dir: Path, name: str, model: dict, args: dict, env: dict):
+    import os
+
+    from cli.run import _model
+    from measure.adapters.engine import Engine
+    from shared.config import CONFIG_DIR, read_yaml
+
+    path, _ = _model(model)
+    preset = read_yaml(CONFIG_DIR / "engines" / "sglang-default.yaml")
+    return Engine(
+        preset,
+        python=os.environ.get("ENGINE_PYTHON", sys.executable),
+        model_path=path,
+        port=0,
+        log_path=exp_dir / f"f7-{name}.server.log",
+        overrides=args,
+        env=env,
+    )
+
+
+def _kl(ref_url: str, cand_url: str, out: Path, n_prompts: int) -> dict:
+    cmd = [sys.executable, "-m", "cli.quality", "kl", "--reference", ref_url, "--candidate", cand_url]
+    subprocess.run([*cmd, "--n-prompts", str(n_prompts), "--out", str(out)], check=True)
+    return json.loads(out.read_text())
+
+
+def run_quality(f7: dict, out_dir: Path, n_prompts: int = 200, ready_timeout_s: float = 900) -> dict:
+    ref = _engine(out_dir, "bf16", f7["model_ref"], f7["reference"], f7["env"])
+    cand = _engine(out_dir, "fp8", f7["model_cand"], f7["candidate"], f7["env"])
+    with ref, cand:
+        ref.wait_ready(ready_timeout_s)
+        cand.wait_ready(ready_timeout_s)
+        kl = _kl(ref.base_url, cand.base_url, out_dir / "kl.json", n_prompts)
+        noise = _kl(ref.base_url, ref.base_url, out_dir / "kl-noise.json", n_prompts)  # bf16 vs bf16
+    result = quality_verdict(kl, noise)
+    (out_dir / "quality.json").write_text(json.dumps(result, indent=2) + "\n")
+    return result
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("configs")
+    c.add_argument("--winner", type=Path, required=True)
+    c.add_argument("--probe-exp", type=Path, required=True)
+    c.add_argument("--template", type=Path, required=True)
+    c.add_argument("--out", type=Path, required=True)
+    q = sub.add_parser("quality")
+    q.add_argument("--f7", type=Path, required=True)
+    q.add_argument("--out", type=Path, required=True)
+    q.add_argument("--n-prompts", type=int, default=200)
+    f = sub.add_parser("fp8-ok")
+    f.add_argument("quality_json", type=Path)
+    v = sub.add_parser("validate")
+    v.add_argument("--capacity-json", type=Path, required=True)
+    v.add_argument("--experiment", type=Path, required=True)
+    v.add_argument("--out", type=Path, required=True)
+    v.add_argument("--tier", default="standard")
+    a = ap.parse_args()
+
+    if a.cmd == "configs":
+        cfgs = build_configs(
+            json.loads(a.winner.read_text()),
+            yaml.safe_load(a.probe_exp.read_text()),
+            yaml.safe_load(a.template.read_text()),
+        )
+        a.out.mkdir(parents=True, exist_ok=True)
+        for name in ("capacity-best", "capacity-best-fp8"):
+            (a.out / f"{name}.yaml").write_text(yaml.safe_dump(cfgs[name], sort_keys=False))
+        (a.out / "f7.json").write_text(json.dumps(cfgs["f7"], indent=2) + "\n")
+        (a.out / "best.env").write_text(env_lines(cfgs["env"]))
+    elif a.cmd == "quality":
+        r = run_quality(json.loads(a.f7.read_text()), a.out, a.n_prompts)
+        print(json.dumps({"within_noise": r["within_noise"], "kl": r["kl"]["mean_kl"]}))
+    elif a.cmd == "fp8-ok":
+        ok = json.loads(a.quality_json.read_text())["within_noise"] if a.quality_json.exists() else False
+        print("fp8 within noise" if ok else "fp8 NOT within noise (or no verdict)")
+        sys.exit(0 if ok else 1)
+    else:
+        exp, u = build_validation(
+            yaml.safe_load(a.experiment.read_text()), json.loads(a.capacity_json.read_text()), a.tier
+        )
+        if u <= 0:
+            sys.exit("predicted U is 0: nothing to validate")
+        a.out.write_text(yaml.safe_dump(exp, sort_keys=False))
+        print(u)
+
+
+if __name__ == "__main__":
+    main()

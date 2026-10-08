@@ -51,6 +51,23 @@ ssh inference-devbox-gcp 'cd ~/llm-serving-bench && tmux new -d -s run "bash scr
 # …wait for the batch; copy results/ back (scp) or commit from the Studio (ssh -A for GitHub)
 python scripts/studio.py --studio inference-devbox-gcp stop                     # ALWAYS
 ```
+### One-shot session 3 (probe → winner → quality → capacity → validation)
+```bash
+python scripts/gpu_session_watch.py --dry-run        # rehearse on the laptop: fake engine, no Studio, no cost
+python scripts/gpu_session_watch.py --studio inference-devbox-gcp   # real: starts L4, runs, ALWAYS stops
+```
+- Watcher (laptop): start L4 → `ssh -A` `git pull` → driver in tmux `session3` → poll `DONE` / `FAILED` in
+  `results/session3/<id>/` → copy `results/session3/<id>` + `~/session3.log` back to `results/session3-back/`
+  **before** stopping (a stopped Studio can't be copied) → stop. Stop also runs on the 2 h 15 cap, Ctrl-C and errors;
+  if the stop itself fails 3 times it says so loudly: run `make studio-stop`.
+- Driver (`scripts/gpu_session.sh`, on the Studio): records `git log -1` and `sglang.launch_server --help` (aborts
+  in seconds if a flag it needs is missing), then F6 probe → `make winner` → F7 bf16 vs FP8 winner (two engines,
+  `mem-fraction-static` 0.42 each, KL + bf16-vs-bf16 noise floor) → F8 capacity: baseline, best, best+FP8 only if
+  KL is within noise → one validation run at the predicted U (real think time, ~15 min). Resumable: rerun with the
+  same `SESSION_ID`. Log `~/session3.log`.
+- Order of work: prepare on CPU, run the dry run, then the real start. If the driver fails, read the log, fix on
+  CPU, and re-launch with the same `SESSION_ID` (finished levels are reused).
+
 - The GPU-side scripts stage the venv (`stage_env.sh`) and run a **preflight** that aborts in seconds if the env is broken.
 - If something fails: fix on CPU, not on the GPU clock.
 - Every run records its command, resolved config, metadata and logs automatically — see [structure §4](../reference/structure.md).

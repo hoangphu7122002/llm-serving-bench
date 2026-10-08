@@ -1,0 +1,256 @@
+"""Laptop side of GPU session 3: start the L4 Studio, run the driver, and ALWAYS stop the Studio.
+
+    python scripts/gpu_session_watch.py [--studio inference-devbox-gcp] [--session-id ID] [--dest results/]
+    python scripts/gpu_session_watch.py --dry-run     # whole chain on this machine, fake engine, no Studio
+
+Flow: start L4 → `ssh -A` git pull → driver in tmux (scripts/gpu_session.sh) → poll the DONE / FAILED marker →
+copy the session's results + log back → stop the Studio. The stop sits in a `finally`: it runs on DONE,
+FAILED,
+the 2 h 15 cap, Ctrl-C, or any error (also a failed or hung copy). Copy comes BEFORE stop (a stopped
+Studio can't be copied from) and has its own timeout, bounded by the time left under the cap.
+
+The real Studio / ssh adapters are created only in main(); the Watcher takes any objects with the same methods
+(see FakeStudio in tests/unit/scripts). Never run this against a real Studio without the human's go-ahead.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import shlex
+import subprocess
+import sys
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+CAP_S = 2 * 3600 + 15 * 60
+POLL_S = 60
+COPY_TIMEOUT_S = 600
+REPO_DIR = "~/llm-serving-bench"
+TMUX_SESSION = "session3"
+MACHINE = "L4"
+SCRIPTS = Path(__file__).resolve().parent
+ROOT = SCRIPTS.parent
+
+
+@dataclass
+class Clock:
+    now: callable = time.monotonic
+    sleep: callable = time.sleep
+
+
+@dataclass
+class Watcher:
+    studio: object  # start(machine), stop()
+    remote: object  # run(cmd, timeout), launch(session_id), copy_back(session_id, dest, timeout)
+    session_id: str
+    dest: Path
+    clock: Clock = field(default_factory=Clock)
+    cap_s: float = CAP_S
+    poll_s: float = POLL_S
+    copy_timeout_s: float = COPY_TIMEOUT_S
+    marker_dir: str = ""
+    log: callable = print
+    stop_retries: int = 3
+
+    def __post_init__(self):
+        self.marker_dir = self.marker_dir or f"{REPO_DIR}/results/session3/{self.session_id}"
+
+    def marker(self) -> str | None:
+        """'DONE' / 'FAILED' once the driver wrote one; None while it runs (or ssh hiccups)."""
+        try:
+            code, out = self.remote.run(
+                f"for m in DONE FAILED; do [ -e {self.marker_dir}/$m ] && echo $m && exit 0; done; exit 1", 60
+            )
+        except Exception as e:  # a flaky ssh must not end the session early
+            self.log(f"[watch] marker poll failed: {e}")
+            return None
+        return out.strip() if code == 0 and out.strip() in ("DONE", "FAILED") else None
+
+    def run(self) -> str:
+        """Returns DONE, FAILED, CAP, INTERRUPTED or ERROR. The Studio is stopped on every path."""
+        start = self.clock.now()
+        status = "ERROR"
+        try:
+            self.log(f"[watch] starting Studio on {MACHINE} (GPU billing starts)")
+            self.studio.start(MACHINE)
+            self.remote.run(f"cd {REPO_DIR} && git pull --ff-only", 300)
+            self.remote.launch(self.session_id)
+            status = "CAP"
+            while self.clock.now() - start < self.cap_s:
+                m = self.marker()
+                if m:
+                    status = m
+                    break
+                self.clock.sleep(self.poll_s)
+        except KeyboardInterrupt:
+            status = "INTERRUPTED"
+        except Exception as e:
+            self.log(f"[watch] error: {e!r}")
+            status = "ERROR"
+        finally:
+            self.log(f"[watch] status={status}; copy back, then stop the Studio")
+            try:
+                left = self.cap_s - (self.clock.now() - start)
+                self.remote.copy_back(self.session_id, self.dest, max(30.0, min(self.copy_timeout_s, left)))
+            except BaseException as e:  # incl. Ctrl-C and timeouts: never skip the stop
+                self.log(f"[watch] copy back failed: {e!r}")
+            finally:
+                self._stop()
+        return status
+
+    def _stop(self) -> None:
+        for i in range(self.stop_retries):
+            try:
+                self.studio.stop()
+                self.log("[watch] Studio stopped")
+                return
+            except BaseException as e:
+                self.log(f"[watch] STOP FAILED ({i + 1}/{self.stop_retries}): {e!r}")
+                if isinstance(e, KeyboardInterrupt) and i == self.stop_retries - 1:
+                    raise
+        self.log("[watch] !!! COULD NOT STOP THE STUDIO — run: make studio-stop (credits are burning)")
+        raise RuntimeError("studio still running")
+
+
+# ---- real adapters (created in main only) -------------------------------------------------------------
+
+
+class LightningStudio:
+    def __init__(self, name: str | None):
+        self.base = [sys.executable, str(SCRIPTS / "studio.py"), *(["--studio", name] if name else [])]
+
+    def start(self, machine: str) -> None:
+        subprocess.run([*self.base, "start", "--machine", machine], check=True)
+
+    def stop(self) -> None:
+        subprocess.run([*self.base, "stop"], check=True, timeout=900)
+
+
+class SshRemote:
+    def __init__(self, host: str):
+        self.host = host
+
+    def run(self, cmd: str, timeout: float) -> tuple[int, str]:
+        p = subprocess.run(["ssh", "-A", self.host, cmd], capture_output=True, text=True, timeout=timeout)
+        return p.returncode, p.stdout
+
+    def launch(self, session_id: str) -> None:
+        inner = f"SESSION_ID={session_id} bash scripts/gpu_session.sh"
+        cmd = f"cd {REPO_DIR} && tmux new -d -s {TMUX_SESSION} {shlex.quote(inner)}"
+        code, out = self.run(cmd, 120)
+        if code != 0:
+            raise RuntimeError(f"could not start the driver in tmux: {out}")
+
+    def copy_back(self, session_id: str, dest: Path, timeout: float) -> None:
+        dest.mkdir(parents=True, exist_ok=True)
+        for src in (f"{REPO_DIR}/results/session3/{session_id}", "~/session3.log"):
+            subprocess.run(["scp", "-r", f"{self.host}:{src}", str(dest)], timeout=timeout, check=False)
+
+
+class LocalDryRun:
+    """Runs the driver on this machine (DRY_RUN=1, fake engine) and stands in for the Studio."""
+
+    def __init__(self, env: dict[str, str]):
+        self.env, self.proc = {**os.environ, **env, "DRY_RUN": "1"}, None
+
+    def start(self, machine: str) -> None:
+        print(f"[dry-run] (no Studio) would start {machine}")
+
+    def stop(self) -> None:
+        if self.proc and self.proc.poll() is None:
+            self.proc.terminate()
+        print("[dry-run] (no Studio) stopped")
+
+    def run(self, cmd: str, timeout: float) -> tuple[int, str]:
+        if "git pull" in cmd:
+            return 0, ""
+        p = subprocess.run(["bash", "-c", cmd], capture_output=True, text=True, timeout=timeout, cwd=ROOT)
+        return p.returncode, p.stdout
+
+    def launch(self, session_id: str) -> None:
+        self.proc = subprocess.Popen(
+            ["bash", str(SCRIPTS / "gpu_session.sh")], env={**self.env, "SESSION_ID": session_id}, cwd=ROOT
+        )
+
+    def copy_back(self, session_id: str, dest: Path, timeout: float) -> None:
+        print("[dry-run] results stay in results/session3/" + session_id)
+
+
+def write_dry_run_configs(out: Path) -> dict[str, str]:
+    """Probe / baseline / best-template experiments on the fake engine; returns the driver's env overrides."""
+    import yaml
+
+    out.mkdir(parents=True, exist_ok=True)
+    spec = out / "spec.yaml"
+    spec.write_text(
+        "name: s\nclasses:\n  chat: {share: 1.0, first_tok: 20, out_tok: 8}\nturns: 1\nthink: {fixed_s: 30}\n"
+    )
+    fake = str(ROOT / "tests" / "fakes" / "fake_engine.py")
+    engine = {
+        "kind": "custom",
+        "health": "/health",
+        "command": [sys.executable, fake, "--port", "{port}", "--slowdown-at", "4"],
+    }
+    common = {
+        "model_path": "-",
+        "engine": engine,
+        "workload": str(spec),
+        "prompts": "words",
+        "slo_tiers": {"standard": {"ttft_s": 1.0, "tpot_s": 0.050}},
+        "pass_ratio": 0.9,
+        "results_dir": str(out / "results"),
+    }
+    search = {"start": 2, "max_users": 16, "warmup_s": 0.2, "measure_s": 0.8, "rel_tol": 0}
+    probe = {
+        **common,
+        "name": "dry-probe",
+        "probe": {"concurrency": [1, 4], "warmup_s": 0.2, "measure_s": 0.8, "start_spread_s": 0.05},
+        "variants": {"slow": {"decode-s": "0.008"}, "fast": {"decode-s": "0.002", "_env": {"DRY": "1"}}},
+    }
+    files = {
+        "PROBE_EXP": probe,
+        "BASE_EXP": {
+            **common,
+            "name": "dry-baseline",
+            "search": search,
+            "engine_args": {"decode-s": "0.008"},
+        },
+        "BEST_TEMPLATE": {**common, "name": "dry-best", "search": search},
+    }
+    env = {}
+    for key, exp in files.items():
+        path = out / f"{key.lower()}.yaml"
+        path.write_text(yaml.safe_dump(exp))
+        env[key] = str(path)
+    return env
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--studio", help="Studio name (default: LIGHTNING_STUDIO from .env)")
+    ap.add_argument("--host", default="inference-devbox-gcp", help="ssh host alias of the Studio")
+    ap.add_argument("--session-id", default=time.strftime("%Y%m%d-%H%M"))
+    ap.add_argument("--dest", type=Path, default=ROOT / "results" / "session3-back")
+    ap.add_argument("--dry-run", action="store_true", help="run the driver locally against the fake engine")
+    ap.add_argument("--cap-s", type=float, default=CAP_S)
+    ap.add_argument("--poll-s", type=float, default=POLL_S)
+    a = ap.parse_args()
+    if a.dry_run:
+        mk = ROOT / "results" / "session3" / a.session_id
+        import tempfile
+
+        studio = remote = LocalDryRun(write_dry_run_configs(Path(tempfile.mkdtemp(prefix="session3-dry-"))))
+        marker_dir = str(mk)
+    else:
+        studio, remote, marker_dir = LightningStudio(a.studio), SshRemote(a.host), ""
+    status = Watcher(
+        studio, remote, a.session_id, a.dest, cap_s=a.cap_s, poll_s=a.poll_s, marker_dir=marker_dir
+    ).run()
+    print(f"session {a.session_id}: {status}")
+    sys.exit(0 if status == "DONE" else 1)
+
+
+if __name__ == "__main__":
+    main()
