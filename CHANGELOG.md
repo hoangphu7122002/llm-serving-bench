@@ -258,3 +258,10 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
  kept:     F14 · F16 · F18 · F21e as they were (human decision)
  status:   F6 ✅ · F8 ✅ (bf16) · F11 ✅ · F7 🟡 (redo in GPU #4)
 ```
+
+## Step 17 — Test policy: unit per PR, integration before a GPU session (2026-10-09)
+
+```
+ every code PR ──► make lint + make test (~15 s) ──► merge
+ before a GPU session ──► make ci (~8 min, real fake-engine processes) + make dry PLAN=… ──► start the GPU
+```

@@ -54,12 +54,20 @@ The dependency rules are **enforced** by `tests/test_architecture.py` (it also p
 ```bash
 make              # list everything
 make test         # unit tests + architecture rules — seconds, no GPU, no network
-make ci           # lint + every test (integration included) — before pushing
+make ci           # lint + every test (integration included) — ONLY before a GPU session (see below)
 make predict      # paper-model users per SLO tier
 make run EXP=config/experiments/<x>.yaml   # one capacity experiment (ARGS="--run-dir …" resumes)
 make data-pull    # the published prompt corpus (public HF dataset, tag v1)
 make studio-start / studio-stop            # Lightning Studio (GPU costs credits — ALWAYS stop)
 ```
+
+**Which checks when** (human decision 2026-10-09):
+
+| change | run |
+|---|---|
+| docs, roadmap, CHANGELOG, config comments | nothing (`make lint` if code moved) |
+| any code PR | `make lint` + `make test` (unit + architecture, ~15 s) — enough to merge |
+| right before a GPU session (a probe / a plan will run) | `make ci` (integration, ~8 min) + `make dry PLAN=<plan> SESSION_NO=<N>` once |
 
 ## Where things run
 
