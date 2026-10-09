@@ -1,12 +1,19 @@
 """A stand-in serving engine for tests (a real process, like SGLang): GET /health and a streaming
 POST /v1/chat/completions. Decode slows down with the number of requests in flight, like a real
 memory-bound engine: step = decode_s × (1 + active / slowdown_at), so it has a finite capacity.
+
+For the quality pack it also answers SGLang's POST /generate (prompt logprobs, one "token" per word;
+raw completion "x = 1") and non-stream chat (needle → the code, quote → the sentence, else a short
+deterministic answer). --quality-noise p > 0 spoils about a share p of the answers and top-1 tokens,
+so a "candidate" engine scores worse than the reference.
 """
 
 import argparse
 import json
+import re
 import threading
 import time
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ap = argparse.ArgumentParser()
@@ -15,11 +22,48 @@ ap.add_argument("--delay", type=float, default=0.0, help="seconds before /health
 ap.add_argument("--prefill-s", type=float, default=0.02)
 ap.add_argument("--decode-s", type=float, default=0.005)
 ap.add_argument("--slowdown-at", type=float, default=4.0)
+ap.add_argument("--quality-noise", type=float, default=0.0, help="share of spoiled answers / top-1 tokens")
 a, _ = (
     ap.parse_known_args()
 )  # engine flags of other variants (e.g. --kv-cache-dtype) are accepted and ignored
 ready_at = time.time() + a.delay
 lock, active = threading.Lock(), [0]
+
+
+def _spoiled(key: str) -> bool:
+    """Deterministic coin with probability --quality-noise."""
+    return zlib.crc32(key.encode()) % 1000 < a.quality_noise * 1000
+
+
+def _token_id(word: str) -> int:
+    return zlib.crc32(word.encode()) % 50000
+
+
+def generate(body: dict) -> dict:
+    """SGLang /generate: input_token_logprobs = [[logprob, id, text], …] (first None), input_top_logprobs."""
+    if not body.get("return_logprob"):
+        return {"text": "x = = 1" if _spoiled(body["text"]) else "x = 1", "meta_info": {}}
+    tokens, tops = [], []
+    for i, word in enumerate(body["text"].split()):
+        tid = _token_id(word)
+        hit = i % 7 != 0 and not _spoiled(f"{i}:{word}")
+        tokens.append([None if i == 0 else (-0.2 if hit else -2.0), tid, word])
+        tops.append(None if i == 0 else [[-0.2, tid if hit else tid + 1, word]])
+    return {"text": "", "meta_info": {"input_token_logprobs": tokens, "input_top_logprobs": tops}}
+
+
+def chat_answer(prompt: str) -> str:
+    noisy = _spoiled(prompt)
+    if m := re.search(r"The secret code is (\S+)\.", prompt):
+        return "I could not find it." if noisy else m.group(1)
+    if m := re.search(r'contains the word "(\w+)"', prompt):
+        doc = prompt.split("<document>", 1)[1].split("</document>", 1)[0]
+        hit = next((s for s in re.split(r"(?<=[.!?])\s+|\n+", doc) if m.group(1) in s), "")
+        return " ".join(hit.split()[: len(hit.split()) // 2]) if noisy else hit.strip()
+    if "```python" in prompt:
+        return "```python\ndef f(:\n```" if noisy else "```python\ndef f():\n    return 1\n```"
+    words = prompt.split()[:12]
+    return " ".join(reversed(words)) + " (spoiled)" if noisy else "Sure: " + " ".join(words)
 
 
 class H(BaseHTTPRequestHandler):
@@ -33,8 +77,15 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self.path == "/generate":  # SGLang native API (quality pack)
+            return self._json(generate(body))
         if body.get("logprobs") and not body.get("stream"):  # quality check: greedy tokens + top-k logprobs
             return self._logprobs(body)
+        if not body.get("stream"):  # quality pack: one plain greedy answer
+            answer = chat_answer(body["messages"][-1]["content"])
+            return self._json(
+                {"choices": [{"index": 0, "message": {"role": "assistant", "content": answer}}]}
+            )
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Transfer-Encoding", "chunked")
@@ -69,7 +120,10 @@ class H(BaseHTTPRequestHandler):
             }
             for i in range(body.get("max_tokens", 16))
         ]
-        raw = json.dumps({"choices": [{"index": 0, "logprobs": {"content": content}}]}).encode()
+        self._json({"choices": [{"index": 0, "logprobs": {"content": content}}]})
+
+    def _json(self, obj):
+        raw = json.dumps(obj).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(raw)))

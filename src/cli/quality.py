@@ -3,10 +3,15 @@
     make quality ARGS="kl --reference http://127.0.0.1:30000 --candidate http://127.0.0.1:30001 --out r.json"
     make quality ARGS="kl --reference URL --candidate URL"   # same URL twice → run-to-run noise floor
     make quality ARGS="gsm8k --url URL --n 250 --out g.json"
+    make quality ARGS="pack --url URL --label fp8 --out results/q/fp8.jsonl"         # GPU side: raw answers
+    make quality ARGS="score --raw-dir results/q --reference bf16 --out results/q/quality.md"   # CPU side
 
 kl: greedy continuations of real prompts (chat / rag / code corpus) with top-k logprobs from both servers,
 compared up to the first diverging token → top-1 agreement and mean KL. gsm8k: exact-match accuracy.
-Both engines must already be running (cli/run.py starts them in experiments).
+pack: the per-class quality pack (quality.domain.tasks) on the held-out corpus → one raw .jsonl per engine.
+score: rebuilds the same tasks, scores every <raw-dir>/*.jsonl → quality.json + quality.md (one row per
+label, deltas vs the reference). Metrics and thresholds: docs/ops/quality-pack.md.
+The engines must already be running (cli/run.py starts them in experiments).
 """
 
 from __future__ import annotations
@@ -14,7 +19,9 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import math
 import random
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
@@ -22,6 +29,9 @@ import httpx
 from quality.adapters.logprobs import greedy_positions
 from quality.domain.compare import Comparison, aggregate, compare_sequences
 from quality.domain.gsm8k import gold_answer, is_correct, prompt_for
+from quality.domain.score import markdown, score_all
+from quality.domain.tasks import Task, build_tasks
+from workload.corpus.adapters import DATA_DIR
 
 
 async def run_kl(
@@ -65,12 +75,65 @@ def _kl_prompts(n: int, seed: int, max_chars: int = 2000) -> list[str]:
     """Real text from each class corpus, truncated — content matters here, exact token length doesn't."""
     from workload.corpus.adapters import load_corpus
 
-    corpus, rng = load_corpus(), random.Random(seed)
+    corpus, rng = load_corpus(part="eval"), random.Random(seed)
     kinds = [k for k in ("chat", "rag", "code") if k in corpus]
     return [rng.choice(corpus[kinds[i % len(kinds)]])[:max_chars] for i in range(n)]
 
 
-def main() -> None:
+def _tasks(corpus_dir: Path, n: int, seed: int) -> list[Task]:
+    from workload.corpus.adapters import load_corpus
+
+    return build_tasks(load_corpus(corpus_dir, part="eval"), n, seed)
+
+
+def pack(url: str, label: str, out: Path, n: int, seed: int, concurrency: int, model: str, corpus_dir: Path):
+    """GPU side: run every task against one engine and keep the raw answers (no scoring here)."""
+    from quality.adapters.pack import run_pack, write_raw
+
+    tasks = _tasks(corpus_dir, n, seed)
+    started = datetime.now(UTC).isoformat(timespec="seconds")
+    rows = asyncio.run(run_pack(url, tasks, concurrency, model))
+    meta = {"label": label, "n": n, "seed": seed, "url": url, "n_tasks": len(tasks), "started_at": started}
+    write_raw(rows, out, meta)
+    return {"label": label, "n_tasks": len(tasks), "errors": sum("error" in r for r in rows), "out": str(out)}
+
+
+def _no_nan(x):
+    if isinstance(x, dict):
+        return {k: _no_nan(v) for k, v in x.items()}
+    return None if isinstance(x, float) and math.isnan(x) else x
+
+
+def score(
+    raw_dir: Path, reference: str, out: Path, n: int | None, seed: int | None, corpus_dir: Path
+) -> dict:
+    """CPU side: rebuild the tasks (same corpus part, n, seed), score every raw file, write .json + .md."""
+    from quality.adapters.pack import read_raw
+
+    runs, metas = {}, []
+    for path in sorted(raw_dir.glob("*.jsonl")):
+        meta, rows = read_raw(path)
+        runs[meta.get("label", path.stem)] = rows
+        metas.append(meta)
+    if not runs:
+        raise SystemExit(f"no raw .jsonl files in {raw_dir}")
+    if len({(m["n"], m["seed"]) for m in metas}) > 1:
+        raise SystemExit(
+            f"raw files were built with different n / seed: {[(m['n'], m['seed']) for m in metas]}"
+        )
+    n = metas[0]["n"] if n is None else n
+    seed = metas[0]["seed"] if seed is None else seed
+    scores = score_all(_tasks(corpus_dir, n, seed), runs, reference)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    table = markdown(scores, reference)
+    title = f"# Quality pack — n={n}, seed={seed}, reference={reference}\n\n"
+    out.write_text(title + table + "\nMetrics and thresholds: docs/ops/quality-pack.md\n")
+    summary = {"n": n, "seed": seed, "reference": reference, "labels": _no_nan(scores)}
+    out.with_suffix(".json").write_text(json.dumps(summary, indent=2))
+    return summary
+
+
+def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     k = sub.add_parser("kl", help="tier 2: logprob agreement with the reference")
@@ -83,11 +146,35 @@ def main() -> None:
     g.add_argument("--url", required=True)
     g.add_argument("--n", type=int, default=250)
     g.add_argument("--max-tokens", type=int, default=512)
-    for p in (k, g):
+    pk = sub.add_parser("pack", help="quality pack, GPU side: raw answers of one engine → .jsonl")
+    pk.add_argument("--url", required=True)
+    pk.add_argument("--label", required=True, help="engine name in the table, e.g. bf16 / fp8 / int4")
+    pk.add_argument("--n", type=int, default=50, help="tasks per kind")
+    pk.add_argument("--concurrency", type=int, default=16)
+    sc = sub.add_parser("score", help="quality pack, CPU side: score <raw-dir>/*.jsonl → quality.md + .json")
+    sc.add_argument("--raw-dir", type=Path, required=True)
+    sc.add_argument("--reference", default="bf16", help="label the others are compared with")
+    sc.add_argument("--n", type=int, help="default: from the raw files")
+    sc.add_argument("--seed", type=int, help="default: from the raw files")
+    sc.add_argument("--out", type=Path, required=True, help="quality.md (quality.json is written next to it)")
+    for p in (k, g, pk):
         p.add_argument("--model", default="default")
         p.add_argument("--seed", type=int, default=0)
+    for p in (k, g):
         p.add_argument("--out", type=Path)
-    a = ap.parse_args()
+    pk.add_argument("--out", type=Path, required=True, help="raw answers, .jsonl")
+    for p in (pk, sc):
+        p.add_argument("--corpus-dir", type=Path, default=DATA_DIR / "corpus", help=argparse.SUPPRESS)
+    a = ap.parse_args(argv)
+
+    if a.cmd == "pack":
+        r = pack(a.url, a.label, a.out, a.n, a.seed, a.concurrency, a.model, a.corpus_dir)
+        print(json.dumps(r, indent=2))
+        return
+    if a.cmd == "score":
+        score(a.raw_dir, a.reference, a.out, a.n, a.seed, a.corpus_dir)
+        print(a.out.read_text())
+        return
 
     async def go():
         if a.cmd == "kl":

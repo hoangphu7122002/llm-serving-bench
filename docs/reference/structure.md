@@ -28,13 +28,14 @@ llm-serving-bench/
 │   ├── workload/               #   ① what simulated users send
 │   │   ├── traces/             #     domain.py (schema, sources, validity) · adapters.py (download, polars)
 │   │   ├── analysis/           #     one folder per trace-analysis step: s1_lengths/{domain,adapters}.py …
-│   │   ├── corpus/             #     adapters.py (build data/corpus from public datasets)
+│   │   ├── corpus/             #     domain.py (held-out split) · adapters.py (build data/corpus, load_corpus)
 │   │   ├── spec/               #     domain/{spec,sampler,prompts}.py · adapters.py (HF tokenizer)
 │   │   └── README.md           #     data sources, versions, licenses
 │   ├── predict/                #   ② paper model (dense + MoE, tp): domain/{hardware,model_spec,capacity}.py · adapters.py
 │   ├── measure/                #   ③ measurement: domain/{metrics,search,users,little}.py ·
 │   │                           #     adapters/{client,engine,gpu,record,closed_loop}.py
-│   ├── quality/                #   ④ guardrail: domain/{compare,gsm8k}.py · adapters/{logprobs,gsm8k_data}.py
+│   ├── quality/                #   ④ guardrail: domain/{compare,gsm8k,tasks,score}.py ·
+│   │                           #     adapters/{logprobs,gsm8k_data,pack}.py — quality pack: docs/ops/quality-pack.md
 │   ├── report/                 #   ⑤ one page per GPU session: domain.py (tables, verdicts) · adapters.py (figure, md)
 │   ├── shared/                 #   types.py (PURE: RequestRecord · SLO · …) · config.py · hf.py
 │   └── gateway/                #   (planned, F21c) routing by model / LoRA / session + admission
@@ -42,7 +43,8 @@ llm-serving-bench/
 ├── tests/
 │   ├── unit/<area>/            # pure and fast (no processes, no network) — `make test`
 │   ├── integration/<area>/     # real processes, git, tokenizer download — `make ci`
-│   ├── fakes/                  # fake_llm.py (in-process OpenAI stream) · fake_engine.py (a real process)
+│   ├── fakes/                  # fake_llm.py (in-process OpenAI stream) · fake_engine.py (a real process) ·
+│   │                           #   fake_corpus.py (synthetic data/corpus)
 │   └── test_architecture.py    # enforces §2 and proves the checker still rejects violations
 │
 ├── config/

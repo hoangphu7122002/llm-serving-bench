@@ -51,7 +51,8 @@ def _prompts(exp: dict, model_entry: dict | None):
     from workload.spec.adapters import load_tokenizer
     from workload.spec.domain.prompts import PromptBuilder
 
-    return PromptBuilder(load_tokenizer(model_entry.get("config_from", model_entry["hf_id"])), load_corpus())
+    tokenizer = load_tokenizer(model_entry.get("config_from", model_entry["hf_id"]))
+    return PromptBuilder(tokenizer, load_corpus(part="load"))
 
 
 def save_level(records, path: Path, window: dict, **cols) -> None:
