@@ -217,7 +217,7 @@ Details live in `docs/notes/NN-*.md`; this file is the storyline for the report 
 - Studio prepared: `git pull` to `acaf595`, INT4 weights downloaded, `HF_TOKEN` in the Studio `.env`.
 - Process: delegated PRs now go through the bach pr-team in tmux; every publish updates this file.
 
-## Step 14 — Refactor: shared steps + run plans (2026-10-09) · PR #41
+## Step 14 — Refactor: shared steps + run plans + results layout (2026-10-09) · PR #41, results-layout PR
 
 ```
  before:  scripts/session3/01_record … 06_validate   scripts/session4/01_preflight … 08_report   (two copies)
@@ -230,5 +230,16 @@ Details live in `docs/notes/NN-*.md`; this file is the storyline for the report 
 `scripts/session3/` and `scripts/session4/` (named by run order, duplicated helpers) become shared `scripts/steps/*.sh`
 (one file per step) driven by `scripts/run_plan.sh <plan>` over `config/plans/{backends,quant-cache}.yaml`; the two
 helper modules merge into `scripts/plan_steps.py`. Measurement commands are unchanged; one driver difference: plan
-`backends` now logs a failed step and goes on (as quant-cache always did). Run folders: `results/runs/<id>_session<N>_<plan>/` (the 3 session-3 runs were moved there).
-Plan pages: `docs/ops/plans/`.
+`backends` now logs a failed step and goes on (as quant-cache always did). Plan pages: `docs/ops/plans/`.
+
+Follow-up (results layout, human decision): one flat folder per run, named by what it is.
+
+```
+ results/session3/20261008-1845        → results/runs/20261008-1845_session3_backends
+ results/session3/20261008-2029        → results/runs/20261008-2029_session3_backends
+ results/session3/20261009-fp8-quality → results/runs/20261009-0039_session3_fp8-quality
+ new runs: results/runs/<id>_session<N>_<plan>/   HF runs repo: runs/<same name>/…
+```
+
+`run_plan.sh` defaults `SESSION_DIR` to that; `data_hub.py` examples / tests use `runs/<name>`. The remote HF data
+(none of the 3 moved runs has an `HF.txt` yet) is moved by the human.

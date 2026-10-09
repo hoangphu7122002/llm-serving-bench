@@ -1,6 +1,6 @@
 # Platform parity (2026-10-08): does Modal's L4 give the same numbers as the Lightning Studio's L4?
 # Same engine (pinned SGLang venv), model, workload and client as the Studio run #3b baseline
-# (results/session3/20261008-2029: probe triton-pytorch C=1 TPOT p50 33.9 ms; capacity-baseline U=1/U=4).
+# (results/runs/20261008-2029_session3_backends: probe triton-pytorch C=1 TPOT p50 33.9 ms; capacity-baseline U=1/U=4).
 # Pass: TPOT p50 and TTFT p50 within ±5 % at C = 1 and C = 4 → results from both platforms can be combined.
 name: modal-parity
 model: qwen3-4b
