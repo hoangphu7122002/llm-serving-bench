@@ -10,16 +10,17 @@ same, so every plan driver skips its finished steps (.done/<step>) and resumable
 
 Normally called through `python scripts/vendors/lightning/cli.py session …` (or `make session`).
 
-Flow: start L4 → `ssh -A` git pull → the chain script in tmux: each plan in order, `bash scripts/run_plan.sh
-<plan>` with env SESSION_ID / SESSION_NO / SESSION_DIR / SESSION_LOG / SESSION_DEADLINE (= its own start +
-the plan's time_cap_h) under `timeout`; then a short grace for the laptop's copy and Studio().stop() ON the
-Studio (+ a separate deadman tmux), so the Studio stops itself even when the laptop is gone. The laptop polls
-the LAST plan's DONE / FAILED marker and the Studio state (stopped early → ALERT), copies every run's results
-+ logs back, then stops the Studio. That stop sits in a `finally`: it runs on DONE, FAILED, the cap, Ctrl-C,
-or any error (also a failed or hung copy). Copy comes BEFORE stop (a stopped Studio can't be copied from) and
-has its own timeout, bounded by the time left under the cap. Results: results/runs/<id>_session<N>_<plan>,
-log ~/session<N>.log, tmux session<first N>. Once <run>/HF.txt exists (the driver pushed the heavy files to
-the HF runs repo) only the light files are copied back (rsync, .gitignore patterns excluded).
+Flow: start L4 → `ssh -A` sync to origin/main (fail → stop) → the chain script in tmux: each plan in order,
+`bash scripts/run_plan.sh <plan>` with env SESSION_ID / SESSION_NO / SESSION_DIR / SESSION_LOG /
+SESSION_DEADLINE (= its own start + the plan's time_cap_h) under `timeout`; then a short grace for the
+laptop's copy and Studio().stop() ON the Studio (+ a separate deadman tmux), so the Studio stops itself even
+when the laptop is gone. The laptop polls the LAST plan's DONE / FAILED marker and the Studio state (stopped
+early → ALERT), copies every run's results + logs back, then stops the Studio. That stop sits in a `finally`:
+it runs on DONE, FAILED, the cap, Ctrl-C, or any error (also a failed or hung copy). Copy comes BEFORE stop (a
+stopped Studio can't be copied from) and has its own timeout, bounded by the time left under the cap. Results:
+results/runs/<id>_session<N>_<plan>, log ~/session<N>.log, tmux session<first N>. Once <run>/HF.txt exists
+(the driver pushed the heavy files to the HF runs repo) only the light files are copied back (rsync,
+.gitignore patterns excluded).
 
 The real Studio / ssh adapters are created only in main(); the Watcher takes any objects with the same methods
 (see FakeStudio in tests/unit/scripts). Never run this against a real Studio without the human's go-ahead.
@@ -62,7 +63,14 @@ STUDIO_PYTHON = "/home/zeus/miniconda3/envs/cloudspace/bin/python"  # has lightn
 STOP_ON_STUDIO = f"cd ~ && {STUDIO_PYTHON} -c 'from lightning_sdk import Studio; Studio().stop()'"
 GRACE_S = 300  # after the chain: time for the laptop to copy back before the Studio stops itself
 DEADMAN_EXTRA_S = 900  # the deadman fires this long after the last plan's cap + grace
-PULL = "git stash push -q -- results/runs.csv 2>/dev/null; git pull --ff-only"  # runs.csv rows block the pull
+# Sync the Studio checkout to origin/main. Not `git pull`: a run's light files later committed to main
+# (e.g. PR #58) sit untracked on the Studio and make a pull refuse (2026-10-09, #4d ran on old code).
+# reset --hard rewrites tracked paths only; ignored heavy files stay. A runs.csv row is stashed first.
+# Prints the new HEAD.
+PULL = (
+    "git stash push -q -- results/runs.csv 2>/dev/null; git fetch -q origin && git checkout -q -f main"
+    " && git reset -q --hard origin/main && git rev-parse --short HEAD"
+)
 
 DRIVER = (
     "scripts/run_plan.sh"  # run from the repo root as `bash <driver> <plan>`; DRIVER env / --driver override
@@ -196,7 +204,10 @@ class Watcher:
         try:
             self.log(f"[watch] Studio: {self.studio_name} — starting on {MACHINE} (GPU billing starts)")
             self.studio.start(MACHINE)
-            self.remote.run(f"cd {REPO_DIR} && {PULL}", 300)
+            code, out = self.remote.run(f"cd {REPO_DIR} && {PULL}", 300)
+            if code != 0:  # never run a plan on a stale checkout
+                raise RuntimeError(f"could not sync the Studio checkout to origin/main: {out.strip()[-300:]}")
+            self.log(f"[watch] Studio checkout at {out.strip().splitlines()[-1] if out.strip() else '?'}")
             self.remote.launch(self.session_id, deadline)
             status = "CAP"
             while self.clock.now() - start < self.cap_s:
@@ -347,7 +358,7 @@ class LocalDryRun:
         print("[dry-run] (no Studio) stopped")
 
     def run(self, cmd: str, timeout: float) -> tuple[int, str]:
-        if "git pull" in cmd or "git stash" in cmd:
+        if "git fetch" in cmd or "git stash" in cmd:
             return 0, ""
         p = subprocess.run(
             ["bash", "-c", cmd], capture_output=True, text=True, timeout=timeout, cwd=self.root

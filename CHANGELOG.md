@@ -415,3 +415,12 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
 - `cli.run`: a fixed search may hold several `levels` (one engine start); `build_validation(users=…)`;
   validate step reads an earlier run (`VALIDATE_FROM=<run dir>`, `VALIDATE_USERS=…`); `make dry` gets a fake
   earlier run (`DRY_EARLIER_RUN`).
+
+## Step 29 — The Studio checkout is synced with reset, and a failed sync stops the session (2026-10-09)
+
+```
+ #4d first start: git pull refused (results of #4/#4c, committed in PR #58, sat untracked on the Studio)
+   → the chain ran old code → "unknown plan validate-u" → FAILED → Studio stopped (~20 min L4 lost)
+ now: fetch + checkout -f main + reset --hard origin/main (ignored heavy files stay) · non-zero → ERROR, stop,
+      no launch · the watcher logs the Studio's HEAD
+```
