@@ -294,3 +294,18 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
  fix: prompt-logprob (lm) tasks run 2 at a time · a label with > 5 % failed tasks is "invalid" (reference first)
  FP8 vs bf16-noise (complete, same weights as bf16): equal within noise on chat / rag / code → FP8 kept
 ```
+
+## Step 21 — Session notebooks: results apart from experiments (2026-10-09)
+
+```
+ notebooks/session<N>_<plan>/
+   results.ipynb     CPU · the session's own files → tables + plots + conclusions (committed with outputs)
+   experiment.ipynb  Studio L4 · the same experiment, small: cli.probe with 2–4 levels × 30 s (6–12 min)
+ #1 spike · #2 baseline · #3 backends · #4 quant-cache (results filled in once the run is pulled from HF)
+```
+
+- **Why:** one readable report per session for the slides / final report, and a cheap way to re-check a finding
+  on the GPU without a full session (`RUN_GPU = True`, ~0.1–0.2 credits).
+- **How:** `notebooks/nblib.py` reads runs and plots them; `mini_probe` writes a small experiment YAML and runs
+  the real `cli.probe` (same engine, workload, SLOs) into `results/notebooks/` (git-ignored); `compare` puts the
+  replay next to the session's numbers.

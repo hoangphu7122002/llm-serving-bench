@@ -25,3 +25,4 @@ results/**/gpu_U=*.parquet
 results/**/quality/raw/
 !results/traces/**
 !results/**/report/**
+results/notebooks/

@@ -91,6 +91,9 @@ llm-serving-bench/
 │   └── runs/<id>_session<N>_<plan>/ # one run of a plan as GPU session N (PLAN.txt names the plan): light files
 │                               #   + HF.txt; heavy files in the HF runs repo under the same path (runs/<name>/…)
 │
+├── notebooks/                  # one folder per GPU session: results.ipynb (CPU, measured numbers + plots) ·
+│                               #   experiment.ipynb (Studio L4, small replay via nblib.mini_probe) — README.md
+│
 └── docs/
     ├── plan/roadmap.md         # the plan: scenario, decisions, techniques, trace analysis, schedule, extensions
     ├── plan/roadmap-features.md # the same plan as features F0–F22 + dependency graph + waves
