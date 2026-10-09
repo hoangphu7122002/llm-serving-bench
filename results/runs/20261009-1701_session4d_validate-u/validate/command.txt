@@ -1,0 +1,1 @@
+python -m cli.run results/runs/20261009-1701_session4d_validate-u/configs/validation.yaml --run-dir results/runs/20261009-1701_session4d_validate-u/validate

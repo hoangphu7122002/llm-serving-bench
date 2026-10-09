@@ -424,3 +424,15 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
  now: fetch + checkout -f main + reset --hard origin/main (ignored heavy files stay) · non-zero → ERROR, stop,
       no launch · the watcher logs the Studio's HEAD
 ```
+
+## Step 30 — GPU session #4d: FP8's standard tier is flat in load; prefill stalls break short answers (2026-10-09) · note 07 §7
+
+```
+ U       300    375    450    498 (#4)        standard ≈ 0.85 whatever the load → not a capacity limit
+ std     0.85   0.84   0.82   0.76
+ misses: TPOT 12 % (short answers: 54 / 61 have ONE gap > 300 ms = a long RAG / code prefill) · TTFT 8 %
+ next:   #4e plan validate-chunk — same levels + chunked-prefill-size 256 (ITL p99 ~360 → ~70 ms in #4's probe)
+```
+
+- `validate` can merge flags over the reused config (`VALIDATE_ENGINE_ARGS`, JSON).
+- ~1 h L4 ≈ 0.85 credit, of which ~20 min lost to two failed starts (fixed: PR #61).

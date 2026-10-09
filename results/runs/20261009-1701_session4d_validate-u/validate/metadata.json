@@ -1,0 +1,19 @@
+{
+  "git_commit": "4049b16f5e5da8855600983311e3f61392333ccb",
+  "git_dirty": false,
+  "host": "cs-01m4g2rk95hdzyz9f7z9asb4k3",
+  "python": "3.12.13",
+  "started_at": "2026-10-09T10:23:55+0000",
+  "experiment": "g4-capacity-best-validate",
+  "gpu": "L4",
+  "platform": "lightning-gcp",
+  "plan": "validate-u",
+  "data_version": "unknown",
+  "status": "ok",
+  "finished_at": "2026-10-09T10:57:41+0000",
+  "users": {
+    "strict": 0,
+    "standard": 0,
+    "relaxed": 450
+  }
+}

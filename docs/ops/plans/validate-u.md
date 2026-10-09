@@ -20,3 +20,7 @@ number of requests in flight often exceeds C = 5. The real capacity lies between
 
 Cap 1 h (~0.8 credits). Params: `VALIDATE_FROM` (earlier run dir), `VALIDATE_USERS` (levels), `VALIDATION_MEASURE_S`
 (600). If 450 passes, the next bracket is 450–498; if 300 fails, 214–300.
+
+Result (#4d, note 07 §7): standard 0.85 / 0.84 / 0.82 at U = 300 / 375 / 450 — flat in load: prefill stalls hitting
+short answers, not capacity. Follow-up: plan `validate-chunk` (#4e) — same levels with `VALIDATE_ENGINE_ARGS=
+'{"chunked-prefill-size": 256}'` (flags merged over the reused config).

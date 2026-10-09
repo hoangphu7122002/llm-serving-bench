@@ -92,7 +92,7 @@ make score VENDOR=modal SESSION_NO=4 PLAN=quant-cache ID=<id>                   
 - Never hand-chain plans with ad-hoc stop scripts on the Studio, and never kill a running script that holds a
   `Studio().stop()` (its EXIT trap or next line fires a real stop): use `PLAN=a,b` and the same-id resume.
 - Plans and what each step answers: [plans/backends.md](plans/backends.md) (was GPU session #3, run 2026-10-08),
-  [plans/quant-cache.md](plans/quant-cache.md) (GPU session #4), [plans/int4.md](plans/int4.md) (GPU session #4c), [plans/validate-u.md](plans/validate-u.md) (GPU session #4d). Time budget: the driver checks
+  [plans/quant-cache.md](plans/quant-cache.md) (GPU session #4), [plans/int4.md](plans/int4.md) (GPU session #4c), [plans/validate-u.md](plans/validate-u.md) (GPU sessions #4d, #4e = plan validate-chunk). Time budget: the driver checks
   `SESSION_DEADLINE` before long steps and skips one that no longer fits.
 - Order of work: prepare on CPU, `make dry`, then the real start. If the driver fails, read the log, fix on
   CPU, and re-launch with the same `--id` (finished steps are skipped).
