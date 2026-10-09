@@ -27,3 +27,4 @@ results/**/quality/raw/
 !results/traces/**
 !results/**/report/**
 results/notebooks/
+results/runs-back/   # the laptop watcher's copy of a run (the same files are in results/runs + HF)
