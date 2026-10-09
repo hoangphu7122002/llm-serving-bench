@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# probe — which engine variant serves the most concurrent requests inside the SLO on the real request mix?
+# Run alone:  PLAN=<plan> SESSION_DIR=results/session<N>/x bash scripts/steps/probe.sh      (GPU: ~40–80 min)
+# Inputs:   $PROBE_EXP: variants × concurrency. Plan param PROBE_MODE:
+#             plain    (backends, g3-probe-v2: 9 variants, Z = 0, ~40 min) → run as is.
+#             filtered (quant-cache, g4-probe: bf16 / FP8 / INT4 × chunk 256 / max-running / fcfs, ~10 min per variant)
+#                      → configs/probe.yaml (the effective experiment: variants on failed weights dropped, from
+#                      preflight.json). A variant that would not fit before SESSION_DEADLINE − ${PROBE_RESERVE_MIN:-55}
+#                      min is not started (exit 3, step not done: a resume measures it).
+# Outputs:  $SESSION_DIR/probe/{probe.parquet, probe.json, <variant>.server.log, command.txt, metadata.json}
+#           (filtered: + levels/<variant>_C=<c>.{parquet,answers.parquet,canary.jsonl})
+# Read it:  one row per variant × C with TTFT / TPOT p50 + p90, inter-token stalls, throughput. Written after every
+#           level, so a restart resumes where it stopped (filtered: bf16-t07 only C = 8 at temperature 0.7, its TPOT
+#           must equal bf16's). Step winner turns it into a winner.
+source "$(dirname "$0")/_lib.sh"; begin probe
+engine_python
+case "$PROBE_MODE" in
+plain)
+  cli probe "$PROBE_EXP" --run-dir "$SESSION_DIR/probe"
+  ;;
+filtered)
+  steps probe-config --probe-exp "$PROBE_EXP" --session-exp "$SESSION_EXP" --preflight "$SESSION_DIR/preflight.json" \
+    --out "$SESSION_DIR/configs/probe.yaml"
+  DL="$(steps deadline --reserve-min "${PROBE_RESERVE_MIN:-55}")"
+  cli probe "$SESSION_DIR/configs/probe.yaml" --run-dir "$SESSION_DIR/probe" ${DL:+--deadline "$DL" --variant-min 10}
+  ;;
+*) echo "unknown PROBE_MODE=$PROBE_MODE (plain|filtered)"; exit 2 ;;
+esac
+finish_step
