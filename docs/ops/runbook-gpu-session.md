@@ -55,44 +55,41 @@ python scripts/vendors/lightning/studio.py --studio inference-devbox-gcp stop   
 - If something fails: fix on CPU, not on the GPU clock.
 - Every run records its command, resolved config, metadata and logs automatically — see [structure §4](../reference/structure.md).
 
-### One-shot session 4 (preflight → quality pack → probe → winner → capacity → validation → cache)
+### The loop: a plan on a vendor
 
-Same watcher with `--session 4` (cap 5 h 30, log `~/session4.log`, driver `scripts/session4/run_all.sh`, a failed
-step never ends the session, heavy files pushed to the HF runs repo before the stop): exact commands, time / credit
-table and outputs in [runbook-gpu-session-4.md](runbook-gpu-session-4.md).
+A **plan** (`config/plans/<plan>.yaml`) is a list of steps; a **vendor** (`scripts/vendors/<vendor>/`) is where it runs.
+Every vendor has the same verbs (`cli.py`, README per vendor):
 
-### One-shot session 3 (probe → winner → quality → capacity → validation)
-
-Step-by-step instructions with checks after every step: [runbook-gpu-session-3.md](runbook-gpu-session-3.md).
-```bash
-python scripts/vendors/lightning/gpu_session_watch.py --dry-run        # rehearse on the laptop: fake engine, no Studio, no cost
-python scripts/vendors/lightning/gpu_session_watch.py --studio inference-devbox-gcp   # real: starts L4, runs, ALWAYS stops
-```
-- Watcher (laptop): start L4 → `ssh -A` `git pull` → driver in tmux `session3` → poll `DONE` / `FAILED` in
-  `results/session3/<id>/` → copy `results/session3/<id>` + `~/session3.log` back to `results/session3-back/`
-  **before** stopping (a stopped Studio can't be copied; one shared deadline for both `scp`, none once the cap is
-  reached) → stop. Stop also runs on the 2 h 15 cap, Ctrl-C and errors;
-  if the stop itself fails 3 times it says so loudly: run `make studio-stop`.
-- Driver: `scripts/session3/run_all.sh` on the Studio runs the six steps below in order (log `~/session3.log`,
-  marker `DONE` / `FAILED`). Each step also runs alone: `SESSION_DIR=results/session3/<id> bash scripts/session3/0N_x.sh`
-  (header of each file: purpose · inputs · outputs · how to read). A finished step is skipped on re-run
-  (`.done/` markers; `FORCE=1` redoes it); step 04 fails soft (`quality.json` `ok: false`, FP8 off, session continues); an interrupted probe / capacity run resumes its levels. 
-  `DRY=1` skips only 01 (fake engine; 04 uses a fixture prompt list, 06 a tiny window; watcher polls every 2 s).
-
-| Step | File | Output (in `results/session3/<id>/`) | Question it answers |
+| Verb | What | lightning | modal |
 |---|---|---|---|
-| 01 | `01_record.sh` | `git-log.txt`, `sglang-help.txt`, `nvidia-smi.txt` | which code / SGLang version, and does it have the flags we use? |
-| 02 | `02_probe.sh` | `probe/probe.parquet` | which engine variant keeps TTFT / TPOT lowest at fixed concurrency? |
-| 03 | `03_winner.sh` | `probe/winner.json`, `configs/*` | which variant wins the standard SLO, and what are the F7 / F8 configs? |
-| 04 | `04_quality.sh` | `quality.json` (`within_noise`) | does FP8 change answers more than run-to-run noise? |
-| 05 | `05_capacity.sh` | `capacity-*/capacity.json`, `best.txt` | C_max, R and users U per SLO tier: baseline vs best (± FP8)? |
-| 06 | `06_validate.sh` | `validate/levels/U=<U>.json` | does the predicted U hold the SLO with real think time? |
+| `setup` | env + models, once | `setup_studio.sh` on the Studio | models → Volume |
+| `check` | GPU, versions, flags | `smoke_test.sh` preflight | `::check` |
+| `session --plan P --session N --id ID` | run a plan, always stop, results back | watcher: start L4 → tmux → poll → copy → stop | container, timeout = `--hours` |
+| `status` | what runs, what it costs | Studio state | `modal app list` |
+| `stop` | stop everything | Studio stop | `modal app stop` |
+| `score --session N --id ID` | CPU scoring from the HF runs repo | (via Modal CPU) | `::score` |
 
-- Time budget: the watcher passes `SESSION_DEADLINE` (epoch s = start + 2 h 15). Before `capacity-best-fp8` (~25 min) and
-  `06_validate` (~15 min) the driver checks the time left against the estimate + 5 min (copy + stop); too little →
-  `skipped: N min left, needs ~M` in the log, the step is not marked done. `--studio` defaults to `inference-devbox-gcp`.
-- Order of work: prepare on CPU, run the dry run, then the real start. If the driver fails, read the log, fix on
-  CPU, and re-launch with the same `SESSION_ID`.
+```bash
+make dry PLAN=quant-cache SESSION_NO=4                                   # rehearse: fake engine, no Studio, no cost
+make session VENDOR=lightning PLAN=quant-cache SESSION_NO=4 ID=<id>      # real: starts L4, runs, ALWAYS stops
+make session VENDOR=modal PLAN=quant-cache SESSION_NO=4 ID=<id> HOURS=3 ARGS="--gpu L4:2"
+make score VENDOR=modal SESSION_NO=4 ID=<id>                             # CPU scoring of a pushed run
+```
+- Both vendors call the same driver, `bash scripts/run_plan.sh <plan>` from the repo root, with env `SESSION_ID`,
+  `SESSION_NO`, `SESSION_DIR` (`results/session<N>/<id>`), `SESSION_LOG`, `SESSION_DEADLINE` (epoch s = start + cap),
+  `DRY`. It writes `$SESSION_DIR/DONE` or `FAILED` and `HF.txt` after pushing the heavy files to the HF runs repo.
+- Lightning watcher (laptop): start L4 → `ssh -A` `git pull` → driver in tmux `session<N>` → poll `DONE` / `FAILED` →
+  copy `results/session<N>/<id>` + `~/session<N>.log` back to `results/session<N>-back/` **before** stopping (a stopped
+  Studio can't be copied; one shared deadline for the copy, none once the cap is reached; only light files once
+  `HF.txt` exists) → stop. Stop also runs on the cap (`--hours`, default 5.5), Ctrl-C and errors; if the stop itself
+  fails 3 times it says so loudly: run `make studio-stop`. `DRY=1` makes the watcher poll every 2 s.
+- Plans and what each step answers: [plans/backends.md](plans/backends.md) (was GPU session #3, run 2026-10-08),
+  [plans/quant-cache.md](plans/quant-cache.md) (GPU session #4). Time budget: the driver checks
+  `SESSION_DEADLINE` before long steps and skips one that no longer fits.
+- Order of work: prepare on CPU, `make dry`, then the real start. If the driver fails, read the log, fix on
+  CPU, and re-launch with the same `--id` (finished steps are skipped).
+- Old command → new verb: `gpu_session_watch.py --session 4` → `cli.py session --plan quant-cache --session 4`;
+  `studio.py status|stop` → `cli.py status|stop` (`make studio-*` stay); `app.py::session|score` → `cli.py session|score`.
 
 ## 4. New Studio from scratch
 ```bash

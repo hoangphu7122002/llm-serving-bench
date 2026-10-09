@@ -4,7 +4,7 @@
 
 .DEFAULT_GOAL := help
 .PHONY: help setup fmt lint test test-all ci predict run capacity probe winner answers quality corpus traces analysis report data-pull data-push runs-push runs-pull \
-        studio-status studio-start studio-switch studio-stop
+        studio-status studio-start studio-switch studio-stop session dry score
 
 help:  ## list the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -90,3 +90,19 @@ studio-switch:  ## switch a running Studio to MACHINE
 
 studio-stop:  ## stop the Studio (ALWAYS at the end of a session)
 	uv run python scripts/vendors/lightning/studio.py --studio $(STUDIO) stop
+
+# --- GPU sessions: one set of verbs for every vendor (scripts/vendors/<vendor>/cli.py) ---
+VENDOR ?= lightning
+PLAN ?= quant-cache
+SESSION_NO ?= 4
+ID ?= $(shell date +%Y%m%d-%H%M)
+HOURS ?= 5.5
+
+session:  ## run a plan on a GPU (costs credits — ask first): VENDOR=lightning|modal PLAN=… SESSION_NO=N ID=… HOURS=…
+	uv run python scripts/vendors/$(VENDOR)/cli.py session --plan $(PLAN) --session $(SESSION_NO) --id $(ID) --hours $(HOURS) $(ARGS)
+
+dry:  ## rehearse a plan on the laptop: fake engine, no Studio, no cost: PLAN=… SESSION_NO=N
+	uv run python scripts/vendors/lightning/cli.py session --plan $(PLAN) --session $(SESSION_NO) --id dry-$(ID) --dry-run $(ARGS)
+
+score:  ## CPU scoring of a pushed run from the HF runs repo: VENDOR=… SESSION_NO=N ID=… (ARGS="--reference base")
+	uv run python scripts/vendors/$(VENDOR)/cli.py score --session $(SESSION_NO) --id $(ID) $(ARGS)
