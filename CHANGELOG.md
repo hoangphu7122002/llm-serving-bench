@@ -375,3 +375,20 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
 
 - **Why:** before, heavy files reached HF only at the end; a Studio stopped mid-plan (today, 14:30) left everything
   on the Studio disk until the next start. Now at most the running step is missing from HF.
+
+## Step 26 — GPU sessions #4 + #4c: FP8 doubles the users; INT4 buys latency, not capacity (2026-10-09) · note 07
+
+```
+                    standard C   users (Little)   validate U=498   quality vs bf16
+ bf16 (#3)          3            ~214             –                reference
+ FP8 w+KV (#4)      5            ~498             std 0.76 ✗       acc −0.5 pt · PPL +0.1–0.8 %  ≈
+ INT4 + FP8 KV (#4c) ≈ FP8 (C 8 in the probe)       –                acc −1.1 pt · PPL +5–11 %     ✗
+   INT4: TPOT −35 % at C ≤ 8 (strict 0.67 → 0.80) · slower than FP8 at C ≥ 16 (dequant vs FP8 tensor cores)
+ prefix cache on vs off: standard 0.78 vs 0.69 · HiCache = on (KV pool never full)
+```
+
+- **FP8 is the default config** from now on; INT4 only for a strict, low-load deployment.
+- **Little's law over-predicts** with bursty think times: U = 498 holds relaxed but not standard → validate at
+  several U before quoting a capacity (next).
+- NVFP4 KV needs Blackwell (SGLang error); `chat_agree` must be gated against the noise floor (bf16-noise 68 %).
+- ~3 h 15 L4 ≈ 2.6 credits (incl. ~0.2 lost to the accidental stop, now prevented by `PLAN=a,b`).

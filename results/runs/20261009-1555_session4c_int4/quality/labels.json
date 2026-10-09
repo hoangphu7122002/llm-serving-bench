@@ -1,0 +1,17 @@
+{
+  "bf16": {
+    "status": "ok",
+    "errors": 0,
+    "s": 168
+  },
+  "fp8": {
+    "status": "ok",
+    "errors": 0,
+    "s": 143
+  },
+  "int4-kvfp8": {
+    "status": "ok",
+    "errors": 0,
+    "s": 141
+  }
+}

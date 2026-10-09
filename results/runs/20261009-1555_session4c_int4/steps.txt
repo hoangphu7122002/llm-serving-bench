@@ -1,0 +1,5 @@
+preflight ok 93 s
+quality ok 456 s
+probe ok 932 s
+winner ok 1 s
+report ok 5 s

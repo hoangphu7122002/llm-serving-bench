@@ -1,0 +1,24 @@
+{
+  "bf16": {
+    "pass": true,
+    "reasons": [
+      "reference"
+    ]
+  },
+  "bf16-noise": {
+    "pass": true,
+    "reasons": [
+      "code_acc not measured",
+      "code_ppl not measured",
+      "chat_agree not measured"
+    ]
+  },
+  "fp8": {
+    "pass": true,
+    "reasons": [
+      "code_acc not measured",
+      "code_ppl not measured",
+      "chat_agree not measured"
+    ]
+  }
+}

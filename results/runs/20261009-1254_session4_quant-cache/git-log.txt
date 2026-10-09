@@ -1,0 +1,8 @@
+commit d44dd01241491b27011b71a69c58c1e5976f453a
+Merge: 599cd0a b3d1bbd
+Author: Nguyễn Đắc Hoàng Phú <74962711+hoangphu7122002@users.noreply.github.com>
+Date:   Fri Oct 9 12:40:19 2026 +0700
+
+    Merge pull request #49 from hoangphu7122002/fix/dry-run-results-dir
+    
+    fix(dry-run): keep dry runs out of the repo's results/

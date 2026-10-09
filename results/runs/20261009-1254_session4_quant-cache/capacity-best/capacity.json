@@ -1,0 +1,27 @@
+{
+  "z_mean_s": 351.502,
+  "z_median_s": 103.0,
+  "tiers": [
+    {
+      "tier": "strict",
+      "c_max": 2,
+      "r_mean_s": 3.234121159864871,
+      "users_mean_z": 219.37095342135328,
+      "users_median_z": 65.69582022975513
+    },
+    {
+      "tier": "standard",
+      "c_max": 5,
+      "r_mean_s": 3.5665922168688624,
+      "users_mean_z": 497.7700990563286,
+      "users_median_z": 149.39553744445791
+    },
+    {
+      "tier": "relaxed",
+      "c_max": 26,
+      "r_mean_s": 7.191661732587692,
+      "users_mean_z": 1296.7844639839036,
+      "users_median_z": 398.3756900112718
+    }
+  ]
+}

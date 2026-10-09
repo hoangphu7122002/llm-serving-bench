@@ -1,0 +1,22 @@
+{
+  "errors": [
+    "int4: HTTPStatusError: Client error '400 Bad Request' for url 'http://127.0.0.1:60093/v1/chat/completions'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/400"
+  ],
+  "engines": {
+    "int4": {
+      "ok": false,
+      "ready_s": 462.5,
+      "error": "HTTPStatusError: Client error '400 Bad Request' for url 'http://127.0.0.1:60093/v1/chat/completions'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/400"
+    },
+    "hicache": {
+      "ok": true,
+      "ready_s": 93.3,
+      "chat": "Hello there friend! \ud83d\ude0a",
+      "generate_positions": 10
+    }
+  },
+  "missing_flags": [],
+  "int4_ok": false,
+  "hicache_ok": true,
+  "generate_ok": true
+}

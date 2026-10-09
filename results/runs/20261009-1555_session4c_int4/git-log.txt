@@ -1,0 +1,8 @@
+commit 15a370143e68ec24fd66b3edcace4b713281e214
+Merge: 9ad7123 ae88319
+Author: Nguyễn Đắc Hoàng Phú <74962711+hoangphu7122002@users.noreply.github.com>
+Date:   Fri Oct 9 14:33:35 2026 +0700
+
+    Merge pull request #54 from hoangphu7122002/feat/int4-lean
+    
+    feat(plans): int4 lean (~1 h 05) — no noise, fp8 vs int4-kvfp8; chained after session #4

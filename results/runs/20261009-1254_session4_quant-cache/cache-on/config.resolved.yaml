@@ -1,0 +1,25 @@
+name: g4-cache-on
+model: qwen3-4b-fp8
+engine: sglang-default
+engine_args:
+  attention-backend: flashinfer
+  sampling-backend: flashinfer
+  enable-mixed-chunk: true
+  kv-cache-dtype: fp8_e4m3
+  enable-cache-report: true
+workload: workloads/specs/assistant-mix.yaml
+prompts: corpus
+sampling:
+  temperature: 0
+canary:
+  every_s: 30
+search:
+  warmup_s: 300
+  measure_s: 600.0
+  start: 498
+  max_users: 498
+  rel_tol: 0
+  fixed: true
+  stationary_start: true
+  max_measure_s: 900.0
+seed: 0

@@ -1,0 +1,21 @@
+{
+  "errors": [
+    "fp8-kvfp4: lang/lib/python3.12/site-packages/sglang/srt/arg_groups/pipeline.py\", line 272, in run_resolution_pipeline\n    run_hook(handle_kv4_compatibility, server_args)\n  File \"/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/arg_groups/resolution_hooks.py\", line 198, in run_hook\n    step(server_args)\n  File \"/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/arg_groups/kv_cache_hook.py\", line 53, in handle_kv4_compatibility\n    raise RuntimeError(\nRuntimeError: --kv-cache-dtype=nvfp4 requires Blackwell SM100 or SM120. Use --kv-cache-dtype=fp4_mx_block16 for the block-size-16 FP4 recipe."
+  ],
+  "engines": {
+    "int4": {
+      "ok": true,
+      "ready_s": 63.5,
+      "chat": "Hello there friend! \ud83d\ude0a",
+      "generate_positions": 10
+    },
+    "fp8-kvfp4": {
+      "ok": false,
+      "error": "lang/lib/python3.12/site-packages/sglang/srt/arg_groups/pipeline.py\", line 272, in run_resolution_pipeline\n    run_hook(handle_kv4_compatibility, server_args)\n  File \"/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/arg_groups/resolution_hooks.py\", line 198, in run_hook\n    step(server_args)\n  File \"/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/arg_groups/kv_cache_hook.py\", line 53, in handle_kv4_compatibility\n    raise RuntimeError(\nRuntimeError: --kv-cache-dtype=nvfp4 requires Blackwell SM100 or SM120. Use --kv-cache-dtype=fp4_mx_block16 for the block-size-16 FP4 recipe."
+    }
+  },
+  "missing_flags": [],
+  "int4_ok": true,
+  "hicache_ok": false,
+  "generate_ok": true
+}

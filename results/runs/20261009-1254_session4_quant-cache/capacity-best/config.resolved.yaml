@@ -1,0 +1,25 @@
+name: g4-capacity-best
+model: qwen3-4b-fp8
+engine: sglang-default
+engine_args:
+  attention-backend: flashinfer
+  sampling-backend: flashinfer
+  enable-mixed-chunk: true
+  kv-cache-dtype: fp8_e4m3
+workload: results/runs/20261009-1254_session4_quant-cache/capacity-best/workload.yaml
+prompts: corpus
+sampling:
+  temperature: 0
+canary:
+  every_s: 30
+search:
+  start_spread_s: 2.0
+  start: 4
+  max_users: 256
+  warmup_s: 30
+  measure_s: 90
+  min_requests: 300
+  max_measure_s: 300
+  rel_tol: 0.05
+seed: 0
+winner: fp8

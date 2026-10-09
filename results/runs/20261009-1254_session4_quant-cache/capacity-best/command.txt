@@ -1,0 +1,1 @@
+python -m cli.capacity results/runs/20261009-1254_session4_quant-cache/configs/capacity-best.yaml --run-dir results/runs/20261009-1254_session4_quant-cache/capacity-best

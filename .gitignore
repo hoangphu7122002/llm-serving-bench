@@ -20,6 +20,7 @@ data/
 results/**/*.answers.parquet
 results/**/*.canary.jsonl
 results/**/*.server.log
+results/**/server.log
 results/**/levels/*.parquet
 results/**/gpu_U=*.parquet
 results/**/quality/raw/

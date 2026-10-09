@@ -1,0 +1,25 @@
+name: g4-capacity-best-validate
+model: qwen3-4b-fp8
+engine: sglang-default
+engine_args:
+  attention-backend: flashinfer
+  sampling-backend: flashinfer
+  enable-mixed-chunk: true
+  kv-cache-dtype: fp8_e4m3
+workload: workloads/specs/assistant-mix.yaml
+prompts: corpus
+sampling:
+  temperature: 0
+canary:
+  every_s: 30
+search:
+  start: 498
+  max_users: 498
+  warmup_s: 30
+  measure_s: 900
+  max_measure_s: 1200
+  rel_tol: 0
+  fixed: true
+  stationary_start: true
+seed: 0
+winner: fp8
