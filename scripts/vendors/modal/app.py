@@ -6,8 +6,8 @@ Internals behind `python scripts/vendors/modal/cli.py <verb>` (README.md); direc
     modal run scripts/vendors/modal/app.py::bench --args "probe config/experiments/modal-parity.yaml"
     modal run scripts/vendors/modal/app.py::session --plan quant-cache --session-no 4 \\
         --session-id 20261010-0900 [--gpu L4:2] [--hours 3]
-    modal volume get bench-results session4/<id> results/session4/                       # results → laptop
-    modal run scripts/vendors/modal/app.py::score --session session4/<id> [--reference base]  # CPU scoring
+    modal volume get bench-results runs/<name> results/runs/                       # results → laptop
+    modal run scripts/vendors/modal/app.py::score --session runs/<name> [--reference base]  # CPU scoring
 
 Mapping from the Studio (docs/ops/runbook-gpu-session-modal.md):
     venv archive + stage_env.sh  → image: SGLang venv /opt/sglang (sglang-requirements.txt = Studio freeze)
@@ -205,8 +205,9 @@ def bench(args: str, gpu: str = "L4", hours: float = 1.0, run_id: str = "") -> N
 def session(
     plan: str, session_no: str, session_id: str, gpu: str = "L4", hours: float = 3.0, driver: str = ""
 ) -> None:
-    """`bash scripts/run_plan.sh <plan>` (the same driver as on the Studio) into /results/session<N>/<id>."""
-    d = f"/results/session{session_no}/{session_id}"
+    """`bash scripts/run_plan.sh <plan>` (same driver as on the Studio) into /results/runs/<run name>."""
+    name = f"{session_id}_session{session_no}_{plan}"
+    d = f"/results/runs/{name}"
     env = {
         "SESSION_ID": session_id,
         "SESSION_NO": session_no,
@@ -216,8 +217,7 @@ def session(
     }
     cmd = f"mkdir -p $SESSION_DIR && bash {driver or 'scripts/run_plan.sh'} {_quote(plan)}"
     rc = _remote(gpu).remote(cmd, gpu, hours, {**_git_env(), **env})
-    where = f"session{session_no}/{session_id}"
-    print(f"results: modal volume get bench-results {where} results/session{session_no}/")
+    print(f"results: modal volume get bench-results runs/{name} results/runs/")
     raise SystemExit(rc)
 
 
@@ -252,6 +252,6 @@ def score_session(session: str, reference: str, quality_reference: str) -> str:
 
 @app.local_entrypoint()
 def score(session: str, reference: str = "", quality_reference: str = "bf16") -> None:
-    """`--session session4/<id>`: score a pushed session on CPU; reports go to the HF runs repo (report/)."""
+    """`--session runs/<name>`: score a pushed session on CPU; reports go to the HF runs repo (report/)."""
     print(score_session.remote(session, reference, quality_reference))
     print(f"reports: uv run python scripts/data_hub.py pull-run --session {session} --include 'report/*'")

@@ -13,7 +13,7 @@ python scripts/vendors/lightning/cli.py <verb>      (or make session|dry|score V
                                       → copy light files back → ALWAYS stop (deadman = --hours cap)
   status                              Studio state
   stop                                stop the Studio
-  score --session N --id ID           CPU scoring from the HF runs repo (delegates to modal)
+  score --run NAME           CPU scoring from the HF runs repo (delegates to modal)
 ```
 
 `-n` prints the commands only. `session --dry-run` runs the driver locally with `DRY=1` (fake engine): no Studio,

@@ -217,7 +217,7 @@ Details live in `docs/notes/NN-*.md`; this file is the storyline for the report 
 - Studio prepared: `git pull` to `acaf595`, INT4 weights downloaded, `HF_TOKEN` in the Studio `.env`.
 - Process: delegated PRs now go through the bach pr-team in tmux; every publish updates this file.
 
-## Step 14 — Refactor: shared steps + run plans + results layout (2026-10-09) · PR #41, results-layout PR
+## Step 14 — Refactor: shared steps + run plans + results layout + one vendor CLI (2026-10-09) · PRs #41, #43, #46
 
 ```
  before:  scripts/session3/01_record … 06_validate   scripts/session4/01_preflight … 08_report   (two copies)
@@ -243,6 +243,11 @@ Follow-up (results layout, human decision): one flat folder per run, named by wh
 
 `run_plan.sh` defaults `SESSION_DIR` to that; `data_hub.py` examples / tests use `runs/<name>`. The remote HF data
 (none of the 3 moved runs has an `HF.txt` yet) is moved by the human.
+
+Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have the same six verbs — `setup · check · session --plan P
+--session N --id ID · status · stop · score` — so `make session VENDOR=… PLAN=…` is vendor-neutral. Both call
+`bash scripts/run_plan.sh <plan>` with an explicit `SESSION_DIR=results/runs/<id>_session<N>_<plan>`; the watcher moved to
+`watch.py`. Real GPU runs were not done (fakes and a stub driver only).
 
 ## Step 15 — Roadmap trimmed to the core question (2026-10-09)
 

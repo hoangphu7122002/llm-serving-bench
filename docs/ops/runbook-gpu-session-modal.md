@@ -34,7 +34,7 @@ $30 credit is used; the card is never charged (Volumes ≤ 1 TiB are free).
 python scripts/vendors/modal/cli.py session --plan quant-cache --session 4 --id $(date +%Y%m%d-%H%M) --gpu L4 --hours 3
 python scripts/vendors/modal/cli.py status                # running apps · `stop` ends them
 modal run scripts/vendors/modal/app.py::bench --args "probe config/experiments/modal-parity.yaml"
-modal volume get bench-results session4/<id> results/session4/
+modal volume get bench-results runs/<name> results/runs/
 ```
 
 - `--gpu`: `L4`, `L4:2`, `L4:4` (workspace limit: 10 GPUs at once).
@@ -65,7 +65,7 @@ modal volume get bench-results session4/<id> results/session4/
 ## Scoring on CPU (no GPU, cents)
 
 ```bash
-python scripts/vendors/modal/cli.py score --session 4 --id <id> [--reference base]
+python scripts/vendors/modal/cli.py score --run <name> [--reference base]   # name = <id>_session4_<plan>
 ```
 
 A CPU container (2 vCPU, 4 GiB) pulls the session's `metadata.json`, answers, canary and `quality/raw/` files
