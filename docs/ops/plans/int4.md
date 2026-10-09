@@ -6,23 +6,24 @@ GPU session **#4c** (`results/runs/…_session4c_int4`). Why: session #4 dropped
 template, fixed in PR #50) and its bf16 quality reference OOMed (fixed in PR #51). Yardstick: FP8, re-probed the same day.
 
 ```
- preflight ─────► quality ─────────► probe ──────────► winner ─► report ─► push
- int4 starts?     bf16 · bf16-noise   fp8 · int4 ·      gate       one page   heavy files
- NVFP4 KV         fp8 · int4 ·        int4-kvfp8 (±     passers    answers    → HF runs repo
- starts?          int4-kvfp8 ·        chunk 256) ·      only       vs fp8
-                  fp8-kvfp4           fp8-kvfp4 × C 4…32
+ preflight ─────► quality ─────────► probe ─────────────► winner ─► report ─► push
+ int4 starts?     bf16 · fp8 ·        fp8 · int4-kvfp8     gate       one page   heavy files
+ NVFP4 KV         int4-kvfp8          × C 4/8/16/32        passers    answers    → HF runs repo
+ starts?          (no noise label)                         only       vs fp8
 ```
 
 | step | question | time (1×L4) | main output |
 |---|---|---|---|
 | preflight | do INT4 weights and an NVFP4 KV cache start on Ada (sm_89)? | ~12 min (INT4 kernel prep ~6.5 min) | `preflight.json` |
-| quality | do INT4 / FP8 / FP4-KV answer like bf16 (vs noise)? | 35–45 min | `quality_gate.json`, `report/quality.md` |
-| probe | which variant holds most requests in flight? | 45–55 min | `probe/probe.parquet` |
+| quality | do INT4 + FP8 KV and FP8 answer like bf16? | ~25 min | `quality_gate.json`, `report/quality.md` |
+| probe | does INT4 hold more requests in flight than FP8? | ~20 min | `probe/probe.parquet` |
 | winner | best variant whose quality passed (CPU) | < 1 min | `probe/winner.json` |
 | report · push | one page + answers vs FP8 · heavy files → HF | ~5 min | `report/`, `HF.txt` |
 
-Total ~2 h, cap 2 h 30 (L4 0.79 credits/h → ~2 credits). No capacity / validate / cache: if INT4 wins, its capacity
-run goes in the next session.
+Total ~1 h 05, cap 1 h 30 (~0.9 credits). Lean on purpose (2026-10-09): no bf16-noise label (one engine start
+saved; session #4's complete bf16-noise raw file can be the floor when re-scoring on CPU), no plain `int4`
+(bf16 KV), no chunk-256 or NVFP4-KV probe — those are single cells in `notebooks/session4_quant_cache/experiment.ipynb`.
+No capacity / validate / cache: if INT4 wins, its capacity run goes in the next session.
 
 Failed preflight engine → dropped everywhere (`plan_steps.failed_keys`): `int4` drops all INT4 labels / variants;
 `fp8-kvfp4` drops only entries with FP8 weights **and** NVFP4 KV.
