@@ -338,3 +338,13 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
 
 - **Why:** the answer needed is "does INT4 beat FP8, and does it keep quality"; noise floor and side variants cost
   engine starts. Chaining skips a stop / start of the L4 (venv staging, model page cache).
+
+## Step 25 — Push to HF after every step, in the background (2026-10-09)
+
+```
+ preflight ─► push& ─► quality ─► push& ─► probe ─► push& ─► … ─► (wait) push (final, complete)
+             └ uploads while the next step runs: no GPU time spent waiting; a failed push never fails a step
+```
+
+- **Why:** before, heavy files reached HF only at the end; a Studio stopped mid-plan (today, 14:30) left everything
+  on the Studio disk until the next start. Now at most the running step is missing from HF.

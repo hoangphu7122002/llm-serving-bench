@@ -6,7 +6,9 @@
 # what the earlier ones left and falls back). Plans with deadline_guard: true also bound every non-final step with
 # `timeout` to end margin_s before SESSION_DEADLINE (epoch s), so the final steps (report, push) always run.
 # Env: SESSION_ID · SESSION_NO · SESSION_DIR (default results/runs/${SESSION_ID}_session${SESSION_NO}_$PLAN) · SESSION_LOG
-#   (default ~/<plan>.log) · SESSION_DEADLINE · DRY · FORCE · PYTHON_CMD · the plan's params (see _lib.sh).
+#   (default ~/<plan>.log) · SESSION_DEADLINE · DRY · FORCE · PYTHON_CMD · the plan's params (see _lib.sh) ·
+#   PUSH_EVERY_STEP (default 1: after each non-final step, push the run to the HF runs repo in the background,
+#   log in $SESSION_DIR/push.log; never blocks or fails a step; off in a dry run unless PUSH_CMD is set).
 # Outputs: $SESSION_DIR/{steps.txt, PLAN.txt, DONE | FAILED, HF.txt after a push}; DONE = the end was reached,
 #   FAILED = the driver itself died. Re-running with the same SESSION_ID resumes (finished steps are skipped).
 PLAN="${1:?usage: bash scripts/run_plan.sh <plan>  (plans: config/plans/*.yaml)}"
@@ -23,8 +25,18 @@ STEP=start
 trap 'c=$?; if [ $c -eq 0 ] && [ "$STEP" = done ]; then touch "$SESSION_DIR/DONE"; log DONE; else echo "step=$STEP exit=$c" >"$SESSION_DIR/FAILED"; log "FAILED at $STEP (exit $c)"; fi' EXIT
 trap 'exit 130' INT TERM
 TIMEOUT="$(command -v timeout || true)"
+PUSH_PID=""
+bg_push() {  # heavy files → HF runs repo while the next step runs: a stop mid-plan loses at most one step
+  [ "${PUSH_EVERY_STEP:-1}" = 1 ] || return 0
+  [ "$DRY" = 1 ] && [ -z "${PUSH_CMD:-}" ] && return 0
+  if [ -n "$PUSH_PID" ] && kill -0 "$PUSH_PID" 2>/dev/null; then return 0; fi  # previous push still uploading
+  ( ${PUSH_CMD:-${PYTHON_CMD[*]} scripts/data_hub.py push-run --session} "$SESSION_DIR" >>"$SESSION_DIR/push.log" 2>&1 \
+      || echo "[push $(date +%H:%M:%S)] failed (the final push step retries)" >>"$SESSION_DIR/push.log" ) &
+  PUSH_PID=$!
+}
 for s in $PLAN_STEPS; do
   STEP=$s; t0=$(date +%s); rc=0
+  if [[ " $PLAN_FINAL_STEPS " == *" $s "* ]] && [ -n "$PUSH_PID" ]; then wait "$PUSH_PID" 2>/dev/null || true; fi
   if [ "$DRY" = 1 ] && [[ " $PLAN_DRY_SKIP " == *" $s "* ]]; then log "DRY: skip $s"; continue; fi
   if [ "$PLAN_GUARD" = 1 ] && [ -n "${SESSION_DEADLINE:-}" ] && [[ " $PLAN_FINAL_STEPS " != *" $s "* ]]; then
     left=$(( ${SESSION_DEADLINE%.*} - t0 - PLAN_MARGIN_S ))
@@ -43,5 +55,7 @@ for s in $PLAN_STEPS; do
   else st="skipped (time)"; fi
   [ "$st" = ok ] || log "WARNING: $s $st — the run goes on"
   echo "$s $st $(( $(date +%s) - t0 )) s" >>"$SESSION_DIR/steps.txt"
+  [[ " $PLAN_FINAL_STEPS " == *" $s "* ]] || bg_push
 done
+[ -n "$PUSH_PID" ] && { wait "$PUSH_PID" 2>/dev/null || true; }
 STEP=done
