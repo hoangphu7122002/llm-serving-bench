@@ -1,0 +1,21 @@
+# Plan validate-chunk — does prefill chunking (256) lift FP8's standard tier under real think time?
+# Run:  make session VENDOR=lightning PLAN=validate-chunk SESSION_NO=4e ID=<id>  ·  dry: make dry PLAN=validate-chunk SESSION_NO=4e
+# Why (note 07 §7): #4d held standard at only 0.82–0.85 for U = 300–450, flat in load. 54 / 61 TPOT misses at U = 300
+# were short answers with ONE stall > 300 ms (a long RAG / code prefill), which dominates the mean over few tokens.
+# #4's probe: chunk 256 cut ITL p99 ~360 → ~70 ms at C 4–8 (TTFT only exploded at C ≥ 16, above the real mean C).
+# Reused (not measured again): #4's capacity search, winner config and env; #4d's levels as the baseline.
+name: validate-chunk
+session_no: 4e
+question: With chunked-prefill-size 256, does FP8 reach ≥ 90 % standard at U = 300 and 450 (real think time)?
+time_cap_h: 0.75
+steps: [validate, report, push]
+final_steps: [report, push]
+dry_skip: []
+deadline_guard: true
+margin_s: 480
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_USERS: "300,450"
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: fp8

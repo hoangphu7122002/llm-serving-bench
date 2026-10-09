@@ -113,6 +113,7 @@ def build_validation(
     measure_s: float = VALIDATION_MEASURE_S,
     max_users: int | None = None,
     users: list[int] | None = None,
+    engine_args: dict | None = None,
 ) -> tuple[dict, list[int]]:
     """Runs at given user counts with the REAL think time, exactly those levels (`fixed`; a plain search would
     go on below a failing U), users starting in steady state (`stationary_start`), one engine start. Default:
@@ -126,7 +127,12 @@ def build_validation(
     search.update(fixed=True, levels=levels, stationary_start=True)
     search.update(measure_s=measure_s, max_measure_s=measure_s + 300)
     search.pop("min_requests", None)
-    return {**experiment, "name": f"{experiment['name']}-validate", "search": search}, levels
+    exp = {**experiment, "name": f"{experiment['name']}-validate", "search": search}
+    if (
+        engine_args
+    ):  # e.g. #4e: the winner + chunked-prefill-size 256 (prefill stalls broke short answers' TPOT)
+        exp["engine_args"] = {**(experiment.get("engine_args") or {}), **engine_args}
+    return exp, levels
 
 
 def quality_verdict(kl: dict, noise: dict) -> dict:
@@ -859,6 +865,9 @@ def main(argv: list[str] | None = None) -> None:
     v.add_argument("--measure-s", type=float, default=VALIDATION_MEASURE_S)
     v.add_argument("--max-users", type=int, help="clamp U (dry run only)")
     v.add_argument("--users", help="comma-separated user counts (default: the predicted U alone)")
+    v.add_argument(
+        "--engine-args", help="flags merged over the experiment's, as JSON: '{\"chunked-prefill-size\": 256}'"
+    )
     p = sub.add_parser("preflight")
     p.add_argument("--session-exp", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
@@ -950,6 +959,7 @@ def main(argv: list[str] | None = None) -> None:
             a.measure_s,
             a.max_users,
             [int(x) for x in a.users.split(",") if x.strip()] if a.users else None,
+            json.loads(a.engine_args) if a.engine_args else None,
         )
         if levels[-1] <= 0:
             sys.exit("predicted U is 0: nothing to validate")

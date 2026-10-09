@@ -100,3 +100,35 @@ capacity is between ~214 (bf16, #3) and 498 → next: validate at several U (e.g
 
 Next: validation at several U for FP8 (find the real standard capacity) · gate `chat_agree` vs the noise floor ·
 #4b (L40S, Modal) reusing all quality raw files (`REUSE_FROM`).
+
+## 7. GPU session #4d (plan validate-u): the standard tier is flat in load — prefill stalls, not capacity
+
+*17:01–18:05 (two failed starts first: the laptop watcher died with the Claude session, then a refused `git pull`
+ran old code — fixed in PR #61) · ~1 h L4 ≈ 0.85 credit · `results/runs/20261009-1701_session4d_validate-u`*
+
+FP8 winner of #4, real think time, users start mid-think, one engine start, 10 min per level:
+
+| U | n | strict | standard | relaxed |
+|---|---|---|---|---|
+| 300 | 525 | 0.63 | **0.85** ✗ | 0.92 |
+| 375 | 597 | 0.55 | **0.84** ✗ | 0.95 |
+| 450 | 711 | 0.50 | **0.82** ✗ | 0.95 |
+| 498 (#4) | 1197 | 0.41 | 0.76 ✗ | 0.91 |
+
+Standard barely moves from 300 to 450 users: ~15 % of requests miss it whatever the load. Who misses (U = 300):
+
+```
+ TTFT misses ~8 % · TPOT misses ~12 %
+ TPOT misses by answer length:  ≤ 5 tok 13 % · 6–20 tok 18 % · 21–100 tok 12 % · > 100 tok 2 %
+ 61 TPOT misses → 54 have ONE gap > 300 ms between two tokens (median longest gap of > 100-token answers: 601 ms)
+
+ a long RAG / code prompt arrives → its prefill blocks every decode step for 0.3–0.6 s
+ 10-token answer:  ▪▪▪▪ [600 ms] ▪▪▪▪▪   TPOT = 600 / 9 ≈ 67 ms ✗      300-token answer: ≈ 27 ms ✓ (diluted)
+```
+
+- The miss rate is set by prefill stalls hitting short answers, not by how many users share the GPU — so fewer
+  users does not fix it, and Little's U (498) is not the binding limit for this tier.
+- The mean TPOT of a short answer is dominated by a single stall: read TPOT together with ITL p99 / stall share.
+- Fix to test (#4e, plan validate-chunk): `chunked-prefill-size 256` — #4's probe cut ITL p99 ~360 → ~70 ms at
+  C 4–8 (TTFT only blew up at C ≥ 16, above the mean C of real users), validated at U = 300 and 450.
+

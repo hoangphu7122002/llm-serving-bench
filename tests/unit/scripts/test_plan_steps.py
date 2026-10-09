@@ -374,3 +374,19 @@ def test_reuse_copies_raw_files_and_probe_rows_and_records_where_from(tmp_path):
     steps._record_reuse(new, "quality", q)
     steps._record_reuse(new, "probe", p)
     assert set(json.loads((new / "reuse.json").read_text())) == {"quality", "probe"}
+
+
+def test_validation_can_change_engine_flags_of_the_reused_config():
+    """#4e: the #4 winner + chunked-prefill-size 256, validated at the same levels."""
+    cap = {"tiers": [{"tier": "standard", "users_mean_z": 498.0}]}
+    exp = {"name": "b", "engine_args": {"attention-backend": "flashinfer", "kv-cache-dtype": "fp8_e4m3"}}
+    out, _ = steps.build_validation(exp, cap, users=[300], engine_args={"chunked-prefill-size": 256})
+    assert out["engine_args"] == {
+        "attention-backend": "flashinfer",
+        "kv-cache-dtype": "fp8_e4m3",
+        "chunked-prefill-size": 256,
+    }
+    assert exp["engine_args"] == {
+        "attention-backend": "flashinfer",
+        "kv-cache-dtype": "fp8_e4m3",
+    }  # untouched

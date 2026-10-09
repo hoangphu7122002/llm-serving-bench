@@ -1,0 +1,29 @@
+scripts/run_plan.sh: line 26: PLAN_STEPS: unbound variable
+
+[validate-u 10:16:33] FAILED at start (exit 1)
+
+[validate-u 10:22:33] start validate
+[stage] extracted 8.9G in 80s -> /tmp/venvs/sglang
+300,375,450
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+{
+  "run_dir": "results/runs/20261009-1701_session4d_validate-u/validate",
+  "users": {
+    "strict": 0,
+    "standard": 0,
+    "relaxed": 450
+  },
+  "measured_now": [
+    300,
+    375,
+    450
+  ]
+}
+
+[validate-u 10:57:41] done validate
+
+[validate-u 10:57:44] start report
+
+[validate-u 10:57:46] done report
+
+[validate-u 10:57:46] start push
