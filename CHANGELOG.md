@@ -273,3 +273,15 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
  every code PR ──► make lint + make test (~15 s) ──► merge
  before a GPU session ──► make ci (~8 min, real fake-engine processes) + make dry PLAN=… ──► start the GPU
 ```
+
+## Step 18 — GPU session #4 started; INT4 needs its chat template (2026-10-09)
+
+```
+ launch 1: Studio checkout stuck at acaf595 (local results/runs.csv blocked git pull) → run_plan.sh missing → stopped (~5 min L4)
+ launch 2: git stash + pull → d44dd01 → L4 → preflight: HiCache ✓ · /generate ✓ · flags ✓ · INT4 ✗ (chat 400)
+ INT4 ✗:   RedHatAI W4A16 ships its chat template as chat_template.jinja (transformers v5); the download kept only
+           *.safetensors / *.json / tokenizer* → "No chat template found" → every /v1/chat/completions = 400.
+ fix:      download patterns + "*.jinja" "*.txt" (Lightning setup_studio.sh, Modal setup_models); file added on the Studio.
+           INT4 variants were dropped by the preflight for this run → measure INT4 in a later run.
+ note:     the INT4 engine needs ~6.5 min after weight load before it is ready (kernel preparation).
+```

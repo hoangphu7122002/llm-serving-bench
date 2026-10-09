@@ -120,6 +120,7 @@ def setup_models(keys: list[str]) -> None:
             [
                 "/opt/sglang/bin/hf", "download", hf_id,
                 "--include", "*.safetensors", "--include", "*.json", "--include", "tokenizer*",
+                "--include", "*.jinja", "--include", "*.txt",  # chat_template.jinja (transformers v5), merges.txt
                 "--local-dir", str(dest),
             ],
             check=True,
