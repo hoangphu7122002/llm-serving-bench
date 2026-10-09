@@ -11,6 +11,10 @@
 #   FAILED = the driver itself died. Re-running with the same SESSION_ID resumes (finished steps are skipped).
 PLAN="${1:?usage: bash scripts/run_plan.sh <plan>  (plans: config/plans/*.yaml)}"
 export PLAN
+if [ "${DRY:-0}" = 1 ] && [ -z "${PROBE_EXP:-}" ]; then  # `make dry`: fake-engine experiments (tests pass their own)
+  export DRY_CONFIGS="$(mktemp -d)"
+  eval "$(PYTHONPATH=src ${PYTHON_CMD:-uv run python} "$(dirname "$0")/plan_steps.py" dry-configs --out "$DRY_CONFIGS")"
+fi
 source "$(dirname "$0")/steps/_lib.sh"
 SESSION_LOG="${SESSION_LOG:-$HOME/$PLAN.log}"
 rm -f "$SESSION_DIR/DONE" "$SESSION_DIR/FAILED"

@@ -295,6 +295,24 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
  FP8 vs bf16-noise (complete, same weights as bf16): equal within noise on chat / rag / code → FP8 kept
 ```
 
+## Step 20 — Plan `int4` (GPU session #4c): INT4 and FP4 KV against FP8 (2026-10-09)
+
+```
+ session #4: INT4 dropped at preflight (no chat template → PR #50) · bf16 quality reference OOMed (→ PR #51)
+ #4c (1×L4, ~2 h, ~2 credits):
+   preflight  int4 starts? · fp8 + NVFP4 KV starts on Ada (sm_89)?
+   quality    bf16 · bf16-noise · fp8 · int4 · int4-kvfp8 · fp8-kvfp4      (re-run: the gate of #4 had no reference)
+   probe      fp8 (yardstick, same day) · int4 · int4-kvfp8 (± chunk 256) · fp8-kvfp4   × C 4/8/16/32
+ failed preflight engine → dropped: int4 → all INT4 entries · fp8-kvfp4 → only FP8 weights + NVFP4 KV
+```
+
+- **Why not FP4 weights:** decode on the L4 is bound by reading weights; FP4 and INT4 read the same bytes per step.
+  FP4 tensor cores (its real edge) are Blackwell-only; on Ada SGLang runs FP4 weights only by dequantizing
+  (`--fp4-gemm-backend marlin`), like INT4. So INT4 answers "what do 4-bit weights buy" (docs/ops/plans/int4.md).
+  FP4 is tried as the KV cache only: half the KV memory → more tokens in cache; the preflight says if it runs on Ada.
+- **Also fixed:** `make dry` never used the fake engine (only the integration tests did), so a laptop dry run
+  "passed" with every engine failing soft. `run_plan.sh` now loads `plan_steps.py dry-configs` when `DRY=1`.
+
 ## Step 21 — Session notebooks: results apart from experiments (2026-10-09)
 
 ```

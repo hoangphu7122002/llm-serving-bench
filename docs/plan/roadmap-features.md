@@ -101,7 +101,7 @@ Legend: ✅ done · ⏳ in progress / approved · ⬜ not started · 💳 needs 
 | F21e | NVIDIA Triton Inference Server as the platform front (TRT-LLM backend for the LLM, PyTorch/ONNX for embedding, ensemble embed → LLM) vs our gateway + SGLang | F21d, F14 | "should the company use Triton Server?" | 💳 ~2 | ⬜ optional |
 | F23 | Users per $/hour: L4 vs **L40S** on Modal (plan quant-cache, `--gpu L40S`); H100 optional | F24 (GPU #4) | "is a bigger GPU cheaper per user?" | $ ~3.5 (Modal) | ⬜ GPU #4b |
 | F22 | Final report, slides, two videos, seminar documents | F20 | deliverables | 🖥 | ⬜ **due 12/12** |
-| F24 | INT4 weights (W4A16, `qwen3-4b-w4a16`, 3.4 GB) ± FP8 KV: quality (KL + GSM8K) and capacity | F7 | the cheapest bytes per decode step | 💳 ~1 | ⬜ GPU #4 |
+| F24 | INT4 weights (W4A16, `qwen3-4b-w4a16`, 3.4 GB) ± FP8 KV: quality (KL + GSM8K) and capacity | F7 | the cheapest bytes per decode step | 💳 ~2 | ⬜ GPU #4c (INT4 dropped in #4: no chat template) |
 | F25 | HiCache: KV offloaded to host RAM on the multi-turn workload (users think ~6 min → GPU KV is evicted) | F9 | users gained by keeping KV on the host | 💳 ~0.5 | ⬜ GPU #4 |
 | F26 | Scheduler tuning: max-running-requests 8/16, chunk 256, schedule-policy fcfs vs lpm, conservativeness | F8 | TPOT protected vs TTFT paid | 💳 ~0.5 | ⬜ GPU #4 |
 | F27 | Cache-aware routing (SGLang router) across replicas | F12 | prefix hits kept when scaling out | 💳 in F12 / F18 | ⬜ GPU #5 |
@@ -152,6 +152,7 @@ cache, HiCache). Platform rule: 1×L4 on Lightning, multi-GPU on Modal (`scripts
 | session | where | content | question |
 |---|---|---|---|
 | #4 | Lightning 1×L4 | plan quant-cache: F7 + F24 per-class quality pack · probe bf16 / FP8 / INT4 × chunk 256 / max-running / fcfs (F26) · capacity of the best + steady-state validation · F9 + F25 | how many users do quantization and caching add? |
+| #4c | Lightning 1×L4 | plan int4: F24 INT4 (± FP8 KV, chunk 256) + NVFP4 KV check vs FP8 re-probe · quality pack re-run (bf16 reference OOMed in #4) (~2 h) | do 4-bit weights / KV beat FP8? |
 | #4b | Modal 1×L40S | F23: the same plan quant-cache with `--gpu L40S` (~1.5 h, ~$3.5) | is a bigger GPU cheaper per user? |
 | #5 | Modal 2×L4 | F12 replicas vs TP=2 + F27 routing · PD feasibility · MoE 30B-A3B spike (MOE=1, cut first) | how to use a second GPU? |
 | #6 | Lightning 1×L4 | F14 vLLM + TRT-LLM · F21b VL-4B · F15 multi-LoRA · F21a embedding | is SGLang the right engine? |
