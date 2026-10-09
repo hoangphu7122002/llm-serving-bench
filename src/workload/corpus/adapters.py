@@ -20,6 +20,8 @@ import random
 import urllib.request
 from pathlib import Path
 
+from workload.corpus.domain import split
+
 DATA_DIR = Path(__file__).resolve().parents[3] / "data"
 HF = "https://huggingface.co/datasets"
 SOURCES = {
@@ -99,8 +101,9 @@ def build(n_per_class: int, seed: int) -> None:
     _write("code_instructions", rng.sample([a["instruction"] for a in alpaca], min(n_per_class, len(alpaca))))
 
 
-def load_corpus(corpus_dir: Path = DATA_DIR / "corpus") -> dict[str, list[str]]:
+def load_corpus(corpus_dir: Path = DATA_DIR / "corpus", part: str | None = None) -> dict[str, list[str]]:
+    """Texts per class; part="load" / "eval" keeps one side of the held-out split (workload.corpus.domain)."""
     return {
-        p.stem: [json.loads(line)["text"] for line in p.read_text().splitlines()]
+        p.stem: split([json.loads(line)["text"] for line in p.read_text().splitlines()], part)
         for p in sorted(corpus_dir.glob("*.jsonl"))
     }

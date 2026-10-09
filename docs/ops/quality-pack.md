@@ -1,0 +1,67 @@
+# Quality pack — comparing quantized engines (bf16 vs FP8 vs INT4)
+
+A per-class quality check on a **held-out part of our own corpus**, so "the quantized engine is as good" is
+measured on the same kind of text the load tests send. Two steps:
+
+```
+GPU (engine running)                                   CPU (anywhere, later)
+make quality ARGS="pack --url URL --label bf16 \       make quality ARGS="score --raw-dir results/q \
+     --out results/q/bf16.jsonl"                            --reference bf16 --out results/q/quality.md"
+   → raw answers only, one .jsonl per engine              → quality.json (numbers) + quality.md (table)
+```
+
+`pack` options: `--n 50` (tasks per kind), `--seed 0`, `--concurrency 16`, `--model default`. `score`
+rebuilds the same tasks (same corpus part, `n`, `seed` — read from the raw files unless given) and scores
+every `*.jsonl` of the directory; the label comes from each file's `meta` line.
+
+## Ground truth: the held-out corpus
+
+`workload.corpus.domain.split`: a text is **held out** when `sha1(text) % 10 == 0` (~10 % of every class).
+Load tests use `load_corpus(part="load")`, quality checks `part="eval"` — the two never overlap, and the split
+needs no stored index (the HF data tag `v1` fixes the texts). Each task takes its truth from the data itself
+(`src/quality/domain/tasks.py`), so most metrics score an engine on its own, not only against bf16.
+
+## Metrics
+
+| class | metric | task | what it means |
+|---|---|---|---|
+| chat / rag / code | **acc %** | lm | next-token accuracy: share of prompt positions where the engine's top-1 token is the real next token (prompt logprobs over ~400 tokens of real text, summed over all texts of the class) |
+| chat / rag / code | **PPL** | lm | perplexity of the same real text, `exp(−Σ logprob / n)` — the most sensitive sign of damaged weights |
+| chat | **agree %** | chat | share of greedy answers to held-out user messages with ROUGE-L ≥ 0.8 vs the reference engine's answer |
+| chat | **div (words)** | chat | median index of the first word where the answer leaves the reference's (higher = later = better) |
+| rag | **needle %** | needle | a Wikipedia window (1.5k–5k tokens) with `The secret code is X.` inserted at a sentence boundary; the answer contains X |
+| rag | **quote %** | quote | "quote the sentence containing <word>" (a word that appears once in the window); the answer contains that sentence (or ROUGE-L ≥ 0.9) |
+| code | **line exact %** | code_line | given the first k lines of a real Python file, the predicted line k+1 equals the real one (outer spaces ignored) |
+| code | **line valid %** | code_line | the file still parses with line k+1 replaced by the prediction |
+| code | **instr valid %** | code_instr | the ```python block answering a held-out CodeAlpaca instruction parses |
+| all | **repetitive %** | every generated answer | degenerate loops: fewer than half of the word 4-grams are distinct |
+| all | **errors** | every task | requests that failed (they count as misses in every rate) |
+
+Every request is greedy (`temperature 0`), so two runs of the same engine give the same answers; run-to-run
+noise is batching nondeterminism only (cf. the kl noise floor).
+
+## Thresholds (proposal, vs the bf16 reference)
+
+| metric | a candidate passes if |
+|---|---|
+| next-token acc. (each class) | ≥ reference − 1 pt |
+| PPL (each class) | ≤ reference + 3 % |
+| chat agreement | ≥ 60 % |
+| needle | ≥ reference − 2 pts |
+| quote | ≥ reference − 3 pts |
+| code_line exact | ≥ reference − 3 pts |
+| valid syntax (line and instr) | ≥ reference − 2 pts |
+
+`quality.md` prints the delta of every metric vs the reference (points for rates, % for PPL) under the table;
+the thresholds are not applied automatically yet.
+
+## SGLang API assumptions (check against the installed version)
+
+- `POST /generate` with `return_logprob: true, logprob_start_len: 0, top_logprobs_num: 1` returns
+  `meta_info.input_token_logprobs = [[logprob, token_id, text], …]` (first logprob `None`) and
+  `meta_info.input_top_logprobs = [[[logprob, token_id, text], …] | None, …]`.
+- `POST /generate` with `sampling_params.stop: ["\n"]` returns the raw completion in `text`, without the stop.
+- Chat kinds use the OpenAI-compatible `POST /v1/chat/completions` (non-stream).
+
+Tests run against `tests/fakes/fake_engine.py`, which mimics these formats; `--quality-noise p` makes a worse
+"candidate" (`tests/integration/quality/test_pack.py`).
