@@ -73,3 +73,47 @@ def test_a_failed_quality_step_says_not_measured_with_the_exception_line(tmp_pat
     text = build_report(tmp_path).read_text()
     assert "not measured — the step failed: ValueError: no GPU memory for the KV cache" in text
     assert "NOT within noise" not in text
+
+
+def test_cache_rows_percentiles_and_prefix_hit():
+    from report.domain import cache_rows
+
+    level = {"users": 180, "n": 400, "attainment": {"standard": 0.934}, "prefix_hit": 0.71234}
+    rows = cache_rows({"cache-on": {"level": level, "ttft_s": [0.1, 0.2, 0.3], "ttft_followup_s": [0.1]}})
+    assert rows == [
+        {
+            "run": "cache-on",
+            "users": 180,
+            "n": 400,
+            "att_standard": 0.934,
+            "ttft_p50_ms": 200,
+            "ttft_p90_ms": 280,
+            "followup_ttft_p50_ms": 100,
+            "prefix_hit": 0.712,
+        }
+    ]
+
+
+def test_session4_report_shows_preflight_gate_and_cache_runs(tmp_path):
+    from report.domain import gate_rows
+
+    (tmp_path / "preflight.json").write_text(
+        json.dumps({"int4_ok": False, "hicache_ok": True, "generate_ok": True, "errors": ["int4: OOM\nmore"]})
+    )
+    (tmp_path / "report").mkdir()
+    (tmp_path / "report" / "quality.md").write_text(
+        "# Quality pack\n\n| label | x |\n|---|---|\n| bf16 | 1 |\n"
+    )
+    gate = {
+        "bf16": {"pass": True, "reasons": ["reference"]},
+        "fp8": {"pass": False, "reasons": ["needle 1 < 2"]},
+    }
+    (tmp_path / "quality_gate.json").write_text(json.dumps(gate))
+    lv = tmp_path / "cache-off" / "levels"
+    lv.mkdir(parents=True)
+    (lv / "U=50.json").write_text(json.dumps({"users": 50, "n": 9, "attainment": {"standard": 0.5}}))
+    text = build_report(tmp_path).read_text()
+    assert "| int4_ok | False |" in text and "- int4: OOM" in text
+    assert "## Quality pack" in text and "| bf16 | 1 |" in text and "| fp8 | FAIL | needle 1 < 2 |" in text
+    assert "| cache-off | 50 | 9 | 0.5 |" in text
+    assert gate_rows({"x": {"pass": True, "reasons": []}}) == [["x", "PASS", "all thresholds met"]]

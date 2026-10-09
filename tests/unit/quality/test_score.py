@@ -92,3 +92,54 @@ def test_score_all_puts_the_reference_first_and_markdown_shows_deltas():
 def test_delta_is_points_for_rates_and_relative_for_perplexity():
     assert delta(95.0, 97.0, "pt") == -2.0
     assert delta(10.3, 10.0, "%") == pytest.approx(3.0)
+
+
+def _row(**over):
+    base = {f"{k}_acc": 60.0 for k in ("chat", "rag", "code")}
+    base |= {f"{k}_ppl": 5.0 for k in ("chat", "rag", "code")}
+    base |= {"chat_agree": 100.0, "needle": 90.0, "quote": 80.0, "line_exact": 50.0}
+    base |= {"line_valid": 90.0, "instr_valid": 95.0}
+    return base | over
+
+
+def test_gate_passes_a_candidate_inside_every_threshold():
+    from quality.domain.score import passes_gate
+
+    scores = {"bf16": _row(), "fp8": _row(chat_acc=59.2, rag_ppl=5.14, chat_agree=61.0, needle=88.0)}
+    ok, reasons = passes_gate(scores, "fp8", "bf16")
+    assert ok and reasons == []
+    assert passes_gate(scores, "bf16", "bf16") == (True, ["reference"])
+
+
+def test_gate_fails_with_one_reason_per_broken_threshold():
+    from quality.domain.score import passes_gate
+
+    scores = {"bf16": _row(), "int4": _row(chat_acc=58.5, code_ppl=5.2, chat_agree=40.0, quote=76.0)}
+    ok, reasons = passes_gate(scores, "int4", "bf16")
+    assert not ok
+    assert [r.split()[0] for r in reasons] == ["chat_acc", "code_ppl", "chat_agree", "quote"]
+
+
+def test_gate_widens_a_tolerance_where_the_noise_floor_is_already_worse():
+    from quality.domain.score import gate_all, passes_gate
+
+    # the harmless bf16 variant itself drops 4 pt of needle and agrees on only 55 % of chat answers
+    scores = {
+        "bf16": _row(),
+        "bf16-noise": _row(needle=86.0, chat_agree=55.0, chat_ppl=5.25),
+        "fp8": _row(needle=86.5, chat_agree=57.0, chat_ppl=5.2),
+    }
+    assert not passes_gate(scores, "fp8", "bf16")[0]  # without the floor: needle, agree, ppl fail
+    ok, reasons = passes_gate(scores, "fp8", "bf16", noise="bf16-noise")
+    assert ok and any("needle tolerance widened" in r for r in reasons)
+    gates = gate_all(scores, "bf16", noise="bf16-noise")
+    assert gates["fp8"]["pass"] and gates["bf16"]["pass"]
+    assert not gates["bf16-noise"]["pass"]  # judged on the plain thresholds: it shows how noisy they are
+
+
+def test_gate_skips_metrics_that_were_not_measured():
+    from quality.domain.score import passes_gate
+
+    scores = {"bf16": _row(code_acc=math.nan), "int4": _row(code_acc=10.0, needle=math.nan)}
+    ok, reasons = passes_gate(scores, "int4", "bf16")
+    assert ok and "code_acc not measured" in reasons and "needle not measured" in reasons

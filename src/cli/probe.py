@@ -2,12 +2,15 @@
 
     PYTHONPATH=src python -m cli.probe config/experiments/<probe>.yaml [--run-dir …]   (make probe EXP=…)
 
-For each variant (engine_args merged over the preset; optional `_env` sets its environment and `_model` its
-weights, e.g. `_model: qwen3-4b-fp8`) start the engine once, then for each concurrency C keep exactly C
-requests in flight (users with zero think time) and record TTFT, TPOT, the inter-token rhythm (p50 / p99 /
-max, share of stalls > 100 ms — prefill interruptions) and throughput. Output: probe.parquet (one row per
-variant × C, written incrementally, resumable), levels/<variant>_C=<c>.parquet (+ .answers.parquet,
-.canary.jsonl), one server log per variant, record files.
+For each variant (engine_args merged over the preset; optional `_env` sets its environment, `_model` its
+weights, e.g. `_model: qwen3-4b-fp8`, `_sampling` a dict merged over the experiment's `sampling`, e.g.
+`{temperature: 0.7}`, and `_concurrency` a list replacing the probe levels, e.g. `[8]`) start the engine once,
+then for each concurrency C keep exactly C requests in flight (users with zero think time) and record TTFT,
+TPOT, the inter-token rhythm (p50 / p99 / max, share of stalls > 100 ms — prefill interruptions) and
+throughput. Output: probe.parquet (one row per variant × C, written incrementally, resumable),
+levels/<variant>_C=<c>.parquet (+ .answers.parquet, .canary.jsonl), one server log per variant, record files.
+--deadline EPOCH (+ --variant-min M): a variant is not started when fewer than M minutes are left; it writes
+no row, so a resume with more time measures it; the command then exits 3 (not "done").
 """
 
 from __future__ import annotations
@@ -35,7 +38,13 @@ def _save(rows: list[dict], path: Path) -> None:
     pl.from_dicts(rows, infer_schema_length=None).write_parquet(path)
 
 
-def run_probe(exp_path: Path, argv: list[str], run_dir: Path | None = None) -> dict:
+def run_probe(
+    exp_path: Path,
+    argv: list[str],
+    run_dir: Path | None = None,
+    deadline: float | None = None,
+    variant_min: float = 10.0,
+) -> dict:
     exp = read_yaml(exp_path)
     model_path, model_entry = _model(exp)
     preset = (
@@ -77,12 +86,20 @@ def run_probe(exp_path: Path, argv: list[str], run_dir: Path | None = None) -> d
         "min_requests": cfg.get("min_requests", 0),
         "max_measure_s": cfg.get("max_measure_s"),
     }
+    skipped = []
     for variant, args in exp["variants"].items():
-        todo = [c for c in cfg.get("concurrency", [1, 4, 8, 16]) if (variant, c) not in done]
+        args = dict(args or {})
+        levels_c = args.pop("_concurrency", None) or cfg.get("concurrency", [1, 4, 8, 16])
+        todo = [c for c in levels_c if (variant, c) not in done]
         if not todo:
             continue
-        args = dict(args or {})
+        if deadline is not None and (deadline - time.time()) / 60 < variant_min:
+            print(f"[probe] variant {variant} skipped: < {variant_min:g} min before the deadline", flush=True)
+            skipped.append(variant)
+            continue
         env = args.pop("_env", {})  # per-variant environment (e.g. SGLang overrides)
+        # per-variant sampling (e.g. a temperature-0.7 check of a greedy probe), merged over the experiment's
+        variant_exp = {**exp, "sampling": {**(exp.get("sampling") or {}), **args.pop("_sampling", {})}}
         # per-variant weights (e.g. _model: qwen3-4b-fp8): same tokenizer family, so the prompts are shared
         variant_model = _model({"model": args.pop("_model")})[0] if "_model" in args else model_path
         engine = Engine(
@@ -101,7 +118,7 @@ def run_probe(exp_path: Path, argv: list[str], run_dir: Path | None = None) -> d
                 for c in todo:
                     window: dict = {}
                     records = asyncio.run(
-                        _simulate(engine.base_url, c, spec, prompts, exp, search_like, window)
+                        _simulate(engine.base_url, c, spec, prompts, variant_exp, search_like, window)
                     )
                     s, itl = summarize(records, slos, window_s=window["window_s"]), itl_summary(records)
                     levels = run_dir / "levels"
@@ -152,20 +169,33 @@ def run_probe(exp_path: Path, argv: list[str], run_dir: Path | None = None) -> d
                     }
                 )
             _save(rows, out_file)
+    if not rows:
+        raise SystemExit("probe: no level measured (every variant skipped?)")
     table = pl.from_dicts(rows, infer_schema_length=None).drop("engine_cmd").sort("variant", "concurrency")
     (run_dir / "probe.json").write_text(json.dumps(table.to_dicts(), indent=2))
-    return {"run_dir": str(run_dir), "measured_now": measured_now, "table": table}
+    return {"run_dir": str(run_dir), "measured_now": measured_now, "table": table, "skipped": skipped}
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("experiment", type=Path)
     ap.add_argument("--run-dir", type=Path, help="resume into an existing run directory")
+    ap.add_argument("--deadline", type=float, help="epoch seconds: start no variant that would not fit")
+    ap.add_argument("--variant-min", type=float, default=10.0, help="minutes one variant needs (default 10)")
     a = ap.parse_args()
-    out = run_probe(a.experiment, argv=["python", "-m", "cli.probe", *sys.argv[1:]], run_dir=a.run_dir)
+    out = run_probe(
+        a.experiment,
+        argv=["python", "-m", "cli.probe", *sys.argv[1:]],
+        run_dir=a.run_dir,
+        deadline=a.deadline,
+        variant_min=a.variant_min,
+    )
     with pl.Config(tbl_rows=100, tbl_cols=20, tbl_width_chars=200):
         print(out["table"])
     print(out["run_dir"])
+    if out["skipped"]:
+        print(f"skipped for time (resume to measure): {out['skipped']}")
+        sys.exit(3)
 
 
 if __name__ == "__main__":

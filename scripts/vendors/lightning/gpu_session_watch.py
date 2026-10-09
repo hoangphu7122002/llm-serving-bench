@@ -1,13 +1,17 @@
-"""Laptop side of GPU session 3: start the L4 Studio, run the driver, and ALWAYS stop the Studio.
+"""Laptop side of a GPU session: start the L4 Studio, run the driver, and ALWAYS stop the Studio.
 
-    python scripts/vendors/lightning/gpu_session_watch.py [--studio NAME] [--session-id ID] [--dest results/]
-        (--studio defaults to inference-devbox-gcp)
-    python scripts/vendors/lightning/gpu_session_watch.py --dry-run  # fake engine, no Studio
+    python scripts/vendors/lightning/gpu_session_watch.py [--session 3|4] [--studio NAME] [--session-id ID]
+        [--dest DIR] [--cap-s S]          (--session 3 by default; --studio defaults to inference-devbox-gcp)
+    python scripts/vendors/lightning/gpu_session_watch.py --session 4 --dry-run  # fake engine, no Studio
 
-Flow: start L4 → `ssh -A` git pull → driver in tmux (scripts/session3/run_all.sh) → poll the DONE / FAILED
+Flow: start L4 → `ssh -A` git pull → driver in tmux (scripts/session<N>/run_all.sh) → poll the DONE / FAILED
 marker → copy the session's results + log back → stop the Studio. The stop sits in a `finally`: it runs on
-DONE, FAILED, the 2 h 15 cap, Ctrl-C, or any error (also a failed or hung copy). Copy comes BEFORE stop
+DONE, FAILED, the cap, Ctrl-C, or any error (also a failed or hung copy). Copy comes BEFORE stop
 (a stopped Studio can't be copied from) and has its own timeout, bounded by the time left under the cap.
+Per session (SESSIONS): driver, cap (3: 2 h 15 · 4: 5 h 30), log ~/session<N>.log, results/session<N>/<id>,
+tmux name. Session 4 pushes its heavy files to the HF runs repo itself (step 08), so once <id>/HF.txt exists
+only the light files are copied back (rsync, the .gitignore patterns excluded); without HF.txt everything is
+copied.
 
 The real Studio / ssh adapters are created only in main(); the Watcher takes any objects with the same methods
 (see FakeStudio in tests/unit/scripts). Never run this against a real Studio without the human's go-ahead.
@@ -24,12 +28,11 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-CAP_S = 2 * 3600 + 15 * 60
+CAP_S = 2 * 3600 + 15 * 60  # session 3
 POLL_S = 60
 DRY_POLL_S = 2
 COPY_TIMEOUT_S = 600
 REPO_DIR = "~/llm-serving-bench"
-TMUX_SESSION = "session3"
 MACHINE = "L4"
 DEFAULT_STUDIO = (
     "inference-devbox-gcp"  # same as the Makefile's STUDIO ?=; studio.py's own default is deleted
@@ -37,6 +40,45 @@ DEFAULT_STUDIO = (
 HERE = Path(__file__).resolve().parent  # scripts/vendors/lightning
 SCRIPTS = HERE.parents[1]
 ROOT = SCRIPTS.parent
+HEAVY = [  # = the heavy-output patterns of .gitignore: they live in the HF runs repo (scripts/data_hub.py)
+    "*.answers.parquet",
+    "*.canary.jsonl",
+    "*.server.log",
+    "levels/*.parquet",
+    "gpu_U=*.parquet",
+    "quality/raw/",
+]
+
+
+@dataclass(frozen=True)
+class Session:
+    """What differs between GPU sessions: driver script, wall-clock cap, where results and the log go."""
+
+    number: str
+    cap_s: float
+    light_copy: bool = False  # copy back only light files when the driver pushed the heavy ones (HF.txt)
+
+    @property
+    def driver(self) -> str:
+        return f"scripts/session{self.number}/run_all.sh"
+
+    @property
+    def results(self) -> str:
+        return f"results/session{self.number}"
+
+    @property
+    def log(self) -> str:
+        return f"~/session{self.number}.log"
+
+    @property
+    def tmux(self) -> str:
+        return f"session{self.number}"
+
+
+SESSIONS = {
+    "3": Session("3", CAP_S),
+    "4": Session("4", 5 * 3600 + 30 * 60, light_copy=True),
+}
 
 
 @dataclass
@@ -60,9 +102,10 @@ class Watcher:
     studio_name: str = DEFAULT_STUDIO
     log: callable = print
     stop_retries: int = 3
+    session: Session = SESSIONS["3"]
 
     def __post_init__(self):
-        self.marker_dir = self.marker_dir or f"{REPO_DIR}/results/session3/{self.session_id}"
+        self.marker_dir = self.marker_dir or f"{REPO_DIR}/{self.session.results}/{self.session_id}"
 
     def marker(self) -> str | None:
         """'DONE' / 'FAILED' once the driver wrote one; None while it runs (or ssh hiccups)."""
@@ -140,36 +183,45 @@ class LightningStudio:
 
 
 class SshRemote:
-    def __init__(self, host: str):
-        self.host = host
+    def __init__(self, host: str, session: Session = SESSIONS["3"]):
+        self.host, self.session = host, session
 
     def run(self, cmd: str, timeout: float) -> tuple[int, str]:
         p = subprocess.run(["ssh", "-A", self.host, cmd], capture_output=True, text=True, timeout=timeout)
         return p.returncode, p.stdout
 
     def launch(self, session_id: str, deadline: float) -> None:
-        inner = f"SESSION_ID={session_id} SESSION_DEADLINE={int(deadline)} bash scripts/session3/run_all.sh"
-        cmd = f"cd {REPO_DIR} && tmux new -d -s {TMUX_SESSION} {shlex.quote(inner)}"
+        inner = f"SESSION_ID={session_id} SESSION_DEADLINE={int(deadline)} bash {self.session.driver}"
+        cmd = f"cd {REPO_DIR} && tmux new -d -s {self.session.tmux} {shlex.quote(inner)}"
         code, out = self.run(cmd, 120)
         if code != 0:
             raise RuntimeError(f"could not start the driver in tmux: {out}")
 
     def copy_back(self, session_id: str, dest: Path, timeout: float) -> None:
-        """Both scp calls share ONE deadline of `timeout` seconds."""
+        """All copy calls share ONE deadline of `timeout` seconds."""
         dest.mkdir(parents=True, exist_ok=True)
         deadline = time.monotonic() + timeout
-        for src in (f"{REPO_DIR}/results/session3/{session_id}", "~/session3.log"):
+        src_dir = f"{REPO_DIR}/{self.session.results}/{session_id}"
+        light = self.session.light_copy and self.run(f"test -e {src_dir}/HF.txt", 60)[0] == 0
+        for src in (src_dir, self.session.log):
             left = deadline - time.monotonic()
             if left <= 0:
                 raise TimeoutError("copy deadline reached")
-            subprocess.run(["scp", "-r", f"{self.host}:{src}", str(dest)], timeout=left, check=False)
+            subprocess.run(copy_command(self.host, src, dest, light), timeout=left, check=False)
+
+
+def copy_command(host: str, src: str, dest: Path, light: bool) -> list[str]:
+    """scp -r everything, or rsync without the heavy files (already in the HF runs repo)."""
+    if not light:
+        return ["scp", "-r", f"{host}:{src}", str(dest)]
+    return ["rsync", "-a", *[f"--exclude={p}" for p in HEAVY], f"{host}:{src}", str(dest)]
 
 
 class LocalDryRun:
     """Runs the driver on this machine (DRY=1, fake engine) and stands in for the Studio."""
 
-    def __init__(self, env: dict[str, str]):
-        self.env, self.proc = {**os.environ, **env, "DRY": "1"}, None
+    def __init__(self, env: dict[str, str], session: Session = SESSIONS["3"]):
+        self.env, self.proc, self.session = {**os.environ, **env, "DRY": "1"}, None, session
 
     def start(self, machine: str) -> None:
         print(f"[dry-run] (no Studio) would start {machine}")
@@ -187,13 +239,13 @@ class LocalDryRun:
 
     def launch(self, session_id: str, deadline: float) -> None:
         self.proc = subprocess.Popen(
-            ["bash", str(SCRIPTS / "session3" / "run_all.sh")],
+            ["bash", str(ROOT / self.session.driver)],
             env={**self.env, "SESSION_ID": session_id, "SESSION_DEADLINE": str(int(deadline))},
             cwd=ROOT,
         )
 
     def copy_back(self, session_id: str, dest: Path, timeout: float) -> None:
-        print("[dry-run] results stay in results/session3/" + session_id)
+        print(f"[dry-run] results stay in {self.session.results}/{session_id}")
 
 
 def write_dry_run_configs(out: Path) -> dict[str, str]:
@@ -267,35 +319,50 @@ def write_dry_run_configs(out: Path) -> dict[str, str]:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--session", choices=sorted(SESSIONS), default="3", help="GPU session (default: 3)")
     ap.add_argument("--studio", default=DEFAULT_STUDIO, help="Studio name (default: %(default)s)")
     ap.add_argument("--host", default="inference-devbox-gcp", help="ssh host alias of the Studio")
     ap.add_argument("--session-id", default=time.strftime("%Y%m%d-%H%M"))
-    ap.add_argument("--dest", type=Path, default=ROOT / "results" / "session3-back")
+    ap.add_argument("--dest", type=Path, help="default: results/session<N>-back")
     ap.add_argument("--dry-run", action="store_true", help="run the driver locally against the fake engine")
-    ap.add_argument("--cap-s", type=float, default=CAP_S)
+    ap.add_argument(
+        "--cap-s", type=float, help="wall-clock cap (default: 2 h 15 for session 3, 5 h 30 for 4)"
+    )
     ap.add_argument("--poll-s", type=float, help=f"marker poll interval (default {POLL_S}, 2 with --dry-run)")
     return ap.parse_args(argv)
 
 
+def dry_run_configs(session: Session, out: Path) -> dict[str, str]:
+    if session.number == "3":
+        return write_dry_run_configs(out)
+    sys.path.insert(0, str(SCRIPTS))
+    import session4_steps
+
+    return session4_steps.write_dry_configs(out)
+
+
 def main() -> None:
     a = parse_args()
+    session = SESSIONS[a.session]
     if a.dry_run:
-        mk = ROOT / "results" / "session3" / a.session_id
+        mk = ROOT / session.results / a.session_id
         import tempfile
 
-        studio = remote = LocalDryRun(write_dry_run_configs(Path(tempfile.mkdtemp(prefix="session3-dry-"))))
+        cfg = dry_run_configs(session, Path(tempfile.mkdtemp(prefix=f"session{session.number}-dry-")))
+        studio = remote = LocalDryRun(cfg, session)
         marker_dir = str(mk)
     else:
-        studio, remote, marker_dir = LightningStudio(a.studio), SshRemote(a.host), ""
+        studio, remote, marker_dir = LightningStudio(a.studio), SshRemote(a.host, session), ""
     status = Watcher(
         studio,
         remote,
         a.session_id,
-        a.dest,
-        cap_s=a.cap_s,
+        a.dest or ROOT / "results" / f"session{session.number}-back",
+        cap_s=a.cap_s or session.cap_s,
         poll_s=a.poll_s or (DRY_POLL_S if a.dry_run else POLL_S),
         marker_dir=marker_dir,
         studio_name="(dry run: none)" if a.dry_run else a.studio,
+        session=session,
     ).run()
     print(f"session {a.session_id}: {status}")
     sys.exit(0 if status == "DONE" else 1)

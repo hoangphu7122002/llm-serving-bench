@@ -62,12 +62,15 @@ llm-serving-bench/
 │   │                           #   push-run / pull-run: session outputs ↔ HF runs repo (+ HF.txt pointer)
 │   ├── session3/               #   GPU session steps 01–06 (vendor-neutral: run on a Studio or a Modal container)
 │   ├── session_steps.py        #   helpers for session3 (configs from winner.json, F7 quality, validation)
+│   ├── session4/               #   GPU session #4 steps 01–08 (preflight · quality pack · probe · winner · capacity ·
+│   │                           #   validation · prefix cache / HiCache · report + push); a failed step never ends it
+│   ├── session4_steps.py       #   helpers for session4 (preflight, quality pack + gate, configs, time guards, dry run)
 │   └── vendors/                #   everything that only makes sense on one GPU provider
 │       ├── lightning/          #     Lightning AI Studio (VM + SSH, credits)
 │       │   ├── studio.py       #       create · status · start · switch · stop · exec
 │       │   ├── setup_studio.sh #       on a Studio (CPU): SGLang venv + models + venv archive; idempotent
 │       │   ├── stage_env.sh    #       on a GPU machine: extract the venv archive to local /tmp
-│       │   ├── gpu_session_watch.py  # laptop: start Studio → run session3 in tmux → always stop
+│       │   ├── gpu_session_watch.py  # laptop: start Studio → run session3/4 in tmux (--session) → always stop
 │       │   └── smoke_test.sh   #       on a GPU machine: preflight + docker GPU + server + bench_serving
 │       └── modal/              #     Modal (serverless containers, per-second billing, $30/month credit)
 │           ├── app.py          #       image (pinned SGLang) · volumes (models, results) · setup / run / session ·

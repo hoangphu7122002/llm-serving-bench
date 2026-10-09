@@ -55,6 +55,12 @@ python scripts/vendors/lightning/studio.py --studio inference-devbox-gcp stop   
 - If something fails: fix on CPU, not on the GPU clock.
 - Every run records its command, resolved config, metadata and logs automatically — see [structure §4](../reference/structure.md).
 
+### One-shot session 4 (preflight → quality pack → probe → winner → capacity → validation → cache)
+
+Same watcher with `--session 4` (cap 5 h 30, log `~/session4.log`, driver `scripts/session4/run_all.sh`, a failed
+step never ends the session, heavy files pushed to the HF runs repo before the stop): exact commands, time / credit
+table and outputs in [runbook-gpu-session-4.md](runbook-gpu-session-4.md).
+
 ### One-shot session 3 (probe → winner → quality → capacity → validation)
 
 Step-by-step instructions with checks after every step: [runbook-gpu-session-3.md](runbook-gpu-session-3.md).

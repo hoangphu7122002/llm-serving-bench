@@ -178,3 +178,33 @@ def test_deadline_is_start_plus_cap_in_epoch_seconds(tmp_path):
     w, _, _ = make(tmp_path, remote_kw={"marker_after": 0}, cap_s=8100)
     w.run()
     assert w.remote.deadline == 1_000_000.0 + 8100
+
+
+def test_session_4_has_its_own_driver_cap_log_and_results(tmp_path):
+    s4 = watch.SESSIONS["4"]
+    assert s4.driver == "scripts/session4/run_all.sh" and s4.cap_s == 5 * 3600 + 30 * 60
+    assert s4.log == "~/session4.log" and s4.results == "results/session4" and s4.light_copy
+    assert watch.SESSIONS["3"].driver == "scripts/session3/run_all.sh" and watch.SESSIONS["3"].cap_s == 8100
+    w, _, _ = make(tmp_path, session=s4)
+    assert w.marker_dir.endswith("results/session4/s1")
+    a = watch.parse_args(["--session", "4"])
+    assert a.session == "4" and a.cap_s is None  # None → the session's own cap
+    assert watch.parse_args([]).session == "3"
+
+
+def test_ssh_launch_runs_the_sessions_driver_in_its_tmux(monkeypatch):
+    remote = watch.SshRemote("host", watch.SESSIONS["4"])
+    sent = []
+    monkeypatch.setattr(remote, "run", lambda cmd, timeout: (sent.append(cmd), (0, ""))[1])
+    remote.launch("abc", 1234.0)
+    assert "tmux new -d -s session4" in sent[0] and "bash scripts/session4/run_all.sh" in sent[0]
+    assert "SESSION_DEADLINE=1234" in sent[0]
+
+
+def test_light_copy_leaves_the_heavy_files_in_the_hf_runs_repo(tmp_path):
+    full = watch.copy_command("h", "~/x", tmp_path, light=False)
+    assert full[:2] == ["scp", "-r"]
+    light = watch.copy_command("h", "~/x", tmp_path, light=True)
+    assert (
+        light[0] == "rsync" and "--exclude=*.answers.parquet" in light and "--exclude=quality/raw/" in light
+    )

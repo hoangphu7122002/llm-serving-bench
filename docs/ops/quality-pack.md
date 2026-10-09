@@ -52,13 +52,18 @@ noise is batching nondeterminism only (cf. the kl noise floor).
 | code_line exact | ≥ reference − 3 pts |
 | valid syntax (line and instr) | ≥ reference − 2 pts |
 
-`quality.md` prints the delta of every metric vs the reference (points for rates, % for PPL) under the table;
-the thresholds are not applied automatically yet.
+`quality.md` prints the delta of every metric vs the reference (points for rates, % for PPL) under the table.
+The thresholds are applied by `quality.domain.score.passes_gate(scores, label, reference, noise)` (GPU session 4
+writes `quality_gate.json` with it): with a `noise` label (bf16 with the other attention kernel), a tolerance is
+widened to the noise floor's own deviation where that is larger — a candidate is never asked to be closer to bf16
+than bf16 is to itself. Metrics not measured (NaN) are skipped and listed in the reasons.
 
 ## Answers saved under load (`make answers`)
 
 Load tests (probe and capacity) save every streamed answer (`levels/<level>.answers.parquet`: user, klass,
-turn, prompt_sha, out_tok, status, answer) and a greedy canary prompt sent every `canary.every_s`
+turn, prompt_sha, out_tok, status, answer, in_window) — every request of the level, warm-up included
+(`in_window` = sent inside the measurement window, the rows of the timing parquet), so configs share more
+`prompt_sha` and agreement has more pairs — and a greedy canary prompt sent every `canary.every_s`
 (`levels/<level>.canary.jsonl`). `cli.answers` (`src/quality/domain/load_checks.py`) turns them into one table,
 rows = config × level × class (probe: `<variant>` × `C=<c>`; capacity: run dir × `U=<u>`):
 

@@ -4,6 +4,8 @@
 # Runs on the Studio (free CPU-4 is enough — nothing here needs a GPU):
 #   bash scripts/vendors/lightning/setup_studio.sh            # venv + SGLang + study models
 #   MODELS="Qwen/Qwen2.5-7B-Instruct" bash scripts/vendors/lightning/setup_studio.sh   # add a model later (ask first: > 5 GB)
+#   MODELS="RedHatAI/Qwen3-4B-Instruct-2507-quantized.w4a16" bash scripts/vendors/lightning/setup_studio.sh
+#                                    # GPU session 4: INT4 weights only (3.4 GB) → ~/models/qwen3-4b-instruct-2507-quantized.w4a16
 #   SLIM=1 bash scripts/vendors/lightning/setup_studio.sh     # also delete ~/venvs/sglang after packing (archive is enough)
 #
 # Outputs:
@@ -19,7 +21,7 @@ SGLANG_VERSION="${SGLANG_VERSION:-0.5.20}"   # pinned; change deliberately (see 
 VENV="${VENV:-$HOME/venvs/sglang}"
 MODEL_DIR="${MODEL_DIR:-$HOME/models}"
 # repo or repo=dir (dir under $MODEL_DIR; default: lowercase repo basename)
-MODELS="${MODELS:-Qwen/Qwen3-0.6B Qwen/Qwen3-4B-Instruct-2507 Qwen/Qwen3-4B-Instruct-2507-FP8 andyjjrt/Qwen3-4B-Instruct-2507-Eagle3=eagle3-qwen3-4b-2507}"
+MODELS="${MODELS:-Qwen/Qwen3-0.6B Qwen/Qwen3-4B-Instruct-2507 Qwen/Qwen3-4B-Instruct-2507-FP8 RedHatAI/Qwen3-4B-Instruct-2507-quantized.w4a16 andyjjrt/Qwen3-4B-Instruct-2507-Eagle3=eagle3-qwen3-4b-2507}"
 ARCHIVE="$HOME/cache/sglang-venv.tar.zst"
 
 log() { printf '\n[setup] %s\n' "$*"; }
