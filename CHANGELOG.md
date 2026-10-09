@@ -258,3 +258,12 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
  kept:     F14 · F16 · F18 · F21e as they were (human decision)
  status:   F6 ✅ · F8 ✅ (bf16) · F11 ✅ · F7 🟡 (redo in GPU #4)
 ```
+
+## Step 16 — Cleanup after the refactor (2026-10-09)
+
+```
+ removed:  scripts/session3/ · scripts/session4/ · session_steps.py · session4_steps.py (+ their 4 test files;
+           the same tests live on in test_plan_steps.py / test_dry_run_plans.py)
+ archived: docs/ops/history/runbook-gpu-session-{3,4}.md (timings and decisions kept; plan pages link there)
+ paths:    examples now use results/runs/<id>_session<N>_<plan> (HF: runs/<same name>)
+```

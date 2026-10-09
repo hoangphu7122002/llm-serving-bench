@@ -1,5 +1,10 @@
 # Runbook — GPU session #4 (quantization + KV reuse on 1×L4)
 
+> **Historical** (GPU session #4, 2026-10-09). The `scripts/session4/` steps named here were replaced on 2026-10-09 by
+> `scripts/steps/` + `scripts/run_plan.sh` + `config/plans/quant-cache.yaml` (CHANGELOG step 14). Current page:
+> [`docs/ops/plans/quant-cache.md`](../plans/quant-cache.md). Kept for the timings, decisions and what-to-look-at notes.
+
+
 **Question:** how many users do quantization (FP8, INT4 weights; FP8 KV) and KV reuse (radix prefix cache,
 HiCache) add on one L4? Session 3 answered the baseline: bf16 flashinfer-mixed, standard tier **C 3 → ~214 users**
 ([note 06](../notes/06-gpu-session-3-assistant-mix.md)). Session 4 is **one Studio start that stops itself**:
