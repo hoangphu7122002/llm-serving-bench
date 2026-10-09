@@ -352,3 +352,16 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
   script's EXIT trap fired a real stop mid-capacity). Chains, the self-stop and the deadman are now one command.
 - `HOURS` is optional (default = sum of the plans' `time_cap_h`); the `results/runs.csv` row a run writes is
   stashed before `git pull` (it blocked the pull before session #4).
+
+## Step 24 — REUSE_FROM: never re-measure what an earlier session measured validly (2026-10-09)
+
+```
+ REUSE_FROM=results/runs/<id>_session4_quant-cache
+   quality  raw/<label>.jsonl there: same n / seed, ≤ 5 % failed, same flags (configs/session.yaml) → copied
+            e.g. #4: fp8 ✓ · bf16-noise ✓ · bf16 ✗ (88 % failed: OOM) → only bf16 + int4-kvfp8 measured
+   probe    variant with the same model / flags / workload / sampling / levels / windows → its ok rows copied
+            (cli.probe skips (variant, C) already done) → reuse.json says what and from where
+```
+
+- **Why:** #4c re-ran fp8 and bf16-noise quality although #4 had them complete (~12 min L4 for nothing).
+- Quality now saves `configs/session.yaml`, so later sessions can check flags before reusing.

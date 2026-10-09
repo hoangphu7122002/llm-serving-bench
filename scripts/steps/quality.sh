@@ -14,6 +14,8 @@
 #   pack (quant-cache) quality pack: FP8 / INT4 (weights, KV), ~8 min per label, 5 labels.
 #        Inputs:   $SESSION_EXP "quality" (labels bf16 · fp8 · int4 · int4-kvfp8 · bf16-noise), preflight.json (INT4
 #                  labels skipped when int4 failed), the held-out corpus (data/corpus, or QUALITY_CORPUS_DIR).
+#                  REUSE_FROM=<earlier run dirs, comma-separated>: a label whose raw file there is complete (same n /
+#                  seed, ≤ 5 % failed, same flags when that run saved configs/session.yaml) is copied, not measured.
 #        Outputs:  $SESSION_DIR/quality/{raw/<label>.jsonl, labels.json, <label>.server.log} ·
 #                  report/{quality.md, quality.json} · quality_gate.json {label: {pass, reasons}}
 #        Read it:  ONE engine at a time (start → `cli.quality pack` → stop). quality.md = one row per label, deltas vs
@@ -34,6 +36,10 @@ f7)
 pack)
   engine_python
   RC=0
+  cp "$SESSION_EXP" "$SESSION_DIR/configs/session.yaml"  # lets a later session check flags before reusing raw files
+  if [ -n "${REUSE_FROM:-}" ]; then  # complete raw files of earlier runs stand in for those labels (reuse.json)
+    steps reuse quality --from "$REUSE_FROM" --exp "$SESSION_EXP" --session-dir "$SESSION_DIR" || log "WARNING: reuse failed"
+  fi
   steps quality --session-exp "$SESSION_EXP" --preflight "$SESSION_DIR/preflight.json" --out "$SESSION_DIR/quality" \
     --reserve-min "${QUALITY_RESERVE_MIN:-125}" ${QUALITY_CORPUS_DIR:+--corpus-dir "$QUALITY_CORPUS_DIR"} || RC=$?
   if ls "$SESSION_DIR"/quality/raw/*.jsonl >/dev/null 2>&1; then

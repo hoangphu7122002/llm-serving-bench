@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # probe — which engine variant serves the most concurrent requests inside the SLO on the real request mix?
 # Run alone:  PLAN=<plan> SESSION_DIR=results/runs/x_session<N>_<plan> bash scripts/steps/probe.sh      (GPU: ~40–80 min)
-# Inputs:   $PROBE_EXP: variants × concurrency. Plan param PROBE_MODE:
+# Inputs:   $PROBE_EXP: variants × concurrency (REUSE_FROM: identical variants of earlier runs are copied,
+#           see reuse.json). Plan param PROBE_MODE:
 #             plain    (backends, g3-probe-v2: 9 variants, Z = 0, ~40 min) → run as is.
 #             filtered (quant-cache, g4-probe: bf16 / FP8 / INT4 × chunk 256 / max-running / fcfs, ~10 min per variant)
 #                      → configs/probe.yaml (the effective experiment: variants on failed weights dropped, from
@@ -21,6 +22,10 @@ plain)
 filtered)
   steps probe-config --probe-exp "$PROBE_EXP" --session-exp "$SESSION_EXP" --preflight "$SESSION_DIR/preflight.json" \
     --out "$SESSION_DIR/configs/probe.yaml"
+  if [ -n "${REUSE_FROM:-}" ]; then  # identical variants measured earlier: their rows are copied, not re-run
+    steps reuse probe --from "$REUSE_FROM" --exp "$SESSION_DIR/configs/probe.yaml" --session-dir "$SESSION_DIR" \
+      || log "WARNING: reuse failed"
+  fi
   DL="$(steps deadline --reserve-min "${PROBE_RESERVE_MIN:-55}")"
   cli probe "$SESSION_DIR/configs/probe.yaml" --run-dir "$SESSION_DIR/probe" ${DL:+--deadline "$DL" --variant-min 10}
   ;;
