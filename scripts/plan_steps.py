@@ -8,6 +8,7 @@ Same helpers, same logic; only the names that collided got a suffix. One command
                fp8-ok     DIR/quality.json                                   exit 0 ok, 1 no, 2 unreadable
                validate   --capacity-json C --experiment E --out FILE        one run at the predicted U
   quant-cache  preflight · quality · gate · probe-config · allowed · best-config · cache-configs · deadline
+  dry run      dry-configs --out DIR   fake-engine experiments (every plan's params) as shell exports
   both         time-left --step NAME [--plan P]   exit 1 = skip; estimates + margin are per plan, P = $PLAN
 
 Run: PYTHONPATH=src python scripts/plan_steps.py <command> --help
@@ -291,17 +292,28 @@ def is_check_variant(variant: dict | None) -> bool:
     return bool(variant) and ("_sampling" in variant or "_concurrency" in variant)
 
 
-def failed_models(preflight: dict, engines: dict) -> set[str]:
-    """Weights the preflight could not serve (only the int4 engine has its own weights)."""
+def failed_keys(preflight: dict, engines: dict) -> set[tuple[str | None, str | None]]:
+    """(weights, KV dtype) the preflight could not serve. An engine without a KV flag (int4) rules out its
+    weights with any KV dtype; one with a KV flag (fp8-kvfp4) only that pair. Flag-only engines (hicache)
+    never."""
+    recs = preflight.get("engines") or {}
     out = set()
-    if preflight.get("int4_ok") is False and (engines.get("int4") or {}).get("_model"):
-        out.add(engines["int4"]["_model"])
+    for name, entry in engines.items():
+        ok = (recs.get(name) or {}).get("ok", preflight.get(f"{name}_ok"))
+        key = weights_key(entry)
+        if ok is False and key != (None, None):
+            out.add(key)
     return out
 
 
-def drop_failed(entries: dict, bad_models: set[str]) -> tuple[dict, list[str]]:
-    """(kept entries, dropped names): entries whose `_model` failed the preflight are dropped."""
-    kept = {k: v for k, v in entries.items() if (v or {}).get("_model") not in bad_models}
+def drop_failed(entries: dict, bad: set[tuple[str | None, str | None]]) -> tuple[dict, list[str]]:
+    """(kept entries, dropped names): entries on weights / KV dtype that failed the preflight are dropped."""
+
+    def failed(entry: dict | None) -> bool:
+        model, kv = weights_key(entry)
+        return any(model == bm and (bkv is None or kv == bkv) for bm, bkv in bad)
+
+    kept = {k: v for k, v in entries.items() if not failed(v)}
     return kept, [k for k in entries if k not in kept]
 
 
@@ -499,9 +511,9 @@ def run_quality_pack(
     status_path = out_dir / "labels.json"
     status = json.loads(status_path.read_text()) if status_path.exists() else {}
     engines = (session_exp.get("preflight") or {}).get("engines") or {}
-    labels, dropped = drop_failed(cfg["labels"], failed_models(preflight or {}, engines))
+    labels, dropped = drop_failed(cfg["labels"], failed_keys(preflight or {}, engines))
     for name in dropped:
-        status[name] = {"status": "skipped", "why": "its weights failed the preflight"}
+        status[name] = {"status": "skipped", "why": "its weights / KV dtype failed the preflight"}
     for label, entry in labels.items():
         out = raw / f"{label}.jsonl"
         if out.exists():
@@ -679,7 +691,7 @@ def plan_env(plan: dict) -> str:
         f"PLAN_DRY_SKIP={q(' '.join(plan.get('dry_skip') or []))}",
         f"PLAN_GUARD={q('1' if plan.get('deadline_guard') else '0')}",
         f"PLAN_MARGIN_S={q(str(plan.get('margin_s', 600)))}",
-        f'[ -n "${{SESSION_NO:-}}" ] || SESSION_NO={int(plan["session_no"])}',
+        f'[ -n "${{SESSION_NO:-}}" ] || SESSION_NO={plan["session_no"]}',
     ]
     for key, value in (plan.get("params") or {}).items():
         lines.append(f'[ -n "${{{key}:-}}" ] || {key}={q(str(value))}; export {key}')
@@ -773,6 +785,8 @@ def main(argv: list[str] | None = None) -> None:
         "plan-env", help="print config/plans/<plan>.yaml as shell (steps, params as env defaults)"
     )
     pe.add_argument("plan")
+    dc = sub.add_parser("dry-configs", help="write the fake-engine experiments; print them as shell exports")
+    dc.add_argument("--out", type=Path, required=True)
     d = sub.add_parser("deadline", help="print SESSION_DEADLINE − reserve (nothing when no deadline)")
     d.add_argument("--reserve-min", type=float, required=True)
     a = ap.parse_args(argv)
@@ -837,11 +851,11 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd == "probe-config":
         probe, session = _read(a.probe_exp), _read(a.session_exp)
         pre = _read(a.preflight) or {}
-        bad = failed_models(pre, (session.get("preflight") or {}).get("engines") or {})
+        bad = failed_keys(pre, (session.get("preflight") or {}).get("engines") or {})
         probe["variants"], dropped = drop_failed(probe["variants"], bad)
         a.out.parent.mkdir(parents=True, exist_ok=True)
         a.out.write_text(yaml.safe_dump(probe, sort_keys=False))
-        print(f"dropped (weights failed the preflight): {dropped}" if dropped else "all variants kept")
+        print(f"dropped (weights / KV failed the preflight): {dropped}" if dropped else "all variants kept")
     elif a.cmd == "allowed":
         probe, cfg = _read(a.probe_exp), _read(a.session_exp)["quality"]
         gate = _read(a.gate)
@@ -888,6 +902,9 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(1 if why else 0)
     elif a.cmd == "plan-env":
         print(plan_env(load_plan(a.plan)))
+    elif a.cmd == "dry-configs":
+        for key, value in write_dry_configs(a.out).items():
+            print(f"export {key}={shlex.quote(value)}")
     elif a.cmd == "deadline":
         dl = deadline_for(_session_deadline(), a.reserve_min)
         if dl is not None:

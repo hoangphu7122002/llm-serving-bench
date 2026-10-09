@@ -84,7 +84,7 @@ make score VENDOR=modal SESSION_NO=4 PLAN=quant-cache ID=<id>                   
   `HF.txt` exists) → stop. Stop also runs on the cap (`--hours`, default 5.5), Ctrl-C and errors; if the stop itself
   fails 3 times it says so loudly: run `make studio-stop`. `DRY=1` makes the watcher poll every 2 s.
 - Plans and what each step answers: [plans/backends.md](plans/backends.md) (was GPU session #3, run 2026-10-08),
-  [plans/quant-cache.md](plans/quant-cache.md) (GPU session #4). Time budget: the driver checks
+  [plans/quant-cache.md](plans/quant-cache.md) (GPU session #4), [plans/int4.md](plans/int4.md) (GPU session #4c). Time budget: the driver checks
   `SESSION_DEADLINE` before long steps and skips one that no longer fits.
 - Order of work: prepare on CPU, `make dry`, then the real start. If the driver fails, read the log, fix on
   CPU, and re-launch with the same `--id` (finished steps are skipped).

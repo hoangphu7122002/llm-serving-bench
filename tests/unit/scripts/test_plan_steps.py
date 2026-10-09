@@ -204,11 +204,11 @@ def test_only_variants_whose_label_passed_may_win_and_check_variants_never():
 
 def test_int4_variants_and_labels_are_dropped_when_the_int4_engine_failed_the_preflight():
     engines = {"int4": INT4, "hicache": {"enable-hierarchical-cache": True}}
-    bad = steps.failed_models({"int4_ok": False, "hicache_ok": True}, engines)
-    assert bad == {"qwen3-4b-w4a16"}
+    bad = steps.failed_keys({"int4_ok": False, "hicache_ok": True}, engines)
+    assert bad == {("qwen3-4b-w4a16", None)}
     kept, dropped = steps.drop_failed(QC_PROBE["variants"], bad)
     assert dropped == ["int4", "int4-kvfp8-fcfs"] and "fp8-chunk256" in kept
-    assert steps.failed_models({"int4_ok": True}, engines) == set()
+    assert steps.failed_keys({"int4_ok": True}, engines) == set()
 
 
 def test_best_config_takes_base_flags_winner_flags_weights_and_env():
@@ -269,3 +269,20 @@ def test_missing_flags_and_deadline():
         "--kv-cache-dtype X --hicache-size N", ["kv-cache-dtype", "enable-hierarchical-cache"]
     ) == ["enable-hierarchical-cache"]
     assert steps.deadline_for(None, 30) is None and steps.deadline_for(10_000.0, 30) == 8200.0
+
+
+def test_a_failed_kv_dtype_drops_only_entries_with_those_weights_and_that_kv_dtype():
+    fp8 = {"_model": "qwen3-4b-fp8"}
+    hicache = {"enable-hierarchical-cache": True}
+    engines = {"fp8-kvfp4": {**fp8, "kv-cache-dtype": "nvfp4"}, "hicache": hicache}
+    pre = {"engines": {"fp8-kvfp4": {"ok": False}, "hicache": {"ok": False}}}
+    bad = steps.failed_keys(pre, engines)
+    assert bad == {("qwen3-4b-fp8", "nvfp4")}
+    variants = {
+        "fp8": {**fp8, "kv-cache-dtype": "fp8_e4m3"},
+        "fp8-kvfp4": {**fp8, "kv-cache-dtype": "nvfp4"},
+        "fp8-kvfp4-chunk256": {**fp8, "kv-cache-dtype": "nvfp4", "chunked-prefill-size": 256},
+        "bf16": {},
+    }
+    kept, dropped = steps.drop_failed(variants, bad)
+    assert dropped == ["fp8-kvfp4", "fp8-kvfp4-chunk256"] and list(kept) == ["fp8", "bf16"]
