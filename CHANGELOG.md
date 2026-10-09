@@ -365,3 +365,13 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
 
 - **Why:** #4c re-ran fp8 and bf16-noise quality although #4 had them complete (~12 min L4 for nothing).
 - Quality now saves `configs/session.yaml`, so later sessions can check flags before reusing.
+
+## Step 25 — Push to HF after every step, in the background (2026-10-09)
+
+```
+ preflight ─► push& ─► quality ─► push& ─► probe ─► push& ─► … ─► (wait) push (final, complete)
+             └ uploads while the next step runs: no GPU time spent waiting; a failed push never fails a step
+```
+
+- **Why:** before, heavy files reached HF only at the end; a Studio stopped mid-plan (today, 14:30) left everything
+  on the Studio disk until the next start. Now at most the running step is missing from HF.
