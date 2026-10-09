@@ -11,7 +11,8 @@
 # Env: PLAN (name of config/plans/<name>.yaml; required, run_plan.sh sets it) · SESSION_ID (default timestamp) ·
 #   SESSION_NO (GPU-session number, default = the plan's) · SESSION_DIR (default results/runs/${SESSION_ID}_session${SESSION_NO}_$PLAN) ·
 #   DRY=1 (fake engine, no push) · SESSION_DEADLINE (epoch s; steps that no longer fit are skipped, not marked done) ·
-#   FORCE=1 · PYTHON_CMD (default "uv run python", what the Makefile uses) · and every key of the plan's `params:`
+#   FORCE=1 · REUSE_FROM (earlier run dirs: quality / probe reuse their valid results) ·
+#   PYTHON_CMD (default "uv run python", what the Makefile uses) · and every key of the plan's `params:`
 #   (PROBE_EXP, BASE_EXP, SESSION_EXP, … — an env value wins over the plan's default).
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."

@@ -72,17 +72,25 @@ Every vendor has the same verbs (`cli.py`, README per vendor):
 ```bash
 make dry PLAN=quant-cache SESSION_NO=4                                   # rehearse: fake engine, no Studio, no cost
 make session VENDOR=lightning PLAN=quant-cache SESSION_NO=4 ID=<id>      # real: starts L4, runs, ALWAYS stops
+make session VENDOR=lightning PLAN=quant-cache,int4 SESSION_NO=4,4c      # several plans, ONE GPU start (lightning)
+make session VENDOR=lightning PLAN=… SESSION_NO=… ID=<same id>           # resume an interrupted session
 make session VENDOR=modal PLAN=quant-cache SESSION_NO=4 ID=<id> HOURS=3 ARGS="--gpu L4:2"
 make score VENDOR=modal SESSION_NO=4 PLAN=quant-cache ID=<id>                             # CPU scoring of a pushed run
 ```
 - Both vendors call the same driver, `bash scripts/run_plan.sh <plan>` from the repo root, with env `SESSION_ID`,
   `SESSION_NO`, `SESSION_DIR` (`results/runs/<id>_session<N>_<plan>`), `SESSION_LOG`, `SESSION_DEADLINE` (epoch s = start + cap),
   `DRY`. It writes `$SESSION_DIR/DONE` or `FAILED` and `HF.txt` after pushing the heavy files to the HF runs repo.
-- Lightning watcher (laptop): start L4 → `ssh -A` `git pull` → driver in tmux `session<N>` → poll `DONE` / `FAILED` →
-  copy the run dir + `~/session<N>.log` back to `results/runs-back/` **before** stopping (a stopped
-  Studio can't be copied; one shared deadline for the copy, none once the cap is reached; only light files once
-  `HF.txt` exists) → stop. Stop also runs on the cap (`--hours`, default 5.5), Ctrl-C and errors; if the stop itself
-  fails 3 times it says so loudly: run `make studio-stop`. `DRY=1` makes the watcher poll every 2 s.
+- Lightning watcher (laptop): start L4 → `ssh -A` `git pull` (a `results/runs.csv` row is stashed first) → a chain
+  script in tmux `session<first N>`: each plan in order under `timeout`, its own `SESSION_DEADLINE` = its start + the
+  plan's `time_cap_h`; then a 5-min grace and **`Studio().stop()` on the Studio itself**, plus a separate deadman
+  tmux — the Studio stops even if the laptop sleeps → the laptop polls the last plan's `DONE` / `FAILED` and the
+  Studio state (stopped before that → `STUDIO_STOPPED` + an ALERT with the resume command) → copies every run dir +
+  `~/session<N>.log` back to `results/runs-back/` **before** stopping (one shared deadline for the copy, none once the
+  cap is reached; only light files once `HF.txt` exists) → stop. Stop also runs on the cap (`--hours`, default = sum
+  of the plans' caps), Ctrl-C and errors; if the stop itself fails 3 times it says so loudly: run `make studio-stop`.
+  `DRY=1` makes the watcher poll every 2 s.
+- Never hand-chain plans with ad-hoc stop scripts on the Studio, and never kill a running script that holds a
+  `Studio().stop()` (its EXIT trap or next line fires a real stop): use `PLAN=a,b` and the same-id resume.
 - Plans and what each step answers: [plans/backends.md](plans/backends.md) (was GPU session #3, run 2026-10-08),
   [plans/quant-cache.md](plans/quant-cache.md) (GPU session #4), [plans/int4.md](plans/int4.md) (GPU session #4c). Time budget: the driver checks
   `SESSION_DEADLINE` before long steps and skips one that no longer fits.

@@ -96,10 +96,10 @@ VENDOR ?= lightning
 PLAN ?= quant-cache
 SESSION_NO ?= 4
 ID ?= $(shell date +%Y%m%d-%H%M)
-HOURS ?= 5.5
+HOURS ?=
 
-session:  ## run a plan on a GPU (costs credits — ask first): VENDOR=lightning|modal PLAN=… SESSION_NO=N ID=… HOURS=…
-	uv run python scripts/vendors/$(VENDOR)/cli.py session --plan $(PLAN) --session $(SESSION_NO) --id $(ID) --hours $(HOURS) $(ARGS)
+session:  ## run plan(s) on a GPU (costs credits — ask first): VENDOR=… PLAN=a[,b] SESSION_NO=N[,M] ID=… [HOURS=…]; resume = same ID
+	uv run python scripts/vendors/$(VENDOR)/cli.py session --plan $(PLAN) --session $(SESSION_NO) --id $(ID) $(if $(HOURS),--hours $(HOURS)) $(ARGS)
 
 dry:  ## rehearse a plan on the laptop: fake engine, no Studio, no cost: PLAN=… SESSION_NO=N
 	uv run python scripts/vendors/lightning/cli.py session --plan $(PLAN) --session $(SESSION_NO) --id dry-$(ID) --dry-run $(ARGS)

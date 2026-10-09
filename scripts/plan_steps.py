@@ -550,6 +550,112 @@ def run_quality_pack(
     return status
 
 
+# ---- reuse of earlier sessions (plan param REUSE_FROM) -------------------------------------------------
+MAX_REUSE_ERROR_SHARE = 0.05  # = quality.domain.score.MAX_ERROR_SHARE: above it a label is not a measurement
+PROBE_SAME_KEYS = ("model", "engine", "engine_args", "workload", "prompts", "sampling", "probe", "seed")
+
+
+def quality_reusable(
+    label: str, cfg: dict, base_args: dict, meta: dict, rows: list[dict], old_session: dict | None
+) -> tuple[bool, str]:
+    """May an earlier raw file stand in for this label? Same n / seed, ≤ 5 % failed tasks, and (when the
+    earlier session saved its config) the same engine flags + weights for the label."""
+    if meta.get("n") != cfg.get("n", 50) or meta.get("seed") != cfg.get("seed", 0):
+        return False, f"other n / seed ({meta.get('n')}/{meta.get('seed')})"
+    if not rows:
+        return False, "no rows"
+    share = sum("error" in r for r in rows) / len(rows)
+    if share > MAX_REUSE_ERROR_SHARE:
+        return False, f"{share:.0%} failed tasks"
+    if old_session is None:
+        return True, "same label, n, seed; earlier config not saved (flags unverified)"
+    old_q = old_session.get("quality") or {}
+    old_entry = (old_q.get("labels") or {}).get(label)
+    if old_entry is None:
+        return False, "label absent from the earlier config"
+    if engine_args(old_session.get("engine_args") or {}, old_entry) != engine_args(
+        base_args, cfg["labels"][label]
+    ):
+        return False, "other engine flags / weights"
+    return True, "same label, flags, weights, n, seed"
+
+
+def probe_reusable(exp: dict, old_exp: dict, variant: str) -> bool:
+    """Same variant definition and the same experiment around it (engine, workload, sampling, levels)."""
+    if variant not in (old_exp.get("variants") or {}):
+        return False
+    same = all((exp.get(k) or None) == (old_exp.get(k) or None) for k in PROBE_SAME_KEYS)
+    return same and (exp["variants"][variant] or {}) == (old_exp["variants"][variant] or {})
+
+
+def reuse_quality(session_exp: dict, sources: list[Path], out_dir: Path) -> dict:
+    """Copy earlier raw files into out_dir/raw (run_quality_pack then skips those labels). {label: record}."""
+    import shutil
+
+    from quality.adapters.pack import read_raw
+
+    cfg, done = session_exp["quality"], {}
+    (out_dir / "raw").mkdir(parents=True, exist_ok=True)
+    for label in cfg["labels"]:
+        if (out_dir / "raw" / f"{label}.jsonl").exists():
+            continue
+        for src in sources:
+            raw = src / "quality" / "raw" / f"{label}.jsonl"
+            if not raw.exists():
+                continue
+            meta, rows = read_raw(raw)
+            ok, why = quality_reusable(
+                label,
+                cfg,
+                session_exp.get("engine_args") or {},
+                meta,
+                rows,
+                _read(src / "configs" / "session.yaml"),
+            )
+            if ok:
+                shutil.copy2(raw, out_dir / "raw" / f"{label}.jsonl")
+                done[label] = {"from": str(src), "why": why}
+                break
+            done.setdefault(label, {"from": None, "why": f"{src.name}: {why}"})
+    return done
+
+
+def reuse_probe(exp: dict, sources: list[Path], run_dir: Path) -> dict:
+    """Seed run_dir/probe.parquet with earlier ok rows of identical variants (cli.probe skips done levels)."""
+    import polars as pl
+
+    run_dir.mkdir(parents=True, exist_ok=True)
+    out = run_dir / "probe.parquet"
+    have = pl.read_parquet(out) if out.exists() else None
+    taken: dict = {}
+    for src in sources:
+        old_exp, old_pq = _read(src / "probe" / "config.resolved.yaml"), src / "probe" / "probe.parquet"
+        if not old_exp or not old_pq.exists():
+            continue
+        old = pl.read_parquet(old_pq)
+        for variant in exp.get("variants") or {}:
+            if variant in taken or not probe_reusable(exp, old_exp, variant):
+                continue
+            rows = old.filter((pl.col("variant") == variant) & (pl.col("status") == "ok"))
+            if have is not None:
+                rows = rows.join(
+                    have.select("variant", "concurrency"), on=["variant", "concurrency"], how="anti"
+                )
+            if rows.height:
+                have = rows if have is None else pl.concat([have, rows], how="diagonal_relaxed")
+                taken[variant] = {"from": str(src), "levels": sorted(rows["concurrency"].to_list())}
+    if taken:
+        have.write_parquet(out)
+    return taken
+
+
+def _record_reuse(out: Path, kind: str, records: dict) -> None:
+    path = out / "reuse.json"
+    data = json.loads(path.read_text()) if path.exists() else {}
+    data[kind] = {**data.get(kind, {}), **records}
+    path.write_text(json.dumps(data, indent=2) + "\n")
+
+
 # ---- dry run ------------------------------------------------------------------------------------------
 
 
@@ -785,6 +891,11 @@ def main(argv: list[str] | None = None) -> None:
         "plan-env", help="print config/plans/<plan>.yaml as shell (steps, params as env defaults)"
     )
     pe.add_argument("plan")
+    ru = sub.add_parser("reuse", help="seed quality raw / probe rows from earlier runs (REUSE_FROM)")
+    ru.add_argument("what", choices=["quality", "probe"])
+    ru.add_argument("--from", dest="sources", required=True, help="comma-separated earlier run dirs")
+    ru.add_argument("--exp", type=Path, required=True, help="session exp (quality) or probe config (probe)")
+    ru.add_argument("--session-dir", type=Path, required=True)
     dc = sub.add_parser("dry-configs", help="write the fake-engine experiments; print them as shell exports")
     dc.add_argument("--out", type=Path, required=True)
     d = sub.add_parser("deadline", help="print SESSION_DEADLINE − reserve (nothing when no deadline)")
@@ -902,6 +1013,21 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(1 if why else 0)
     elif a.cmd == "plan-env":
         print(plan_env(load_plan(a.plan)))
+    elif a.cmd == "reuse":
+        sources = [Path(x) for x in a.sources.split(",") if x.strip()]
+        missing = [str(x) for x in sources if not x.is_dir()]
+        if missing:
+            print(f"[reuse] not found (ignored): {missing}", file=sys.stderr)
+        sources = [x for x in sources if x.is_dir()]
+        exp = _read(a.exp)
+        if a.what == "quality":
+            rec = reuse_quality(exp, sources, a.session_dir / "quality")
+        else:
+            rec = reuse_probe(exp, sources, a.session_dir / "probe")
+        _record_reuse(a.session_dir, a.what, rec)
+        for k, v in rec.items():
+            what = f"REUSED from {v['from']}" if v.get("from") else f"measure ({v['why']})"
+            print(f"[reuse] {a.what} {k}: {what}")
     elif a.cmd == "dry-configs":
         for key, value in write_dry_configs(a.out).items():
             print(f"export {key}={shlex.quote(value)}")

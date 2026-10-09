@@ -286,3 +286,82 @@ def test_a_failed_kv_dtype_drops_only_entries_with_those_weights_and_that_kv_dty
     }
     kept, dropped = steps.drop_failed(variants, bad)
     assert dropped == ["fp8-kvfp4", "fp8-kvfp4-chunk256"] and list(kept) == ["fp8", "bf16"]
+
+
+# ---- REUSE_FROM -------------------------------------------------------------------------------------------
+QCFG = {"n": 50, "seed": 0, "labels": {"fp8": {"_model": "qwen3-4b-fp8", "kv-cache-dtype": "fp8_e4m3"}}}
+BASE = {"attention-backend": "flashinfer"}
+META = {"n": 50, "seed": 0}
+ROWS = [{"id": str(i)} for i in range(100)]
+
+
+def test_a_complete_raw_file_with_the_same_n_seed_and_flags_is_reused():
+    old = {"engine_args": BASE, "quality": QCFG}
+    assert steps.quality_reusable("fp8", QCFG, BASE, META, ROWS, old)[0]
+    assert steps.quality_reusable("fp8", QCFG, BASE, META, ROWS, None) == (
+        True,
+        "same label, n, seed; earlier config not saved (flags unverified)",
+    )
+
+
+def test_a_broken_or_different_raw_file_is_measured_again():
+    oom = ROWS[:90] + [{"id": "x", "error": "OOM"}] * 10  # 10 % failed (session #4's bf16: 88 %)
+    assert steps.quality_reusable("fp8", QCFG, BASE, META, oom, None) == (False, "10% failed tasks")
+    assert not steps.quality_reusable("fp8", QCFG, BASE, {"n": 20, "seed": 0}, ROWS, None)[0]
+    other_kv = {"engine_args": BASE, "quality": {**QCFG, "labels": {"fp8": {"_model": "qwen3-4b-fp8"}}}}
+    assert steps.quality_reusable("fp8", QCFG, BASE, META, ROWS, other_kv) == (
+        False,
+        "other engine flags / weights",
+    )
+    other_base = {"engine_args": {"attention-backend": "triton"}, "quality": QCFG}
+    assert not steps.quality_reusable("fp8", QCFG, BASE, META, ROWS, other_base)[0]
+    assert not steps.quality_reusable("fp8", QCFG, BASE, META, [], None)[0]
+
+
+PEXP = {
+    "model": "qwen3-4b",
+    "engine": "sglang-default",
+    "engine_args": BASE,
+    "workload": "w.yaml",
+    "prompts": "corpus",
+    "sampling": {"temperature": 0},
+    "probe": {"concurrency": [4, 8], "measure_s": 60},
+    "seed": 0,
+    "variants": {"fp8": {"_model": "qwen3-4b-fp8"}, "int4": {"_model": "qwen3-4b-w4a16"}},
+}
+
+
+def test_a_probe_variant_is_reused_only_inside_the_same_experiment():
+    assert steps.probe_reusable(PEXP, PEXP, "fp8")
+    assert not steps.probe_reusable(PEXP, {**PEXP, "variants": {"fp8": {}}}, "fp8")  # other weights
+    assert not steps.probe_reusable(PEXP, {**PEXP, "sampling": {"temperature": 0.7}}, "fp8")
+    assert not steps.probe_reusable(PEXP, {**PEXP, "probe": {"concurrency": [4, 8], "measure_s": 30}}, "fp8")
+    assert not steps.probe_reusable(PEXP, {**PEXP, "variants": {"int4": {}}}, "fp8")  # not measured there
+
+
+def test_reuse_copies_raw_files_and_probe_rows_and_records_where_from(tmp_path):
+    import json
+
+    import polars as pl
+    import yaml
+
+    old = tmp_path / "old_session4"
+    (old / "quality" / "raw").mkdir(parents=True)
+    (old / "quality" / "raw" / "fp8.jsonl").write_text(
+        "\n".join(json.dumps(x) for x in [{"meta": META}, *ROWS]) + "\n"
+    )
+    (old / "probe").mkdir()
+    (old / "probe" / "config.resolved.yaml").write_text(yaml.safe_dump(PEXP))
+    pl.DataFrame(
+        {"variant": ["fp8", "fp8", "int4"], "concurrency": [4, 8, 4], "status": ["ok", "failed", "ok"]}
+    ).write_parquet(old / "probe" / "probe.parquet")
+    new = tmp_path / "new"
+    q = steps.reuse_quality({"engine_args": BASE, "quality": QCFG}, [old], new / "quality")
+    assert q["fp8"]["from"] == str(old) and (new / "quality" / "raw" / "fp8.jsonl").exists()
+    exp = {**PEXP, "variants": {"fp8": PEXP["variants"]["fp8"], "int4-kvfp8": {"_model": "qwen3-4b-w4a16"}}}
+    p = steps.reuse_probe(exp, [old], new / "probe")
+    assert p == {"fp8": {"from": str(old), "levels": [4]}}  # the failed C = 8 is measured again
+    assert pl.read_parquet(new / "probe" / "probe.parquet")["variant"].to_list() == ["fp8"]
+    steps._record_reuse(new, "quality", q)
+    steps._record_reuse(new, "probe", p)
+    assert set(json.loads((new / "reuse.json").read_text())) == {"quality", "probe"}
