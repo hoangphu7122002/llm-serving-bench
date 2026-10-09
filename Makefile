@@ -104,5 +104,5 @@ session:  ## run a plan on a GPU (costs credits — ask first): VENDOR=lightning
 dry:  ## rehearse a plan on the laptop: fake engine, no Studio, no cost: PLAN=… SESSION_NO=N
 	uv run python scripts/vendors/lightning/cli.py session --plan $(PLAN) --session $(SESSION_NO) --id dry-$(ID) --dry-run $(ARGS)
 
-score:  ## CPU scoring of a pushed run from the HF runs repo: VENDOR=… SESSION_NO=N ID=… (ARGS="--reference base")
-	uv run python scripts/vendors/$(VENDOR)/cli.py score --session $(SESSION_NO) --id $(ID) $(ARGS)
+score:  ## CPU scoring of a pushed run from the HF runs repo: VENDOR=… SESSION_NO=N PLAN=… ID=… (ARGS="--reference base")
+	uv run python scripts/vendors/$(VENDOR)/cli.py score --session $(SESSION_NO) --id $(ID) --plan $(PLAN) $(ARGS)

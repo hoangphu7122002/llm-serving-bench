@@ -60,9 +60,9 @@ def test_modal_verbs_map_to_app_entrypoints():
         "--hours",
         "2.0",
     ]
-    assert cmd("score", "--session", "4", "--id", "i1", "--reference", "base")[-4:] == [
+    assert cmd("score", "--session", "4", "--id", "i1", "--plan", "p", "--reference", "base")[-4:] == [
         "--session",
-        "session4/i1",
+        "runs/i1_session4_p",
         "--reference",
         "base",
     ]
@@ -79,13 +79,11 @@ def test_lightning_verbs_map_to_studio_and_scripts():
     assert cmd("--studio", "s", "stop")[-3:] == ["--studio", "s", "stop"]
     assert cmd("status")[-1] == "status"
     assert "setup_studio.sh" in cmd("setup")[-1] and "smoke_test.sh" in cmd("check")[-1]
-    sc = cmd("score", "--session", "4", "--id", "i1", "--reference", "base")
+    sc = cmd("score", "--run", "i1_session4_p", "--reference", "base")
     assert sc[1].endswith("modal/cli.py") and sc[2:] == [
         "score",
-        "--session",
-        "4",
-        "--id",
-        "i1",
+        "--run",
+        "i1_session4_p",
         "--reference",
         "base",
     ]
@@ -105,4 +103,12 @@ def test_lightning_session_dry_run_end_to_end_with_stub_driver(tmp_path, monkeyp
     rc = cli.main(
         ["session", "--plan", "demo", "--session", "7", "--id", "e2e", "--dry-run", "--driver", str(driver)]
     )
-    assert rc == 0 and (tmp_path / "results/session7/e2e/DONE").exists()
+    assert rc == 0 and (tmp_path / "results/runs/e2e_session7_demo/DONE").exists()
+
+
+@pytest.mark.parametrize("vendor", ["lightning", "modal"])
+def test_score_needs_a_run_name_or_session_id_plan(vendor):
+    cli = load(vendor)
+    with pytest.raises(SystemExit):
+        cli.parse_args(["score", "--session", "4", "--id", "i1"])
+    assert cli.parse_args(["score", "--run", "i1_session4_p"]).run == "i1_session4_p"

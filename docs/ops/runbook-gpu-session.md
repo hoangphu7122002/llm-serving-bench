@@ -67,19 +67,19 @@ Every vendor has the same verbs (`cli.py`, README per vendor):
 | `session --plan P --session N --id ID` | run a plan, always stop, results back | watcher: start L4 → tmux → poll → copy → stop | container, timeout = `--hours` |
 | `status` | what runs, what it costs | Studio state | `modal app list` |
 | `stop` | stop everything | Studio stop | `modal app stop` |
-| `score --session N --id ID` | CPU scoring from the HF runs repo | (via Modal CPU) | `::score` |
+| `score --run NAME` | CPU scoring from the HF runs repo | (via Modal CPU) | `::score` |
 
 ```bash
 make dry PLAN=quant-cache SESSION_NO=4                                   # rehearse: fake engine, no Studio, no cost
 make session VENDOR=lightning PLAN=quant-cache SESSION_NO=4 ID=<id>      # real: starts L4, runs, ALWAYS stops
 make session VENDOR=modal PLAN=quant-cache SESSION_NO=4 ID=<id> HOURS=3 ARGS="--gpu L4:2"
-make score VENDOR=modal SESSION_NO=4 ID=<id>                             # CPU scoring of a pushed run
+make score VENDOR=modal SESSION_NO=4 PLAN=quant-cache ID=<id>                             # CPU scoring of a pushed run
 ```
 - Both vendors call the same driver, `bash scripts/run_plan.sh <plan>` from the repo root, with env `SESSION_ID`,
-  `SESSION_NO`, `SESSION_DIR` (`results/session<N>/<id>`), `SESSION_LOG`, `SESSION_DEADLINE` (epoch s = start + cap),
+  `SESSION_NO`, `SESSION_DIR` (`results/runs/<id>_session<N>_<plan>`), `SESSION_LOG`, `SESSION_DEADLINE` (epoch s = start + cap),
   `DRY`. It writes `$SESSION_DIR/DONE` or `FAILED` and `HF.txt` after pushing the heavy files to the HF runs repo.
 - Lightning watcher (laptop): start L4 → `ssh -A` `git pull` → driver in tmux `session<N>` → poll `DONE` / `FAILED` →
-  copy `results/session<N>/<id>` + `~/session<N>.log` back to `results/session<N>-back/` **before** stopping (a stopped
+  copy the run dir + `~/session<N>.log` back to `results/runs-back/` **before** stopping (a stopped
   Studio can't be copied; one shared deadline for the copy, none once the cap is reached; only light files once
   `HF.txt` exists) → stop. Stop also runs on the cap (`--hours`, default 5.5), Ctrl-C and errors; if the stop itself
   fails 3 times it says so loudly: run `make studio-stop`. `DRY=1` makes the watcher poll every 2 s.

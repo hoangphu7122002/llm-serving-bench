@@ -10,7 +10,7 @@ Flow: start L4 → `ssh -A` git pull → driver in tmux (`bash scripts/run_plan.
 SESSION_NO / SESSION_DIR / SESSION_LOG / SESSION_DEADLINE) → poll the DONE / FAILED marker → copy the run's
 results + log back → stop the Studio. The stop sits in a `finally`: it runs on DONE, FAILED, the cap, Ctrl-C,
 or any error (also a failed or hung copy). Copy comes BEFORE stop (a stopped Studio can't be copied from) and
-has its own timeout, bounded by the time left under the cap. Results: results/session<N>/<id>, log
+has its own timeout, bounded by the time left under the cap. Results: results/runs/<id>_session<N>_<plan>, log
 ~/session<N>.log, tmux session<N>. Once <id>/HF.txt exists (the driver pushed the heavy files to the HF runs
 repo) only the light files are copied back (rsync, .gitignore patterns excluded); without it everything is.
 
@@ -66,7 +66,11 @@ class Session:
 
     @property
     def results(self) -> str:
-        return f"results/session{self.number}"
+        return "results/runs"
+
+    def run_name(self, session_id: str) -> str:
+        """results/runs/<id>_session<N>_<plan> (the HF runs repo mirrors it: runs/<same name>)."""
+        return f"{session_id}_session{self.number}_{self.plan}"
 
     @property
     def log(self) -> str:
@@ -78,7 +82,7 @@ class Session:
 
     def env(self, session_id: str, deadline: float, root: str = "") -> dict[str, str]:
         """The driver contract; `root` prefixes SESSION_DIR (the repo dir where the driver runs)."""
-        d = f"{self.results}/{session_id}"
+        d = f"{self.results}/{self.run_name(session_id)}"
         return {
             "SESSION_ID": session_id,
             "SESSION_NO": self.number,
@@ -112,7 +116,9 @@ class Watcher:
     session: Session = field(default_factory=Session)
 
     def __post_init__(self):
-        self.marker_dir = self.marker_dir or f"{REPO_DIR}/{self.session.results}/{self.session_id}"
+        self.marker_dir = (
+            self.marker_dir or f"{REPO_DIR}/{self.session.results}/{self.session.run_name(self.session_id)}"
+        )
 
     def marker(self) -> str | None:
         """'DONE' / 'FAILED' once the driver wrote one; None while it runs (or ssh hiccups)."""
@@ -209,7 +215,7 @@ class SshRemote:
         """All copy calls share ONE deadline of `timeout` seconds."""
         dest.mkdir(parents=True, exist_ok=True)
         deadline = time.monotonic() + timeout
-        src_dir = f"{REPO_DIR}/{self.session.results}/{session_id}"
+        src_dir = f"{REPO_DIR}/{self.session.results}/{self.session.run_name(session_id)}"
         light = self.run(f"test -e {src_dir}/HF.txt", 60)[0] == 0
         for src in (src_dir, self.session.log):
             left = deadline - time.monotonic()
@@ -249,22 +255,24 @@ class LocalDryRun:
 
     def launch(self, session_id: str, deadline: float) -> None:
         env = {**self.env, **self.session.env(session_id, deadline)}
-        Path(env["SESSION_DIR"]).mkdir(parents=True, exist_ok=True)
+        (self.root / env["SESSION_DIR"]).mkdir(parents=True, exist_ok=True)
         self.proc = subprocess.Popen(["bash", self.session.driver, self.session.plan], env=env, cwd=self.root)
 
     def copy_back(self, session_id: str, dest: Path, timeout: float) -> None:
-        print(f"[dry-run] results stay in {self.session.results}/{session_id}")
+        print(f"[dry-run] results stay in {self.session.results}/{self.session.run_name(session_id)}")
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--plan", required=True, help="plan name: config/plans/<plan>.yaml")
-    ap.add_argument("--session", required=True, help="GPU-session number N (results/session<N>/<id>)")
+    ap.add_argument(
+        "--session", required=True, help="GPU-session number N (→ results/runs/<id>_session<N>_<plan>)"
+    )
     ap.add_argument("--id", default=time.strftime("%Y%m%d-%H%M"), help="run id (default: now)")
     ap.add_argument("--studio", default=DEFAULT_STUDIO, help="Studio name (default: %(default)s)")
     ap.add_argument("--host", default="inference-devbox-gcp", help="ssh host alias of the Studio")
     ap.add_argument("--hours", type=float, default=HOURS, help="wall-clock cap (default: %(default)s)")
-    ap.add_argument("--dest", type=Path, help="default: results/session<N>-back")
+    ap.add_argument("--dest", type=Path, help="default: results/runs-back")
     ap.add_argument("--driver", default=os.environ.get("DRIVER", DRIVER), help="default: %(default)s")
     ap.add_argument("--dry-run", action="store_true", help="run the driver locally with DRY=1 (fake engine)")
     ap.add_argument("--poll-s", type=float, help=f"marker poll interval (default {POLL_S}, 2 with --dry-run)")
@@ -277,14 +285,14 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     session = Session(a.session, a.plan, a.driver)
     if a.dry_run:
         studio = remote = LocalDryRun(session, root)
-        marker_dir = str(root / session.results / a.id)
+        marker_dir = str(root / session.results / session.run_name(a.id))
     else:
         studio, remote, marker_dir = LightningStudio(a.studio), SshRemote(a.host, session), ""
     status = Watcher(
         studio,
         remote,
         a.id,
-        a.dest or root / "results" / f"session{session.number}-back",
+        a.dest or root / "results" / "runs-back",
         cap_s=a.hours * 3600,
         poll_s=a.poll_s or (DRY_POLL_S if a.dry_run else POLL_S),
         marker_dir=marker_dir,

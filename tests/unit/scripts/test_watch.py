@@ -185,19 +185,17 @@ S4 = watch.Session("4", "quant-cache")
 
 
 def test_session_names_driver_env_log_and_results_from_plan_and_number(tmp_path):
-    assert (
-        S4.driver == "scripts/run_plan.sh" and S4.log == "~/session4.log" and S4.results == "results/session4"
-    )
+    assert S4.driver == "scripts/run_plan.sh" and S4.log == "~/session4.log" and S4.results == "results/runs"
     env = S4.env("s1", 1234.5)
     assert env == {
         "SESSION_ID": "s1",
         "SESSION_NO": "4",
-        "SESSION_DIR": "results/session4/s1",
-        "SESSION_LOG": "results/session4/s1/session.log",
+        "SESSION_DIR": "results/runs/s1_session4_quant-cache",
+        "SESSION_LOG": "results/runs/s1_session4_quant-cache/session.log",
         "SESSION_DEADLINE": "1234",
     }
     w, _, _ = make(tmp_path, session=S4)
-    assert w.marker_dir.endswith("results/session4/s1")
+    assert w.marker_dir.endswith("results/runs/s1_session4_quant-cache")
     a = watch.parse_args(["--plan", "quant-cache", "--session", "4"])
     assert a.hours == 5.5 and a.driver == "scripts/run_plan.sh" and not a.dry_run
 
@@ -246,7 +244,7 @@ def test_dry_run_reaches_done_with_a_stub_driver(tmp_path):
         "0.05",
     ]
     assert watch.main(argv, root=tmp_path) == 0
-    assert (tmp_path / "results/session9/t1/DONE").read_text().strip() == "9"
+    assert (tmp_path / "results/runs/t1_session9_demo/DONE").read_text().strip() == "9"
 
 
 def test_dry_run_reports_a_failed_driver(tmp_path):
