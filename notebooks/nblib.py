@@ -151,6 +151,19 @@ def mini_probe(name: str, variants: dict, *, concurrency=(1, 4, 8), workload="wo
     return pl.read_parquet(run_dir / "probe.parquet")
 
 
+def run_case(session: str, case: str, variant: dict | None = None, **kw) -> pl.DataFrame:
+    """One experiment case = one variant, a few levels, short windows (one notebook cell, ~2–4 min on an L4)."""
+    kw = {"warmup_s": 5, "measure_s": 20, "min_requests": 10, "max_measure_s": 40, **kw}
+    df = mini_probe(f"{session}-{case}", {case: variant or {}}, **kw)
+    return probe_table(df)
+
+
+def collect(session: str) -> pl.DataFrame:
+    """Every case of one notebook run so far (results/notebooks/<session>-*/probe.parquet), in one table."""
+    parts = [pl.read_parquet(f) for f in sorted(NB_RESULTS.glob(f"{session}-*/probe.parquet"))]
+    return pl.concat(parts, how="diagonal_relaxed") if parts else pl.DataFrame()
+
+
 def compare(mini: pl.DataFrame, full: pl.DataFrame, cols=("tpot_p50_ms", "att_standard")) -> pl.DataFrame:
     """Mini replay next to the session's numbers, same variant and C."""
     keys = ["variant", "concurrency"]

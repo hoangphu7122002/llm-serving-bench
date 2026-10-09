@@ -300,7 +300,7 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
 ```
  notebooks/session<N>_<plan>/
    results.ipynb     CPU · the session's own files → tables + plots + conclusions (committed with outputs)
-   experiment.ipynb  Studio L4 · the same experiment, small: cli.probe with 2–4 levels × 30 s (6–12 min)
+   experiment.ipynb  Studio L4 · one cell = one case (one engine, 1–3 levels × 20 s, ~2–4 min); last cell: all vs session
  #1 spike · #2 baseline · #3 backends · #4 quant-cache (results filled in once the run is pulled from HF)
 ```
 
