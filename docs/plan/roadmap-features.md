@@ -28,8 +28,8 @@ Legend: ✅ done · ⏳ in progress / approved · ⬜ not started · 💳 needs 
                 │                           ▼                                                │
                 └──────────────────► F18 4×L4 validation + MoE comparison                    │
                                             │                                                │
- F10 backlog techniques ◄── F8 (optional)   │      F14 vLLM / TRT-LLM ◄── F8                 │
- F17 Docker image (before credits < 5)      │      F15 multi-LoRA sweep ◄── F8 ──────────────┘
+ (F10 dropped)                               │      F14 vLLM / TRT-LLM ◄── F8                 │
+ (F17 dropped: Modal)                       │      F15 multi-LoRA sweep ◄── F8 ──────────────┘
                                             ▼             │
                               F19 final config matrix + GSM8K ◄── F14, F15
                                             │
@@ -62,7 +62,7 @@ Legend: ✅ done · ⏳ in progress / approved · ⬜ not started · 💳 needs 
 | 2 | **F3, F6, F11, F21c** | **yes**: F3 + F11 + F21c on the laptop/CPU, F6 on 1×L4 | G1–G2 |
 | 3 | F7 | – | G2 |
 | 4 | **F8, F13** | **yes**: F13 uses F3 + F5 numbers | G2–G3 |
-| 5 | **F9, F10, F12, F14, F15, F17, F21a, F21b** | **yes**, pick by credits; F12 is the 2×L4 session | G3–G4 |
+| 5 | **F9, F12, F14, F15, F21a, F21b** | **yes**, pick by credits; F12 is the 2×L4 session | G3–G4 |
 | 6 | **F16, F21d** | **yes** (both multi-GPU; can share a session) | G4 |
 | 7 | F18 | – | G5 |
 | 8 | F19 | – | G5 |
@@ -79,24 +79,24 @@ Legend: ✅ done · ⏳ in progress / approved · ⬜ not started · 💳 needs 
 | F3 | Trace analysis (Azure 2024, BurstGPT, ShareGPT; 7 steps, DuckDB/Polars) → real workload spec | F2 | `assistant-mix.yaml` with real numbers, plots for slides | 🖥 | ✅ PRs #2 #3 #6–#13 |
 | F4 | Feasibility spike 1×L4 (FP8, prefix cache, chunked prefill, LoRA, FlashInfer, NGRAM, EAGLE3) | F0 | OK/FAIL list | 💳 ~0.8 | ✅ EAGLE3 left to F6 |
 | F5 | Baseline Qwen3-4B bf16 1×L4 + diagnosis | F0, F1, F2, F4 | 0 / 16 / 30 users; causes (a) + (b) | 💳 ~1.3 | ✅ note 04 |
-| F6 | Probe 7 engine variants × C = 1/4/8/16 (backends, mixed chunk, chunk 512, mem fraction, max running, EAGLE3) | F5 | winning engine config | 💳 ~0.6 | ⏳ approved, not run |
-| F7 | FP8 weights + FP8 KV on the winner + quality KL vs bf16 | F6 | numerics-safe "best" config | 💳 ~0.5 | ⬜ |
-| F8 | Full capacity search of the best 1-GPU config (synthetic + real workload) | F7, F3 | users per tier vs baseline | 💳 ~1.5 | ⬜ |
+| F6 | Probe 7 engine variants × C = 1/4/8/16 (backends, mixed chunk, chunk 512, mem fraction, max running, EAGLE3) | F5 | winning engine config | 💳 ~0.6 | ✅ GPU #3, note 06 (winner flashinfer-mixed) |
+| F7 | FP8 weights + FP8 KV on the winner + quality KL vs bf16 | F6 | numerics-safe "best" config | 💳 ~0.5 | 🟡 measured on Modal (KL 0.027, top-1 95.4 %) but the gate was wrong (#34) → redone in GPU #4 |
+| F8 | Full capacity search of the best 1-GPU config (synthetic + real workload) | F7, F3 | users per tier vs baseline | 💳 ~1.5 | ✅ bf16 in GPU #3 (standard C 3 ≈ 201–214 users); quantized best in GPU #4 |
 | F9 | Prefix cache on the multi-turn workload (on vs off) | F3, F8 | users gained by caching | 💳 ~1 | ⬜ |
-| F10 | Backlog: torch.compile (INT4 → F24, scheduler → F26; W8A8 dropped: same bytes as FP8 on L4) | F8 | extra rows in the technique table | 💳 ~0.5 | ⬜ optional |
-| F11 | `make predict` MoE mode (experts touched per step: 1 − (15/16)^B) | F1 | paper numbers for 30B-A3B | 🖥 | ⬜ |
+| ~~F10~~ | ~~Backlog: torch.compile~~ — dropped 2026-10-09: CUDA graphs already on; INT4 → F24, scheduler → F26 | – | – | – | ❌ dropped |
+| F11 | `make predict` MoE mode (experts touched per step: 1 − (15/16)^B) | F1 | paper numbers for 30B-A3B | 🖥 | ✅ PR #27 |
 | F12 | 2×L4 session: 2 replicas vs TP=2 · PD feasibility (mooncake) · MoE 30B-A3B FP8 TP=2 / EP=2 spike | F8, F11 | 2-GPU table + MoE OK/FAIL | 💳 ~3 | ⬜ |
 | F13 | Introduction slides: topic · data · problems | F3, F5 | 3 slides | 🖥 | ⬜ **due 08/11** |
 | F14 | vLLM + TensorRT-LLM: setup on CUDA 13, best config each, same workload | F8 | engine comparison | 💳 ~3 | ⬜ |
-| F15 | Multi-LoRA sweep: rank 8/16/64 × adapters 1/4/16/64 × uniform/Zipf | F8 | users lost per LoRA setting | 💳 ~2 | ⬜ |
+| F15 | Multi-LoRA: rank 16 × adapters 1 / 16 / 64, Zipf popularity (3 configs; trimmed 2026-10-09 from a 24-config grid) | F8 | users lost per LoRA setting | 💳 ~1 | ⬜ GPU #6 |
 | F16 | Full PD disaggregation (+ Dynamo) on 2×L4, 1P+1D vs colocated, RAG-heavy traffic | F12 | headline PD result | 💳 ~3 | ⬜ |
-| F17 | Portable Docker image for Vast.ai / RunPod | F0 | image + runbook | 🖥 | ⬜ before credits < 5 |
+| ~~F17~~ | ~~Portable Docker image for Vast.ai / RunPod~~ — dropped 2026-10-09: Modal (PR #30) runs the same pinned engine | – | – | – | ❌ dropped |
 | F18 | 4×L4 validation (replicas vs 2×TP2, 1P+3D / 2P+2D) + 30B-A3B vs 4B replicas | F12, F16 | "more users or better answers" | 💳 ~5 | ⬜ |
-| F19 | Final configuration: 3 tiers × 3 classes × 3 repeats + GSM8K | F14, F15, F18 | report tables | 💳 ~5 | ⬜ |
+| F19 | Final tables: 3 tiers × 3 classes; 3 repeats only for the baseline and the best config (error bars); quality = the per-class pack (no GSM8K) | F14, F15, F18 | report tables | 💳 ~3 | ⬜ |
 | F20 | Analysis: figures, roofline, prediction vs measurement | F19 | report figures | 🖥 | ⬜ |
 | F21a | Qwen3-Embedding-0.6B capacity on its own (requests/s and latency vs batch) | F0 | embed load per RAG request | 💳 ~0.5 | ⬜ |
 | F21b | Qwen3-VL-4B capacity on its own: "vision" class (image ≈ 1000 tokens), image-encode cost in TTFT | F8 | users lost vs text-only | 💳 ~1.5 | ⬜ |
-| F21c | Minimal gateway: OpenAI-compatible proxy, streaming, route by model / LoRA / session, admission at N | F0 | `src/gateway/`, tested with the fake engine | 🖥 | ⬜ |
+| F21c | Minimal gateway: OpenAI-compatible proxy, streaming, route by model / LoRA / session, admission control (queue / reject beyond N in flight; was F28) | F0 | `src/gateway/`, tested with the fake engine | 🖥 | ⬜ |
 | F21d | 3-model platform run with the mixed workload: co-locate (A) vs dedicate (B) on 2–4×L4; gateway demo at 1.5 N | F21a, F21b, F21c, F12 | "N employees need X GPUs" | 💳 ~4 | ⬜ |
 | F21e | NVIDIA Triton Inference Server as the platform front (TRT-LLM backend for the LLM, PyTorch/ONNX for embedding, ensemble embed → LLM) vs our gateway + SGLang | F21d, F14 | "should the company use Triton Server?" | 💳 ~2 | ⬜ optional |
 | F23 | Users per $/hour: L4 vs **L40S** on Modal (plan quant-cache, `--gpu L40S`); H100 optional | F24 (GPU #4) | "is a bigger GPU cheaper per user?" | $ ~3.5 (Modal) | ⬜ GPU #4b |
@@ -105,7 +105,7 @@ Legend: ✅ done · ⏳ in progress / approved · ⬜ not started · 💳 needs 
 | F25 | HiCache: KV offloaded to host RAM on the multi-turn workload (users think ~6 min → GPU KV is evicted) | F9 | users gained by keeping KV on the host | 💳 ~0.5 | ⬜ GPU #4 |
 | F26 | Scheduler tuning: max-running-requests 8/16, chunk 256, schedule-policy fcfs vs lpm, conservativeness | F8 | TPOT protected vs TTFT paid | 💳 ~0.5 | ⬜ GPU #4 |
 | F27 | Cache-aware routing (SGLang router) across replicas | F12 | prefix hits kept when scaling out | 💳 in F12 / F18 | ⬜ GPU #5 |
-| F28 | Admission control in the gateway: queue / reject beyond N in flight | F21c | SLO kept for admitted users | 🖥 + in F21d | ⬜ |
+| ~~F28~~ | ~~Admission control~~ — merged into F21c (2026-10-09) | – | – | – | ↪ F21c |
 
 Credits: ~26 left; 💳 estimates add up to ~33 → the user plans the split between Lightning and Vast.ai / RunPod.
 Decided 2026-10-08: the 3-model platform (F21a–d) is **core**, no longer an optional extension.
@@ -155,7 +155,7 @@ cache, HiCache). Platform rule: 1×L4 on Lightning, multi-GPU on Modal (`scripts
 | #4b | Modal 1×L40S | F23: the same plan quant-cache with `--gpu L40S` (~1.5 h, ~$3.5) | is a bigger GPU cheaper per user? |
 | #5 | Modal 2×L4 | F12 replicas vs TP=2 + F27 routing · PD feasibility · MoE 30B-A3B spike (MOE=1, cut first) | how to use a second GPU? |
 | #6 | Lightning 1×L4 | F14 vLLM + TRT-LLM · F21b VL-4B · F15 multi-LoRA · F21a embedding | is SGLang the right engine? |
-| #7 | Modal 2×L4 | F16 full PD · F21d 3-model platform (+ F28 admission) | does PD pay off; how many GPUs for N employees? |
+| #7 | Modal 2×L4 | F16 full PD · F21d 3-model platform (+ admission in F21c) | does PD pay off; how many GPUs for N employees? |
 | #8 | Modal 4×L4 | F18 (replicas vs 2×TP2 vs 1P+3D / 2P+2D; 30B-A3B vs 4B replicas) | more users or better answers? |
 | #9 | Modal / Lightning | F19 final matrix (3 tiers × 3 classes × 3 repeats + GSM8K) | report tables |
 

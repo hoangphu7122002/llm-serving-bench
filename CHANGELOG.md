@@ -226,7 +226,6 @@ Details live in `docs/notes/NN-*.md`; this file is the storyline for the report 
                                                               └─ config/plans/quant-cache.yaml  (= GPU session #4)
 ```
 
-
 `scripts/session3/` and `scripts/session4/` (named by run order, duplicated helpers) become shared `scripts/steps/*.sh`
 (one file per step) driven by `scripts/run_plan.sh <plan>` over `config/plans/{backends,quant-cache}.yaml`; the two
 helper modules merge into `scripts/plan_steps.py`. Measurement commands are unchanged; one driver difference: plan
@@ -237,3 +236,13 @@ Vendors (PR #43): `scripts/vendors/<lightning|modal>/cli.py` have the same six v
 --session N --id ID · status · stop · score` — so `make session VENDOR=… PLAN=…` is vendor-neutral. Both call
 `bash scripts/run_plan.sh <plan>` with an explicit `SESSION_DIR=results/runs/<id>_session<N>_<plan>`; the watcher moved to
 `watch.py`. Real GPU runs were not done (fakes and a stub driver only).
+
+## Step 15 — Roadmap trimmed to the core question (2026-10-09)
+
+```
+ dropped:  F17 Docker image (Modal replaces it) · F10 torch.compile (CUDA graphs already on)
+ trimmed:  F15 multi-LoRA 24 → 3 configs · F19 repeats only for baseline + best, per-class quality (no GSM8K)
+ merged:   F28 admission control → F21c gateway
+ kept:     F14 · F16 · F18 · F21e as they were (human decision)
+ status:   F6 ✅ · F8 ✅ (bf16) · F11 ✅ · F7 🟡 (redo in GPU #4)
+```
