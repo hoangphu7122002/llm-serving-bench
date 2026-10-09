@@ -41,7 +41,7 @@ Legend: ✅ done · ⏳ in progress / approved · ⬜ not started · 💳 needs 
  F0 ──► F21c minimal gateway ─────┘         ▲
  F12 ───────────────────────────────────────┘
  F21d + F14 ──► F21e Triton Inference Server vs own gateway — optional
- F19 ──► F23 $/user on L40S / H100 — optional
+ GPU #4 (F24) ──► F23 $/user: L4 vs L40S (Modal) — planned as GPU #4b; H100 optional
 ```
 
 ```
@@ -99,7 +99,7 @@ Legend: ✅ done · ⏳ in progress / approved · ⬜ not started · 💳 needs 
 | F21c | Minimal gateway: OpenAI-compatible proxy, streaming, route by model / LoRA / session, admission at N | F0 | `src/gateway/`, tested with the fake engine | 🖥 | ⬜ |
 | F21d | 3-model platform run with the mixed workload: co-locate (A) vs dedicate (B) on 2–4×L4; gateway demo at 1.5 N | F21a, F21b, F21c, F12 | "N employees need X GPUs" | 💳 ~4 | ⬜ |
 | F21e | NVIDIA Triton Inference Server as the platform front (TRT-LLM backend for the LLM, PyTorch/ONNX for embedding, ensemble embed → LLM) vs our gateway + SGLang | F21d, F14 | "should the company use Triton Server?" | 💳 ~2 | ⬜ optional |
-| F23 | Users per $/hour on L40S / H100 (Vast.ai) | F19 | cost table | $ ~2–3 | ⬜ optional |
+| F23 | Users per $/hour: L4 vs **L40S** on Modal (plan quant-cache, `--gpu L40S`); H100 optional | F24 (GPU #4) | "is a bigger GPU cheaper per user?" | $ ~3.5 (Modal) | ⬜ GPU #4b |
 | F22 | Final report, slides, two videos, seminar documents | F20 | deliverables | 🖥 | ⬜ **due 12/12** |
 | F24 | INT4 weights (W4A16, `qwen3-4b-w4a16`, 3.4 GB) ± FP8 KV: quality (KL + GSM8K) and capacity | F7 | the cheapest bytes per decode step | 💳 ~1 | ⬜ GPU #4 |
 | F25 | HiCache: KV offloaded to host RAM on the multi-turn workload (users think ~6 min → GPU KV is evicted) | F9 | users gained by keeping KV on the host | 💳 ~0.5 | ⬜ GPU #4 |
@@ -151,9 +151,25 @@ cache, HiCache). Platform rule: 1×L4 on Lightning, multi-GPU on Modal (`scripts
 
 | session | where | content | question |
 |---|---|---|---|
-| #4 | Lightning 1×L4 | F7 (fixed noise floor) + F24 quality & GSM8K · probe bf16 / FP8 / INT4 × chunk 256 / max-running (F26) · capacity of the best + steady-state validation · F9 + F25 · F15 · F21a | how many users do quantization and caching add? |
+| #4 | Lightning 1×L4 | plan quant-cache: F7 + F24 per-class quality pack · probe bf16 / FP8 / INT4 × chunk 256 / max-running / fcfs (F26) · capacity of the best + steady-state validation · F9 + F25 | how many users do quantization and caching add? |
+| #4b | Modal 1×L40S | F23: the same plan quant-cache with `--gpu L40S` (~1.5 h, ~$3.5) | is a bigger GPU cheaper per user? |
 | #5 | Modal 2×L4 | F12 replicas vs TP=2 + F27 routing · PD feasibility · MoE 30B-A3B spike (MOE=1, cut first) | how to use a second GPU? |
-| #6 | Lightning 1×L4 | F14 vLLM + TRT-LLM · F21b VL-4B | is SGLang the right engine? |
+| #6 | Lightning 1×L4 | F14 vLLM + TRT-LLM · F21b VL-4B · F15 multi-LoRA · F21a embedding | is SGLang the right engine? |
 | #7 | Modal 2×L4 | F16 full PD · F21d 3-model platform (+ F28 admission) | does PD pay off; how many GPUs for N employees? |
 | #8 | Modal 4×L4 | F18 (replicas vs 2×TP2 vs 1P+3D / 2P+2D; 30B-A3B vs 4B replicas) | more users or better answers? |
 | #9 | Modal / Lightning | F19 final matrix (3 tiers × 3 classes × 3 repeats + GSM8K) | report tables |
+
+### Why L40S (decided 2026-10-09)
+
+```
+            memory   bandwidth   decode floor bf16 / FP8   Modal price
+ L4         24 GB    300 GB/s    ~27 ms / ~13 ms           $0.80/h
+ L40S       48 GB    864 GB/s    ~9 ms / ~5 ms             $1.95/h     (×2.4 price for ×2.9 bandwidth, ×2 KV memory)
+```
+
+- The L4 is decode-bandwidth-bound (session #3), so bandwidth per dollar decides users per dollar; on L40S even
+  bf16 could meet the strict tier (TPOT floor 9 ms < 30 ms).
+- `make predict` (assistant-mix lengths, Z 351 s) gives L40S / L4 ≈ 2.2–5× the concurrent requests, but the paper
+  model ignores prefill interference and tails (L4 bf16 standard: predicted C 72, measured C 3) — only the measured
+  run counts. L40 (non-S) is not offered on Modal and has less compute: skipped.
+- Output: one row per GPU × config in the report — users per tier, $/hour, **$ per 1000 users**.
