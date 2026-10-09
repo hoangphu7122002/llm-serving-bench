@@ -14,3 +14,14 @@ data/
 
 # bach pr-team run state (plan.md, watcher state)
 .claude/pr-team/
+
+# heavy run outputs: they live in the HF runs repo (scripts/data_hub.py push-run; <session>/HF.txt points
+# there). Git keeps report/*.md, figures, small JSON summaries. Ignoring does not untrack older files.
+results/**/*.answers.parquet
+results/**/*.canary.jsonl
+results/**/*.server.log
+results/**/levels/*.parquet
+results/**/gpu_U=*.parquet
+results/**/quality/raw/
+!results/traces/**
+!results/**/report/**

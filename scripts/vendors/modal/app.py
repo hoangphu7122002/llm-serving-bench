@@ -5,6 +5,7 @@
     modal run scripts/vendors/modal/app.py::bench --args "probe config/experiments/modal-parity.yaml"
     modal run scripts/vendors/modal/app.py::session --session-id 20261010-0900 [--gpu L4:2] [--hours 3]
     modal volume get bench-results session3/<id> results/session3/                       # results → laptop
+    modal run scripts/vendors/modal/app.py::score --session session4/<id> [--reference base]  # CPU scoring
 
 Mapping from the Studio (docs/ops/runbook-gpu-session-modal.md):
     venv archive + stage_env.sh  → image: SGLang venv /opt/sglang (sglang-requirements.txt = Studio freeze)
@@ -13,6 +14,8 @@ Mapping from the Studio (docs/ops/runbook-gpu-session-modal.md):
     results/ on the Studio disk  → Volume "bench-results" at /results (committed every 5 min and at the end)
     git pull                     → the local checkout is mounted at /root/bench on every run (incl. .git)
     tmux + timeout + deadman     → function timeout: the container ends and billing stops, whatever happens
+Heavy outputs from session #4 on: HF runs repo (scripts/data_hub.py push-run / pull-run); `score` pulls a
+session from there, scores it on CPU and pushes the reports back.
 Cost (2026-10): L4 $0.80/h + CPU $0.047/core/h + RAM $0.008/GiB/h, per second; $30/month credit.
 """
 
@@ -213,3 +216,39 @@ def session(session_id: str, gpu: str = "L4", hours: float = 3.0, steps: str = "
     rc = _remote(gpu).remote(cmd, gpu, hours, {**_git_env(), **env})
     print(f"results: modal volume get bench-results session3/{session_id} results/session3/")
     raise SystemExit(rc)
+
+
+RUNS_DIR = "/tmp/runs"  # sessions pulled from the HF runs repo (container disk, gone when it ends)
+SCORE_INPUTS = ("*metadata.json", "*.answers.parquet", "*.canary.jsonl", "quality/raw/*")
+
+
+@app.function(secrets=[hf_secret], cpu=2.0, memory=4096, timeout=3600)
+def score_session(session: str, reference: str, quality_reference: str) -> str:
+    """CPU only: pull the session's answers / canary / quality raw files from the HF runs repo, write
+    report/quality.md (quality pack) and report/answers.md (load-test answers), push them back."""
+    hub = f"{BENCH_PY} scripts/data_hub.py"
+    local = f"{RUNS_DIR}/{session}"
+    include = " ".join(f"'{g}'" for g in SCORE_INPUTS)
+    if _sh(f"{hub} pull-run --session {session} --dest {RUNS_DIR} --include {include}"):
+        raise SystemExit(f"pull of {session} failed")
+    cli = f"PYTHONPATH=src {BENCH_PY} -m cli"
+    reports = []
+    if Path(f"{local}/quality/raw").is_dir():
+        _sh(
+            f"{cli}.quality score --raw-dir {local}/quality/raw --reference {quality_reference}"
+            f" --out {local}/report/quality.md"
+        )
+        reports.append(f"{local}/report/quality.md")
+    ref = f" --reference {_quote(reference)}" if reference else ""
+    _sh(f"{cli}.answers {local}{ref} --out {local}/report/answers.md")
+    reports.append(f"{local}/report/answers.md")
+    if _sh(f"{hub} push-run --session {local}"):  # unchanged inputs are skipped by the Hub
+        raise SystemExit(f"push of {session} reports failed")
+    return "\n\n".join(Path(r).read_text() for r in reports if Path(r).exists())
+
+
+@app.local_entrypoint()
+def score(session: str, reference: str = "", quality_reference: str = "bf16") -> None:
+    """`--session session4/<id>`: score a pushed session on CPU; reports go to the HF runs repo (report/)."""
+    print(score_session.remote(session, reference, quality_reference))
+    print(f"reports: uv run python scripts/data_hub.py pull-run --session {session} --include 'report/*'")
