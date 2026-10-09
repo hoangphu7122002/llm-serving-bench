@@ -243,3 +243,13 @@ Follow-up (results layout, human decision): one flat folder per run, named by wh
 
 `run_plan.sh` defaults `SESSION_DIR` to that; `data_hub.py` examples / tests use `runs/<name>`. The remote HF data
 (none of the 3 moved runs has an `HF.txt` yet) is moved by the human.
+
+## Step 15 — Roadmap trimmed to the core question (2026-10-09)
+
+```
+ dropped:  F17 Docker image (Modal replaces it) · F10 torch.compile (CUDA graphs already on)
+ trimmed:  F15 multi-LoRA 24 → 3 configs · F19 repeats only for baseline + best, per-class quality (no GSM8K)
+ merged:   F28 admission control → F21c gateway
+ kept:     F14 · F16 · F18 · F21e as they were (human decision)
+ status:   F6 ✅ · F8 ✅ (bf16) · F11 ✅ · F7 🟡 (redo in GPU #4)
+```

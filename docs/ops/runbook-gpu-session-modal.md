@@ -1,15 +1,16 @@
 # Runbook — GPU session on Modal
 
-Same session3 steps and CLIs as on the Lightning Studio ([runbook-gpu-session-3.md](runbook-gpu-session-3.md)),
-run in a Modal container. Code: [`scripts/vendors/modal/app.py`](../../scripts/vendors/modal/app.py).
+Same plans, steps and CLIs as on the Lightning Studio ([runbook-gpu-session.md](runbook-gpu-session.md)),
+run in a Modal container. Commands: [`scripts/vendors/modal/cli.py`](../../scripts/vendors/modal/cli.py) · internals:
+[`app.py`](../../scripts/vendors/modal/app.py) · [README](../../scripts/vendors/modal/README.md).
 
 ```
  laptop                                   Modal (container, billed per second while it runs)
  ───────────────────────────────────────  ──────────────────────────────────────────────────────────
- modal run …app.py::session --gpu L4:2 ─▶ image: SGLang venv /opt/sglang (= Studio freeze) + bench venv /opt/bench
+ cli.py session --gpu L4:2 ───────────▶ image: SGLang venv /opt/sglang (= Studio freeze) + bench venv /opt/bench
    checkout (+ .git) mounted at /root/bench   /models  ← Volume bench-models  (setup once)
                                               /results ← Volume bench-results (commit every 5 min + at the end)
-                                              bash scripts/session3/run_all.sh   (engine + client in one container)
+                                              bash scripts/run_plan.sh <plan>   (engine + client in one container)
                                               timeout = --hours → container ends → billing stops
  modal volume get bench-results … ◀──────── results
 ```
@@ -20,8 +21,8 @@ run in a Modal container. Code: [`scripts/vendors/modal/app.py`](../../scripts/v
 uv tool install modal                                  # CLI outside the project venv (not a project dependency)
 modal token set --token-id … --token-secret … --profile=<workspace> && modal profile activate <workspace>
 modal secret create hf HF_TOKEN="$HF_TOKEN"            # from .env, never printed
-modal run scripts/vendors/modal/app.py::setup --models qwen3-4b,qwen3-4b-fp8   # CPU, models → Volume
-modal run scripts/vendors/modal/app.py::check          # L4 ~1 min: GPU, versions, models, SGLang flags
+python scripts/vendors/modal/cli.py setup --models qwen3-4b,qwen3-4b-fp8   # CPU, models → Volume
+python scripts/vendors/modal/cli.py check              # L4 ~1 min: GPU, versions, models, SGLang flags
 ```
 
 Billing guard (Modal dashboard → Usage & billing): **spend limit $0** = workloads stop when the monthly
@@ -30,14 +31,14 @@ $30 credit is used; the card is never charged (Volumes ≤ 1 TiB are free).
 ## A session
 
 ```bash
-modal run scripts/vendors/modal/app.py::session --session-id $(date +%Y%m%d-%H%M) --gpu L4 --hours 3
-modal run scripts/vendors/modal/app.py::session --session-id <id> --steps 05_capacity    # one step / resume
+python scripts/vendors/modal/cli.py session --plan quant-cache --session 4 --id $(date +%Y%m%d-%H%M) --gpu L4 --hours 3
+python scripts/vendors/modal/cli.py status                # running apps · `stop` ends them
 modal run scripts/vendors/modal/app.py::bench --args "probe config/experiments/modal-parity.yaml"
-modal volume get bench-results session3/<id> results/session3/
+modal volume get bench-results session4/<id> results/session4/
 ```
 
 - `--gpu`: `L4`, `L4:2`, `L4:4` (workspace limit: 10 GPUs at once).
-- Resume: same `--session-id` → finished steps are skipped, measured levels are reused (as on the Studio).
+- Resume: same `--id` (one step alone: run it on the Studio) → finished steps are skipped, measured levels are reused (as on the Studio).
 - The laptop may sleep only with `modal run --detach …` (otherwise closing the terminal stops the app).
 
 ## Where outputs live (from session #4)
@@ -64,7 +65,7 @@ modal volume get bench-results session3/<id> results/session3/
 ## Scoring on CPU (no GPU, cents)
 
 ```bash
-modal run scripts/vendors/modal/app.py::score --session session4/<id> [--reference base] [--quality-reference bf16]
+python scripts/vendors/modal/cli.py score --session 4 --id <id> [--reference base]
 ```
 
 A CPU container (2 vCPU, 4 GiB) pulls the session's `metadata.json`, answers, canary and `quality/raw/` files

@@ -1,10 +1,12 @@
-"""GPU sessions on Modal: the same session3 scripts and CLIs as on the Lightning Studio, in a container.
+"""GPU sessions on Modal: the same plan driver and CLIs as on the Lightning Studio, in a container.
 
+Internals behind `python scripts/vendors/modal/cli.py <verb>` (README.md); direct use:
     modal run scripts/vendors/modal/app.py::setup --models qwen3-4b,qwen3-4b-fp8        # CPU: models → Volume
     modal run scripts/vendors/modal/app.py::check     # L4 ~1 min: versions + flags
     modal run scripts/vendors/modal/app.py::bench --args "probe config/experiments/modal-parity.yaml"
-    modal run scripts/vendors/modal/app.py::session --session-id 20261010-0900 [--gpu L4:2] [--hours 3]
-    modal volume get bench-results session3/<id> results/session3/                       # results → laptop
+    modal run scripts/vendors/modal/app.py::session --plan quant-cache --session-no 4 \\
+        --session-id 20261010-0900 [--gpu L4:2] [--hours 3]
+    modal volume get bench-results session4/<id> results/session4/                       # results → laptop
     modal run scripts/vendors/modal/app.py::score --session session4/<id> [--reference base]  # CPU scoring
 
 Mapping from the Studio (docs/ops/runbook-gpu-session-modal.md):
@@ -169,7 +171,7 @@ def setup(models: str = "qwen3-4b,qwen3-4b-fp8") -> None:
 
 @app.local_entrypoint()
 def check(gpu: str = "L4") -> None:
-    """Versions, GPU, models and the flags session3 uses — the Modal twin of 01_record.sh."""
+    """Versions, GPU, models and the flags the plans use — the Modal twin of the record step."""
     cmd = (
         "nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader && "
         f'{SGLANG_PY} -c \'import sglang, torch, flashinfer; print("sglang", sglang.__version__, "torch",'
@@ -200,21 +202,22 @@ def bench(args: str, gpu: str = "L4", hours: float = 1.0, run_id: str = "") -> N
 
 
 @app.local_entrypoint()
-def session(session_id: str, gpu: str = "L4", hours: float = 3.0, steps: str = "") -> None:
-    """scripts/session3/run_all.sh (or `--steps 02_probe,03_winner`) into /results/session3/<session_id>."""
+def session(
+    plan: str, session_no: str, session_id: str, gpu: str = "L4", hours: float = 3.0, driver: str = ""
+) -> None:
+    """`bash scripts/run_plan.sh <plan>` (the same driver as on the Studio) into /results/session<N>/<id>."""
+    d = f"/results/session{session_no}/{session_id}"
     env = {
         "SESSION_ID": session_id,
-        "SESSION_DIR": f"/results/session3/{session_id}",
-        "SESSION_LOG": f"/results/session3/{session_id}/session.log",
+        "SESSION_NO": session_no,
+        "SESSION_DIR": d,
+        "SESSION_LOG": f"{d}/session.log",
         "SESSION_DEADLINE": str(int(time.time() + hours * 3600)),
     }
-    cmd = (
-        "mkdir -p $SESSION_DIR && bash scripts/session3/run_all.sh"
-        if not steps
-        else " && ".join(f"bash scripts/session3/{s}.sh" for s in steps.split(","))
-    )
+    cmd = f"mkdir -p $SESSION_DIR && bash {driver or 'scripts/run_plan.sh'} {_quote(plan)}"
     rc = _remote(gpu).remote(cmd, gpu, hours, {**_git_env(), **env})
-    print(f"results: modal volume get bench-results session3/{session_id} results/session3/")
+    where = f"session{session_no}/{session_id}"
+    print(f"results: modal volume get bench-results {where} results/session{session_no}/")
     raise SystemExit(rc)
 
 

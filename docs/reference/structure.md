@@ -68,17 +68,21 @@ llm-serving-bench/
 │   ├── plan_steps.py           #   python helpers of the steps (configs from winner.json, quality f7 / pack + gate, preflight,
 │   │                           #   cache configs, time guards, dry-run configs)
 │   ├── session3/ session4/     #   OLD per-session steps + session_steps.py / session4_steps.py — replaced by steps/ + plans;
-│   │                           #   removed in the refactor-cleanup PR (the Lightning watcher still calls them until then)
-│   └── vendors/                #   everything that only makes sense on one GPU provider
+│   │                           #   removed in the refactor-cleanup PR
+│   └── vendors/                #   everything that only makes sense on one GPU provider; SAME verbs in each cli.py:
+│       │                       #   setup · check · session --plan P --session N --id ID · status · stop · score
 │       ├── lightning/          #     Lightning AI Studio (VM + SSH, credits)
+│       │   ├── README.md       #       what · cost · when to use · commands
+│       │   ├── cli.py          #       the six verbs (`make session|dry|score VENDOR=lightning`)
+│       │   ├── watch.py        #       laptop: start Studio → `scripts/run_plan.sh <plan>` in tmux → always stop
 │       │   ├── studio.py       #       create · status · start · switch · stop · exec
 │       │   ├── setup_studio.sh #       on a Studio (CPU): SGLang venv + models + venv archive; idempotent
 │       │   ├── stage_env.sh    #       on a GPU machine: extract the venv archive to local /tmp
-│       │   ├── gpu_session_watch.py  # laptop: start Studio → run session3/4 in tmux (--session) → always stop
 │       │   └── smoke_test.sh   #       on a GPU machine: preflight + docker GPU + server + bench_serving
 │       └── modal/              #     Modal (serverless containers, per-second billing, $30/month credit)
-│           ├── app.py          #       image (pinned SGLang) · volumes (models, results) · setup / run / session ·
-│           │                   #       score (CPU: pull from the HF runs repo, score, push reports)
+│           ├── README.md · cli.py   # the six verbs (`make session|score VENDOR=modal`)
+│           ├── app.py          #       image (pinned SGLang) · volumes (models, results) · setup / check / session
+│           │                   #       (same driver) · score (CPU: pull from the HF runs repo, score, push reports)
 │           └── sglang-requirements.txt  # exact package versions of the Studio SGLang venv
 │
 ├── results/
