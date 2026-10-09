@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Shared helpers of every step in scripts/steps/ — `source` it, don't run it. (Merge of the former
+# scripts/session3/_lib.sh and scripts/session4/_lib.sh.)
+#
+# Gives every step: strict mode, repo root as cwd, the plan's params as env defaults, and
+#   log MSG            timestamped line          cli NAME ARGS…    PYTHONPATH=src python -m cli.NAME ARGS…
+#   steps ARGS…        scripts/plan_steps.py     engine_python     export ENGINE_PYTHON (skipped when DRY=1)
+#   begin STEP         skip the step if .done/STEP exists (FORCE=1 redoes)
+#   finish_step        mark the step done        load_env          source the winner's env (configs/best.env), if any
+#   cleanup_engines    kill any SGLang server a killed step left behind (not in a dry run)
+# Env: PLAN (name of config/plans/<name>.yaml; required, run_plan.sh sets it) · SESSION_ID (default timestamp) ·
+#   SESSION_NO (GPU-session number, default = the plan's) · SESSION_DIR (default results/session$SESSION_NO/$SESSION_ID) ·
+#   DRY=1 (fake engine, no push) · SESSION_DEADLINE (epoch s; steps that no longer fit are skipped, not marked done) ·
+#   FORCE=1 · PYTHON_CMD (default "uv run python", what the Makefile uses) · and every key of the plan's `params:`
+#   (PROBE_EXP, BASE_EXP, SESSION_EXP, … — an env value wins over the plan's default).
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+
+PLAN="${PLAN:?PLAN is not set (run: bash scripts/run_plan.sh <plan>, or PLAN=<plan> bash scripts/steps/<step>.sh)}"
+DRY="${DRY:-0}"
+SESSION_ID="${SESSION_ID:-$(date +%Y%m%d-%H%M)}"
+read -r -a PYTHON_CMD <<<"${PYTHON_CMD:-uv run python}"
+# the plan's steps / params as shell: PLAN_STEPS … and `: "${KEY:=default}"; export KEY` for each param
+eval "$(PYTHONPATH=src "${PYTHON_CMD[@]}" scripts/plan_steps.py plan-env "$PLAN")"
+SESSION_DIR="${SESSION_DIR:-results/session$SESSION_NO/$SESSION_ID}"
+export PLAN SESSION_ID SESSION_NO SESSION_DIR BENCH_PLAN="$PLAN"
+mkdir -p "$SESSION_DIR/configs" "$SESSION_DIR/.done" "$SESSION_DIR/report"
+echo "$PLAN" >"$SESSION_DIR/PLAN.txt"
+
+log() { printf '\n[%s %s] %s\n' "$PLAN" "$(date +%H:%M:%S)" "$*"; }
+cli() { local m="$1"; shift; PYTHONPATH=src "${PYTHON_CMD[@]}" -m "cli.$m" "$@"; }
+steps() { PYTHONPATH=src "${PYTHON_CMD[@]}" scripts/plan_steps.py "$@"; }
+begin() {
+  STEP_NAME="$1"
+  if [ -e "$SESSION_DIR/.done/$STEP_NAME" ] && [ "${FORCE:-0}" != "1" ]; then
+    log "skip $STEP_NAME (done; FORCE=1 to redo)"; exit 0
+  fi
+  log "start $STEP_NAME"
+}
+engine_python() {  # the staged SGLang venv's python; not needed (and not staged) in a dry run
+  [ "$DRY" = "1" ] && return 0
+  export ENGINE_PYTHON="${ENGINE_PYTHON:-$(bash scripts/vendors/lightning/stage_env.sh)}"
+  export BENCH_GPU="${BENCH_GPU:-L4}" BENCH_PLATFORM="${BENCH_PLATFORM:-lightning-gcp}"
+}
+finish_step() { touch "$SESSION_DIR/.done/$STEP_NAME"; log "done $STEP_NAME"; }
+load_env() { [ -f "$SESSION_DIR/configs/best.env" ] && source "$SESSION_DIR/configs/best.env" || true; }
+cleanup_engines() {  # a step killed by its time bound leaves its engine (own process group) on the GPU
+  [ "$DRY" = "1" ] && return 0
+  pkill -f "sglang.launch_server" 2>/dev/null && log "killed a leftover SGLang server" || true
+}

@@ -1,0 +1,20 @@
+# Plan backends — which SGLang backend / flags serve the most users on one L4, and does FP8 keep quality?
+# Run:  make session VENDOR=lightning PLAN=backends SESSION=3 ID=<id>     ·     dry:  make dry PLAN=backends
+# History: this plan was run as GPU session #3 on 2026-10-08 (results/session3/…, docs/ops/plans/backends.md).
+name: backends
+session_no: 3                 # results/session<N>/<id>/ ; the launcher may override it
+question: Which engine variant holds the most concurrent users inside the SLO, and is FP8 within the bf16 noise?
+time_cap_h: 2.25              # enforced by the vendor's watcher, not here
+steps: [record, probe, winner, quality, capacity, validate]
+dry_skip: [record]            # needs the GPU box
+deadline_guard: false         # no per-step time bound; capacity / validate skip themselves (plan_steps time-left)
+margin_s: 600
+params:                       # env defaults; an env var of the same name wins
+  PROBE_MODE: plain
+  WINNER_MODE: plain
+  QUALITY_MODE: f7
+  CAPACITY_MODE: baseline-fp8
+  VALIDATE_FROM: best-txt
+  PROBE_EXP: config/experiments/g3-probe-v2.yaml
+  BASE_EXP: config/experiments/g3-capacity-baseline.yaml
+  BEST_TEMPLATE: config/experiments/g3-capacity-best.yaml

@@ -53,28 +53,36 @@ llm-serving-bench/
 │   ├── models.yaml             #   qwen3-0.6b · qwen3-4b · qwen3-4b-fp8 (+ extension models as comments)
 │   ├── slo.yaml                #   strict · standard · relaxed + pass_ratio 0.90
 │   ├── engines/                #   sglang-default.yaml (+ vllm.yaml · trtllm.yaml later)
-│   └── experiments/            #   g1-dev-qwen3-0.6b · g2-baseline-qwen3-4b · g3-probe-backends (probe)
+│   ├── experiments/            #   g1-dev-qwen3-0.6b · g2-baseline-qwen3-4b · g3-probe-backends (probe)
+│   └── plans/                  #   backends.yaml · quant-cache.yaml: steps, per-step params, time cap, the question
 │
 ├── workloads/specs/            # synthetic-1000x250.yaml (matches make predict) · assistant-mix.yaml (placeholder)
 │
 ├── scripts/                    # ops, not library code
 │   ├── data_hub.py             #   push / pull data/corpus ↔ public HF dataset (tag = data version);
 │   │                           #   push-run / pull-run: session outputs ↔ HF runs repo (+ HF.txt pointer)
-│   ├── session3/               #   GPU session steps 01–06 (vendor-neutral: run on a Studio or a Modal container)
-│   ├── session_steps.py        #   helpers for session3 (configs from winner.json, F7 quality, validation)
-│   ├── session4/               #   GPU session #4 steps 01–08 (preflight · quality pack · probe · winner · capacity ·
-│   │                           #   validation · prefix cache / HiCache · report + push); a failed step never ends it
-│   ├── session4_steps.py       #   helpers for session4 (preflight, quality pack + gate, configs, time guards, dry run)
-│   └── vendors/                #   everything that only makes sense on one GPU provider
+│   ├── run_plan.sh             #   run_plan.sh <plan>: runs config/plans/<plan>.yaml — steps in order, deadline margin,
+│   │                           #   a failed step is logged in steps.txt and the next runs, DONE / FAILED markers
+│   ├── steps/                  #   one file per step, shared by every plan: record · preflight · quality · probe · winner ·
+│   │                           #   capacity · validate · cache · report · push (+ _lib.sh); each runs alone, resumable, DRY=1
+│   ├── plan_steps.py           #   python helpers of the steps (configs from winner.json, quality f7 / pack + gate, preflight,
+│   │                           #   cache configs, time guards, dry-run configs)
+│   ├── session3/ session4/     #   OLD per-session steps + session_steps.py / session4_steps.py — replaced by steps/ + plans;
+│   │                           #   removed in the refactor-cleanup PR
+│   └── vendors/                #   everything that only makes sense on one GPU provider; SAME verbs in each cli.py:
+│       │                       #   setup · check · session --plan P --session N --id ID · status · stop · score
 │       ├── lightning/          #     Lightning AI Studio (VM + SSH, credits)
+│       │   ├── README.md       #       what · cost · when to use · commands
+│       │   ├── cli.py          #       the six verbs (`make session|dry|score VENDOR=lightning`)
+│       │   ├── watch.py        #       laptop: start Studio → `scripts/run_plan.sh <plan>` in tmux → always stop
 │       │   ├── studio.py       #       create · status · start · switch · stop · exec
 │       │   ├── setup_studio.sh #       on a Studio (CPU): SGLang venv + models + venv archive; idempotent
 │       │   ├── stage_env.sh    #       on a GPU machine: extract the venv archive to local /tmp
-│       │   ├── gpu_session_watch.py  # laptop: start Studio → run session3/4 in tmux (--session) → always stop
 │       │   └── smoke_test.sh   #       on a GPU machine: preflight + docker GPU + server + bench_serving
 │       └── modal/              #     Modal (serverless containers, per-second billing, $30/month credit)
-│           ├── app.py          #       image (pinned SGLang) · volumes (models, results) · setup / run / session ·
-│           │                   #       score (CPU: pull from the HF runs repo, score, push reports)
+│           ├── README.md · cli.py   # the six verbs (`make session|score VENDOR=modal`)
+│           ├── app.py          #       image (pinned SGLang) · volumes (models, results) · setup / check / session
+│           │                   #       (same driver) · score (CPU: pull from the HF runs repo, score, push reports)
 │           └── sglang-requirements.txt  # exact package versions of the Studio SGLang venv
 │
 ├── results/
@@ -82,14 +90,15 @@ llm-serving-bench/
 │   ├── traces/                 # trace-analysis tables + figures (make analysis)
 │   ├── explore/…               # quick trial runs
 │   ├── <experiment>/<run_id>/  # one capacity run (see §4)
-│   └── session4/<id>/          # from GPU session #4: light files + HF.txt; heavy files in the HF runs repo
+│   └── session<N>/<id>/        # one run of a plan as GPU session N (PLAN.txt names the plan): light files + HF.txt;
+│                               #   heavy files in the HF runs repo. From GPU session #4: light files + HF.txt; heavy files in the HF runs repo
 │
 └── docs/
     ├── plan/roadmap.md         # the plan: scenario, decisions, techniques, trace analysis, schedule, extensions
     ├── plan/roadmap-features.md # the same plan as features F0–F22 + dependency graph + waves
     ├── ADR/                    # decisions: 0001 project key · 0002 work mode · 0003 capacity planning first · 0004 optimization order
     ├── reference/              # structure.md (this) · architecture.md (diagrams) · project-brief.md (course context)
-    ├── ops/                    # runbook-gpu-session.md · runbook-gpu-session-3.md · compute-log.md
+    ├── ops/                    # runbook-gpu-session.md · plans/<plan>.md · compute-log.md
     ├── notes/                  # learning journal: 01 env · 02 verl · 03 spike · 04 baseline · 05 techniques (+ img/)
     └── course/                 # (planned) report ↔ course-criteria mapping, slides
 ```

@@ -217,6 +217,22 @@ Details live in `docs/notes/NN-*.md`; this file is the storyline for the report 
 - Studio prepared: `git pull` to `acaf595`, INT4 weights downloaded, `HF_TOKEN` in the Studio `.env`.
 - Process: delegated PRs now go through the bach pr-team in tmux; every publish updates this file.
 
+## Step 14 — Refactor: shared steps + run plans (2026-10-09) · PR #41
+
+```
+ before:  scripts/session3/01_record … 06_validate   scripts/session4/01_preflight … 08_report   (two copies)
+ after:   scripts/steps/<step>.sh  (one file per step)  ◄── scripts/run_plan.sh <plan>
+                                                              ├─ config/plans/backends.yaml     (= GPU session #3)
+                                                              └─ config/plans/quant-cache.yaml  (= GPU session #4)
+```
+
+
+`scripts/session3/` and `scripts/session4/` (named by run order, duplicated helpers) become shared `scripts/steps/*.sh`
+(one file per step) driven by `scripts/run_plan.sh <plan>` over `config/plans/{backends,quant-cache}.yaml`; the two
+helper modules merge into `scripts/plan_steps.py`. Measurement commands are unchanged; one driver difference: plan
+`backends` now logs a failed step and goes on (as quant-cache always did). Results stay in `results/session<N>/<id>/`.
+Plan pages: `docs/ops/plans/`.
+
 ## Step 15 — Roadmap trimmed to the core question (2026-10-09)
 
 ```
