@@ -3,7 +3,8 @@
 Each user: wait a random start offset (users don't arrive in the same second) → sample a session from the
 workload spec → for every turn, build a message of the planned length, send the WHOLE conversation (real
 previous answers included), wait for the streamed answer, think Z seconds, continue; when the session ends,
-start a new one. Only requests *sent* inside the measurement window (after warm-up) are returned. The window
+start a new one. Only requests *sent* inside the measurement window (after warm-up) are returned (`stats`
+gets all of them, for the answers file). The window
 lasts at least measure_s and is extended until min_requests were sent, up to max_measure_s — with think
 times of tens of seconds, a short window sees each user only once and measures a burst, not a steady state.
 """
@@ -129,7 +130,9 @@ async def run_users(
     (default: the spec's mean think time); stationary=True replaces that by stationary_delays.
     The window is [warmup_s, warmup_s + measure_s], extended until
     min_requests were sent in it or max_measure_s (default 4 × measure_s) is reached.
-    If given, `stats` receives the actual window length (window_s) — throughput must be divided by it.
+    If given, `stats` receives the actual window length (window_s) — throughput must be divided by it —
+    the window bounds (window_start / window_end, perf_counter seconds) and every record of the level, warm-up
+    and wind-down included (all_records): the answers file keeps them all, so configs share more prompts.
     """
     spread = mean_think_s(spec) if start_spread_s is None else start_spread_s
     cap = max_measure_s if max_measure_s is not None else 4 * measure_s
@@ -159,4 +162,11 @@ async def run_users(
     if stats is not None:
         stats["window_s"] = t_end - window_start
     await asyncio.gather(*tasks)
-    return [r for r in records if window_start <= r.t_send < t_end]
+    if stats is not None:
+        stats.update(window_start=window_start, window_end=t_end, all_records=list(records))
+    return [r for r in records if in_measure_window(r, window_start, t_end)]
+
+
+def in_measure_window(record: RequestRecord, window_start: float, window_end: float) -> bool:
+    """Was the request sent inside the measurement window (the only requests the timing metrics use)?"""
+    return window_start <= record.t_send < window_end

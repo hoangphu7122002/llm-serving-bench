@@ -4,6 +4,7 @@
     score_label(tasks, rows, ref_rows) → one dict of metrics (see METRICS)
     score_all(tasks, {label: rows}, reference) → {label: metrics}, the reference first
     markdown(scores, reference) → one table + a delta-vs-reference line per label
+    passes_gate(scores, label, reference, noise) → (ok, reasons): the thresholds of docs/ops/quality-pack.md
 
 A failed task (row with "error") counts as a miss in every rate; `errors` counts them.
 """
@@ -142,3 +143,71 @@ def markdown(scores: dict[str, dict], reference: str) -> str:
             parts.append(f"{name} {'–' if math.isnan(d) else f'{d:+.1f}'}{SUFFIX[unit]}")
         lines.append(f"- **{label}** vs {reference}: " + " · ".join(parts))
     return "\n".join(lines) + "\n"
+
+
+# Gate (docs/ops/quality-pack.md "Thresholds"): (metric, kind, tolerance) vs the reference.
+#   "drop"  rate in %, candidate ≥ reference − tolerance points
+#   "ppl"   perplexity, candidate ≤ reference × (1 + tolerance)
+#   "floor" rate in %, candidate ≥ tolerance (absolute)
+GATE: list[tuple[str, str, float]] = [
+    *[(f"{k}_acc", "drop", 1.0) for k in CLASSES],
+    *[(f"{k}_ppl", "ppl", 0.03) for k in CLASSES],
+    ("chat_agree", "floor", 60.0),
+    ("needle", "drop", 2.0),
+    ("quote", "drop", 3.0),
+    ("line_exact", "drop", 3.0),
+    ("line_valid", "drop", 2.0),
+    ("instr_valid", "drop", 2.0),
+]
+
+
+def _nan(x) -> bool:
+    return x is None or (isinstance(x, float) and math.isnan(x))
+
+
+def passes_gate(
+    scores: dict[str, dict], label: str, reference: str, noise: str | None = None
+) -> tuple[bool, list[str]]:
+    """Does `label` pass the quality thresholds vs `reference`? Returns (ok, reasons).
+
+    `noise` names a harmless variant of the reference (bf16 with another attention kernel): where IT is
+    already worse than a threshold allows, the tolerance widens to its deviation — a candidate is never
+    asked to be closer to the reference than the reference is to itself. Metrics that were not measured
+    (NaN on either side) are skipped and listed. Reasons: every failed check, then notes."""
+    if label == reference:
+        return True, ["reference"]
+    cand, ref = scores[label], scores[reference]
+    floor = scores.get(noise) if noise and noise != label else None
+    fails, notes = [], []
+    for key, kind, tol in GATE:
+        c, r = cand.get(key), ref.get(key)
+        n = floor.get(key) if floor else None
+        if _nan(c) or (kind != "floor" and _nan(r)):
+            notes.append(f"{key} not measured")
+            continue
+        if kind == "drop":  # allowed drop in points: the threshold, or the noise floor's own drop
+            allowed = max(tol, r - n) if not _nan(n) else tol
+            limit, ok = r - allowed, c >= r - allowed
+            rule = f"{key} {c:.1f} < {limit:.1f} (ref {r:.1f} − {allowed:.1f} pt)"
+        elif kind == "ppl":  # allowed relative rise
+            allowed = max(tol, n / r - 1) if not _nan(n) and r else tol
+            limit, ok = r * (1 + allowed), c <= r * (1 + allowed)
+            rule = f"{key} {c:.3f} > {limit:.3f} (ref {r:.3f} + {100 * allowed:.1f} %)"
+        else:  # absolute floor
+            allowed = min(tol, n) if not _nan(n) else tol
+            limit, ok = allowed, c >= allowed
+            rule = f"{key} {c:.1f} < {limit:.1f}"
+        if not ok:
+            fails.append(rule)
+        elif allowed != tol:
+            notes.append(f"{key} tolerance widened by the noise floor ({noise})")
+    return not fails, fails + notes
+
+
+def gate_all(scores: dict[str, dict], reference: str, noise: str | None = None) -> dict[str, dict]:
+    """{label: {"pass": bool, "reasons": [...]}} for every label; the noise label is judged unwidened."""
+    out = {}
+    for label in scores:
+        ok, reasons = passes_gate(scores, label, reference, None if label == noise else noise)
+        out[label] = {"pass": ok, "reasons": reasons}
+    return out

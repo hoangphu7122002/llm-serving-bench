@@ -7,7 +7,7 @@ import pytest
 from fake_llm import FakeLLM
 
 from measure.adapters.client import stream_chat
-from measure.domain.users import run_users
+from measure.domain.users import in_measure_window, run_users
 from workload.spec.domain.spec import WorkloadSpec
 
 
@@ -64,6 +64,27 @@ def test_only_requests_sent_after_warmup_are_measured():
     assert len(fake.requests) > len(recs) > 0  # warm-up requests were sent but not returned
     t_first = min(r.t_send for r in recs)
     assert all(r.t_send >= t_first for r in recs)
+
+
+def test_stats_keep_every_record_and_the_window_bounds():
+    fake = FakeLLM(prefill_s=0.0, decode_s=0.0)
+    stats: dict = {}
+
+    async def go():
+        async with httpx.AsyncClient(transport=fake.transport(), base_url="http://fake") as http:
+
+            async def send(messages, max_tokens):
+                return await stream_chat(http, model="m", messages=messages, max_tokens=max_tokens)
+
+            return await run_users(
+                1, spec(turns=50, think_s=0.02), WordPrompts(), send, 0.10, 0.10, stats=stats
+            )
+
+    recs = asyncio.run(go())
+    everything = stats["all_records"]
+    assert len(everything) > len(recs) > 0  # warm-up answers are kept for the answers file
+    inside = [r for r in everything if in_measure_window(r, stats["window_start"], stats["window_end"])]
+    assert inside == recs
 
 
 def test_n_users_without_think_time_keep_n_requests_in_flight():

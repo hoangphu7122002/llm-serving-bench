@@ -29,7 +29,7 @@ from measure.adapters.gpu import GpuSampler
 from measure.adapters.record import append_run_index, write_run_files
 from measure.domain.metrics import prefix_hit_share, summarize
 from measure.domain.search import CapacitySearch
-from measure.domain.users import run_users
+from measure.domain.users import in_measure_window, run_users
 from shared.config import CONFIG_DIR, load_slos, read_yaml
 from shared.types import SLO
 from workload.spec.domain.spec import WorkloadSpec
@@ -58,7 +58,9 @@ def _prompts(exp: dict, model_entry: dict | None):
 def save_level(records, path: Path, window: dict, **cols) -> None:
     """Timings → `path`; answers → `<stem>.answers.parquet` (zstd); canary → `<stem>.canary.jsonl`.
 
-    The answers are kept apart so the timing files stay small; they feed the paired quality metrics."""
+    The timings hold only the requests sent in the measurement window. The answers are kept apart (so the
+    timing files stay small) and hold EVERY request of the level, warm-up included, with an `in_window`
+    column: more prompts shared across configs → more pairs for the paired quality metrics."""
     timing = [
         {k: v for k, v in r.__dict__.items() if k != "answer"} | {"token_times": list(r.token_times)}
         for r in records
@@ -66,8 +68,14 @@ def save_level(records, path: Path, window: dict, **cols) -> None:
     lit = [pl.lit(v).alias(k) for k, v in cols.items()]
     pl.DataFrame(timing).with_columns(lit).write_parquet(path)
     keep = ("user", "klass", "turn", "prompt_sha", "out_tok", "status", "answer")
+    if "all_records" in window:
+        bounds = (window["window_start"], window["window_end"])
+        answers = [(r, in_measure_window(r, *bounds)) for r in window["all_records"]]
+    else:  # callers that only have the window's records
+        answers = [(r, True) for r in records]
     pl.DataFrame(
-        [{k: getattr(r, k) for k in keep} for r in records], schema_overrides={"answer": pl.Utf8}
+        [{k: getattr(r, k) for k in keep} | {"in_window": w} for r, w in answers],
+        schema_overrides={"answer": pl.Utf8, "in_window": pl.Boolean},
     ).with_columns(lit).write_parquet(path.with_name(f"{path.stem}.answers.parquet"), compression="zstd")
     if window.get("canary"):
         lines = "".join(json.dumps(c) + "\n" for c in window["canary"])

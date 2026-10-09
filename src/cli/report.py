@@ -1,7 +1,8 @@
-"""make report SESSION=results/session3/<id> — one Markdown page from a GPU session directory.
+"""make report SESSION=results/session{3,4}/<id> — one Markdown page from a GPU session directory.
 
-Writes <session>/report/report.md + fig_probe.png: probe table and figure, winner and ranking, FP8 quality
-verdict, capacity per config × SLO tier (C, R, users by Little's law), validation verdict.
+Writes <session>/report/report.md + fig_probe.png: step status and preflight (session 4), probe table and
+figure, winner and ranking, quality (session 3: FP8 KL verdict · session 4: quality pack table + gate),
+capacity per config × SLO tier (C, R, users by Little's law), validation verdict, prefix-cache / HiCache runs.
 Missing steps show "not run".
 """
 

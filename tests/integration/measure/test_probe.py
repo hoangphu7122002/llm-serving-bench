@@ -94,6 +94,35 @@ def test_probe_saves_answers_canary_and_uses_a_variant_model(tmp_path, monkeypat
     assert answers.height > 0 and answers["answer"].str.len_chars().min() > 0
     assert answers["prompt_sha"].str.len_chars().min() == 16
     timings = pl.read_parquet(run / "levels" / "fp8_C=2.parquet")
-    assert "answer" not in timings.columns and timings.height == answers.height
+    assert "answer" not in timings.columns
+    # answers: every request of the level (warm-up included); the window's ones are the timing rows
+    assert answers.filter(pl.col("in_window")).height == timings.height <= answers.height
     canary = (run / "levels" / "base_C=2.canary.jsonl").read_text().splitlines()
     assert len(canary) >= 2 and len({json.loads(c)["answer"] for c in canary}) == 1  # greedy: never changes
+
+
+def test_variant_concurrency_and_sampling_override_and_the_deadline_skips(tmp_path):
+    import time
+
+    exp_path = probe_yaml(tmp_path)
+    exp = yaml.safe_load(exp_path.read_text())
+    exp["sampling"] = {"temperature": 0}
+    exp["variants"] = {
+        "fast": {"decode-s": "0.002"},
+        "t07": {"decode-s": "0.002", "_sampling": {"temperature": 0.7}, "_concurrency": [2]},
+    }
+    exp_path.write_text(yaml.safe_dump(exp))
+    out = run_probe(exp_path, argv=["x"])
+    df = pl.read_parquet(Path(out["run_dir"]) / "probe.parquet")
+    assert sorted(zip(df["variant"], df["concurrency"], strict=True)) == [
+        ("fast", 1),
+        ("fast", 8),
+        ("t07", 2),
+    ]
+    assert "--_sampling" not in df["engine_cmd"][0] + df["engine_cmd"][2]  # popped, never an engine flag
+    # nothing fits before the deadline: no variant starts, no row is written (a resume measures them)
+    import pytest
+
+    with pytest.raises(SystemExit, match="no level measured"):
+        run_probe(exp_path, argv=["x"], run_dir=tmp_path / "late", deadline=time.time() + 60, variant_min=5)
+    assert not (tmp_path / "late" / "probe.parquet").exists()
