@@ -1,0 +1,25 @@
+{
+  "int4": {
+    "status": "skipped",
+    "why": "its weights failed the preflight"
+  },
+  "int4-kvfp8": {
+    "status": "skipped",
+    "why": "its weights failed the preflight"
+  },
+  "bf16": {
+    "status": "ok",
+    "errors": 353,
+    "s": 70
+  },
+  "fp8": {
+    "status": "ok",
+    "errors": 0,
+    "s": 208
+  },
+  "bf16-noise": {
+    "status": "ok",
+    "errors": 0,
+    "s": 163
+  }
+}

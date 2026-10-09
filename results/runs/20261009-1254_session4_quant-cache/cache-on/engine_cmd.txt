@@ -1,0 +1,1 @@
+/tmp/venvs/sglang/bin/python -m sglang.launch_server --model-path /teamspace/studios/this_studio/models/qwen3-4b-instruct-2507-fp8 --host 127.0.0.1 --port 53185 --attention-backend flashinfer --sampling-backend flashinfer --enable-mixed-chunk --kv-cache-dtype fp8_e4m3 --enable-cache-report

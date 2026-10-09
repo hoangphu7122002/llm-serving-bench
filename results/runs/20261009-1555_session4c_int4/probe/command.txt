@@ -1,0 +1,1 @@
+python -m cli.probe results/runs/20261009-1555_session4c_int4/configs/probe.yaml --run-dir results/runs/20261009-1555_session4c_int4/probe --deadline 1791541243 --variant-min 10

@@ -27,3 +27,5 @@ deleted; on GCP removed uv cache (9.2 GB), venv dir (8.7 GB, archive kept and ve
 | 2026-10-08 | Lightning GCP | CPU | ~0.2 | ≈ 0 | copy #3b results back (2 short CPU starts) |
 | 2026-10-08 | Modal | CPU + L4 | ~0.4 | $0.3 of $30 credit | Modal setup: image (Studio SGLang freeze), models → Volume, check, parity probe (C 1/4) |
 | 2026-10-09 | Modal | 2×L4 + L4 | ~0.3 | ~$0.8 of $30 credit | F7 FP8 quality (one engine per GPU): KL 0.027, top-1 95.4 % · FP8 capacity started, stopped after ~3 min (moved to GPU #4) |
+| 2026-10-09 | Lightning GCP | L4 | ~1.6 | ~1.3 (est.) | GPU #4 part 1: preflight · quality (bf16 OOM) · probe 4 variants · winner fp8 · capacity 6 levels → Studio stopped by accident at 14:30 (hand-made chain script) |
+| 2026-10-09 | Lightning GCP | L4 | ~1.7 | ~1.3 (est.) | GPU #4 resumed (same id): capacity · validate U=498 · cache on/off/HiCache · push; then GPU #4c chained (int4 lean): INT4 ✓ quality + probe; self-stopped 16:28 · balance before: 19.51 |

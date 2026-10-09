@@ -1,0 +1,31 @@
+name: g4c-probe
+model: qwen3-4b
+engine: sglang-default
+engine_args:
+  attention-backend: flashinfer
+  sampling-backend: flashinfer
+  enable-mixed-chunk: true
+workload: workloads/specs/assistant-mix.yaml
+prompts: corpus
+sampling:
+  temperature: 0
+canary:
+  every_s: 30
+probe:
+  concurrency:
+  - 4
+  - 8
+  - 16
+  - 32
+  warmup_s: 20
+  measure_s: 60
+  min_requests: 100
+  max_measure_s: 180
+variants:
+  fp8:
+    _model: qwen3-4b-fp8
+    kv-cache-dtype: fp8_e4m3
+  int4-kvfp8:
+    _model: qwen3-4b-w4a16
+    kv-cache-dtype: fp8_e4m3
+seed: 0

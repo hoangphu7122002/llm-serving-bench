@@ -80,9 +80,9 @@ Legend: ✅ done · ⏳ in progress / approved · ⬜ not started · 💳 needs 
 | F4 | Feasibility spike 1×L4 (FP8, prefix cache, chunked prefill, LoRA, FlashInfer, NGRAM, EAGLE3) | F0 | OK/FAIL list | 💳 ~0.8 | ✅ EAGLE3 left to F6 |
 | F5 | Baseline Qwen3-4B bf16 1×L4 + diagnosis | F0, F1, F2, F4 | 0 / 16 / 30 users; causes (a) + (b) | 💳 ~1.3 | ✅ note 04 |
 | F6 | Probe 7 engine variants × C = 1/4/8/16 (backends, mixed chunk, chunk 512, mem fraction, max running, EAGLE3) | F5 | winning engine config | 💳 ~0.6 | ✅ GPU #3, note 06 (winner flashinfer-mixed) |
-| F7 | FP8 weights + FP8 KV on the winner + quality KL vs bf16 | F6 | numerics-safe "best" config | 💳 ~0.5 | 🟡 measured on Modal (KL 0.027, top-1 95.4 %) but the gate was wrong (#34) → redone in GPU #4 |
+| F7 | FP8 weights + FP8 KV on the winner + quality KL vs bf16 | F6 | numerics-safe "best" config | 💳 ~0.5 | ✅ GPU #4/#4c: FP8 ≈ bf16 (acc −0.5 pt, PPL +0.1–0.8 %), ~2× users per tier (note 07) |
 | F8 | Full capacity search of the best 1-GPU config (synthetic + real workload) | F7, F3 | users per tier vs baseline | 💳 ~1.5 | ✅ bf16 in GPU #3 (standard C 3 ≈ 201–214 users); quantized best in GPU #4 |
-| F9 | Prefix cache on the multi-turn workload (on vs off) | F3, F8 | users gained by caching | 💳 ~1 | ⬜ |
+| F9 | Prefix cache on the multi-turn workload (on vs off) | F3, F8 | users gained by caching | 💳 ~1 | ✅ GPU #4: +9 pt standard at U = 498 (hit 15 %) |
 | ~~F10~~ | ~~Backlog: torch.compile~~ — dropped 2026-10-09: CUDA graphs already on; INT4 → F24, scheduler → F26 | – | – | – | ❌ dropped |
 | F11 | `make predict` MoE mode (experts touched per step: 1 − (15/16)^B) | F1 | paper numbers for 30B-A3B | 🖥 | ✅ PR #27 |
 | F12 | 2×L4 session: 2 replicas vs TP=2 · PD feasibility (mooncake) · MoE 30B-A3B FP8 TP=2 / EP=2 spike | F8, F11 | 2-GPU table + MoE OK/FAIL | 💳 ~3 | ⬜ |
@@ -101,9 +101,9 @@ Legend: ✅ done · ⏳ in progress / approved · ⬜ not started · 💳 needs 
 | F21e | NVIDIA Triton Inference Server as the platform front (TRT-LLM backend for the LLM, PyTorch/ONNX for embedding, ensemble embed → LLM) vs our gateway + SGLang | F21d, F14 | "should the company use Triton Server?" | 💳 ~2 | ⬜ optional |
 | F23 | Users per $/hour: L4 vs **L40S** on Modal (plan quant-cache, `--gpu L40S`); H100 optional | F24 (GPU #4) | "is a bigger GPU cheaper per user?" | $ ~3.5 (Modal) | ⬜ GPU #4b |
 | F22 | Final report, slides, two videos, seminar documents | F20 | deliverables | 🖥 | ⬜ **due 12/12** |
-| F24 | INT4 weights (W4A16, `qwen3-4b-w4a16`, 3.4 GB) ± FP8 KV: quality (KL + GSM8K) and capacity | F7 | the cheapest bytes per decode step | 💳 ~2 | ⬜ GPU #4c (INT4 dropped in #4: no chat template) |
-| F25 | HiCache: KV offloaded to host RAM on the multi-turn workload (users think ~6 min → GPU KV is evicted) | F9 | users gained by keeping KV on the host | 💳 ~0.5 | ⬜ GPU #4 |
-| F26 | Scheduler tuning: max-running-requests 8/16, chunk 256, schedule-policy fcfs vs lpm, conservativeness | F8 | TPOT protected vs TTFT paid | 💳 ~0.5 | ⬜ GPU #4 |
+| F24 | INT4 weights (W4A16, `qwen3-4b-w4a16`, 3.4 GB) ± FP8 KV: quality (KL + GSM8K) and capacity | F7 | the cheapest bytes per decode step | 💳 ~2 | ✅ GPU #4c: TPOT −35 % at C ≤ 8, no standard gain, PPL +5–11 % (note 07) |
+| F25 | HiCache: KV offloaded to host RAM on the multi-turn workload (users think ~6 min → GPU KV is evicted) | F9 | users gained by keeping KV on the host | 💳 ~0.5 | ✅ GPU #4: no gain at U = 498 (KV pool never full) |
+| F26 | Scheduler tuning: max-running-requests 8/16, chunk 256, schedule-policy fcfs vs lpm, conservativeness | F8 | TPOT protected vs TTFT paid | 💳 ~0.5 | 🟡 GPU #4: chunk 256 only (ITL p99 ÷5, TTFT ↑ at C ≥ 16); maxrun / fcfs not run |
 | F27 | Cache-aware routing (SGLang router) across replicas | F12 | prefix hits kept when scaling out | 💳 in F12 / F18 | ⬜ GPU #5 |
 | ~~F28~~ | ~~Admission control~~ — merged into F21c (2026-10-09) | – | – | – | ↪ F21c |
 
