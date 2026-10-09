@@ -339,6 +339,20 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
 - **Why:** the answer needed is "does INT4 beat FP8, and does it keep quality"; noise floor and side variants cost
   engine starts. Chaining skips a stop / start of the L4 (venv staging, model page cache).
 
+## Step 23 — Several plans per GPU start, the Studio stops itself, resume = same id (2026-10-09)
+
+```
+ make session VENDOR=lightning PLAN=quant-cache,int4 SESSION_NO=4,4c
+   laptop: start L4 → pull → chain in tmux ──────────────────────────────► poll last DONE · copy · stop
+   Studio: quant-cache (own cap, timeout) → int4 (own cap) → grace 5' → Studio().stop()   + deadman tmux
+   Studio stopped before DONE → ALERT "resume: same --id" (run_plan skips finished steps)
+```
+
+- **Why:** today's accidental stop came from chaining #4 and #4c by hand with ad-hoc stop scripts (a killed
+  script's EXIT trap fired a real stop mid-capacity). Chains, the self-stop and the deadman are now one command.
+- `HOURS` is optional (default = sum of the plans' `time_cap_h`); the `results/runs.csv` row a run writes is
+  stashed before `git pull` (it blocked the pull before session #4).
+
 ## Step 24 — REUSE_FROM: never re-measure what an earlier session measured validly (2026-10-09)
 
 ```
