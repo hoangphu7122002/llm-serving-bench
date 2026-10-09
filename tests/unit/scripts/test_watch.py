@@ -3,7 +3,7 @@
 import pytest
 from script_loader import load_script
 
-watch = load_script("vendors/lightning/gpu_session_watch")
+watch = load_script("vendors/lightning/watch")
 
 
 class FakeClock:
@@ -161,12 +161,13 @@ def test_flaky_marker_poll_does_not_end_the_session(tmp_path):
 
 def test_importing_the_module_touches_no_studio():
     assert not hasattr(watch, "Studio")  # real adapters exist but are only built by main()
-    assert watch.CAP_S == 8100
+    assert watch.CAP_S == 5.5 * 3600
 
 
 def test_default_studio_is_the_gcp_one_and_its_name_is_printed_before_start(tmp_path):
-    assert watch.parse_args([]).studio == "inference-devbox-gcp"
-    assert watch.parse_args(["--studio", "x"]).studio == "x"
+    base = ["--plan", "p", "--session", "4"]
+    assert watch.parse_args(base).studio == "inference-devbox-gcp"
+    assert watch.parse_args([*base, "--studio", "x"]).studio == "x"
     w, events, _ = make(tmp_path, remote_kw={"marker_after": 0})
     lines = []
     w.log = lines.append
@@ -180,25 +181,34 @@ def test_deadline_is_start_plus_cap_in_epoch_seconds(tmp_path):
     assert w.remote.deadline == 1_000_000.0 + 8100
 
 
-def test_session_4_has_its_own_driver_cap_log_and_results(tmp_path):
-    s4 = watch.SESSIONS["4"]
-    assert s4.driver == "scripts/session4/run_all.sh" and s4.cap_s == 5 * 3600 + 30 * 60
-    assert s4.log == "~/session4.log" and s4.results == "results/session4" and s4.light_copy
-    assert watch.SESSIONS["3"].driver == "scripts/session3/run_all.sh" and watch.SESSIONS["3"].cap_s == 8100
-    w, _, _ = make(tmp_path, session=s4)
+S4 = watch.Session("4", "quant-cache")
+
+
+def test_session_names_driver_env_log_and_results_from_plan_and_number(tmp_path):
+    assert (
+        S4.driver == "scripts/run_plan.sh" and S4.log == "~/session4.log" and S4.results == "results/session4"
+    )
+    env = S4.env("s1", 1234.5)
+    assert env == {
+        "SESSION_ID": "s1",
+        "SESSION_NO": "4",
+        "SESSION_DIR": "results/session4/s1",
+        "SESSION_LOG": "results/session4/s1/session.log",
+        "SESSION_DEADLINE": "1234",
+    }
+    w, _, _ = make(tmp_path, session=S4)
     assert w.marker_dir.endswith("results/session4/s1")
-    a = watch.parse_args(["--session", "4"])
-    assert a.session == "4" and a.cap_s is None  # None → the session's own cap
-    assert watch.parse_args([]).session == "3"
+    a = watch.parse_args(["--plan", "quant-cache", "--session", "4"])
+    assert a.hours == 5.5 and a.driver == "scripts/run_plan.sh" and not a.dry_run
 
 
-def test_ssh_launch_runs_the_sessions_driver_in_its_tmux(monkeypatch):
-    remote = watch.SshRemote("host", watch.SESSIONS["4"])
+def test_ssh_launch_runs_the_plan_driver_in_its_tmux(monkeypatch):
+    remote = watch.SshRemote("host", S4)
     sent = []
     monkeypatch.setattr(remote, "run", lambda cmd, timeout: (sent.append(cmd), (0, ""))[1])
     remote.launch("abc", 1234.0)
-    assert "tmux new -d -s session4" in sent[0] and "bash scripts/session4/run_all.sh" in sent[0]
-    assert "SESSION_DEADLINE=1234" in sent[0]
+    assert "tmux new -d -s session4" in sent[0] and "bash scripts/run_plan.sh quant-cache" in sent[0]
+    assert "SESSION_DEADLINE=1234" in sent[0] and "SESSION_NO=4" in sent[0]
 
 
 def test_light_copy_leaves_the_heavy_files_in_the_hf_runs_repo(tmp_path):
@@ -208,3 +218,50 @@ def test_light_copy_leaves_the_heavy_files_in_the_hf_runs_repo(tmp_path):
     assert (
         light[0] == "rsync" and "--exclude=*.answers.parquet" in light and "--exclude=quality/raw/" in light
     )
+
+
+def _stub_driver(tmp_path, body):
+    d = tmp_path / "driver.sh"
+    d.write_text(body)
+    return str(d)
+
+
+def test_dry_run_reaches_done_with_a_stub_driver(tmp_path):
+    driver = _stub_driver(
+        tmp_path,
+        'test "$DRY" = 1 && test "$1" = demo || exit 1\n'
+        'mkdir -p "$SESSION_DIR" && echo "$SESSION_NO" > "$SESSION_DIR/DONE"\n',
+    )
+    argv = [
+        "--plan",
+        "demo",
+        "--session",
+        "9",
+        "--id",
+        "t1",
+        "--driver",
+        driver,
+        "--dry-run",
+        "--poll-s",
+        "0.05",
+    ]
+    assert watch.main(argv, root=tmp_path) == 0
+    assert (tmp_path / "results/session9/t1/DONE").read_text().strip() == "9"
+
+
+def test_dry_run_reports_a_failed_driver(tmp_path):
+    driver = _stub_driver(tmp_path, 'mkdir -p "$SESSION_DIR" && touch "$SESSION_DIR/FAILED"\n')
+    argv = [
+        "--plan",
+        "demo",
+        "--session",
+        "9",
+        "--id",
+        "t2",
+        "--driver",
+        driver,
+        "--dry-run",
+        "--poll-s",
+        "0.05",
+    ]
+    assert watch.main(argv, root=tmp_path) == 1
