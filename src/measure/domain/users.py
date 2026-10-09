@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import hashlib
+import json
 import random
 import statistics
 import time
@@ -54,6 +56,11 @@ def _kind(class_name: str, turn: int) -> str:
     return class_name if turn == 0 else FOLLOWUP_KIND
 
 
+def prompt_sha(messages: list[dict]) -> str:
+    """Stable id of a conversation: with a fixed seed, turn-1 prompts repeat across configs (paired)."""
+    return hashlib.sha1(json.dumps(messages, sort_keys=True).encode()).hexdigest()[:16]
+
+
 async def _user(
     uid: int,
     spec: WorkloadSpec,
@@ -78,6 +85,7 @@ async def _user(
             messages.append(
                 {"role": "user", "content": prompts.message(_kind(session.class_name, i), turn.new_tok, rng)}
             )
+            sha = prompt_sha(messages)
             record, answer = await send(messages, turn.out_tok)
             out.append(
                 dataclasses.replace(
@@ -87,6 +95,8 @@ async def _user(
                     klass=session.class_name,
                     turn=i,
                     out_tok=turn.out_tok,
+                    answer=answer,
+                    prompt_sha=sha,
                 )
             )
             if record.status != "ok":

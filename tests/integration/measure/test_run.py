@@ -62,7 +62,9 @@ def test_experiment_finds_the_fake_engines_capacity_and_records_everything(tmp_p
         assert (run / f).exists(), f
     assert json.loads((run / "metadata.json").read_text())["status"] == "ok"
     levels = pl.read_parquet(run / "summary.parquet")
-    assert set(levels["users"]) == {int(p.stem.split("=")[1]) for p in (run / "levels").glob("U=*.parquet")}
+    assert set(levels["users"]) == {
+        int(p.stem.split("=")[1]) for p in (run / "levels").glob("U=*.parquet") if "." not in p.stem
+    }
     index = pl.read_csv(tmp_path / "results" / "runs.csv")
     assert index["users_standard"].to_list() == [out["users"]["standard"]]
 
