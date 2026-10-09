@@ -216,3 +216,13 @@ Details live in `docs/notes/NN-*.md`; this file is the storyline for the report 
 
 - Studio prepared: `git pull` to `acaf595`, INT4 weights downloaded, `HF_TOKEN` in the Studio `.env`.
 - Process: delegated PRs now go through the bach pr-team in tmux; every publish updates this file.
+
+## Step 15 — Roadmap trimmed to the core question (2026-10-09)
+
+```
+ dropped:  F17 Docker image (Modal replaces it) · F10 torch.compile (CUDA graphs already on)
+ trimmed:  F15 multi-LoRA 24 → 3 configs · F19 repeats only for baseline + best, per-class quality (no GSM8K)
+ merged:   F28 admission control → F21c gateway
+ kept:     F14 · F16 · F18 · F21e as they were (human decision)
+ status:   F6 ✅ · F8 ✅ (bf16) · F11 ✅ · F7 🟡 (redo in GPU #4)
+```
