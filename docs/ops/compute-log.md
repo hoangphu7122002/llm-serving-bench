@@ -22,8 +22,8 @@ storage* 0.18/day (~1.8 so far): two Studios held ~65 GB (GCP ~40 GB, old AWS ~2
 deleted; on GCP removed uv cache (9.2 GB), venv dir (8.7 GB, archive kept and verified), unused models (2.7 GB)
 → ~19 GB. Project key now returns 401 → `studio.py` falls back to the personal key. Runbook §6.
 | 2026-10-08 | Lightning GCP + AWS | CPU | ~0.3 | ≈ 0 | storage audit + cleanup (65 → 19 GB) |
-| 2026-10-08 | Lightning GCP | L4 | ~0.9 | ~0.7 (est.) | GPU #3a: record + probe 6/9 variants (assistant-mix); memfrac 0.85 OOM aborted the probe → Studio self-stopped (results/session3/20261008-1845) |
-| 2026-10-08 | Lightning GCP | L4 | ~3.2 | ~2.6 (est.) | GPU #3b: probe v2 (5 variants) · winner · capacity baseline + flashinfer-mixed · validation U=214 · FP8 quality OOM ×2 (results/session3/20261008-2029) |
+| 2026-10-08 | Lightning GCP | L4 | ~0.9 | ~0.7 (est.) | GPU #3a: record + probe 6/9 variants (assistant-mix); memfrac 0.85 OOM aborted the probe → Studio self-stopped (results/runs/20261008-1845_session3_backends) |
+| 2026-10-08 | Lightning GCP | L4 | ~3.2 | ~2.6 (est.) | GPU #3b: probe v2 (5 variants) · winner · capacity baseline + flashinfer-mixed · validation U=214 · FP8 quality OOM ×2 (results/runs/20261008-2029_session3_backends) |
 | 2026-10-08 | Lightning GCP | CPU | ~0.2 | ≈ 0 | copy #3b results back (2 short CPU starts) |
 | 2026-10-08 | Modal | CPU + L4 | ~0.4 | $0.3 of $30 credit | Modal setup: image (Studio SGLang freeze), models → Volume, check, parity probe (C 1/4) |
 | 2026-10-09 | Modal | 2×L4 + L4 | ~0.3 | ~$0.8 of $30 credit | F7 FP8 quality (one engine per GPU): KL 0.027, top-1 95.4 % · FP8 capacity started, stopped after ~3 min (moved to GPU #4) |

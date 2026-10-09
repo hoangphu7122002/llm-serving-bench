@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # report — one page for the run and the load-test answer checks (CPU, seconds).
-# Run alone:  PLAN=quant-cache SESSION_DIR=results/session4/x bash scripts/steps/report.sh
+# Run alone:  PLAN=quant-cache SESSION_DIR=results/runs/x_session<N>_<plan> bash scripts/steps/report.sh
 # Inputs:   whatever the earlier steps left (missing steps show "not run").
 # Outputs:  report/{report.md, fig_probe.png, answers.md, answers.json}
 # Read it:  report.md first (preflight, quality gate, probe, winner, capacity, validation, cache runs); answers.md =

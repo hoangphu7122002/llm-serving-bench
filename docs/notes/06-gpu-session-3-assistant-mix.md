@@ -1,8 +1,8 @@
 # 06 — GPU session #3: on the real request mix, the L4 is decode-bandwidth-bound; backends barely matter
 
 *2026-10-08 · `inference-devbox-gcp`, 1×L4, SGLang 0.5.20 · #3a 18:45–19:33 (aborted, ~0.7 credits) ·
-#3b 20:29–23:41 (+ FP8 extension, ~2.6 credits)* · Runs: `results/session3/20261008-1845` (#3a),
-`results/session3/20261008-2029` (#3b, report: `report/report.md`)
+#3b 20:29–23:41 (+ FP8 extension, ~2.6 credits)* · Runs: `results/runs/20261008-1845_session3_backends` (#3a),
+`results/runs/20261008-2029_session3_backends` (#3b, report: `report/report.md`)
 Workload: `assistant-mix` (F3: chat 76.6 / rag 13.4 / code 10 % of requests), sampling T=0.7 / top-p 0.8 / top-k 20.
 SLO (standard): TTFT ≤ 1 s (rag / code 2 s), TPOT ≤ 50 ms, ≥ 90 % of requests.
 
@@ -89,7 +89,7 @@ from both platforms can be combined. Rule: 1×L4 on Lightning (0.79 credits/h), 
 
 ## 6. FP8
 
-Quality ran on Modal 2×L4 (one engine per GPU, PR #32; `results/session3/20261009-fp8-quality`):
+Quality ran on Modal 2×L4 (one engine per GPU, PR #32; `results/runs/20261009-0039_session3_fp8-quality`):
 
 | bf16 flashinfer-mixed vs | mean KL | top-1 agreement |
 |---|---|---|

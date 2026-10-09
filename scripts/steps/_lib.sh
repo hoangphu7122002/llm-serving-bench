@@ -9,7 +9,7 @@
 #   finish_step        mark the step done        load_env          source the winner's env (configs/best.env), if any
 #   cleanup_engines    kill any SGLang server a killed step left behind (not in a dry run)
 # Env: PLAN (name of config/plans/<name>.yaml; required, run_plan.sh sets it) · SESSION_ID (default timestamp) ·
-#   SESSION_NO (GPU-session number, default = the plan's) · SESSION_DIR (default results/session$SESSION_NO/$SESSION_ID) ·
+#   SESSION_NO (GPU-session number, default = the plan's) · SESSION_DIR (default results/runs/${SESSION_ID}_session${SESSION_NO}_$PLAN) ·
 #   DRY=1 (fake engine, no push) · SESSION_DEADLINE (epoch s; steps that no longer fit are skipped, not marked done) ·
 #   FORCE=1 · PYTHON_CMD (default "uv run python", what the Makefile uses) · and every key of the plan's `params:`
 #   (PROBE_EXP, BASE_EXP, SESSION_EXP, … — an env value wins over the plan's default).
@@ -22,7 +22,7 @@ SESSION_ID="${SESSION_ID:-$(date +%Y%m%d-%H%M)}"
 read -r -a PYTHON_CMD <<<"${PYTHON_CMD:-uv run python}"
 # the plan's steps / params as shell: PLAN_STEPS … and `: "${KEY:=default}"; export KEY` for each param
 eval "$(PYTHONPATH=src "${PYTHON_CMD[@]}" scripts/plan_steps.py plan-env "$PLAN")"
-SESSION_DIR="${SESSION_DIR:-results/session$SESSION_NO/$SESSION_ID}"
+SESSION_DIR="${SESSION_DIR:-results/runs/${SESSION_ID}_session${SESSION_NO}_$PLAN}"
 export PLAN SESSION_ID SESSION_NO SESSION_DIR BENCH_PLAN="$PLAN"
 mkdir -p "$SESSION_DIR/configs" "$SESSION_DIR/.done" "$SESSION_DIR/report"
 echo "$PLAN" >"$SESSION_DIR/PLAN.txt"

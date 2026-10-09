@@ -86,8 +86,8 @@ llm-serving-bench/
 │   ├── traces/                 # trace-analysis tables + figures (make analysis)
 │   ├── explore/…               # quick trial runs
 │   ├── <experiment>/<run_id>/  # one capacity run (see §4)
-│   └── session<N>/<id>/        # one run of a plan as GPU session N (PLAN.txt names the plan): light files + HF.txt;
-│                               #   heavy files in the HF runs repo. From GPU session #4: light files + HF.txt; heavy files in the HF runs repo
+│   └── runs/<id>_session<N>_<plan>/ # one run of a plan as GPU session N (PLAN.txt names the plan): light files
+│                               #   + HF.txt; heavy files in the HF runs repo under the same path (runs/<name>/…)
 │
 └── docs/
     ├── plan/roadmap.md         # the plan: scenario, decisions, techniques, trace analysis, schedule, extensions
