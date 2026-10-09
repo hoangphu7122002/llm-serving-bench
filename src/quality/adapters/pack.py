@@ -59,14 +59,23 @@ async def run_task(http: httpx.AsyncClient, task: Task, model: str = "default") 
     return row
 
 
+LM_CONCURRENCY = (
+    2  # prompt logprobs materialize vocab-sized rows per position: 16 at once OOMed bf16 on an L4
+)
+
+
 async def run_pack(
-    base_url: str, tasks: list[Task], concurrency: int = 16, model: str = "default"
+    base_url: str,
+    tasks: list[Task],
+    concurrency: int = 16,
+    model: str = "default",
+    lm_concurrency: int = LM_CONCURRENCY,
 ) -> list[dict]:
-    sem = asyncio.Semaphore(concurrency)
+    sem, lm_sem = asyncio.Semaphore(concurrency), asyncio.Semaphore(lm_concurrency)
     async with httpx.AsyncClient(base_url=base_url, timeout=600) as http:
 
         async def one(t: Task) -> dict:
-            async with sem:
+            async with lm_sem if t.kind == "lm" else sem:
                 return await run_task(http, t, model)
 
         return await asyncio.gather(*(one(t) for t in tasks))

@@ -165,6 +165,13 @@ def _nan(x) -> bool:
     return x is None or (isinstance(x, float) and math.isnan(x))
 
 
+MAX_ERROR_SHARE = 0.05  # more failed tasks than this: the label's numbers are not a measurement
+
+
+def _error_share(s: dict) -> float:
+    return s.get("errors", 0) / s["n_rows"] if s.get("n_rows") else 0.0
+
+
 def passes_gate(
     scores: dict[str, dict], label: str, reference: str, noise: str | None = None
 ) -> tuple[bool, list[str]]:
@@ -174,9 +181,13 @@ def passes_gate(
     already worse than a threshold allows, the tolerance widens to its deviation — a candidate is never
     asked to be closer to the reference than the reference is to itself. Metrics that were not measured
     (NaN on either side) are skipped and listed. Reasons: every failed check, then notes."""
+    cand, ref = scores[label], scores[reference]
+    if _error_share(ref) > MAX_ERROR_SHARE:  # session #4: the bf16 engine OOMed → every candidate "passed"
+        return False, [f"reference {reference} invalid: {ref['errors']}/{ref['n_rows']} tasks failed"]
     if label == reference:
         return True, ["reference"]
-    cand, ref = scores[label], scores[reference]
+    if _error_share(cand) > MAX_ERROR_SHARE:
+        return False, [f"{label} invalid: {cand['errors']}/{cand['n_rows']} tasks failed"]
     floor = scores.get(noise) if noise and noise != label else None
     fails, notes = [], []
     for key, kind, tol in GATE:
