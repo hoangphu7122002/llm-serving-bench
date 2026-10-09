@@ -40,6 +40,38 @@ modal volume get bench-results session3/<id> results/session3/
 - Resume: same `--session-id` → finished steps are skipped, measured levels are reused (as on the Studio).
 - The laptop may sleep only with `modal run --detach …` (otherwise closing the terminal stops the app).
 
+## Where outputs live (from session #4)
+
+```
+ GPU run (Volume bench-results)  ──push-run──▶  HF dataset hoangphu7122002ai/llm-serving-bench-runs
+                                                 session4/<id>/…  (same path as results/session4/<id>)
+                                                 README.md = index: one line per session (path · date · commit)
+ git (laptop)                    ◀── light files only: report/*.md, figures, small JSON, HF.txt pointer
+```
+
+- Heavy files (`*.answers.parquet`, `*.canary.jsonl`, `*.server.log`, `levels/*.parquet`, `gpu_U=*.parquet`,
+  `quality/raw/`) are git-ignored under `results/` (`results/traces/` and `report/` stay tracked).
+- Push a session (needs `HF_TOKEN` with write, never printed); this also writes `<session>/HF.txt` =
+  `hf://datasets/<repo>/session4/<id> @ <commit sha>`, which git keeps:
+
+  ```bash
+  make runs-push SESSION=results/session4/<id>          # = scripts/data_hub.py push-run --session …
+  make runs-pull SESSION=session4/<id> ARGS="--include 'report/*' '*.json'"   # only what you need
+  ```
+
+  Input data (corpus + traces) stays in `llm-serving-bench-data` (`make data-pull`).
+
+## Scoring on CPU (no GPU, cents)
+
+```bash
+modal run scripts/vendors/modal/app.py::score --session session4/<id> [--reference base] [--quality-reference bf16]
+```
+
+A CPU container (2 vCPU, 4 GiB) pulls the session's `metadata.json`, answers, canary and `quality/raw/` files
+from the runs repo, runs `cli.quality score` (when `quality/raw/` exists → `report/quality.md`) and
+`cli.answers` (→ `report/answers.md`), pushes the reports back and prints them. Locally the same:
+`make answers RUN=results/session4/<id> ARGS="--reference base"`. Metrics: [quality-pack.md](quality-pack.md).
+
 ## Cost (2026-10, per second)
 
 | | GPU | + 4 CPU, 16 GiB | per hour | Lightning |

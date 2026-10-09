@@ -3,7 +3,7 @@
 # studio-* targets use LIGHTNING_PROJECT_KEY (docs/ADR/0001-project-key-for-automation.md).
 
 .DEFAULT_GOAL := help
-.PHONY: help setup fmt lint test test-all ci predict run capacity probe quality corpus traces analysis report data-pull data-push \
+.PHONY: help setup fmt lint test test-all ci predict run capacity probe winner answers quality corpus traces analysis report data-pull data-push runs-push runs-pull \
         studio-status studio-start studio-switch studio-stop
 
 help:  ## list the commands
@@ -43,6 +43,9 @@ probe:  ## compare engine variants at fixed concurrency: EXP=config/experiments/
 winner:  ## pick the winning variant of a probe run: RUN=results/<probe run>
 	PYTHONPATH=src uv run python -m cli.winner $(RUN) $(ARGS)
 
+answers:  ## quality of the answers streamed in load tests: RUN=results/<run or session> (ARGS="--reference base")
+	PYTHONPATH=src uv run python -m cli.answers $(RUN) $(ARGS)
+
 quality:  ## quality guardrail against running servers, e.g. ARGS="kl --reference URL --candidate URL"
 	PYTHONPATH=src uv run python -m cli.quality $(ARGS)
 
@@ -65,6 +68,12 @@ data-pull:  ## fetch the published data snapshot (DATA_TAG=v2: corpus + traces),
 
 data-push:  ## publish data/corpus as DATA_TAG (needs HF_TOKEN with write)
 	uv run python scripts/data_hub.py push --tag $(DATA_TAG)
+
+runs-push:  ## upload a session's outputs to the HF runs repo + write HF.txt: SESSION=results/session4/<id>
+	uv run python scripts/data_hub.py push-run --session $(SESSION)
+
+runs-pull:  ## fetch a session from the HF runs repo into results/: SESSION=session4/<id> (ARGS="--include 'report/*'")
+	uv run python scripts/data_hub.py pull-run --session $(SESSION) $(ARGS)
 
 # --- Lightning Studio (GPU machines cost credits while running — always studio-stop at the end) ---
 MACHINE ?= L4

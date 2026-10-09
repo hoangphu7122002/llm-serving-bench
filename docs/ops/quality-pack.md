@@ -55,6 +55,38 @@ noise is batching nondeterminism only (cf. the kl noise floor).
 `quality.md` prints the delta of every metric vs the reference (points for rates, % for PPL) under the table;
 the thresholds are not applied automatically yet.
 
+## Answers saved under load (`make answers`)
+
+Load tests (probe and capacity) save every streamed answer (`levels/<level>.answers.parquet`: user, klass,
+turn, prompt_sha, out_tok, status, answer) and a greedy canary prompt sent every `canary.every_s`
+(`levels/<level>.canary.jsonl`). `cli.answers` (`src/quality/domain/load_checks.py`) turns them into one table,
+rows = config × level × class (probe: `<variant>` × `C=<c>`; capacity: run dir × `U=<u>`):
+
+| column | meaning |
+|---|---|
+| valid % | status ok, non-empty, no U+FFFD (broken UTF-8 / detokenizer) |
+| repetitive % | degenerate loops (same rule as above) |
+| agree % | prompts answered by this config and the `--reference` (same `prompt_sha`): ROUGE-L ≥ 0.8 |
+| divergence | median first diverging word vs the reference |
+| canary identical % | share of canary answers equal to the most common one — greedy, so < 100 % means the engine returned different numbers under load (batching, prefix cache, HiCache) |
+
+`--reference` is a variant / run name (all its levels pooled) or one level (`U=1`, `base_C=1`). Agreement only
+means something when the load used `temperature 0`; the canary always does.
+
+## Where the files live and how to score
+
+From GPU session #4 the raw files (`quality/raw/*.jsonl`, `*.answers.parquet`, `*.canary.jsonl`) are not in git:
+they are in the HF runs repo `hoangphu7122002ai/llm-serving-bench-runs` under `session4/<id>/`
+(`scripts/data_hub.py push-run`; `<session>/HF.txt` points there). Score without a GPU:
+
+```bash
+modal run scripts/vendors/modal/app.py::score --session session4/<id> --reference base   # pull → score → push reports
+# or on the laptop:
+make runs-pull SESSION=session4/<id> ARGS="--include 'quality/raw/*' '*.answers.parquet' '*.canary.jsonl'"
+make quality ARGS="score --raw-dir results/session4/<id>/quality/raw --out results/session4/<id>/report/quality.md"
+make answers RUN=results/session4/<id> ARGS="--reference base"
+```
+
 ## SGLang API assumptions (check against the installed version)
 
 - `POST /generate` with `return_logprob: true, logprob_start_len: 0, top_logprobs_num: 1` returns

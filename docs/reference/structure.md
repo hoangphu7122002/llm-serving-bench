@@ -24,7 +24,8 @@ llm-serving-bench/
 │
 ├── src/                        # ── ALL FIRST-PARTY CODE (PYTHONPATH=src) — map: src/README.md ──
 │   ├── cli/                    #   START HERE: one entrypoint per make command (predict · traces · corpus ·
-│   │                           #   analysis · run · probe · quality); the only place that wires the parts
+│   │                           #   analysis · run · probe · winner · answers · quality); the only place that
+│   │                           #   wires the parts
 │   ├── workload/               #   ① what simulated users send
 │   │   ├── traces/             #     domain.py (schema, sources, validity) · adapters.py (download, polars)
 │   │   ├── analysis/           #     one folder per trace-analysis step: s1_lengths/{domain,adapters}.py …
@@ -34,7 +35,7 @@ llm-serving-bench/
 │   ├── predict/                #   ② paper model (dense + MoE, tp): domain/{hardware,model_spec,capacity}.py · adapters.py
 │   ├── measure/                #   ③ measurement: domain/{metrics,search,users,little}.py ·
 │   │                           #     adapters/{client,engine,gpu,record,closed_loop}.py
-│   ├── quality/                #   ④ guardrail: domain/{compare,gsm8k,tasks,score}.py ·
+│   ├── quality/                #   ④ guardrail: domain/{compare,gsm8k,tasks,score,load_checks}.py ·
 │   │                           #     adapters/{logprobs,gsm8k_data,pack}.py — quality pack: docs/ops/quality-pack.md
 │   ├── report/                 #   ⑤ one page per GPU session: domain.py (tables, verdicts) · adapters.py (figure, md)
 │   ├── shared/                 #   types.py (PURE: RequestRecord · SLO · …) · config.py · hf.py
@@ -57,7 +58,8 @@ llm-serving-bench/
 ├── workloads/specs/            # synthetic-1000x250.yaml (matches make predict) · assistant-mix.yaml (placeholder)
 │
 ├── scripts/                    # ops, not library code
-│   ├── data_hub.py             #   push / pull data/corpus ↔ public HF dataset (tag = data version)
+│   ├── data_hub.py             #   push / pull data/corpus ↔ public HF dataset (tag = data version);
+│   │                           #   push-run / pull-run: session outputs ↔ HF runs repo (+ HF.txt pointer)
 │   ├── session3/               #   GPU session steps 01–06 (vendor-neutral: run on a Studio or a Modal container)
 │   ├── session_steps.py        #   helpers for session3 (configs from winner.json, F7 quality, validation)
 │   └── vendors/                #   everything that only makes sense on one GPU provider
@@ -68,14 +70,16 @@ llm-serving-bench/
 │       │   ├── gpu_session_watch.py  # laptop: start Studio → run session3 in tmux → always stop
 │       │   └── smoke_test.sh   #       on a GPU machine: preflight + docker GPU + server + bench_serving
 │       └── modal/              #     Modal (serverless containers, per-second billing, $30/month credit)
-│           ├── app.py          #       image (pinned SGLang) · volumes (models, results) · setup / run / session
+│           ├── app.py          #       image (pinned SGLang) · volumes (models, results) · setup / run / session ·
+│           │                   #       score (CPU: pull from the HF runs repo, score, push reports)
 │           └── sglang-requirements.txt  # exact package versions of the Studio SGLang venv
 │
 ├── results/
 │   ├── runs.csv                # run index: one row per run
 │   ├── traces/                 # trace-analysis tables + figures (make analysis)
 │   ├── explore/…               # quick trial runs
-│   └── <experiment>/<run_id>/  # one capacity run (see §4)
+│   ├── <experiment>/<run_id>/  # one capacity run (see §4)
+│   └── session4/<id>/          # from GPU session #4: light files + HF.txt; heavy files in the HF runs repo
 │
 └── docs/
     ├── plan/roadmap.md         # the plan: scenario, decisions, techniques, trace analysis, schedule, extensions
@@ -124,7 +128,7 @@ In practice:
 | One experiment (model, engine, GPUs, workload, SLO, search) | `config/experiments/<name>.yaml` |
 | A workload | `workloads/specs/<name>.yaml` |
 | An ops / setup utility | `scripts/` |
-| Output of a run | `results/<exp>/<run_id>/` (small files only) |
+| Output of a run | `results/<exp>/<run_id>/` (small files only; heavy ones → HF runs repo, `make runs-push`) |
 | Model weights, TRT engines, HF cache, `data/`, big logs | **nowhere in git** — re-downloaded / rebuilt / HF dataset |
 
 ## 4. Recording runs (every run must be reproducible)
@@ -142,6 +146,12 @@ In practice:
   - `levels/U=<n>.json` — attainment per SLO tier, counts, throughput (the capacity search resumes from these)
   - `summary.parquet` — one row per load level
   - `levels/gpu_U=<n>.parquet` — one row per NVML sample at that level: t, gpu_id, util, mem_used_gb, power_w
+  - `levels/<level>.answers.parquet` (answers, prompt_sha) · `levels/<level>.canary.jsonl` (greedy canary)
+    → `make answers` (`report/answers.md`)
+- **Heavy files are not in git** (from session #4, `.gitignore`): `*.answers.parquet`, `*.canary.jsonl`,
+  `*.server.log`, `levels/*.parquet`, `gpu_U=*.parquet`, `quality/raw/` live in the public HF dataset
+  `hoangphu7122002ai/llm-serving-bench-runs` under the same path (`scripts/data_hub.py push-run` / `pull-run`);
+  `<session>/HF.txt` records `hf://datasets/<repo>/<path> @ <commit>`. `results/traces/` and `report/` stay in git.
 - **Run index `results/runs.csv`** — one row appended per run: run_id, experiment, date, platform, GPU, model,
   command, status, users per SLO tier
 - **For humans:** `make` lists every command · `docs/ops/compute-log.md` has one row per GPU session ·
