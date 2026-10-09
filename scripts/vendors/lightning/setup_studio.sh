@@ -67,7 +67,7 @@ for entry in $MODELS; do
   else
     log "downloading $model -> $dest"
     # repeat --include per pattern: extra bare args are parsed as FILENAMES and disable --include
-    "$VENV/bin/hf" download "$model" --include "*.safetensors" --include "*.json" --include "tokenizer*" \
+    "$VENV/bin/hf" download "$model" --include "*.safetensors" --include "*.json" --include "tokenizer*" --include "*.jinja" --include "*.txt" \
       --local-dir "$dest"
   fi
 done
