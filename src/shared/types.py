@@ -20,6 +20,8 @@ class RequestRecord:
     cached_tok: int = (
         -1
     )  # prompt tokens served from the prefix cache (engine's cache report); -1 = not reported
+    answer: str = ""  # the streamed answer text (saved apart from the timings: levels/U=*.answers.parquet)
+    prompt_sha: str = ""  # hash of the conversation sent: pairs the same prompt across configs
 
 
 @dataclass(frozen=True)

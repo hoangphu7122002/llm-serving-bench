@@ -2,11 +2,12 @@
 
     PYTHONPATH=src python -m cli.probe config/experiments/<probe>.yaml [--run-dir …]   (make probe EXP=…)
 
-For each variant (engine_args merged over the preset; an optional `_env` map sets its environment) start the
-engine once, then for each concurrency C keep exactly C requests in flight (users with zero think time) and
-record TTFT, TPOT, the inter-token rhythm (p50 / p99 / max, share of stalls > 100 ms — prefill interruptions)
-and throughput. Output: probe.parquet (one row per variant × C, written incrementally, resumable) + one server
-log per variant + the usual record files.
+For each variant (engine_args merged over the preset; optional `_env` sets its environment and `_model` its
+weights, e.g. `_model: qwen3-4b-fp8`) start the engine once, then for each concurrency C keep exactly C
+requests in flight (users with zero think time) and record TTFT, TPOT, the inter-token rhythm (p50 / p99 /
+max, share of stalls > 100 ms — prefill interruptions) and throughput. Output: probe.parquet (one row per
+variant × C, written incrementally, resumable), levels/<variant>_C=<c>.parquet (+ .answers.parquet,
+.canary.jsonl), one server log per variant, record files.
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ from pathlib import Path
 
 import polars as pl
 
-from cli.run import ROOT, _model, _prompts, _simulate, _slos
+from cli.run import ROOT, _model, _prompts, _simulate, _slos, save_level
 from measure.adapters.engine import Engine
 from measure.adapters.record import write_run_files
 from measure.domain.metrics import itl_summary, summarize
@@ -82,10 +83,12 @@ def run_probe(exp_path: Path, argv: list[str], run_dir: Path | None = None) -> d
             continue
         args = dict(args or {})
         env = args.pop("_env", {})  # per-variant environment (e.g. SGLang overrides)
+        # per-variant weights (e.g. _model: qwen3-4b-fp8): same tokenizer family, so the prompts are shared
+        variant_model = _model({"model": args.pop("_model")})[0] if "_model" in args else model_path
         engine = Engine(
             preset,
             python=python,
-            model_path=model_path,
+            model_path=variant_model,
             port=0,
             log_path=run_dir / f"{variant}.server.log",
             overrides={**exp.get("engine_args", {}), **args},
@@ -101,6 +104,11 @@ def run_probe(exp_path: Path, argv: list[str], run_dir: Path | None = None) -> d
                         _simulate(engine.base_url, c, spec, prompts, exp, search_like, window)
                     )
                     s, itl = summarize(records, slos, window_s=window["window_s"]), itl_summary(records)
+                    levels = run_dir / "levels"
+                    levels.mkdir(exist_ok=True)
+                    save_level(
+                        records, levels / f"{variant}_C={c}.parquet", window, variant=variant, concurrency=c
+                    )
                     ms = lambda d, k: round(getattr(d, k) * 1e3, 1) if d else None  # noqa: E731
                     rows.append(
                         {

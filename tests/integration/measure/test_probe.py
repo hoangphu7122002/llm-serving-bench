@@ -1,5 +1,6 @@
 """Fixed-concurrency probe: several engine variants × concurrency levels → one comparable table."""
 
+import json
 import sys
 from pathlib import Path
 
@@ -73,3 +74,26 @@ def test_a_variant_that_cannot_start_is_recorded_and_the_probe_goes_on(tmp_path)
     assert broken["status"].to_list() == ["failed", "failed"] and broken["error"][0]
     assert df.filter(pl.col("variant") == "fast")["status"].to_list() == ["ok", "ok"]
     assert {"att_strict", "att_standard", "att_relaxed"} <= set(df.columns)
+
+
+def test_probe_saves_answers_canary_and_uses_a_variant_model(tmp_path, monkeypatch):
+    monkeypatch.setenv("MODEL_DIR", str(tmp_path / "models"))
+    exp_path = probe_yaml(tmp_path)
+    exp = yaml.safe_load(exp_path.read_text())
+    exp["engine"]["command"].append("{model_path}")  # the fake engine ignores it; engine_cmd shows it
+    exp["probe"]["concurrency"] = [2]
+    exp["canary"] = {"every_s": 0.1, "max_tokens": 8}
+    exp["variants"] = {"base": {"decode-s": "0.002"}, "fp8": {"_model": "qwen3-4b-fp8", "decode-s": "0.002"}}
+    exp_path.write_text(yaml.safe_dump(exp))
+    run = Path(run_probe(exp_path, argv=["x"])["run_dir"])
+
+    df = pl.read_parquet(run / "probe.parquet")
+    cmd = dict(zip(df["variant"], df["engine_cmd"], strict=True))
+    assert "models/qwen3-4b-instruct-2507-fp8 " in cmd["fp8"] and " - " in cmd["base"]  # _model → weights
+    answers = pl.read_parquet(run / "levels" / "fp8_C=2.answers.parquet")
+    assert answers.height > 0 and answers["answer"].str.len_chars().min() > 0
+    assert answers["prompt_sha"].str.len_chars().min() == 16
+    timings = pl.read_parquet(run / "levels" / "fp8_C=2.parquet")
+    assert "answer" not in timings.columns and timings.height == answers.height
+    canary = (run / "levels" / "base_C=2.canary.jsonl").read_text().splitlines()
+    assert len(canary) >= 2 and len({json.loads(c)["answer"] for c in canary}) == 1  # greedy: never changes

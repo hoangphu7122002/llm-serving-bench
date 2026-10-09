@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import json
 import os
 import sys
@@ -51,6 +52,25 @@ def _prompts(exp: dict, model_entry: dict | None):
     from workload.spec.domain.prompts import PromptBuilder
 
     return PromptBuilder(load_tokenizer(model_entry.get("config_from", model_entry["hf_id"])), load_corpus())
+
+
+def save_level(records, path: Path, window: dict, **cols) -> None:
+    """Timings → `path`; answers → `<stem>.answers.parquet` (zstd); canary → `<stem>.canary.jsonl`.
+
+    The answers are kept apart so the timing files stay small; they feed the paired quality metrics."""
+    timing = [
+        {k: v for k, v in r.__dict__.items() if k != "answer"} | {"token_times": list(r.token_times)}
+        for r in records
+    ]
+    lit = [pl.lit(v).alias(k) for k, v in cols.items()]
+    pl.DataFrame(timing).with_columns(lit).write_parquet(path)
+    keep = ("user", "klass", "turn", "prompt_sha", "out_tok", "status", "answer")
+    pl.DataFrame(
+        [{k: getattr(r, k) for k in keep} for r in records], schema_overrides={"answer": pl.Utf8}
+    ).with_columns(lit).write_parquet(path.with_name(f"{path.stem}.answers.parquet"), compression="zstd")
+    if window.get("canary"):
+        lines = "".join(json.dumps(c) + "\n" for c in window["canary"])
+        path.with_name(f"{path.stem}.canary.jsonl").write_text(lines)
 
 
 def _model(exp: dict) -> tuple[str, dict | None]:
@@ -124,9 +144,7 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
                     levels_dir / f"gpu_U={users}.parquet"
                 )
             s = summarize(records, slos, window_s=window["window_s"])
-            pl.DataFrame([{**r.__dict__, "token_times": list(r.token_times)} for r in records]).with_columns(
-                pl.lit(users).alias("users")
-            ).write_parquet(path)
+            save_level(records, path, window, users=users)
             (levels_dir / f"U={users}.json").write_text(
                 json.dumps(
                     {
@@ -196,6 +214,30 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
     return {"run_dir": str(run_dir), "users": users, "measured_now": measured_now}
 
 
+CANARY_PROMPT = (
+    "Explain in three short sentences why the sky is blue, then give one everyday example of the same effect."
+)
+
+
+async def _canary(http: httpx.AsyncClient, exp: dict, every_s: float, out: list[dict]) -> None:
+    """A fixed greedy prompt every `every_s` while the load runs. Its answer must never change: a different
+    answer under load (batching, prefix cache, HiCache) means the engine returned wrong numbers."""
+    cfg = exp.get("canary", {})
+    messages = [{"role": "user", "content": cfg.get("prompt", CANARY_PROMPT)}]
+    while True:
+        record, answer = await stream_chat(
+            http,
+            model=exp.get("served_model", "default"),
+            messages=messages,
+            max_tokens=cfg.get("max_tokens", 48),
+            sampling={"temperature": 0},
+            exact_length=False,
+        )
+        ttft = record.token_times[0] - record.t_send if record.token_times else None
+        out.append({"t_send": record.t_send, "status": record.status, "ttft_s": ttft, "answer": answer})
+        await asyncio.sleep(every_s)
+
+
 async def _simulate(
     base_url: str, users: int, spec: WorkloadSpec, prompts, exp: dict, cfg: dict, stats: dict
 ):
@@ -211,20 +253,32 @@ async def _simulate(
                 sampling=exp.get("sampling"),
             )
 
-        return await run_users(
-            users,
-            spec,
-            prompts,
-            send,
-            warmup_s=cfg.get("warmup_s", 30),
-            measure_s=cfg.get("measure_s", 120),
-            seed=exp.get("seed", 0),
-            start_spread_s=cfg.get("start_spread_s"),  # default: the spec's mean think time
-            min_requests=cfg.get("min_requests", 0),
-            max_measure_s=cfg.get("max_measure_s"),
-            stats=stats,
-            stationary=cfg.get("stationary_start", False),  # users start mid-think, as in steady state
+        every_s = exp.get("canary", {}).get("every_s", 0)
+        canary = (
+            asyncio.create_task(_canary(http, exp, every_s, stats.setdefault("canary", [])))
+            if every_s
+            else None
         )
+        try:
+            return await run_users(
+                users,
+                spec,
+                prompts,
+                send,
+                warmup_s=cfg.get("warmup_s", 30),
+                measure_s=cfg.get("measure_s", 120),
+                seed=exp.get("seed", 0),
+                start_spread_s=cfg.get("start_spread_s"),  # default: the spec's mean think time
+                min_requests=cfg.get("min_requests", 0),
+                max_measure_s=cfg.get("max_measure_s"),
+                stats=stats,
+                stationary=cfg.get("stationary_start", False),  # users start mid-think, as in steady state
+            )
+        finally:
+            if canary:
+                canary.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await canary
 
 
 def main() -> None:
