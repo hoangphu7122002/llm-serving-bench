@@ -6,9 +6,9 @@
         [--dry-run]
     python scripts/vendors/lightning/cli.py status                        Studio state
     python scripts/vendors/lightning/cli.py stop                          stop the Studio
-    python scripts/vendors/lightning/cli.py score --session N --id ID     CPU scoring (HF runs repo, on Modal)
+    python scripts/vendors/lightning/cli.py score --run NAME            CPU scoring (HF runs repo, on Modal)
 
-Outputs: command output on stdout; `session` copies the run to results/session<N>-back/. `-n` prints the
+Outputs: command output on stdout; `session` copies the run to results/runs-back/. `-n` prints the
 commands instead of running them. `session` needs scripts/run_plan.sh (the plan driver); real runs start a
 GPU Studio — costs credits, ask the human first (docs/ops/runbook-gpu-session.md).
 """
@@ -36,6 +36,11 @@ def on_studio(host: str, cmd: str) -> list[str]:
     return ["ssh", "-A", host, f"cd {REPO_DIR} && git pull --ff-only && {cmd}"]
 
 
+def score_args(a: argparse.Namespace) -> list[str]:
+    args = ["--run", a.run] if a.run else ["--session", a.session, "--id", a.id, "--plan", a.plan]
+    return args + (["--reference", a.reference] if a.reference else [])
+
+
 def commands(a: argparse.Namespace) -> list[list[str]]:
     """The processes a verb runs, in order (pure: the tests read these, nothing is started)."""
     if a.verb == "setup":
@@ -48,18 +53,7 @@ def commands(a: argparse.Namespace) -> list[list[str]]:
         return [studio_py(a.studio, "stop")]
     if a.verb == "score":
         modal = str(ROOT / "scripts/vendors/modal/cli.py")
-        return [
-            [
-                sys.executable,
-                modal,
-                "score",
-                "--session",
-                a.session,
-                "--id",
-                a.id,
-                *(["--reference", a.reference] if a.reference else []),
-            ]
-        ]
+        return [[sys.executable, modal, "score", *score_args(a)]]
     raise ValueError(a.verb)
 
 
@@ -79,7 +73,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     sub.add_parser("check", help="GPU, versions, flags (needs a GPU machine)")
     s = sub.add_parser("session", help="run a plan on an L4, always stop, copy light files back")
     s.add_argument("--plan", required=True, help="config/plans/<plan>.yaml")
-    s.add_argument("--session", required=True, help="GPU-session number N → results/session<N>/<id>")
+    s.add_argument(
+        "--session", required=True, help="GPU-session number N → results/runs/<id>_session<N>_<plan>"
+    )
     s.add_argument("--id", default=time.strftime("%Y%m%d-%H%M"), help="run id (default: now)")
     s.add_argument("--gpu", default="L4", help="machine (only L4 is wired; default: %(default)s)")
     s.add_argument("--hours", type=float, default=5.5, help="wall-clock cap (default: %(default)s)")
@@ -88,10 +84,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     sub.add_parser("status", help="Studio state")
     sub.add_parser("stop", help="stop the Studio (ALWAYS at the end)")
     c = sub.add_parser("score", help="CPU scoring of a pushed run (runs on Modal CPU)")
-    c.add_argument("--session", required=True)
-    c.add_argument("--id", required=True)
+    c.add_argument("--run", help="run name <id>_session<N>_<plan> (or give --session, --id, --plan)")
+    c.add_argument("--session")
+    c.add_argument("--id")
+    c.add_argument("--plan")
     c.add_argument("--reference", default="", help="e.g. base")
     a = ap.parse_args(argv)
+    if a.verb == "score" and not (a.run or (a.session and a.id and a.plan)):
+        ap.error("score needs --run NAME or --session N --id ID --plan P")
     if a.verb == "session" and a.gpu != "L4":
         ap.error("lightning session runs on L4 only (watch.py MACHINE)")
     return a

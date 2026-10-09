@@ -5,10 +5,10 @@
     python scripts/vendors/modal/cli.py session --plan P --session N [--id ID] [--gpu L4:2] [--hours H]
     python scripts/vendors/modal/cli.py status                                   running Modal apps
     python scripts/vendors/modal/cli.py stop                                     stop the app (ends billing)
-    python scripts/vendors/modal/cli.py score --session N --id ID [--reference base]   CPU scoring
+    python scripts/vendors/modal/cli.py score --run NAME [--reference base]   CPU scoring
 
-Outputs: command output; `session` leaves results in Volume bench-results (session<N>/<id>) and prints the
-`modal volume get` line. `-n` prints the commands instead of running them. `session` runs
+Outputs: command output; `session` leaves results in Volume bench-results under runs/<id>_session<N>_<plan>
+and prints the `modal volume get` line. `-n` prints the commands instead of running them. `session` runs
 `bash scripts/run_plan.sh <plan>` in the container (function timeout = hard stop of billing).
 GPU runs cost money: ask the human first (docs/ops/runbook-gpu-session-modal.md).
 """
@@ -32,6 +32,11 @@ def modal_run(entry: str, *args: str) -> list[str]:
     return ["modal", "run", f"{APP}::{entry}", *args]
 
 
+def run_path(a: argparse.Namespace) -> str:
+    """HF runs repo path of a run: runs/<id>_session<N>_<plan>."""
+    return f"runs/{a.run or f'{a.id}_session{a.session}_{a.plan}'}"
+
+
 def commands(a: argparse.Namespace) -> list[list[str]]:
     """The processes a verb runs, in order (pure: the tests read these, nothing is started)."""
     if a.verb == "setup":
@@ -48,7 +53,7 @@ def commands(a: argparse.Namespace) -> list[list[str]]:
         return [["modal", "app", "stop", APP_NAME]]
     if a.verb == "score":
         ref = ["--reference", a.reference] if a.reference else []
-        return [modal_run("score", "--session", f"session{a.session}/{a.id}", *ref)]
+        return [modal_run("score", "--session", run_path(a), *ref)]
     raise ValueError(a.verb)
 
 
@@ -70,10 +75,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     sub.add_parser("status", help="running Modal apps")
     sub.add_parser("stop", help="stop the app")
     k = sub.add_parser("score", help="CPU scoring of a pushed run, reports back to the HF runs repo")
-    k.add_argument("--session", required=True)
-    k.add_argument("--id", required=True)
+    k.add_argument("--run", help="run name <id>_session<N>_<plan> (or give --session, --id, --plan)")
+    k.add_argument("--session")
+    k.add_argument("--id")
+    k.add_argument("--plan")
     k.add_argument("--reference", default="")
-    return ap.parse_args(argv)
+    a = ap.parse_args(argv)
+    if a.verb == "score" and not (a.run or (a.session and a.id and a.plan)):
+        ap.error("score needs --run NAME or --session N --id ID --plan P")
+    return a
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -217,7 +217,7 @@ Details live in `docs/notes/NN-*.md`; this file is the storyline for the report 
 - Studio prepared: `git pull` to `acaf595`, INT4 weights downloaded, `HF_TOKEN` in the Studio `.env`.
 - Process: delegated PRs now go through the bach pr-team in tmux; every publish updates this file.
 
-## Step 14 — Refactor: shared steps + run plans (2026-10-09) · PR #41
+## Step 14 — Refactor: shared steps + run plans + one vendor CLI (2026-10-09) · PRs #41, #43
 
 ```
  before:  scripts/session3/01_record … 06_validate   scripts/session4/01_preflight … 08_report   (two copies)
@@ -232,3 +232,8 @@ Details live in `docs/notes/NN-*.md`; this file is the storyline for the report 
 helper modules merge into `scripts/plan_steps.py`. Measurement commands are unchanged; one driver difference: plan
 `backends` now logs a failed step and goes on (as quant-cache always did). Results stay in `results/session<N>/<id>/`.
 Plan pages: `docs/ops/plans/`.
+
+Vendors (PR #43): `scripts/vendors/<lightning|modal>/cli.py` have the same six verbs — `setup · check · session --plan P
+--session N --id ID · status · stop · score` — so `make session VENDOR=… PLAN=…` is vendor-neutral. Both call
+`bash scripts/run_plan.sh <plan>` with an explicit `SESSION_DIR=results/runs/<id>_session<N>_<plan>`; the watcher moved to
+`watch.py`. Real GPU runs were not done (fakes and a stub driver only).

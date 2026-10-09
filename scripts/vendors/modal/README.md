@@ -10,10 +10,10 @@ python scripts/vendors/modal/cli.py <verb>          (or make session|score VENDO
   setup [--models qwen3-4b,qwen3-4b-fp8]          models → Volume bench-models (CPU, once)
   check [--gpu L4]                                GPU, versions, flags (~1 min)
   session --plan P --session N --id ID [--gpu L4:2] [--hours 3]
-                                                  run_plan.sh <plan> → Volume bench-results session<N>/<id>
+                                                  run_plan.sh <plan> → Volume bench-results runs/<id>_session<N>_<plan>
   status                                          modal app list
   stop                                            modal app stop llm-serving-bench
-  score --session N --id ID [--reference base]    CPU: pull from the HF runs repo, score, push reports
+  score --run NAME [--reference base]    CPU: pull from the HF runs repo, score, push reports
 ```
 
 `-n` prints the commands only. Internals: `app.py` (image, volumes, entrypoints) · `sglang-requirements.txt`
