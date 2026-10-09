@@ -168,7 +168,7 @@ def test_chat_agree_never_fails_a_label():
 
 
 def test_a_task_rate_may_drop_by_one_sampling_error():
-    """n = 50 tasks at 84 %: the difference of two such rates has an SE of ~7.3 pt → −4 pt passes, −8 pt not."""
+    """n = 50 tasks at 84 %: a difference of two such rates has SE ~7.3 pt: −4 pt passes, −8 not."""
     from quality.domain.score import passes_gate
 
     ref = _row(line_valid=84.0, line_valid_n=50)
