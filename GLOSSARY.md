@@ -93,5 +93,5 @@ the **Roofline** model: prefill is compute-bound, decode is memory-bandwidth-bou
 - **Step** — one script in `scripts/steps/` (`record · preflight · quality · probe · winner · capacity · validate · cache ·
   report · push`), written once and shared by every plan: runs alone, is resumable, runs on the fake engine with `DRY=1`.
 - **Vendor** — where a plan runs: Lightning Studio or Modal (`scripts/vendors/<vendor>/`).
-- **Run** — one execution of a plan on a vendor, kept in `results/session<N>/<id>/` (N = the GPU-session number given at
+- **Run** — one execution of a plan on a vendor, kept in `results/runs/<id>_session<N>_<plan>/` (N = the GPU-session number given at
   launch; `PLAN.txt` names the plan). "Plan backends was run as GPU session #3 on 2026-10-08."

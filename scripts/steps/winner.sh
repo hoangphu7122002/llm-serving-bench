@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # winner — which variant wins, and what configs do the next steps run? (CPU only, seconds)
-# Run alone:  PLAN=<plan> SESSION_DIR=results/session<N>/x bash scripts/steps/winner.sh   (needs probe/probe.parquet)
+# Run alone:  PLAN=<plan> SESSION_DIR=results/runs/x_session<N>_<plan> bash scripts/steps/winner.sh   (needs probe/probe.parquet)
 # Inputs:   probe/probe.parquet, the probe experiment (variant definitions), $BEST_TEMPLATE (capacity template).
 #           Plan param WINNER_MODE:
 #             plain (backends)    every variant may win.

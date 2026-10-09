@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # preflight (record + smoke) — which code / GPU / SGLang, and do the INT4 weights and HiCache start at all? (~5 min)
-# Run alone:  PLAN=quant-cache SESSION_DIR=results/session4/x bash scripts/steps/preflight.sh        (on the Studio)
+# Run alone:  PLAN=quant-cache SESSION_DIR=results/runs/x_session<N>_<plan> bash scripts/steps/preflight.sh        (on the Studio)
 # Inputs:   $SESSION_EXP (config/experiments/g4-session.yaml: base flags + preflight engines), the GPU.
 # Outputs:  $SESSION_DIR/{git-log.txt, nvidia-smi.txt, sglang-help.txt, preflight.json, preflight/<engine>.server.log}
 # Read it:  preflight.json {int4_ok, hicache_ok, generate_ok, errors, missing_flags, engines}. Each engine must reach

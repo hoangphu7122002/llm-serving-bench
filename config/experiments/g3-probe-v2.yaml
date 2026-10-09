@@ -1,4 +1,4 @@
-# GPU session #3b probe (decided 2026-10-08 after the first run, results/session3/20261008-1845):
+# GPU session #3b probe (decided 2026-10-08 after the first run, results/runs/20261008-1845_session3_backends):
 # - only variants that can still change the ranking: ② flashinfer, ⑨ attention/sampling split and ④ chunk 512
 #   alone were indistinguishable from the baseline (TPOT p50 at C = 16: 67–76 ms for all)
 # - mem-fraction 0.85 OOMed on the L4 (22 GiB usable) → 0.80

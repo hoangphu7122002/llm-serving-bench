@@ -2,12 +2,12 @@
 
     uv run python scripts/data_hub.py push --tag v2     # data/corpus + data/traces → HF, tagged
     uv run python scripts/data_hub.py pull --tag v2     # HF → data/  (GPU machines, other laptops)
-    uv run python scripts/data_hub.py push-run --session results/session4/<id>        # run outputs → HF
-    uv run python scripts/data_hub.py pull-run --session session4/<id> --dest results [--include "report/*"]
+    uv run python scripts/data_hub.py push-run --session results/runs/<name>        # run outputs → HF
+    uv run python scripts/data_hub.py pull-run --session runs/<name> --dest results [--include "report/*"]
 
 Input data lives in llm-serving-bench-data (tagged). From GPU session #4 on, every heavy run output (answers,
 canary, server logs, level parquets, quality raw files) lives in ONE public dataset repo,
-llm-serving-bench-runs, under the same path as in results/ (results/session4/<id> → session4/<id>/…). Git
+llm-serving-bench-runs, under the same path as in results/ (results/runs/<name> → runs/<name>/…). Git
 keeps only light files plus <session>/HF.txt = "hf://datasets/<repo>/<path> @ <commit sha>". The runs repo's
 README.md is an index: one line per pushed session (path, date, git commit of the code that produced it).
 
@@ -43,7 +43,7 @@ license: cc-by-4.0
 Heavy outputs of the GPU sessions of https://github.com/hoangphu7122002/llm-serving-bench (answers, canary,
 server logs, per-level parquets, quality-pack raw files). Paths mirror `results/` in the repo; the git repo
 keeps the reports and an `HF.txt` pointer. Pull one session:
-`uv run python scripts/data_hub.py pull-run --session session4/<id> --dest results`.
+`uv run python scripts/data_hub.py pull-run --session runs/<name> --dest results`.
 
 ## Sessions
 
@@ -131,9 +131,9 @@ def pull(tag: str) -> None:
 
 
 def run_path(session: str | Path) -> str:
-    """Session folder → path in the runs repo (<session>/<id>): results/session4/x → session4/x.
+    """Session folder → path in the runs repo (runs/<name>): results/runs/x → runs/x.
 
-    An absolute folder outside results/ (e.g. /results/session4/x in a Modal container) keeps its last two
+    An absolute folder outside results/ (e.g. /results/runs/x in a Modal container) keeps its last two
     parts."""
     p = Path(session)
     if p.is_absolute():
@@ -146,7 +146,7 @@ def run_path(session: str | Path) -> str:
         if parts and parts[0] == "results":
             parts = parts[1:]
     if len(parts) < 2 or ".." in parts:
-        raise SystemExit(f"expected results/<session>/<id> (or <session>/<id>), got {session}")
+        raise SystemExit(f"expected results/runs/<name> (or runs/<name>), got {session}")
     return "/".join(parts)
 
 
@@ -229,7 +229,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("action", choices=["push", "pull", "push-run", "pull-run"])
     ap.add_argument("--tag", help="data version, e.g. v2 (push / pull)")
-    ap.add_argument("--session", help="push-run: results/session4/<id> · pull-run: session4/<id>")
+    ap.add_argument("--session", help="push-run: results/runs/<name> · pull-run: runs/<name>")
     ap.add_argument("--repo", default=RUNS_REPO, help="runs repo (push-run / pull-run)")
     ap.add_argument("--dest", type=Path, default=RESULTS_DIR, help="pull-run: files land at <dest>/<session>")
     ap.add_argument("--include", nargs="*", help='pull-run: globs in the session, e.g. "report/*"')

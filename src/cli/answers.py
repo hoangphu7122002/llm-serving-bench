@@ -1,7 +1,7 @@
 """Quality of the answers streamed during load tests (probe or capacity runs), CPU only.
 
     PYTHONPATH=src python -m cli.answers <run_dir> [--reference <variant or level>] [--out <file.md>]
-    make answers RUN=results/session4/<id> ARGS="--reference base"
+    make answers RUN=results/runs/<name> ARGS="--reference base"
 
 Finds every *.answers.parquet under <run_dir> — probe layout levels/<variant>_C=<c>.answers.parquet,
 capacity layout levels/U=<u>.answers.parquet — with its .canary.jsonl, and prints one markdown table

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # validate — does the predicted number of users really hold the SLO in a closed loop with real think time?
-# Run alone:  PLAN=<plan> SESSION_DIR=results/session<N>/x bash scripts/steps/validate.sh   (GPU: ~15–18 min)
+# Run alone:  PLAN=<plan> SESSION_DIR=results/runs/x_session<N>_<plan> bash scripts/steps/validate.sh   (GPU: ~15–18 min)
 # Inputs:   U = Little's-law users (standard tier) from the capacity step: backends → best.txt names the config
 #           ($SESSION_DIR/<best>/capacity.json, configs/<best>.yaml); quant-cache → capacity-best/capacity.json +
 #           configs/capacity-best.yaml. Plan param VALIDATE_FROM: best-txt | capacity-best.
