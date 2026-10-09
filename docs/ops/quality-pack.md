@@ -81,15 +81,15 @@ means something when the load used `temperature 0`; the canary always does.
 ## Where the files live and how to score
 
 From GPU session #4 the raw files (`quality/raw/*.jsonl`, `*.answers.parquet`, `*.canary.jsonl`) are not in git:
-they are in the HF runs repo `hoangphu7122002ai/llm-serving-bench-runs` under `session4/<id>/`
+they are in the HF runs repo `hoangphu7122002ai/llm-serving-bench-runs` under `runs/<name>/`
 (`scripts/data_hub.py push-run`; `<session>/HF.txt` points there). Score without a GPU:
 
 ```bash
-modal run scripts/vendors/modal/app.py::score --session session4/<id> --reference base   # pull → score → push reports
+modal run scripts/vendors/modal/app.py::score --session runs/<name> --reference base   # pull → score → push reports
 # or on the laptop:
-make runs-pull SESSION=session4/<id> ARGS="--include 'quality/raw/*' '*.answers.parquet' '*.canary.jsonl'"
-make quality ARGS="score --raw-dir results/session4/<id>/quality/raw --out results/session4/<id>/report/quality.md"
-make answers RUN=results/session4/<id> ARGS="--reference base"
+make runs-pull SESSION=runs/<name> ARGS="--include 'quality/raw/*' '*.answers.parquet' '*.canary.jsonl'"
+make quality ARGS="score --raw-dir results/runs/<name>/quality/raw --out results/runs/<name>/report/quality.md"
+make answers RUN=results/runs/<name> ARGS="--reference base"
 ```
 
 ## SGLang API assumptions (check against the installed version)

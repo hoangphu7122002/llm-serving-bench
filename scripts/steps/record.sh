@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # record — which code and which SGLang did this run use, and does it know the flags we pass?
-# Run alone:  PLAN=backends SESSION_DIR=results/session3/x bash scripts/steps/record.sh        (on the Studio)
+# Run alone:  PLAN=backends SESSION_DIR=results/runs/x_session<N>_<plan> bash scripts/steps/record.sh        (on the Studio)
 # Inputs:   the checkout, the staged venv ($ENGINE_PYTHON, default from stage_env.sh), the GPU.
 # Outputs:  $SESSION_DIR/{git-log.txt, nvidia-smi.txt, sglang-help.txt}
 # Read it:  sglang-help.txt = the engine's own flag list for this version. The step fails in seconds if a flag the

@@ -1,4 +1,4 @@
-"""Session report: tables and verdicts from a GPU session directory (results/session3/<id>/)."""
+"""Session report: tables and verdicts from a GPU session directory (results/runs/<name>/)."""
 
 import json
 

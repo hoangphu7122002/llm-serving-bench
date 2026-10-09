@@ -1,6 +1,6 @@
 # GPU session #3 — overview (2026-10-08/09)
 
-> Raw results: `results/session3/20261008-2029/report/report.md` · technical note: `docs/notes/06-gpu-session-3-assistant-mix.md`
+> Raw results: `results/runs/20261008-2029_session3_backends/report/report.md` · technical note: `docs/notes/06-gpu-session-3-assistant-mix.md`
 > Symbols: **C** = requests in flight · **U** = users · **R** = response time · **Z** = think time
 > · **TTFT** = time to first token · **TPOT** = time per output token after it · **att** = share of requests meeting the SLO
 

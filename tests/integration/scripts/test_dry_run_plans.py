@@ -314,3 +314,33 @@ def test_quant_cache_the_deadline_skips_gpu_steps_but_the_report_still_runs(tmp_
     assert st["preflight"] == "skipped (deadline)" and st["cache"] == "skipped (deadline)"
     assert st["report"] == "ok" and (session / "report" / "report.md").exists()
     assert not (session / ".done" / "capacity").exists()  # a resume with more time runs it
+
+
+def test_default_session_dir_is_runs_id_session_n_plan():
+    import shutil
+
+    run = ROOT / "results" / "runs" / "t-default_session7_backends"
+    try:
+        p = subprocess.run(
+            [
+                "bash",
+                "-c",
+                'source scripts/steps/_lib.sh && echo "$SESSION_DIR $(cat "$SESSION_DIR/PLAN.txt")"',
+            ],
+            cwd=ROOT,
+            env={
+                **os.environ,
+                "PLAN": "backends",
+                "SESSION_ID": "t-default",
+                "SESSION_NO": "7",
+                "PYTHON_CMD": sys.executable,
+            },  # fmt: skip
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert p.stdout.split() == ["results/runs/t-default_session7_backends", "backends"], (
+            p.stdout + p.stderr
+        )
+    finally:
+        shutil.rmtree(run, ignore_errors=True)
