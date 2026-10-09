@@ -217,7 +217,7 @@ Details live in `docs/notes/NN-*.md`; this file is the storyline for the report 
 - Studio prepared: `git pull` to `acaf595`, INT4 weights downloaded, `HF_TOKEN` in the Studio `.env`.
 - Process: delegated PRs now go through the bach pr-team in tmux; every publish updates this file.
 
-## Step 14 — Refactor: shared steps + run plans + results layout + one vendor CLI + one vendor CLI (2026-10-09) · PRs #41, #43, #46, results-layout PR
+## Step 14 — Refactor: shared steps + run plans + results layout + one vendor CLI (2026-10-09) · PRs #41, #43, #46
 
 ```
  before:  scripts/session3/01_record … 06_validate   scripts/session4/01_preflight … 08_report   (two copies)
