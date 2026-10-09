@@ -153,7 +153,7 @@ cache, HiCache). Platform rule: 1×L4 on Lightning, multi-GPU on Modal (`scripts
 |---|---|---|---|
 | #4 | Lightning 1×L4 | plan quant-cache: F7 + F24 per-class quality pack · probe bf16 / FP8 / INT4 × chunk 256 / max-running / fcfs (F26) · capacity of the best + steady-state validation · F9 + F25 | how many users do quantization and caching add? |
 | #4c | Lightning 1×L4 | plan int4: F24 INT4 (± FP8 KV, chunk 256) + NVFP4 KV check vs FP8 re-probe · quality pack re-run (bf16 reference OOMed in #4) (~2 h) | do 4-bit weights / KV beat FP8? |
-| #4b | Modal 1×L40S | F23: the same plan quant-cache with `--gpu L40S` (~1.5 h, ~$3.5) | is a bigger GPU cheaper per user? |
+| #4b | Modal 1×L40S | ⏸ deferred 2026-10-09 (keep Modal for multi-GPU) · F23: FP8 probe + capacity + multi-U validation, quality reused (~1 h 35, ~$3.1) | is a bigger GPU cheaper per user? |
 | #5 | Modal 2×L4 | F12 replicas vs TP=2 + F27 routing · PD feasibility · MoE 30B-A3B spike (MOE=1, cut first) | how to use a second GPU? |
 | #6 | Lightning 1×L4 | F14 vLLM + TRT-LLM · F21b VL-4B · F15 multi-LoRA · F21a embedding | is SGLang the right engine? |
 | #7 | Modal 2×L4 | F16 full PD · F21d 3-model platform (+ admission in F21c) | does PD pay off; how many GPUs for N employees? |

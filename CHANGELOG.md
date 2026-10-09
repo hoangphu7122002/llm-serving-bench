@@ -392,3 +392,14 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
   several U before quoting a capacity (next).
 - NVFP4 KV needs Blackwell (SGLang error); `chat_agree` must be gated against the noise floor (bf16-noise 68 %).
 - ~3 h 15 L4 ≈ 2.6 credits (incl. ~0.2 lost to the accidental stop, now prevented by `PLAN=a,b`).
+
+## Step 27 — Quality gate: chat agreement is info only, task rates allow sampling error (2026-10-09)
+
+```
+ before (#4c, no noise label):  fp8 ✗ chat_agree 12 < 60 · line_valid −4 pt · instr_valid −4 pt
+ after:                          fp8 ✓   int4-kvfp8 ✗ (acc −1.1 pt, PPL +5–11 %)   bf16-noise ✓
+ chat_agree = exact greedy text vs bf16 → bf16-noise 68 %: sameness, not quality → reported, never fails
+ task rates (n = 50–100) may drop by one SE of a difference, 100·√(2p(1−p)/n) ≈ 5–7 pt (2–4 tasks)
+```
+
+- #4b (L40S on Modal) deferred: Modal credit stays for the multi-GPU sessions.

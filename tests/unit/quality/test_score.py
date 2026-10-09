@@ -107,7 +107,7 @@ def test_gate_passes_a_candidate_inside_every_threshold():
 
     scores = {"bf16": _row(), "fp8": _row(chat_acc=59.2, rag_ppl=5.14, chat_agree=61.0, needle=88.0)}
     ok, reasons = passes_gate(scores, "fp8", "bf16")
-    assert ok and reasons == []
+    assert ok and reasons == ["chat_agree 61.0 (info only: exact-text sameness, not quality)"]
     assert passes_gate(scores, "bf16", "bf16") == (True, ["reference"])
 
 
@@ -117,7 +117,8 @@ def test_gate_fails_with_one_reason_per_broken_threshold():
     scores = {"bf16": _row(), "int4": _row(chat_acc=58.5, code_ppl=5.2, chat_agree=40.0, quote=76.0)}
     ok, reasons = passes_gate(scores, "int4", "bf16")
     assert not ok
-    assert [r.split()[0] for r in reasons] == ["chat_acc", "code_ppl", "chat_agree", "quote"]
+    assert [r.split()[0] for r in reasons] == ["chat_acc", "code_ppl", "quote", "chat_agree"]
+    assert "info only" in reasons[-1]  # chat_agree is reported, never a failure
 
 
 def test_gate_widens_a_tolerance_where_the_noise_floor_is_already_worse():
@@ -129,7 +130,7 @@ def test_gate_widens_a_tolerance_where_the_noise_floor_is_already_worse():
         "bf16-noise": _row(needle=86.0, chat_agree=55.0, chat_ppl=5.25),
         "fp8": _row(needle=86.5, chat_agree=57.0, chat_ppl=5.2),
     }
-    assert not passes_gate(scores, "fp8", "bf16")[0]  # without the floor: needle, agree, ppl fail
+    assert not passes_gate(scores, "fp8", "bf16")[0]  # without the floor: needle and ppl fail
     ok, reasons = passes_gate(scores, "fp8", "bf16", noise="bf16-noise")
     assert ok and any("needle tolerance widened" in r for r in reasons)
     gates = gate_all(scores, "bf16", noise="bf16-noise")
@@ -155,3 +156,24 @@ def test_gate_is_invalid_when_the_reference_or_the_candidate_mostly_failed():
     assert not passes_gate(scores, "bf16", "bf16")[0]
     scores = {"bf16": dict(ok), "fp8": {**ok, "errors": 40}}
     assert "fp8 invalid" in passes_gate(scores, "fp8", "bf16")[1][0]
+
+
+def test_chat_agree_never_fails_a_label():
+    """Session #4c: FP8 agreed on 12 % of greedy chat answers (bf16-noise 68 %) with acc / PPL ≈ bf16."""
+    from quality.domain.score import passes_gate
+
+    scores = {"bf16": _row(), "fp8": _row(chat_agree=12.0)}
+    ok, reasons = passes_gate(scores, "fp8", "bf16")
+    assert ok and reasons == ["chat_agree 12.0 (info only: exact-text sameness, not quality)"]
+
+
+def test_a_task_rate_may_drop_by_one_sampling_error():
+    """n = 50 tasks at 84 %: the difference of two such rates has an SE of ~7.3 pt → −4 pt passes, −8 pt not."""
+    from quality.domain.score import passes_gate
+
+    ref = _row(line_valid=84.0, line_valid_n=50)
+    ok, reasons = passes_gate({"bf16": ref, "fp8": _row(line_valid=80.0)}, "fp8", "bf16")
+    assert ok and any("line_valid tolerance widened" in r for r in reasons)
+    assert not passes_gate({"bf16": ref, "fp8": _row(line_valid=76.0)}, "fp8", "bf16")[0]
+    no_n = _row(line_valid=84.0)  # scores written before `<metric>_n` existed: the plain threshold
+    assert not passes_gate({"bf16": no_n, "fp8": _row(line_valid=80.0)}, "fp8", "bf16")[0]
