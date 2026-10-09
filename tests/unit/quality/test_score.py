@@ -143,3 +143,15 @@ def test_gate_skips_metrics_that_were_not_measured():
     scores = {"bf16": _row(code_acc=math.nan), "int4": _row(code_acc=10.0, needle=math.nan)}
     ok, reasons = passes_gate(scores, "int4", "bf16")
     assert ok and "code_acc not measured" in reasons and "needle not measured" in reasons
+
+
+def test_gate_is_invalid_when_the_reference_or_the_candidate_mostly_failed():
+    from quality.domain.score import passes_gate
+
+    ok = {"errors": 0, "n_rows": 400}
+    scores = {"bf16": {**ok, "errors": 353}, "fp8": dict(ok)}  # session #4: the bf16 engine OOMed
+    passed, reasons = passes_gate(scores, "fp8", "bf16")
+    assert not passed and "reference bf16 invalid" in reasons[0]
+    assert not passes_gate(scores, "bf16", "bf16")[0]
+    scores = {"bf16": dict(ok), "fp8": {**ok, "errors": 40}}
+    assert "fp8 invalid" in passes_gate(scores, "fp8", "bf16")[1][0]

@@ -285,3 +285,12 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
            INT4 variants were dropped by the preflight for this run → measure INT4 in a later run.
  note:     the INT4 engine needs ~6.5 min after weight load before it is ready (kernel preparation).
 ```
+
+## Step 19 — Quality pack: no OOM on bf16, no "pass" against a broken reference (2026-10-09)
+
+```
+ session #4 quality: bf16 (reference) OOMed on prompt logprobs (16 at once × ~400 positions × 151 936 vocab ≈ 3.9 GB)
+   → 353 / 400 tasks failed → the gate let FP8 "pass" against an empty reference
+ fix: prompt-logprob (lm) tasks run 2 at a time · a label with > 5 % failed tasks is "invalid" (reference first)
+ FP8 vs bf16-noise (complete, same weights as bf16): equal within noise on chat / rag / code → FP8 kept
+```
