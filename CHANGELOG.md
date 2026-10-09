@@ -194,3 +194,25 @@ Details live in `docs/notes/NN-*.md`; this file is the storyline for the report 
 - Fixes: winner ignores levels below `min_requests` (#29) · FP8 quality one GPU per engine (#32) · steady-state
   validation (#31) · Modal runner with parity to the Studio (#30, TPOT 33.6 vs 33.9 ms).
 - Note: `docs/notes/06-gpu-session-3-assistant-mix.md`.
+
+## Step 13 — Getting ready for GPU session #4: quality you can trust, outputs on HF (2026-10-09) · PRs #34–#40
+
+```
+ load test (greedy) ──► answers + canary saved ──┐
+ quality pack (held-out corpus, per class) ──────┼──► score on a CPU (Modal) ──► report/quality.md · answers.md
+ heavy outputs ──► HF runs repo  ◄── push-run ───┘                               light files ──► git
+ scripts/session4: preflight → quality → probe → winner → capacity → validation → cache → report + push
+```
+
+| Change | PR | Why |
+|---|---|---|
+| FP8 gate noise floor = bf16 vs bf16 with the other attention kernel | #34 | re-querying one engine gave KL 0 → any change "failed" |
+| New techniques: INT4 W4A16 (F24), HiCache (F25), scheduler (F26), routing (F27), admission (F28); `qwen3-4b-w4a16` in predict | #35 | L4 is decode-bandwidth-bound: fewer bytes per step, fewer prefill stalls, KV reuse |
+| Answers saved per load level (+ prompt hash), greedy canary under load, per-variant model in the probe | #36 | quality numbers from the same runs; catch wrong outputs under load / cache |
+| Quality pack on a held-out 10 % of the corpus: next-token acc. + PPL per class, chat agreement, rag needle / quote, code next line / valid syntax | #37 | accuracy on the project's own data, not foreign benchmarks |
+| HF runs repo (`push-run` / `pull-run`), heavy files git-ignored, load-answer checks (`make answers`), Modal CPU scoring | #38 | the laptop keeps only light reports |
+| `scripts/session4/`: one start, self-stopping, fail-soft, 8 steps; dry run on the fake engine (5 failure paths) | #39 | ≈ 3 h 50 – 4 h 30, ≈ 3.1–3.6 credits on 1×L4 |
+| Roadmap: GPU #4b = L4 vs L40S users per dollar on Modal (F23) | #40 | bandwidth per dollar decides users per dollar |
+
+- Studio prepared: `git pull` to `acaf595`, INT4 weights downloaded, `HF_TOKEN` in the Studio `.env`.
+- Process: delegated PRs now go through the bach pr-team in tmux; every publish updates this file.
