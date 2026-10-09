@@ -194,3 +194,11 @@ Details live in `docs/notes/NN-*.md`; this file is the storyline for the report 
 - Fixes: winner ignores levels below `min_requests` (#29) · FP8 quality one GPU per engine (#32) · steady-state
   validation (#31) · Modal runner with parity to the Studio (#30, TPOT 33.6 vs 33.9 ms).
 - Note: `docs/notes/06-gpu-session-3-assistant-mix.md`.
+
+## Refactor — run plans (2026-10-09)
+
+`scripts/session3/` and `scripts/session4/` (named by run order, duplicated helpers) become shared `scripts/steps/*.sh`
+(one file per step) driven by `scripts/run_plan.sh <plan>` over `config/plans/{backends,quant-cache}.yaml`; the two
+helper modules merge into `scripts/plan_steps.py`. Measurement commands are unchanged; one driver difference: plan
+`backends` now logs a failed step and goes on (as quant-cache always did). Results stay in `results/session<N>/<id>/`.
+Plan pages: `docs/ops/plans/`.

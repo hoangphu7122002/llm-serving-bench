@@ -130,6 +130,7 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
             "experiment": exp["name"],
             "gpu": os.environ.get("BENCH_GPU", "unknown"),
             "platform": os.environ.get("BENCH_PLATFORM", "unknown"),
+            "plan": os.environ.get("BENCH_PLAN", "unknown"),
             "data_version": os.environ.get("BENCH_DATA_VERSION", "unknown"),
         },
         repo=ROOT,

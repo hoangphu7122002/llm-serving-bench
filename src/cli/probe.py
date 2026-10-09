@@ -70,6 +70,7 @@ def run_probe(
             "experiment": exp["name"],
             "gpu": os.environ.get("BENCH_GPU", "unknown"),
             "platform": os.environ.get("BENCH_PLATFORM", "unknown"),
+            "plan": os.environ.get("BENCH_PLAN", "unknown"),
         },
         repo=ROOT,
         env=os.environ,
