@@ -1,5 +1,10 @@
 # Runbook — GPU session #3 (F6 probe · F7 FP8 quality · F8 capacity · validation)
 
+> **Historical** (GPU session #3, 2026-10-08). The `scripts/session3/` steps named here were replaced on 2026-10-09 by
+> `scripts/steps/` + `scripts/run_plan.sh` + `config/plans/backends.yaml` (CHANGELOG step 14). Current page:
+> [`docs/ops/plans/backends.md`](../plans/backends.md). Kept for the timings, decisions and what-to-look-at notes.
+
+
 You start the GPU yourself and run every command below. After each step there is a **check**: what file must exist,
 which numbers are plausible, and what means "stop and look". Background: [note 05](../notes/05-techniques.md) ·
 ADR-0004 · the `L4 Scheduler Lab` artifact · scripts: `scripts/session3/0N_*.sh` (each header says inputs / outputs).
