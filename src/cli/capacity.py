@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -24,7 +25,8 @@ from shared.config import read_yaml
 
 def run_capacity(exp_path: Path, argv: list[str], run_dir: Path | None = None) -> dict:
     exp = read_yaml(exp_path)
-    results = Path(exp.get("results_dir", ROOT / "results"))
+    # BENCH_RESULTS_DIR: dry runs / tests keep runs.csv and default run dirs out of the repo's results/
+    results = Path(exp.get("results_dir") or os.environ.get("BENCH_RESULTS_DIR") or ROOT / "results")
     run_dir = run_dir or results / exp["name"] / time.strftime("%Y%m%d-%H%M%S")
     out = run_experiment(derive_experiment(exp_path, run_dir), argv=argv, run_dir=run_dir)
     c_max: dict[str, int] = out["users"]  # in this experiment "users" means concurrent requests C
