@@ -2,8 +2,8 @@
 
     python scripts/vendors/lightning/cli.py setup                         env + models on the Studio (once)
     python scripts/vendors/lightning/cli.py check                         GPU, versions, flags
-    python scripts/vendors/lightning/cli.py session --plan P --session N [--id ID] [--hours H]
-        [--dry-run]
+    python scripts/vendors/lightning/cli.py session --plan P[,P2] --session N[,N2] [--id ID] [--hours H]
+        [--dry-run]                                   several plans = one GPU start; same --id = resume
     python scripts/vendors/lightning/cli.py status                        Studio state
     python scripts/vendors/lightning/cli.py stop                          stop the Studio
     python scripts/vendors/lightning/cli.py score --run NAME            CPU scoring (HF runs repo, on Modal)
@@ -58,7 +58,8 @@ def commands(a: argparse.Namespace) -> list[list[str]]:
 
 
 def session_argv(a: argparse.Namespace) -> list[str]:
-    argv = ["--plan", a.plan, "--session", a.session, "--id", a.id, "--hours", str(a.hours)]
+    argv = ["--plan", a.plan, "--session", a.session, "--id", a.id]
+    argv += ["--hours", str(a.hours)] if a.hours else []
     argv += ["--studio", a.studio, "--host", a.host]
     return argv + (["--dry-run"] if a.dry_run else []) + (["--driver", a.driver] if a.driver else [])
 
@@ -71,14 +72,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     sub = ap.add_subparsers(dest="verb", required=True)
     sub.add_parser("setup", help="env + models on the Studio (once; the Studio must be running)")
     sub.add_parser("check", help="GPU, versions, flags (needs a GPU machine)")
-    s = sub.add_parser("session", help="run a plan on an L4, always stop, copy light files back")
-    s.add_argument("--plan", required=True, help="config/plans/<plan>.yaml")
+    s = sub.add_parser("session", help="run plan(s) on an L4, always stop, copy light files back")
+    s.add_argument("--plan", required=True, help="config/plans/<plan>.yaml; several: a,b (one GPU start)")
     s.add_argument(
-        "--session", required=True, help="GPU-session number N → results/runs/<id>_session<N>_<plan>"
+        "--session",
+        required=True,
+        help="GPU-session number(s), one per plan → results/runs/<id>_session<N>_<plan>",
     )
-    s.add_argument("--id", default=time.strftime("%Y%m%d-%H%M"), help="run id (default: now)")
+    s.add_argument(
+        "--id", default=time.strftime("%Y%m%d-%H%M"), help="run id (default: now; same id = resume)"
+    )
     s.add_argument("--gpu", default="L4", help="machine (only L4 is wired; default: %(default)s)")
-    s.add_argument("--hours", type=float, default=5.5, help="wall-clock cap (default: %(default)s)")
+    s.add_argument("--hours", type=float, help="wall-clock cap (default: sum of the plans' time_cap_h)")
     s.add_argument("--driver", help="plan driver (default: scripts/run_plan.sh; tests pass a stub)")
     s.add_argument("--dry-run", action="store_true", help="driver locally with DRY=1, no Studio, no cost")
     sub.add_parser("status", help="Studio state")
