@@ -5,7 +5,7 @@
 # A failed step NEVER ends the run: it is logged in $SESSION_DIR/steps.txt and the next step runs (each step reads
 # what the earlier ones left and falls back). Plans with deadline_guard: true also bound every non-final step with
 # `timeout` to end margin_s before SESSION_DEADLINE (epoch s), so the final steps (report, push) always run.
-# Env: SESSION_ID · SESSION_NO · SESSION_DIR (default results/session$SESSION_NO/$SESSION_ID) · SESSION_LOG
+# Env: SESSION_ID · SESSION_NO · SESSION_DIR (default results/runs/${SESSION_ID}_session${SESSION_NO}_$PLAN) · SESSION_LOG
 #   (default ~/<plan>.log) · SESSION_DEADLINE · DRY · FORCE · PYTHON_CMD · the plan's params (see _lib.sh).
 # Outputs: $SESSION_DIR/{steps.txt, PLAN.txt, DONE | FAILED, HF.txt after a push}; DONE = the end was reached,
 #   FAILED = the driver itself died. Re-running with the same SESSION_ID resumes (finished steps are skipped).

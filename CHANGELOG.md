@@ -175,7 +175,7 @@ Details live in `docs/notes/NN-*.md`; this file is the storyline for the report 
 - Open for F8: Z has no cap (p99 ≈ 1.9 h vs gaps > 1 h dropped in s6); mean Z ≈ 350–500 s makes warm-up per
   load level ~10 min.
 
-## Step 12 — GPU session #3 on the real mix: decode bandwidth is the wall (2026-10-08) · `results/session3/`
+## Step 12 — GPU session #3 on the real mix: decode bandwidth is the wall (2026-10-08) · `results/runs/…_session3_backends`
 
 ```
  probe 5 variants × C ──► winner ──► capacity (Z = 0) ──► Little → users ──► validation (real Z)
@@ -200,5 +200,5 @@ Details live in `docs/notes/NN-*.md`; this file is the storyline for the report 
 `scripts/session3/` and `scripts/session4/` (named by run order, duplicated helpers) become shared `scripts/steps/*.sh`
 (one file per step) driven by `scripts/run_plan.sh <plan>` over `config/plans/{backends,quant-cache}.yaml`; the two
 helper modules merge into `scripts/plan_steps.py`. Measurement commands are unchanged; one driver difference: plan
-`backends` now logs a failed step and goes on (as quant-cache always did). Results stay in `results/session<N>/<id>/`.
+`backends` now logs a failed step and goes on (as quant-cache always did). Run folders: `results/runs/<id>_session<N>_<plan>/` (the 3 session-3 runs were moved there).
 Plan pages: `docs/ops/plans/`.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # quality — do the quantized variants (FP8 / INT4) answer as well as bf16, compared with a harmless bf16 change?
-# Run alone:  PLAN=<plan> SESSION_DIR=results/session<N>/x bash scripts/steps/quality.sh   (GPU)
+# Run alone:  PLAN=<plan> SESSION_DIR=results/runs/x_session<N>_<plan> bash scripts/steps/quality.sh   (GPU)
 # Mode (plan param QUALITY_MODE):
 #   f7   (backends)    FP8 weights + KV vs the winner's bf16: two engines, ~15 min; 2 GPUs → one each.
 #        Inputs:   configs/f7.json from step winner: bf16 winner and FP8 winner, mem-fraction-static 0.42 each on one
