@@ -23,6 +23,8 @@ read -r -a PYTHON_CMD <<<"${PYTHON_CMD:-uv run python}"
 # the plan's steps / params as shell: PLAN_STEPS … and `: "${KEY:=default}"; export KEY` for each param
 eval "$(PYTHONPATH=src "${PYTHON_CMD[@]}" scripts/plan_steps.py plan-env "$PLAN")"
 SESSION_DIR="${SESSION_DIR:-results/runs/${SESSION_ID}_session${SESSION_NO}_$PLAN}"
+# a dry run must never write into the repo's results/ (runs.csv, default run dirs): keep it inside the session
+[ "$DRY" = "1" ] && export BENCH_RESULTS_DIR="${BENCH_RESULTS_DIR:-$SESSION_DIR/.dry-results}"
 export PLAN SESSION_ID SESSION_NO SESSION_DIR BENCH_PLAN="$PLAN"
 mkdir -p "$SESSION_DIR/configs" "$SESSION_DIR/.done" "$SESSION_DIR/report"
 echo "$PLAN" >"$SESSION_DIR/PLAN.txt"
