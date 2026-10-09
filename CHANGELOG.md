@@ -403,3 +403,15 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
 ```
 
 - #4b (L40S on Modal) deferred: Modal credit stays for the multi-GPU sessions.
+
+## Step 28 — Plan `validate-u` (GPU session #4d): the real number of FP8 users (2026-10-09)
+
+```
+ #4: capacity C = 5 → Little U = 498 → validation at 498: standard 0.76 ✗ (bursty arrivals)
+ #4d: reuse #4's capacity + config → ONE engine start → U 300 → 375 → 450 (10 min each, real think time)
+      → largest U with standard ≥ 0.90                           ~45 min L4 ≈ 0.6–0.8 credit
+```
+
+- `cli.run`: a fixed search may hold several `levels` (one engine start); `build_validation(users=…)`;
+  validate step reads an earlier run (`VALIDATE_FROM=<run dir>`, `VALIDATE_USERS=…`); `make dry` gets a fake
+  earlier run (`DRY_EARLIER_RUN`).

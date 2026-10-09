@@ -177,10 +177,13 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
     try:
         with engine:
             engine.wait_ready(timeout_s=search_cfg.get("ready_timeout_s", 900))
-            if search_cfg.get("fixed"):  # one level only (validation): no search below a failing U
-                u = search_cfg["start"]
-                att = measure(u)
-                users = {slo.name: (u if att[slo.name] >= pass_ratio else 0) for slo in slos}
+            if search_cfg.get("fixed"):  # given levels only (validation): no search below a failing U
+                levels = sorted(search_cfg.get("levels") or [search_cfg["start"]])
+                atts = {u: measure(u) for u in levels}  # one engine start for every level
+                users = {
+                    slo.name: max((u for u, a in atts.items() if a[slo.name] >= pass_ratio), default=0)
+                    for slo in slos
+                }
             else:
                 search = CapacitySearch(
                     measure,

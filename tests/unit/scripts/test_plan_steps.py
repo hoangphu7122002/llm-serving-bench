@@ -69,7 +69,7 @@ def test_unknown_winner_is_an_error():
 def test_validation_runs_once_at_the_predicted_u():
     cap = {"tiers": [{"tier": "strict", "users_mean_z": 5.0}, {"tier": "standard", "users_mean_z": 123.6}]}
     exp, u = steps.build_validation({"name": "b", "search": {"start": 4, "min_requests": 300}}, cap)
-    assert u == 124
+    assert u == [124] and exp["search"]["levels"] == [124]
     assert exp["search"]["start"] == exp["search"]["max_users"] == 124
     assert "min_requests" not in exp["search"] and exp["name"] == "b-validate"
     assert exp["search"]["fixed"] and exp["search"]["stationary_start"]  # one level, steady-state start
@@ -93,9 +93,18 @@ def test_skip_decision_before_the_deadline():
 
 def test_validation_u_is_clamped_only_when_asked():
     cap = {"tiers": [{"tier": "standard", "users_mean_z": 3500.0}]}
-    assert steps.build_validation({"name": "b"}, cap)[1] == 3500
+    assert steps.build_validation({"name": "b"}, cap)[1] == [3500]
     exp, u = steps.build_validation({"name": "b"}, cap, measure_s=1, max_users=8)
-    assert u == 8 and exp["search"]["measure_s"] == 1
+    assert u == [8] and exp["search"]["measure_s"] == 1
+
+
+def test_validation_at_several_given_levels_in_one_engine_start():
+    """Session #4: Little's U = 498 failed standard (0.76) → bracket the real capacity below it."""
+    cap = {"tiers": [{"tier": "standard", "users_mean_z": 498.0}]}
+    exp, levels = steps.build_validation({"name": "b"}, cap, users=[450, 300, 375, 300])
+    assert levels == [300, 375, 450] and exp["search"]["levels"] == [300, 375, 450]
+    assert exp["search"]["start"] == 300 and exp["search"]["max_users"] == 450 and exp["search"]["fixed"]
+    assert steps.build_validation({"name": "b"}, cap, users=[300, 450], max_users=8)[1] == [8]
 
 
 class _Engine:
