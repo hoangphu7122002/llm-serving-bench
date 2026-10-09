@@ -327,3 +327,14 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
 - **How:** `notebooks/nblib.py` reads runs and plots them; `mini_probe` writes a small experiment YAML and runs
   the real `cli.probe` (same engine, workload, SLOs) into `results/notebooks/` (git-ignored); `compare` puts the
   replay next to the session's numbers.
+
+## Step 22 — Plan `int4` made lean; chained right after session #4 on the same L4 (2026-10-09)
+
+```
+ #4c full  ~1 h 50: 6 quality labels + 5 probe variants (3 INT4 engine starts × ~6.5 min kernel prep)
+ #4c lean  ~1 h 05: quality bf16 · fp8 · int4-kvfp8  ·  probe fp8 · int4-kvfp8  ·  NVFP4 KV: start check only
+ chain: session #4 wrapper frozen (no stop) → wait for its run_plan → pull → new deadman → run_plan int4 → stop
+```
+
+- **Why:** the answer needed is "does INT4 beat FP8, and does it keep quality"; noise floor and side variants cost
+  engine starts. Chaining skips a stop / start of the L4 (venv staging, model page cache).

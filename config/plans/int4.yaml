@@ -5,7 +5,7 @@
 name: int4
 session_no: 4c
 question: Do INT4 weights or an FP4 KV cache hold more users than FP8 on one L4, without losing quality?
-time_cap_h: 2.5               # enforced by the vendor's watcher, not here
+time_cap_h: 1.5               # enforced by the vendor's watcher, not here
 steps: [preflight, quality, probe, winner, report, push]
 final_steps: [report, push]
 dry_skip: []
@@ -15,7 +15,7 @@ params:
   PROBE_MODE: filtered
   WINNER_MODE: gated
   QUALITY_MODE: pack
-  QUALITY_RESERVE_MIN: 60     # keep ~1 h for the probe after the quality labels
+  QUALITY_RESERVE_MIN: 30     # keep ~30 min for the probe after the quality labels
   PROBE_RESERVE_MIN: 5       # nothing GPU-bound after the probe (no capacity / validate / cache)
   SESSION_EXP: config/experiments/g4c-session.yaml
   PROBE_EXP: config/experiments/g4c-probe.yaml
