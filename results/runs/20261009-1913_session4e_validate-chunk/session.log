@@ -1,0 +1,25 @@
+
+[validate-chunk 12:16:56] start validate
+[stage] extracted 8.9G in 73s -> /tmp/venvs/sglang
+300,450
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+{
+  "run_dir": "results/runs/20261009-1913_session4e_validate-chunk/validate",
+  "users": {
+    "strict": 0,
+    "standard": 0,
+    "relaxed": 450
+  },
+  "measured_now": [
+    300,
+    450
+  ]
+}
+
+[validate-chunk 12:41:10] done validate
+
+[validate-chunk 12:41:14] start report
+
+[validate-chunk 12:41:15] done report
+
+[validate-chunk 12:41:15] start push

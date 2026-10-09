@@ -132,3 +132,28 @@ Standard barely moves from 300 to 450 users: ~15 % of requests miss it whatever 
 - Fix to test (#4e, plan validate-chunk): `chunked-prefill-size 256` — #4's probe cut ITL p99 ~360 → ~70 ms at
   C 4–8 (TTFT only blew up at C ≥ 16, above the mean C of real users), validated at U = 300 and 450.
 
+## 8. GPU session #4e (plan validate-chunk): chunk 256 removes the stalls but moves the misses to TTFT
+
+*2026-10-09 19:13–19:50 · ~37 min L4 ≈ 0.5 credit · `results/runs/20261009-1913_session4e_validate-chunk`* — #4's
+FP8 winner + `chunked-prefill-size 256`, same levels and method as #4d:
+
+| | #4d default chunk, U 300 / 450 | #4e chunk 256, U 300 / 450 |
+|---|---|---|
+| standard | 0.85 / 0.82 | 0.86 / 0.84 |
+| relaxed | 0.92 / 0.95 | 0.93 / 0.98 |
+| longest gap per request, p90 | 621 / 617 ms | **96 / 104 ms** |
+| TPOT misses | 12 / 13 % | **4 / 5 %** |
+| TTFT misses | 8 / 6 % | **13 / 13 %** |
+| TTFT p90 | 1.25 / 1.12 s | 1.90 / 1.64 s |
+
+```
+ small chunks: a long prompt is prefilled in many slices interleaved with everyone's decode
+   → readers no longer stall ✓   → the new long prompt waits longer for its first token ✗
+```
+
+- A prefill / decode scheduling trade-off on one GPU, not a capacity limit: what one side wins, the other loses.
+- Next (#4f / #4g): chunk 512 and 1024 at U = 450 in one start. Beyond: priority scheduling, or prefill / decode
+  disaggregation on two GPUs (#5 / #7) — exactly the interference PD removes.
+- The laptop watcher missed the DONE marker (run complete, pushed) and then took the Studio's own stop for a
+  stop failure: marker lines are now searched in the whole output, an already stopped Studio is not a failure.
+
