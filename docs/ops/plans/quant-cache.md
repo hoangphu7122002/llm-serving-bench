@@ -4,7 +4,7 @@
 run: `bash scripts/run_plan.sh quant-cache` (dry: `DRY=1 bash scripts/run_plan.sh quant-cache`).
 History: this plan was **GPU session #4** (`results/runs/…_session4_quant-cache`). Baseline to beat: bf16 flashinfer-mixed, standard tier
 C 3 → ~214 users ([note 06](../../notes/06-gpu-session-3-assistant-mix.md)). The generic loop is in
-[runbook-gpu-session.md](../runbook-gpu-session.md); the long original runbook is [runbook-gpu-session-4.md](../runbook-gpu-session-4.md).
+[runbook-gpu-session.md](../runbook-gpu-session.md); the long original runbook is [runbook-gpu-session-4.md](../history/runbook-gpu-session-4.md).
 
 ```
  preflight ─► quality ─► probe ─► winner ─► capacity ─► validate ─► cache ─► report ─► push

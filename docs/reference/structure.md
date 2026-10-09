@@ -67,8 +67,6 @@ llm-serving-bench/
 │   │                           #   capacity · validate · cache · report · push (+ _lib.sh); each runs alone, resumable, DRY=1
 │   ├── plan_steps.py           #   python helpers of the steps (configs from winner.json, quality f7 / pack + gate, preflight,
 │   │                           #   cache configs, time guards, dry-run configs)
-│   ├── session3/ session4/     #   OLD per-session steps + session_steps.py / session4_steps.py — replaced by steps/ + plans;
-│   │                           #   removed in the refactor-cleanup PR
 │   └── vendors/                #   everything that only makes sense on one GPU provider; SAME verbs in each cli.py:
 │       │                       #   setup · check · session --plan P --session N --id ID · status · stop · score
 │       ├── lightning/          #     Lightning AI Studio (VM + SSH, credits)

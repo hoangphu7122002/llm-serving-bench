@@ -5,7 +5,7 @@
 History: **this plan was run as GPU session #3 on 2026-10-08** (`results/runs/…_session3_backends`, [note 06](../../notes/06-gpu-session-3-assistant-mix.md),
 [overview](../../reports/session3-overview.md)). The generic loop (vendors, start → copy back → stop) is in
 [runbook-gpu-session.md](../runbook-gpu-session.md); the long original runbook with every check is
-[runbook-gpu-session-3.md](../runbook-gpu-session-3.md).
+[runbook-gpu-session-3.md](../history/runbook-gpu-session-3.md).
 
 ```
  record ─► probe ─► winner ─► quality ─► capacity ─► validate

@@ -45,7 +45,7 @@ modal volume get bench-results runs/<name> results/runs/
 
 ```
  GPU run (Volume bench-results)  ──push-run──▶  HF dataset hoangphu7122002ai/llm-serving-bench-runs
-                                                 session4/<id>/…  (same path as results/session4/<id>)
+                                                 runs/<id>_session4_<plan>/…  (same path as results/runs/<id>_session4_<plan>)
                                                  README.md = index: one line per session (path · date · commit)
  git (laptop)                    ◀── light files only: report/*.md, figures, small JSON, HF.txt pointer
 ```
@@ -53,11 +53,11 @@ modal volume get bench-results runs/<name> results/runs/
 - Heavy files (`*.answers.parquet`, `*.canary.jsonl`, `*.server.log`, `levels/*.parquet`, `gpu_U=*.parquet`,
   `quality/raw/`) are git-ignored under `results/` (`results/traces/` and `report/` stay tracked).
 - Push a session (needs `HF_TOKEN` with write, never printed); this also writes `<session>/HF.txt` =
-  `hf://datasets/<repo>/session4/<id> @ <commit sha>`, which git keeps:
+  `hf://datasets/<repo>/runs/<id>_session4_<plan> @ <commit sha>`, which git keeps:
 
   ```bash
-  make runs-push SESSION=results/session4/<id>          # = scripts/data_hub.py push-run --session …
-  make runs-pull SESSION=session4/<id> ARGS="--include 'report/*' '*.json'"   # only what you need
+  make runs-push SESSION=results/runs/<id>_session4_<plan>          # = scripts/data_hub.py push-run --session …
+  make runs-pull SESSION=runs/<id>_session4_<plan> ARGS="--include 'report/*' '*.json'"   # only what you need
   ```
 
   Input data (corpus + traces) stays in `llm-serving-bench-data` (`make data-pull`).
@@ -71,7 +71,7 @@ python scripts/vendors/modal/cli.py score --run <name> [--reference base]   # na
 A CPU container (2 vCPU, 4 GiB) pulls the session's `metadata.json`, answers, canary and `quality/raw/` files
 from the runs repo, runs `cli.quality score` (when `quality/raw/` exists → `report/quality.md`) and
 `cli.answers` (→ `report/answers.md`), pushes the reports back and prints them. Locally the same:
-`make answers RUN=results/session4/<id> ARGS="--reference base"`. Metrics: [quality-pack.md](quality-pack.md).
+`make answers RUN=results/runs/<id>_session4_<plan> ARGS="--reference base"`. Metrics: [quality-pack.md](quality-pack.md).
 
 ## Cost (2026-10, per second)
 

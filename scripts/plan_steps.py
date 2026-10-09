@@ -247,7 +247,7 @@ def fp8_ok(path: Path) -> bool:
 PRIVATE = ("_env", "_model", "_sampling", "_concurrency")  # per-variant keys that are not engine flags
 KV_FLAG = "kv-cache-dtype"
 HICACHE_FLAGS = {"enable-hierarchical-cache": True, "hicache-size": 8}
-# minutes per step / unit on 1×L4 (runbook-gpu-session-4.md); MARGIN = report + push + copy back
+# minutes per step / unit on 1×L4 (docs/ops/history/runbook-gpu-session-4.md); MARGIN = report + push + copy
 QUANT_STEP_MIN = {
     "quality-label": 8,
     "probe-variant": 10,

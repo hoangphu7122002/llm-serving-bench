@@ -1,3 +1,4 @@
 run_id,experiment,date,platform,gpu,model,command,status,users_strict,users_standard,users_relaxed
 20260927-120038,g1-dev-qwen3-0.6b,2026-09-27T12:00:39+0000,lightning-gcp,L4,qwen3-0.6b,python -m bench.run config/experiments/g1-dev-qwen3-0.6b.yaml,ok,30,56,68
 20260927-144936,g1-dev-qwen3-0.6b,2026-09-27T14:49:37+0000,lightning-gcp,L4,qwen3-0.6b,python -m bench.run config/experiments/g1-dev-qwen3-0.6b.yaml,ok,104,136,176
+capacity-baseline,g3-capacity-baseline,2026-10-09T12:26:23+0700,unknown,unknown,qwen3-4b,python -m cli.capacity config/experiments/g3-capacity-baseline.yaml --run-dir /private/var/folders/rl/5flrk68j5_n4vqyvz4yml7jm0000gn/T/pytest-of-hoangphu/pytest-243/test_backends_a_failing_step_i0/session/capacity-baseline,fail,,,

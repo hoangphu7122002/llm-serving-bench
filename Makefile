@@ -55,7 +55,7 @@ corpus:  ## rebuild data/corpus from the public datasets (usually use data-pull 
 traces:  ## F3 step 0: download request traces (~2 GB once) → data/traces/requests.parquet, ARGS="--sources burstgpt"
 	PYTHONPATH=src uv run python -m cli.traces $(ARGS)
 
-report:  ## one-page report of a GPU session: SESSION=results/session3/<id>
+report:  ## one-page report of a GPU session: SESSION=results/runs/<id>_session<N>_<plan>
 	PYTHONPATH=src uv run python -m cli.report $(SESSION)
 
 STEP ?= lengths
@@ -69,10 +69,10 @@ data-pull:  ## fetch the published data snapshot (DATA_TAG=v2: corpus + traces),
 data-push:  ## publish data/corpus as DATA_TAG (needs HF_TOKEN with write)
 	uv run python scripts/data_hub.py push --tag $(DATA_TAG)
 
-runs-push:  ## upload a session's outputs to the HF runs repo + write HF.txt: SESSION=results/session4/<id>
+runs-push:  ## upload a session's outputs to the HF runs repo + write HF.txt: SESSION=results/runs/<id>_session<N>_<plan>
 	uv run python scripts/data_hub.py push-run --session $(SESSION)
 
-runs-pull:  ## fetch a session from the HF runs repo into results/: SESSION=session4/<id> (ARGS="--include 'report/*'")
+runs-pull:  ## fetch a session from the HF runs repo into results/: SESSION=runs/<id>_session<N>_<plan> (ARGS="--include 'report/*'")
 	uv run python scripts/data_hub.py pull-run --session $(SESSION) $(ARGS)
 
 # --- Lightning Studio (GPU machines cost credits while running — always studio-stop at the end) ---
