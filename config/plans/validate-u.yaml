@@ -1,0 +1,19 @@
+# Plan validate-u — how many users does FP8 really hold in the standard tier on one L4?
+# Run:  make session VENDOR=lightning PLAN=validate-u SESSION_NO=4d ID=<id>     ·     dry:  make dry PLAN=validate-u SESSION_NO=4d
+# Why: session #4's capacity search gave standard C = 5 → Little's U = 498, but the validation at U = 498 (real think
+# time, steady state) reached only 0.76 standard (note 07): bursty arrivals push C above 5. Bracket the real U.
+# Reused (not measured again): #4's capacity search, winner config and env (VALIDATE_FROM); nothing else runs.
+name: validate-u
+session_no: 4d
+question: What is the largest number of users FP8 serves at ≥ 90 % standard, with real think time, on one L4?
+time_cap_h: 1.0               # 3 levels × (10 min + warmup) + engine start + report / push
+steps: [validate, report, push]
+final_steps: [report, push]
+dry_skip: []
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_USERS: "300,375,450"   # 498 is measured (0.76); 214 is bf16's (#3)
+  VALIDATION_MEASURE_S: 600       # #4 used 900 s: 10 min still gives ~500–800 requests per level
+  ANSWERS_REFERENCE: fp8

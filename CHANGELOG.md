@@ -392,3 +392,15 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
   several U before quoting a capacity (next).
 - NVFP4 KV needs Blackwell (SGLang error); `chat_agree` must be gated against the noise floor (bf16-noise 68 %).
 - ~3 h 15 L4 ≈ 2.6 credits (incl. ~0.2 lost to the accidental stop, now prevented by `PLAN=a,b`).
+
+## Step 28 — Plan `validate-u` (GPU session #4d): the real number of FP8 users (2026-10-09)
+
+```
+ #4: capacity C = 5 → Little U = 498 → validation at 498: standard 0.76 ✗ (bursty arrivals)
+ #4d: reuse #4's capacity + config → ONE engine start → U 300 → 375 → 450 (10 min each, real think time)
+      → largest U with standard ≥ 0.90                           ~45 min L4 ≈ 0.6–0.8 credit
+```
+
+- `cli.run`: a fixed search may hold several `levels` (one engine start); `build_validation(users=…)`;
+  validate step reads an earlier run (`VALIDATE_FROM=<run dir>`, `VALIDATE_USERS=…`); `make dry` gets a fake
+  earlier run (`DRY_EARLIER_RUN`).

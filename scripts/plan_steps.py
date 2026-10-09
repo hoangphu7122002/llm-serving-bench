@@ -112,18 +112,21 @@ def build_validation(
     tier: str = "standard",
     measure_s: float = VALIDATION_MEASURE_S,
     max_users: int | None = None,
-) -> tuple[dict, int]:
-    """One run at the predicted U (Little, mean Z) with the REAL think time, exactly that level (`fixed`; a
-    plain search would go on below a failing U), users starting in steady state (`stationary_start`)."""
+    users: list[int] | None = None,
+) -> tuple[dict, list[int]]:
+    """Runs at given user counts with the REAL think time, exactly those levels (`fixed`; a plain search would
+    go on below a failing U), users starting in steady state (`stationary_start`), one engine start. Default:
+    the predicted U (Little, mean Z) alone; `users` = several levels (session #4: Little's U = 498 failed the
+    standard tier, so the real capacity is bracketed below it)."""
     row = next(t for t in capacity["tiers"] if t["tier"] == tier)
-    u = int(round(row["users_mean_z"]))
+    levels = sorted(set(users or [int(round(row["users_mean_z"]))]))
     if max_users:  # dry-run guard: the fake engine's R is tiny, so Little's U would be huge
-        u = min(u, max_users)
-    search = {**experiment.get("search", {}), "start": u, "max_users": u, "rel_tol": 0}
-    search.update(fixed=True, stationary_start=True)
+        levels = sorted({min(u, max_users) for u in levels})
+    search = {**experiment.get("search", {}), "start": levels[0], "max_users": levels[-1], "rel_tol": 0}
+    search.update(fixed=True, levels=levels, stationary_start=True)
     search.update(measure_s=measure_s, max_measure_s=measure_s + 300)
     search.pop("min_requests", None)
-    return {**experiment, "name": f"{experiment['name']}-validate", "search": search}, u
+    return {**experiment, "name": f"{experiment['name']}-validate", "search": search}, levels
 
 
 def quality_verdict(kl: dict, noise: dict) -> dict:
@@ -769,6 +772,18 @@ def write_dry_configs(out: Path) -> dict[str, str]:
         path = out / f"{key.lower()}.yaml"
         path.write_text(yaml.safe_dump(exp, sort_keys=False))
         env[key] = str(path)
+    earlier = (
+        out / "earlier-run"
+    )  # a finished capacity run on the fake engine (plans that read an earlier run)
+    (earlier / "configs").mkdir(parents=True, exist_ok=True)
+    (earlier / "capacity-best").mkdir(exist_ok=True)
+    (earlier / "configs" / "capacity-best.yaml").write_text(yaml.safe_dump(best, sort_keys=False))
+    tiers = [
+        {"tier": t, "c_max": 2, "r_mean_s": 1.0, "users_mean_z": 6.0}
+        for t in ("strict", "standard", "relaxed")
+    ]
+    (earlier / "capacity-best" / "capacity.json").write_text(json.dumps({"tiers": tiers}))
+    env["DRY_EARLIER_RUN"] = str(earlier)
     return env
 
 
@@ -843,6 +858,7 @@ def main(argv: list[str] | None = None) -> None:
     v.add_argument("--tier", default="standard")
     v.add_argument("--measure-s", type=float, default=VALIDATION_MEASURE_S)
     v.add_argument("--max-users", type=int, help="clamp U (dry run only)")
+    v.add_argument("--users", help="comma-separated user counts (default: the predicted U alone)")
     p = sub.add_parser("preflight")
     p.add_argument("--session-exp", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
@@ -927,17 +943,18 @@ def main(argv: list[str] | None = None) -> None:
         print("fp8 within noise" if ok else "fp8 NOT within noise (or no verdict)")
         sys.exit(0 if ok else 1)
     elif a.cmd == "validate":
-        exp, u = build_validation(
+        exp, levels = build_validation(
             yaml.safe_load(a.experiment.read_text()),
             json.loads(a.capacity_json.read_text()),
             a.tier,
             a.measure_s,
             a.max_users,
+            [int(x) for x in a.users.split(",") if x.strip()] if a.users else None,
         )
-        if u <= 0:
+        if levels[-1] <= 0:
             sys.exit("predicted U is 0: nothing to validate")
         a.out.write_text(yaml.safe_dump(exp, sort_keys=False))
-        print(u)
+        print(",".join(map(str, levels)))
 
     elif a.cmd == "preflight":
         a.out.mkdir(parents=True, exist_ok=True)
