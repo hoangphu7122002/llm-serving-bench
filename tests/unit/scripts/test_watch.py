@@ -34,8 +34,10 @@ class FakeStudio:
 
 
 class FakeRemote:
-    def __init__(self, events, marker_after=None, marker="DONE", copy_error=None, launch_error=None):
-        self.events, self.marker_after, self.marker = events, marker_after, marker
+    def __init__(
+        self, events, marker_after=None, marker="DONE", copy_error=None, launch_error=None, pull_code=0
+    ):
+        self.events, self.marker_after, self.marker, self.pull_code = events, marker_after, marker, pull_code
         self.copy_error, self.launch_error, self.polls, self.copy_timeout = copy_error, launch_error, 0, None
 
     def run(self, cmd, timeout):
@@ -45,7 +47,10 @@ class FakeRemote:
                 return 0, self.marker + "\n"
             return 1, ""
         self.events.append("pull")
-        return 0, ""
+        return (
+            self.pull_code,
+            "297e01f\n" if self.pull_code == 0 else "error: untracked files would be overwritten",
+        )
 
     def launch(self, session_id, deadline):
         self.events.append("launch")
@@ -343,3 +348,18 @@ def test_dry_run_chains_two_plans_with_one_start_and_one_stop(tmp_path, capsys):
     assert (tmp_path / "results/runs/t3_session9b_b/DONE").read_text().strip() == "b 9b"
     out = capsys.readouterr().out
     assert out.count("would start") == 1 and out.count("(no Studio) stopped") == 1
+
+
+def test_a_failed_sync_never_launches_a_plan_and_still_stops(tmp_path):
+    """#4d, 2026-10-09: the pull refused (untracked run files later committed); the plan ran on old code."""
+    w, events, _ = make(tmp_path, remote_kw={"pull_code": 1})
+    lines = []
+    w.log = lines.append
+    assert w.run() == "ERROR"
+    assert "launch" not in events and events[-1] == "stop"
+    assert any("could not sync" in ln for ln in lines)
+
+
+def test_the_sync_resets_to_origin_main_and_keeps_ignored_files():
+    assert "git reset -q --hard origin/main" in watch.PULL and "git pull" not in watch.PULL
+    assert "git clean" not in watch.PULL  # heavy run files (ignored) must survive
