@@ -1,0 +1,1 @@
+python -m cli.run results/runs/20261010-1142_session6d_lora-r16-n64-zipf/configs/validation.yaml --run-dir results/runs/20261010-1142_session6d_lora-r16-n64-zipf/validate

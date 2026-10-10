@@ -1,0 +1,97 @@
+
+[lora-r16-n64-zipf 05:42:19] start loras
+[stage] already staged: /tmp/venvs/sglang
+
+[lora-r16-n64-zipf 05:42:19] adapters r16 × 64 under /teamspace/studios/this_studio/loras/r16 (shapes from /teamspace/studios/this_studio/models/qwen3-4b-instruct-2507)
+a0 exists, skipped
+a1 exists, skipped
+a2 exists, skipped
+a3 exists, skipped
+a4 exists, skipped
+a5 exists, skipped
+a6 exists, skipped
+a7 exists, skipped
+a8 exists, skipped
+a9 exists, skipped
+a10 exists, skipped
+a11 exists, skipped
+a12 exists, skipped
+a13 exists, skipped
+a14 exists, skipped
+a15 exists, skipped
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a16
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a17
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a18
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a19
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a20
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a21
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a22
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a23
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a24
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a25
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a26
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a27
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a28
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a29
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a30
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a31
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a32
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a33
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a34
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a35
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a36
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a37
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a38
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a39
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a40
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a41
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a42
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a43
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a44
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a45
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a46
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a47
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a48
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a49
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a50
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a51
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a52
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a53
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a54
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a55
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a56
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a57
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a58
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a59
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a60
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a61
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a62
+random LoRA r=16 (288 tensors) → /teamspace/studios/this_studio/loras/r16/a63
+
+[lora-r16-n64-zipf 05:42:29] done loras
+
+[lora-r16-n64-zipf 05:42:29] start validate
+
+[lora-r16-n64-zipf 05:42:29] LoRA base: fp8 (fallback=0) from results/runs/20261010-1142_session6a_lora-preflight/lora-base.json
+[stage] already staged: /tmp/venvs/sglang
+450
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+{
+  "run_dir": "results/runs/20261010-1142_session6d_lora-r16-n64-zipf/validate",
+  "users": {
+    "strict": 0,
+    "standard": 0,
+    "relaxed": 0
+  },
+  "measured_now": [
+    450
+  ]
+}
+
+[lora-r16-n64-zipf 05:54:06] done validate
+
+[lora-r16-n64-zipf 05:54:09] start report
+
+[lora-r16-n64-zipf 05:54:11] done report
+
+[lora-r16-n64-zipf 05:54:11] start push

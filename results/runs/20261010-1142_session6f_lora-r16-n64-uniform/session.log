@@ -1,0 +1,96 @@
+
+[lora-r16-n64-uniform 06:06:04] start loras
+[stage] already staged: /tmp/venvs/sglang
+
+[lora-r16-n64-uniform 06:06:04] adapters r16 × 64 under /teamspace/studios/this_studio/loras/r16 (shapes from /teamspace/studios/this_studio/models/qwen3-4b-instruct-2507)
+a0 exists, skipped
+a1 exists, skipped
+a2 exists, skipped
+a3 exists, skipped
+a4 exists, skipped
+a5 exists, skipped
+a6 exists, skipped
+a7 exists, skipped
+a8 exists, skipped
+a9 exists, skipped
+a10 exists, skipped
+a11 exists, skipped
+a12 exists, skipped
+a13 exists, skipped
+a14 exists, skipped
+a15 exists, skipped
+a16 exists, skipped
+a17 exists, skipped
+a18 exists, skipped
+a19 exists, skipped
+a20 exists, skipped
+a21 exists, skipped
+a22 exists, skipped
+a23 exists, skipped
+a24 exists, skipped
+a25 exists, skipped
+a26 exists, skipped
+a27 exists, skipped
+a28 exists, skipped
+a29 exists, skipped
+a30 exists, skipped
+a31 exists, skipped
+a32 exists, skipped
+a33 exists, skipped
+a34 exists, skipped
+a35 exists, skipped
+a36 exists, skipped
+a37 exists, skipped
+a38 exists, skipped
+a39 exists, skipped
+a40 exists, skipped
+a41 exists, skipped
+a42 exists, skipped
+a43 exists, skipped
+a44 exists, skipped
+a45 exists, skipped
+a46 exists, skipped
+a47 exists, skipped
+a48 exists, skipped
+a49 exists, skipped
+a50 exists, skipped
+a51 exists, skipped
+a52 exists, skipped
+a53 exists, skipped
+a54 exists, skipped
+a55 exists, skipped
+a56 exists, skipped
+a57 exists, skipped
+a58 exists, skipped
+a59 exists, skipped
+a60 exists, skipped
+a61 exists, skipped
+a62 exists, skipped
+a63 exists, skipped
+
+[lora-r16-n64-uniform 06:06:07] done loras
+
+[lora-r16-n64-uniform 06:06:07] start validate
+
+[lora-r16-n64-uniform 06:06:07] LoRA base: fp8 (fallback=0) from results/runs/20261010-1142_session6a_lora-preflight/lora-base.json
+[stage] already staged: /tmp/venvs/sglang
+450
+{
+  "run_dir": "results/runs/20261010-1142_session6f_lora-r16-n64-uniform/validate",
+  "users": {
+    "strict": 0,
+    "standard": 0,
+    "relaxed": 0
+  },
+  "measured_now": [
+    450
+  ]
+}
+
+[lora-r16-n64-uniform 06:17:41] done validate
+
+[lora-r16-n64-uniform 06:17:45] start report
+
+[lora-r16-n64-uniform 06:17:46] done report
+
+[lora-r16-n64-uniform 06:17:46] start push

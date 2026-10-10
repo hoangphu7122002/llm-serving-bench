@@ -185,3 +185,28 @@ FP8 winner + `chunked-prefill-size 256`, same levels and method as #4d:
   it is not a new lever.
 - Next (1 L4 first, user choice 2026-10-10): `max-running-requests` caps, speculative decoding, then other engines
   (#6); two-GPU PD (#5) waits.
+
+## 10. GPU sessions #4h / #4i (plans validate-compile / validate-lpm): neither flag helps
+
+*2026-10-10 11:45–12:18, first two plans of ONE start with the LoRA plans (note 08) ·
+`results/runs/20261010-1142_session4h_validate-compile`, `…_session4i_validate-lpm`* — #4's FP8 winner + chunk 256,
+U = 450, 10 min each:
+
+| U = 450 | #4e chunk 256 | #4h + torch.compile | #4i + schedule-policy lpm |
+|---|---|---|---|
+| standard | **0.84** | 0.75 | 0.79 |
+| TTFT misses / p90 | 13 % / 1.64 s | 22 % / 2.41 s | 17 % / 2.10 s |
+| TPOT misses / p50 | 5 % / 27 ms | 10 % / 28 ms | 8 % / 29 ms |
+| decode ms / token at 1 · 3 · 6 running (server log) | 21.4 · 29.1 · 39.7 | 21.4 · 28.7 · 44.1 | 19.3 · 28.9 · 43.8 |
+
+```
+ torch.compile in SGLang = only the decode CUDA graphs (bs ≤ 32): its fused ops (RMSNorm, SiLU×mul, rotary) are
+ switched from hand-written kernels to forward_native (BaseFusedOp._forward_method), Inductor regenerates them in
+ Triton, the graph is captured, the switch flipped back. Prefill / mixed batches never run compiled.
+   → no faster decode (CUDA graphs already removed launch cost; weight reads dominate), slower at 6 running
+ lpm: the queue is mostly empty (p90 2–3) → the order of service barely matters
+```
+
+- Drop both flags. torch.compile fits models without hand-written kernels, not Qwen3 in SGLang.
+- ⚠ Every no-LoRA run of 2026-10-10 (#4f 0.80, #4g 0.82, #4h, #4i) sits below #4e (0.84) and sends ~740 requests vs
+  710: part of the gap may be run-to-run spread. Next session re-measures chunk 256 as a same-day control.

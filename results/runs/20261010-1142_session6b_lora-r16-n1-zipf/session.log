@@ -1,0 +1,34 @@
+
+[lora-r16-n1-zipf 05:18:53] start loras
+[stage] already staged: /tmp/venvs/sglang
+
+[lora-r16-n1-zipf 05:18:53] adapters r16 × 1 under /teamspace/studios/this_studio/loras/r16 (shapes from /teamspace/studios/this_studio/models/qwen3-4b-instruct-2507)
+a0 exists, skipped
+
+[lora-r16-n1-zipf 05:18:55] done loras
+
+[lora-r16-n1-zipf 05:18:56] start validate
+
+[lora-r16-n1-zipf 05:18:56] LoRA base: fp8 (fallback=0) from results/runs/20261010-1142_session6a_lora-preflight/lora-base.json
+[stage] already staged: /tmp/venvs/sglang
+450
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+{
+  "run_dir": "results/runs/20261010-1142_session6b_lora-r16-n1-zipf/validate",
+  "users": {
+    "strict": 0,
+    "standard": 0,
+    "relaxed": 0
+  },
+  "measured_now": [
+    450
+  ]
+}
+
+[lora-r16-n1-zipf 05:30:27] done validate
+
+[lora-r16-n1-zipf 05:30:30] start report
+
+[lora-r16-n1-zipf 05:30:32] done report
+
+[lora-r16-n1-zipf 05:30:32] start push

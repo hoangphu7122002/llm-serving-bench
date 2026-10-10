@@ -509,3 +509,20 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
   `max-loras-per-batch`), `LORA_BASE_FROM` (read the preflight's verdict, same session ID), `VALIDATE_IF_FALLBACK`.
 - New steps `loras` (random adapters under `~/loras/r<rank>/`, idempotent) and `lora-preflight`. Needs the LoRA
   client PR (`lora_path` per user, `make_random_lora.py --count`).
+
+## Step 37 — GPU sessions #4h / #4i / #6a–#6f in ONE start: compile and lpm do not help; multi-LoRA cost (2026-10-10) · notes 07 §10, 08
+
+```
+ U 450, chunk 256        standard   TTFT miss   TPOT miss
+ #4e (ref)               0.84       13 %        5 %
+ #4h + torch.compile     0.75       22 %        10 %     decode not faster (CUDA graphs), worse at 6 running
+ #4i + lpm               0.79       17 %        8 %      queue mostly empty
+ #6a FP8 + LoRA preflight OK (no bf16 fallback)
+ #6b–d r16 × 1/16/64 Zipf 0.65 / 0.64 / 0.64             LoRA on at all = −14 pt vs #4i; count does not matter
+ #6e r64 × 16 Zipf       0.56                            rank ×4 → −8 pt more
+ #6f r16 × 64 uniform    0.56                            slot misses → TTFT
+```
+
+- ~1.6 h L4 ≈ 1.3 credits for 8 plans. The watcher's copy-back failed (`rsync` missing on the Studio): harmless,
+  every plan pushes to HF; pulled with `make runs-pull`.
+
