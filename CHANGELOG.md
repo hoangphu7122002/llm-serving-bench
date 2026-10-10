@@ -447,3 +447,14 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
 ```
 
 - The watcher now finds DONE / FAILED among other output lines and treats an already stopped Studio as stopped.
+
+## Step 32 — Two Modal accounts ($60 / month): the backup takes over when the main one's credit runs out (2026-10-10)
+
+```
+ .env  MODAL_PROFILE / MODAL_TOKEN_ID / _SECRET (main) · MODAL_ACCOUNTS=main,backup · MODAL_BACKUP_TOKEN_* ·
+       MODAL_CREDIT_USD=30 · MODAL_RESERVE_USD=1
+ make session VENDOR=modal … → estimate (GPU price × count × hours) → this month's spend per account
+   (modal billing summary) → first account with enough credit left → run (backup: secret hf + models made
+   ready on first use) → refused for credit anyway → next account
+ status / stop act on every account · --account NAME forces one · python scripts/vendors/modal/accounts.py status
+```

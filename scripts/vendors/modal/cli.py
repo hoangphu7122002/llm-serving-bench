@@ -7,6 +7,11 @@
     python scripts/vendors/modal/cli.py stop                                     stop the app (ends billing)
     python scripts/vendors/modal/cli.py score --run NAME [--reference base]   CPU scoring
 
+Accounts: several Modal accounts in .env (MODAL_ACCOUNTS=main,backup; scripts/vendors/modal/accounts.py) are
+used in order — the next one takes over when this month's credit would not cover the run; `--account NAME`
+forces one.
+status / stop act on every account.
+
 Outputs: command output; `session` leaves results in Volume bench-results under runs/<id>_session<N>_<plan>
 and prints the `modal volume get` line. `-n` prints the commands instead of running them. `session` runs
 `bash scripts/run_plan.sh <plan>` in the container (function timeout = hard stop of billing).
@@ -16,6 +21,7 @@ GPU runs cost money: ask the human first (docs/ops/runbook-gpu-session-modal.md)
 from __future__ import annotations
 
 import argparse
+import os
 import shlex
 import subprocess
 import sys
@@ -23,6 +29,9 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import accounts  # noqa: E402  (scripts/vendors/modal/accounts.py)
+
 ROOT = HERE.parents[2]
 APP = str(HERE / "app.py")
 APP_NAME = "llm-serving-bench"
@@ -60,6 +69,9 @@ def commands(a: argparse.Namespace) -> list[list[str]]:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("-n", "--print-only", action="store_true", help="print the commands, run nothing")
+    ap.add_argument(
+        "--account", help="force one account of MODAL_ACCOUNTS (default: first with enough credit)"
+    )
     sub = ap.add_subparsers(dest="verb", required=True)
     s = sub.add_parser("setup", help="models → Volume (CPU, once)")
     s.add_argument("--models", default="qwen3-4b,qwen3-4b-fp8")
@@ -86,14 +98,72 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return a
 
 
+def _stream(cmd: list[str], env: dict[str, str]) -> tuple[int, str]:
+    """Run, echo every line, keep the tail (to recognise an out-of-credit refusal)."""
+    proc = subprocess.Popen(
+        cmd, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+    )
+    tail: list[str] = []
+    for line in proc.stdout:
+        print(line, end="")
+        tail = (tail + [line])[-200:]
+    return proc.wait(), "".join(tail)
+
+
+def need_usd(a: argparse.Namespace):
+    """Estimated cost of the verb (session: GPU × hours; check: ~5 min of its GPU; others: CPU)."""
+    if a.verb == "session":
+        return accounts.run_cost(a.gpu, a.hours)
+    if a.verb == "check":
+        return accounts.run_cost(a.gpu, 5 / 60)
+    return accounts.CPU_RUN_USD
+
+
 def main(argv: list[str] | None = None) -> int:
     a = parse_args(argv)
-    rc = 0
-    for cmd in commands(a):
-        print("+", shlex.join(cmd))
-        if not a.print_only:
-            rc = subprocess.run(cmd, cwd=ROOT).returncode or rc
-    return rc
+    cmds = commands(a)
+    if a.print_only:
+        for cmd in cmds:
+            print("+", shlex.join(cmd))
+        return 0
+    env = accounts.load_env()
+    accs = accounts.accounts(env)
+    if not accs:  # no account in .env: whatever profile ~/.modal.toml has active
+        return max((subprocess.run(c, cwd=ROOT).returncode for c in cmds), default=0)
+    if a.verb in ("status", "stop"):  # every account
+        rc = 0
+        for acc in accs:
+            print(f"[accounts] {acc.name}")
+            for cmd in cmds:
+                rc = subprocess.run(cmd, cwd=ROOT, env={**os.environ, **acc.env()}).returncode or rc
+        return rc
+    tried: set[str] = set()
+    while True:
+        if a.account:
+            acc = next((x for x in accs if x.name == a.account), None)
+            if acc is None:
+                sys.exit(f"--account {a.account}: not in MODAL_ACCOUNTS")
+        else:
+            env_left = {**env, "MODAL_ACCOUNTS": ",".join(x.name for x in accs if x.name not in tried)}
+            acc = accounts.choose(env_left, need_usd(a)) if env_left["MODAL_ACCOUNTS"] else None
+        if acc is None:
+            print("[accounts] every account is out of credit this month — nothing started", file=sys.stderr)
+            return 3
+        if acc.name != accs[0].name and a.verb != "setup":
+            made = accounts.ensure_ready(acc, env, getattr(a, "models", None) or "qwen3-4b,qwen3-4b-fp8")
+            if made:
+                print(f"[accounts] {acc.name}: first use, made ready: {', '.join(made)}")
+        rc, out = 0, ""
+        for cmd in cmds:
+            print("+", shlex.join(cmd), f"  (account {acc.name})")
+            rc, out = _stream(cmd, {**os.environ, **acc.env()})
+            if rc:
+                break
+        if rc and not a.account and accounts.is_credit_error(out):
+            print(f"[accounts] {acc.name} refused the run (out of credit) → next account")
+            tried.add(acc.name)
+            continue
+        return rc
 
 
 if __name__ == "__main__":
