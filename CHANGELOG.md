@@ -550,3 +550,14 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
   (own venv `~/venvs/vllm`, own archive); `cleanup_engines` also kills vLLM; a missing vLLM archive stops only that step.
 - One-time, on the Studio CPU: `ENGINE=vllm SLIM=1 bash scripts/vendors/lightning/setup_studio.sh` (~15 min; archive size like SGLang's, ~3.5 GB).
 - Chain: `make session VENDOR=lightning PLAN=validate-pdmux,lora-r16-n16-zipf-triton,validate-vllm SESSION_NO=4j,6g,7a`.
+
+## Step 41 — Plans validate-vllm-triton (#7b) / validate-vllm-triton-512 (#7c): vLLM with real FP8 GEMMs on the L4 (2026-10-11)
+
+```
+ #7a vLLM, Marlin (weight-only FP8, bf16 math) std 0.61 ── vs ── #7b/#7c + linear-backend triton (W8A8 block FP8, like SGLang)
+ token budget 256 (#7b, = #7a) · 512 (#7c)       reference: SGLang #4e chunk 256, std 0.84
+ run: make session VENDOR=lightning PLAN=validate-vllm-triton,validate-vllm-triton-512 SESSION_NO=7b,7c
+```
+
+- vLLM 0.30's block-FP8 kernels before Marlin are sm90+ only, so the L4 (and an L40S, same sm89) fell to Marlin in #7a.
+  `--linear-backend triton` picks `TritonFp8BlockScaledMMKernel` (any CUDA GPU). Plans only set `VALIDATE_ENGINE_ARGS`; no code change.
