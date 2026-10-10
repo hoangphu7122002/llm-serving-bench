@@ -514,3 +514,55 @@ def test_lora_plans_read_the_preflight_verdict_and_serve_their_adapters():
         seen.add((spec["rank"], spec["n"], spec["dist"]))
         assert name == f"lora-r{spec['rank']}-n{spec['n']}-{spec['dist']}"
     assert len(seen) == 5
+
+
+# ---- another engine on the reused config (plan validate-vllm, GPU session #7a) ---------------------------
+def test_validate_engine_replaces_engine_and_flags_not_merges_them():
+    """The reused winner's flags are SGLang's (attention-backend, enable-mixed-chunk, fp8_e4m3 …): vLLM would
+    refuse them, so VALIDATE_ENGINE + VALIDATE_ENGINE_ARGS give the new engine's flags alone."""
+    exp = {
+        **FP8_EXP,
+        "engine": "sglang-default",
+        "engine_args": {**FP8_EXP["engine_args"], "enable-mixed-chunk": True},
+    }
+    out, levels = steps.build_validation(
+        exp, CAP450, users=[450], engine_args={"max-num-batched-tokens": 256}, engine="vllm-default"
+    )
+    assert out["engine"] == "vllm-default" and levels == [450]
+    assert out["engine_args"] == {"max-num-batched-tokens": 256}
+    assert out["model"] == "qwen3-4b-fp8" and out["search"]["levels"] == [450]  # model, load, levels kept
+    assert exp["engine"] == "sglang-default" and "attention-backend" in exp["engine_args"]  # input untouched
+    bare, _ = steps.build_validation(exp, CAP450, users=[450], engine="vllm-default")
+    assert bare["engine_args"] == {}  # the preset's own flags only
+
+
+def test_validate_without_engine_keeps_the_experiments_engine():
+    exp = {**FP8_EXP, "engine": "sglang-default"}
+    out, _ = steps.build_validation(exp, CAP450, users=[450], engine_args={"chunked-prefill-size": 256})
+    assert out["engine"] == "sglang-default" and out["engine_args"]["attention-backend"] == "flashinfer"
+
+
+def test_validate_engine_and_lora_cannot_be_combined():
+    with pytest.raises(ValueError):
+        steps.build_validation(FP8_EXP, CAP450, lora={"rank": 16, "n": 4}, engine="vllm-default")
+
+
+def test_engine_kind_reads_the_preset_and_rejects_unknown_ones():
+    assert steps.engine_kind("sglang-default") == "sglang" and steps.engine_kind("vllm-default") == "vllm"
+    with pytest.raises(SystemExit):
+        steps.engine_kind("nope")
+
+
+def test_validate_vllm_plan_runs_vllm_at_u450_like_validate_lpm():
+    import json
+
+    p = steps.load_plan("validate-vllm")["params"]
+    lpm = steps.load_plan("validate-lpm")["params"]
+    assert p["VALIDATE_ENGINE"] == "vllm-default" and "VALIDATE_ENGINE" not in lpm
+    for key in ("VALIDATE_FROM", "VALIDATE_USERS", "VALIDATION_MEASURE_S"):
+        assert p[key] == lpm[key]  # same reused config, load and window as #4e / #4i
+    assert json.loads(p["VALIDATE_ENGINE_ARGS"]) == {"max-num-batched-tokens": 256}
+    assert (
+        steps.load_plan("validate-vllm")["session_no"] == "7a"
+        and steps.load_plan("validate-vllm")["steps"][0] == "validate"
+    )

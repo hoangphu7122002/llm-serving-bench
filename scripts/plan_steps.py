@@ -10,6 +10,7 @@ Same helpers, same logic; only the names that collided got a suffix. One command
   quant-cache  preflight · quality · gate · probe-config · allowed · best-config · cache-configs · deadline
   lora-*       lora-preflight · lora-base FILE · lora-spec JSON   (FP8 + LoRA preflight, bf16 fallback)
   dry run      dry-configs --out DIR   fake-engine experiments (every plan's params) as shell exports
+  engine       engine-kind PRESET                        → sglang | vllm (which venv to stage)
   both         time-left --step NAME [--plan P]   exit 1 = skip; estimates + margin are per plan, P = $PLAN
 
 Run: PYTHONPATH=src python scripts/plan_steps.py <command> --help
@@ -183,12 +184,17 @@ def build_validation(
     lora: dict | None = None,
     lora_root: str = "~/loras",
     base: dict | None = None,
+    engine: str | None = None,
 ) -> tuple[dict, list[int]]:
     """Runs at given user counts with the REAL think time, exactly those levels (`fixed`; a plain search would
     go on below a failing U), users starting in steady state (`stationary_start`), one engine start. Default:
     the predicted U (Little, mean Z) alone; `users` = several levels (session #4: Little's U = 498 failed the
     standard tier, so the real capacity is bracketed below it). `base` = the LoRA preflight's overrides (bf16
-    fallback), `lora` = VALIDATE_LORA (adapters served + each user's adapter pick)."""
+    fallback), `lora` = VALIDATE_LORA (adapters served + each user's adapter pick). `engine` = another engine
+    preset (VALIDATE_ENGINE, e.g. vllm-default): it REPLACES the reused config's engine and flags (the old
+    engine's, e.g. SGLang's attention-backend would stop vLLM); `engine_args` = the new engine's own."""
+    if engine and lora:
+        raise ValueError("VALIDATE_ENGINE and VALIDATE_LORA cannot be combined (LoRA flags are SGLang's)")
     experiment = apply_base(experiment, base)
     row = next(t for t in capacity["tiers"] if t["tier"] == tier)
     levels = sorted(set(users or [int(round(row["users_mean_z"]))]))
@@ -199,7 +205,10 @@ def build_validation(
     search.update(measure_s=measure_s, max_measure_s=measure_s + 300)
     search.pop("min_requests", None)
     exp = {**experiment, "name": f"{experiment['name']}-validate", "search": search}
-    if (
+    if engine:
+        exp["engine"] = engine
+        exp["engine_args"] = dict(engine_args or {})
+    elif (
         engine_args
     ):  # e.g. #4e: the winner + chunked-prefill-size 256 (prefill stalls broke short answers' TPOT)
         exp["engine_args"] = {**(experiment.get("engine_args") or {}), **engine_args}
@@ -911,6 +920,16 @@ def write_dry_configs(out: Path) -> dict[str, str]:
 # ---- plans ----------------------------------------------------------------------------------------------
 
 PLANS_DIR = Path(__file__).resolve().parents[1] / "config" / "plans"
+ENGINES_DIR = Path(__file__).resolve().parents[1] / "config" / "engines"
+
+
+def engine_kind(preset: str) -> str:
+    """`kind` (sglang | vllm | …) of config/engines/<preset>.yaml: picks the venv a step stages (_lib.sh)."""
+    path = ENGINES_DIR / f"{preset}.yaml"
+    if not path.exists():
+        known = ", ".join(sorted(p.stem for p in ENGINES_DIR.glob("*.yaml")))
+        raise SystemExit(f"unknown engine preset {preset!r} (known: {known})")
+    return yaml.safe_load(path.read_text())["kind"]
 
 
 def load_plan(name: str) -> dict:
@@ -983,6 +1002,11 @@ def main(argv: list[str] | None = None) -> None:
     v.add_argument(
         "--engine-args", help="flags merged over the experiment's, as JSON: '{\"chunked-prefill-size\": 256}'"
     )
+    v.add_argument(
+        "--engine",
+        help="engine preset (config/engines/<name>.yaml) replacing the experiment's; --engine-args are then "
+        "its only flags beyond the preset's (not merged over the old engine's)",
+    )
     v.add_argument("--lora", help='VALIDATE_LORA JSON: {"rank": 16, "n": 16, "dist": "zipf", "s": 1.0}')
     v.add_argument("--lora-root", default="~/loras", help="adapters at <root>/r<rank>/a<i>")
     v.add_argument("--base", type=Path, help="lora-base.json of the LoRA preflight: its base's overrides")
@@ -1046,6 +1070,8 @@ def main(argv: list[str] | None = None) -> None:
         "plan-env", help="print config/plans/<plan>.yaml as shell (steps, params as env defaults)"
     )
     pe.add_argument("plan")
+    ek = sub.add_parser("engine-kind", help="print the kind (sglang | vllm) of an engine preset")
+    ek.add_argument("preset")
     ru = sub.add_parser("reuse", help="seed quality raw / probe rows from earlier runs (REUSE_FROM)")
     ru.add_argument("what", choices=["quality", "probe"])
     ru.add_argument("--from", dest="sources", required=True, help="comma-separated earlier run dirs")
@@ -1093,6 +1119,7 @@ def main(argv: list[str] | None = None) -> None:
             json.loads(a.lora) if a.lora else None,
             a.lora_root,
             (_read(a.base) or {}).get("overrides") if a.base else None,
+            a.engine,
         )
         if levels[-1] <= 0:
             sys.exit("predicted U is 0: nothing to validate")
@@ -1189,6 +1216,8 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(1 if why else 0)
     elif a.cmd == "plan-env":
         print(plan_env(load_plan(a.plan)))
+    elif a.cmd == "engine-kind":
+        print(engine_kind(a.preset))
     elif a.cmd == "reuse":
         sources = [Path(x) for x in a.sources.split(",") if x.strip()]
         missing = [str(x) for x in sources if not x.is_dir()]

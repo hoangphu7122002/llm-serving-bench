@@ -4,11 +4,12 @@
 #
 # Gives every step: strict mode, repo root as cwd, the plan's params as env defaults, and
 #   log MSG            timestamped line          cli NAME ARGS…    PYTHONPATH=src python -m cli.NAME ARGS…
-#   steps ARGS…        scripts/plan_steps.py     engine_python     export ENGINE_PYTHON (skipped when DRY=1)
+#   steps ARGS…        scripts/plan_steps.py     engine_python [KIND]  export ENGINE_PYTHON: the staged venv's python
+#                      (KIND sglang by default | vllm; skipped when DRY=1; a missing vllm archive stops the step)
 #   begin STEP         skip the step if .done/STEP exists (FORCE=1 redoes)
 #   validate_source    VALIDATE_FROM → SRC + BEST   lora_verdict_file  this session's LoRA preflight verdict
 #   finish_step        mark the step done        load_env          source the winner's env (configs/best.env), if any
-#   cleanup_engines    kill any SGLang server a killed step left behind (not in a dry run)
+#   cleanup_engines    kill any SGLang / vLLM server a killed step left behind (not in a dry run)
 # Env: PLAN (name of config/plans/<name>.yaml; required, run_plan.sh sets it) · SESSION_ID (default timestamp) ·
 #   SESSION_NO (GPU-session number, default = the plan's) · SESSION_DIR (default results/runs/${SESSION_ID}_session${SESSION_NO}_$PLAN) ·
 #   DRY=1 (fake engine, no push) · SESSION_DEADLINE (epoch s; steps that no longer fit are skipped, not marked done) ·
@@ -45,9 +46,16 @@ begin() {
   fi
   log "start $STEP_NAME"
 }
-engine_python() {  # the staged SGLang venv's python; not needed (and not staged) in a dry run
+engine_python() {  # the staged venv's python (KIND = sglang | vllm); not needed (and not staged) in a dry run
   [ "$DRY" = "1" ] && return 0
-  export ENGINE_PYTHON="${ENGINE_PYTHON:-$(bash scripts/vendors/lightning/stage_env.sh)}"
+  local kind="${1:-sglang}" py
+  if [ "$kind" = sglang ]; then
+    export ENGINE_PYTHON="${ENGINE_PYTHON:-$(ENGINE=sglang bash scripts/vendors/lightning/stage_env.sh)}"
+  else  # another engine's venv: no archive = fail this step now (not an empty python minutes later)
+    py="$(ENGINE="$kind" bash scripts/vendors/lightning/stage_env.sh)" || {
+      log "FATAL: no $kind venv: on the Studio (CPU) run  ENGINE=$kind SLIM=1 bash scripts/vendors/lightning/setup_studio.sh"; exit 1; }
+    export ENGINE_PYTHON="${ENGINE_PYTHON:-$py}"
+  fi
   export BENCH_GPU="${BENCH_GPU:-L4}" BENCH_PLATFORM="${BENCH_PLATFORM:-lightning-gcp}"
 }
 validate_source() {  # VALIDATE_FROM → SRC (run dir) + BEST (its capacity result / config name); sources its env
@@ -72,4 +80,6 @@ load_env() { [ -f "$SESSION_DIR/configs/best.env" ] && source "$SESSION_DIR/conf
 cleanup_engines() {  # a step killed by its time bound leaves its engine (own process group) on the GPU
   [ "$DRY" = "1" ] && return 0
   pkill -f "sglang.launch_server" 2>/dev/null && log "killed a leftover SGLang server" || true
+  # vLLM: the API server, and its EngineCore worker (renamed "VLLM::EngineCore" by setproctitle)
+  pkill -f "vllm.entrypoints|VLLM::" 2>/dev/null && log "killed a leftover vLLM server" || true
 }
