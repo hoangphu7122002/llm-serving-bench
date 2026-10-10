@@ -92,7 +92,7 @@ make score VENDOR=modal SESSION_NO=4 PLAN=quant-cache ID=<id>                   
 - Never hand-chain plans with ad-hoc stop scripts on the Studio, and never kill a running script that holds a
   `Studio().stop()` (its EXIT trap or next line fires a real stop): use `PLAN=a,b` and the same-id resume.
 - Plans and what each step answers: [plans/backends.md](plans/backends.md) (was GPU session #3, run 2026-10-08),
-  [plans/quant-cache.md](plans/quant-cache.md) (GPU session #4), [plans/int4.md](plans/int4.md) (GPU session #4c), [plans/validate-u.md](plans/validate-u.md) (GPU sessions #4d, #4e = plan validate-chunk), multi-LoRA `lora-preflight` + `lora-r*-n*-*` (GPU session #6a–#6f:
+  [plans/quant-cache.md](plans/quant-cache.md) (GPU session #4), [plans/int4.md](plans/int4.md) (GPU session #4c), [plans/validate-u.md](plans/validate-u.md) (GPU sessions #4d, #4e = plan validate-chunk; #7a = plan validate-vllm, another engine, own venv: §5), multi-LoRA `lora-preflight` + `lora-r*-n*-*` (GPU session #6a–#6f:
   the preflight writes `lora-base.json`, FP8 or a bf16 fallback, that the later LoRA plans of the same ID read; see
   the plan headers). Time budget: the driver checks
   `SESSION_DEADLINE` before long steps and skips one that no longer fits.
@@ -117,6 +117,7 @@ ssh <name> 'cd llm-serving-bench && SLIM=1 bash scripts/vendors/lightning/setup_
 | Code, scripts, configs, docs, small results | GitHub (`results/`) |
 | Secrets | `.env` (git-ignored) / platform secrets; read via `os.environ`, never printed |
 | SGLang venv | **archive only**: `~/cache/sglang-venv.tar.zst` (3.5 GB); staged to `/tmp` on GPU; `~/venvs/sglang` restored from it by `setup_studio.sh` when needed |
+| vLLM venv (plan `validate-vllm`, #7a) | **archive only**: `~/cache/vllm-venv.tar.zst`, built once on the Studio CPU (~15 min): `ssh inference-devbox-gcp 'cd llm-serving-bench && git pull --ff-only && ENGINE=vllm SLIM=1 bash scripts/vendors/lightning/setup_studio.sh'` (vllm 0.30.0, torch 2.13.0; staged to `/tmp/venvs/vllm`; without it that plan's validate step stops at once, the rest of the chain is not affected) |
 | Model weights | Studio disk `~/models/` — re-downloadable, never committed |
 | TRT-LLM engines | rebuilt by script (tied to GPU + TRT-LLM version), never committed |
 | Large logs / profiles | private HF dataset repo or Drive, never committed |

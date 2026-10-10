@@ -1,0 +1,13 @@
+# vLLM 0.30.0 (pinned: needs torch 2.13.0 like the SGLang venv, flashinfer-python 0.6.18.post1) for the engine
+# comparison (plan validate-vllm, GPU session #7a). Flags verified against vllm v0.30.0 (arg_utils.py,
+# launchers/cli_args.py); `-m vllm.entrypoints.openai.api_server` is deprecated there but still runs.
+# `args`: flag → value; true → bare flag; false/null → omitted. Experiments override with `engine_args`.
+kind: vllm
+health: /health
+args:
+  served-model-name: default        # the client sends model "default" (SGLang accepts any name; vLLM 404s otherwise)
+  kv-cache-dtype: fp8_e4m3          # same FP8 KV as the SGLang winner (sm89: FlashAttention has no FP8 KV → FlashInfer is picked)
+  gpu-memory-utilization: 0.90      # of the whole GPU (weights + KV + activations), like SGLang's ~0.88 static share; the KV pool never fills at U 450 (note 07)
+  max-model-len: 32768              # the workload's longest prompt is ~8k + up to 20 turns; the default 262144 does not fit the L4's KV pool and vLLM refuses to start
+  enable-prefix-caching: true       # default on in V1; explicit so the config says it (the prefix cache is the point of multi-turn)
+  enable-prompt-tokens-details: true  # fills usage.prompt_tokens_details.cached_tokens (client.py reads it → prefix_hit)

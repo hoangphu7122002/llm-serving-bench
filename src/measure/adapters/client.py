@@ -53,7 +53,8 @@ async def stream_chat(
                 now = time.perf_counter()
                 chunk = json.loads(line[6:])
                 details = (chunk.get("usage") or {}).get("prompt_tokens_details") or {}
-                if details.get("cached_tokens") is not None:  # SGLang --enable-cache-report
+                # SGLang --enable-cache-report · vLLM --enable-prompt-tokens-details
+                if details.get("cached_tokens") is not None:
                     cached = details["cached_tokens"]
                 for choice in chunk.get("choices", []):
                     content = choice.get("delta", {}).get("content")
