@@ -480,3 +480,14 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
                            └─ + schedule-policy lpm    cached-prefix requests prefilled first → TTFT
  run in the next ONE GPU start, together with the multi-LoRA plans (#6)
 ```
+
+## Step 35 — Multi-LoRA client: one adapter per user (Zipf / uniform), lora_path per request (2026-10-10)
+
+```
+ experiment:  lora: {n: 16, dist: zipf | uniform, s: 1.0}      (absent / n: 0 → base model, as before)
+ user session start → pick_adapter(own rng, n, dist, s) → "a7"  (once; same adapter for every turn)
+ every request      → sampling + {"lora_path": "a7"} → SGLang      record.adapter = "a7" ("" = base)
+ answers parquet gets an `adapter` column · scripts/make_random_lora.py --count N --out-root DIR → a0 … a{N-1}
+```
+
+- No LoRA configured → no extra rng draw: every earlier result and test is unchanged.
