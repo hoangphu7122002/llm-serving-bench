@@ -1,0 +1,24 @@
+
+[validate-chunk1024 03:15:44] start validate
+[stage] already staged: /tmp/venvs/sglang
+450
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+{
+  "run_dir": "results/runs/20261010-0957_session4g_validate-chunk1024/validate",
+  "users": {
+    "strict": 0,
+    "standard": 0,
+    "relaxed": 450
+  },
+  "measured_now": [
+    450
+  ]
+}
+
+[validate-chunk1024 03:27:25] done validate
+
+[validate-chunk1024 03:27:27] start report
+
+[validate-chunk1024 03:27:28] done report
+
+[validate-chunk1024 03:27:29] start push
