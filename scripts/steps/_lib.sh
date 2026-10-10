@@ -6,12 +6,14 @@
 #   log MSG            timestamped line          cli NAME ARGS…    PYTHONPATH=src python -m cli.NAME ARGS…
 #   steps ARGS…        scripts/plan_steps.py     engine_python     export ENGINE_PYTHON (skipped when DRY=1)
 #   begin STEP         skip the step if .done/STEP exists (FORCE=1 redoes)
+#   validate_source    VALIDATE_FROM → SRC + BEST   lora_verdict_file  this session's LoRA preflight verdict
 #   finish_step        mark the step done        load_env          source the winner's env (configs/best.env), if any
 #   cleanup_engines    kill any SGLang server a killed step left behind (not in a dry run)
 # Env: PLAN (name of config/plans/<name>.yaml; required, run_plan.sh sets it) · SESSION_ID (default timestamp) ·
 #   SESSION_NO (GPU-session number, default = the plan's) · SESSION_DIR (default results/runs/${SESSION_ID}_session${SESSION_NO}_$PLAN) ·
 #   DRY=1 (fake engine, no push) · SESSION_DEADLINE (epoch s; steps that no longer fit are skipped, not marked done) ·
 #   FORCE=1 · REUSE_FROM (earlier run dirs: quality / probe reuse their valid results) ·
+#   LORA_ROOT (adapters, default ~/loras) · LORA_BASE_FILE (lora-base.json; default: found by LORA_BASE_FROM) ·
 #   PYTHON_CMD (default "uv run python", what the Makefile uses) · and every key of the plan's `params:`
 #   (PROBE_EXP, BASE_EXP, SESSION_EXP, … — an env value wins over the plan's default).
 set -euo pipefail
@@ -27,6 +29,9 @@ SESSION_DIR="${SESSION_DIR:-results/runs/${SESSION_ID}_session${SESSION_NO}_$PLA
 # a dry run must never write into the repo's results/ (runs.csv, default run dirs): keep it inside the session
 [ "$DRY" = "1" ] && export BENCH_RESULTS_DIR="${BENCH_RESULTS_DIR:-$SESSION_DIR/.dry-results}"
 export PLAN SESSION_ID SESSION_NO SESSION_DIR BENCH_PLAN="$PLAN"
+# random LoRA adapters (plans lora-*): <root>/r<rank>/a<i>; a dry run keeps them out of ~/loras
+if [ "$DRY" = "1" ]; then LORA_ROOT="${LORA_ROOT:-$SESSION_DIR/.dry-loras}"; else LORA_ROOT="${LORA_ROOT:-$HOME/loras}"; fi
+export LORA_ROOT
 mkdir -p "$SESSION_DIR/configs" "$SESSION_DIR/.done" "$SESSION_DIR/report"
 echo "$PLAN" >"$SESSION_DIR/PLAN.txt"
 
@@ -44,6 +49,23 @@ engine_python() {  # the staged SGLang venv's python; not needed (and not staged
   [ "$DRY" = "1" ] && return 0
   export ENGINE_PYTHON="${ENGINE_PYTHON:-$(bash scripts/vendors/lightning/stage_env.sh)}"
   export BENCH_GPU="${BENCH_GPU:-L4}" BENCH_PLATFORM="${BENCH_PLATFORM:-lightning-gcp}"
+}
+validate_source() {  # VALIDATE_FROM → SRC (run dir) + BEST (its capacity result / config name); sources its env
+  SRC="$SESSION_DIR"
+  case "$VALIDATE_FROM" in
+  best-txt) BEST="$(cat "$SESSION_DIR/best.txt")" ;;
+  capacity-best) BEST=capacity-best ;;
+  */*)  # an earlier run dir: its capacity-best result, config and env (plans validate-*, lora-*)
+    SRC="$VALIDATE_FROM"; BEST=capacity-best
+    [ "$DRY" = 1 ] && [ -n "${DRY_EARLIER_RUN:-}" ] && SRC="$DRY_EARLIER_RUN"  # fake engine, not the real run
+    [ -f "$SRC/configs/best.env" ] && source "$SRC/configs/best.env" ;;
+  *) echo "unknown VALIDATE_FROM=$VALIDATE_FROM (best-txt|capacity-best|<run dir>)"; exit 2 ;;
+  esac
+  return 0  # a missing best.env is fine (set -e must not see the failed test above)
+}
+lora_verdict_file() {  # lora-base.json of this session's LoRA preflight plan ($LORA_BASE_FROM), or nothing
+  [ -n "${LORA_BASE_FILE:-}" ] && { echo "$LORA_BASE_FILE"; return 0; }
+  ls -d "$(dirname "$SESSION_DIR")/${SESSION_ID}"_session*_"${LORA_BASE_FROM}"/lora-base.json 2>/dev/null | head -1 || true
 }
 finish_step() { touch "$SESSION_DIR/.done/$STEP_NAME"; log "done $STEP_NAME"; }
 load_env() { [ -f "$SESSION_DIR/configs/best.env" ] && source "$SESSION_DIR/configs/best.env" || true; }

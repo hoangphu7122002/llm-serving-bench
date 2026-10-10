@@ -390,3 +390,120 @@ def test_validation_can_change_engine_flags_of_the_reused_config():
         "attention-backend": "flashinfer",
         "kv-cache-dtype": "fp8_e4m3",
     }  # untouched
+
+
+# ---- multi-LoRA (plans lora-*) --------------------------------------------------------------------------
+FP8_EXP = {
+    "name": "b",
+    "model": "qwen3-4b-fp8",
+    "engine_args": {"attention-backend": "flashinfer", "kv-cache-dtype": "fp8_e4m3"},
+}
+CAP450 = {"tiers": [{"tier": "standard", "users_mean_z": 498.0}]}
+
+
+def test_lora_settings_name_one_adapter_path_each_and_default_slots():
+    exp_key, flags = steps.lora_settings({"rank": 16, "n": 3, "dist": "zipf"}, "/r")
+    assert exp_key == {"n": 3, "dist": "zipf", "s": 1.0}
+    assert flags == {
+        "enable-lora": True,
+        "lora-paths": ["a0=/r/r16/a0", "a1=/r/r16/a1", "a2=/r/r16/a2"],
+        "max-lora-rank": 16,
+        "max-loras-per-batch": 4,  # n + 1: the base (canary requests) takes a slot too
+    }
+    assert steps.lora_settings({"rank": 64, "n": 64}, "/r")[1]["max-loras-per-batch"] == 8  # SGLang default
+    assert (
+        steps.lora_settings({"rank": 16, "n": 64, "max_per_batch": 16}, "/r")[1]["max-loras-per-batch"] == 16
+    )
+    assert steps.lora_settings({"rank": 16, "n": 1}, "~/loras")[1]["lora-paths"][0].startswith("a0=/")
+
+
+def test_lora_validation_adds_the_users_pick_and_the_lora_flags_after_the_chunk():
+    lora = {"rank": 16, "n": 16, "dist": "uniform", "s": 1.0}
+    out, levels = steps.build_validation(
+        FP8_EXP, CAP450, users=[450], engine_args={"chunked-prefill-size": 256}, lora=lora, lora_root="/l"
+    )
+    assert levels == [450] and out["model"] == "qwen3-4b-fp8"
+    assert out["lora"] == {"n": 16, "dist": "uniform", "s": 1.0}
+    args = out["engine_args"]
+    assert args["chunked-prefill-size"] == 256 and args["kv-cache-dtype"] == "fp8_e4m3"
+    assert len(args["lora-paths"]) == 16 and args["max-lora-rank"] == 16 and args["max-loras-per-batch"] == 8
+    assert "lora" not in steps.build_validation(FP8_EXP, CAP450, users=[450])[0]  # no LoRA → base model
+
+
+def test_a_fallback_base_swaps_the_weights_and_null_drops_a_flag():
+    base = {"_model": "qwen3-4b", "kv-cache-dtype": None}
+    out, _ = steps.build_validation(
+        FP8_EXP, CAP450, users=[450], engine_args={"chunked-prefill-size": 256}, base=base
+    )
+    assert out["model"] == "qwen3-4b"
+    assert out["engine_args"] == {"attention-backend": "flashinfer", "chunked-prefill-size": 256}
+    assert FP8_EXP["engine_args"]["kv-cache-dtype"] == "fp8_e4m3"  # untouched
+    dry = steps.apply_base({**FP8_EXP, "model_path": "-"}, {"_model": "qwen3-4b"})
+    assert dry["model"] == "qwen3-4b-fp8"  # a literal model_path (dry run) keeps its weights
+    assert steps.apply_base(FP8_EXP, None) is FP8_EXP
+
+
+BASES = {
+    "fp8": {},
+    "bf16": {"_model": "qwen3-4b"},
+    "bf16-kvbf16": {"_model": "qwen3-4b", "kv-cache-dtype": None},
+}
+
+
+def test_lora_verdict_is_the_first_base_that_answered_and_says_fallback():
+    v = steps.lora_verdict({"fp8": {"ok": True}}, BASES)
+    assert v["base"] == "fp8" and v["fallback"] is False and v["overrides"] == {}
+    v = steps.lora_verdict({"fp8": {"ok": False, "error": "x"}, "bf16": {"ok": True}}, BASES)
+    assert v["base"] == "bf16" and v["fallback"] is True and v["overrides"] == {"_model": "qwen3-4b"}
+    none = steps.lora_verdict({n: {"ok": False} for n in BASES}, BASES)
+    assert none["base"] is None and none["fallback"] is False and none["overrides"] is None
+    assert steps.lora_base_shell(v) == "LORA_BASE=bf16\nLORA_FALLBACK=1"
+    assert steps.lora_base_shell(none) == "LORA_BASE=none\nLORA_FALLBACK=0"
+
+
+def test_lora_preflight_tries_bases_in_order_stops_at_the_first_that_answers(tmp_path, monkeypatch):
+    started, asked = [], []
+
+    class Eng(_Engine):
+        def __init__(self, exp):
+            super().__init__(exp.get("model"), fail_ready=exp.get("model") == "qwen3-4b-fp8")
+            started.append((exp.get("model"), exp["engine_args"]))
+
+    monkeypatch.setattr(steps, "_engine_pack", lambda exp, entry, log: Eng(exp))
+    monkeypatch.setattr(steps, "check_chat", lambda url, extra=None: asked.append(extra) or "hi there")
+    v = steps.run_lora_preflight(FP8_EXP, BASES, {"rank": 16, "n": 6}, "/l", tmp_path)
+    assert [m for m, _ in started] == ["qwen3-4b-fp8", "qwen3-4b"]  # FP8 failed → bf16 + FP8 KV answered
+    assert started[1][1]["kv-cache-dtype"] == "fp8_e4m3" and started[1][1]["enable-lora"] is True
+    assert asked == [None] + [{"lora_path": f"a{i}"} for i in range(4)]  # base + 4 adapters (of 6 loaded)
+    assert v["base"] == "bf16" and v["fallback"] and "out of memory" in v["tried"]["fp8"]["error"]
+    saved = __import__("json").loads((tmp_path / "lora-base.json").read_text())
+    assert saved["base"] == "bf16" and saved["lora"] == {"rank": 16, "n": 6}
+
+
+LORA_PLANS = [
+    "lora-r16-n1-zipf",
+    "lora-r16-n16-zipf",
+    "lora-r16-n64-zipf",
+    "lora-r64-n16-zipf",
+    "lora-r16-n64-uniform",
+]
+
+
+def test_lora_plans_read_the_preflight_verdict_and_serve_their_adapters():
+    import json
+
+    pre = steps.load_plan("lora-preflight")["params"]
+    assert list(json.loads(pre["LORA_BASES"]))[0] == "fp8" and pre["VALIDATE_IF_FALLBACK"] == "1"
+    assert steps.load_plan("lora-preflight")["steps"][:2] == ["loras", "lora-preflight"]
+    seen = set()
+    for name in LORA_PLANS:
+        plan = steps.load_plan(name)
+        p = plan["params"]
+        assert plan["steps"][0] == "loras" and p["LORA_BASE_FROM"] == "lora-preflight"
+        assert p["VALIDATE_USERS"] == "450" and json.loads(p["VALIDATE_ENGINE_ARGS"]) == {
+            "chunked-prefill-size": 256
+        }
+        spec = json.loads(p["VALIDATE_LORA"])
+        seen.add((spec["rank"], spec["n"], spec["dist"]))
+        assert name == f"lora-r{spec['rank']}-n{spec['n']}-{spec['dist']}"
+    assert len(seen) == 5

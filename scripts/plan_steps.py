@@ -8,6 +8,7 @@ Same helpers, same logic; only the names that collided got a suffix. One command
                fp8-ok     DIR/quality.json                                   exit 0 ok, 1 no, 2 unreadable
                validate   --capacity-json C --experiment E --out FILE        one run at the predicted U
   quant-cache  preflight · quality · gate · probe-config · allowed · best-config · cache-configs · deadline
+  lora-*       lora-preflight · lora-base FILE · lora-spec JSON   (FP8 + LoRA preflight, bf16 fallback)
   dry run      dry-configs --out DIR   fake-engine experiments (every plan's params) as shell exports
   both         time-left --step NAME [--plan P]   exit 1 = skip; estimates + margin are per plan, P = $PLAN
 
@@ -106,6 +107,66 @@ def skip_reason(
     return None
 
 
+# ---- multi-LoRA (plans lora-*, GPU session #6) ----------------------------------------------------------
+# GPU slots for adapters (`--max-loras-per-batch`, base-only requests count as one). 8 = SGLang's default:
+# above the running batch at U 450 (p50 3, max 12) so Zipf traffic rarely waits for a slot; the pool costs
+# k × rank × 1.5 MB (Qwen3-4B, q/k/v/o) = 0.19 GB at r16, 0.75 GB at r64 (≤ ~6 % of the KV pool); a swap
+# (CPU → GPU copy of one adapter, 24 MB at r16) takes ms. 64 uniform adapters miss the 7 adapter slots
+# ~90 % of the time → the swap / slot-wait case; Zipf (s = 1) keeps its head resident.
+LORA_MAX_PER_BATCH = 8
+LORA_PREFLIGHT_CHECKS = 4  # adapters asked one request each in the preflight (+ one base request)
+
+
+def lora_settings(spec: dict, root: str) -> tuple[dict, dict]:
+    """(experiment `lora` key, engine flags) of a plan's VALIDATE_LORA {rank, n, dist, s, max_per_batch}.
+
+    Adapters are a0 … a{n-1} under <root>/r<rank>/ (scripts/steps/loras.sh makes them). Default slots =
+    min(8, n + 1): n adapters + the base (canary requests) all fit when n is small."""
+    rank, n = int(spec["rank"]), int(spec["n"])
+    k = int(spec.get("max_per_batch") or min(LORA_MAX_PER_BATCH, n + 1))
+    exp_key = {"n": n, "dist": spec.get("dist", "zipf"), "s": float(spec.get("s", 1.0))}
+    flags = {
+        "enable-lora": True,
+        "lora-paths": [f"a{i}={os.path.expanduser(root)}/r{rank}/a{i}" for i in range(n)],
+        "max-lora-rank": rank,
+        "max-loras-per-batch": k,
+    }
+    return exp_key, flags
+
+
+def apply_base(experiment: dict, base: dict | None) -> dict:
+    """The experiment on another base: `_model` swaps the weights (not when a literal model_path is set: dry
+    run, tests), other keys are engine flags merged over the experiment's, None removes one (the KV dtype)."""
+    if not base:
+        return experiment
+    base = dict(base)
+    model = base.pop("_model", None)
+    out = {**experiment}
+    if model and "model_path" not in experiment:
+        out["model"] = model
+    args = {**(experiment.get("engine_args") or {}), **base}
+    out["engine_args"] = {k: v for k, v in args.items() if v is not None}
+    return out
+
+
+def lora_verdict(tried: dict[str, dict], bases: dict[str, dict]) -> dict:
+    """lora-base.json: the first base (`bases` order) whose LoRA engine answered; fallback = not the first."""
+    first = next(iter(bases), None)
+    ok = next((name for name in bases if tried.get(name, {}).get("ok")), None)
+    return {
+        "base": ok,
+        "fallback": ok is not None and ok != first,
+        "overrides": bases[ok] if ok else None,
+        "tried": tried,
+    }
+
+
+def lora_base_shell(verdict: dict) -> str:
+    """lora-base.json as shell for the validate step: LORA_BASE (name | none) and LORA_FALLBACK (0 | 1)."""
+    base = verdict.get("base") or "none"
+    return f"LORA_BASE={shlex.quote(base)}\nLORA_FALLBACK={int(bool(verdict.get('fallback')))}"
+
+
 def build_validation(
     experiment: dict,
     capacity: dict,
@@ -114,11 +175,16 @@ def build_validation(
     max_users: int | None = None,
     users: list[int] | None = None,
     engine_args: dict | None = None,
+    lora: dict | None = None,
+    lora_root: str = "~/loras",
+    base: dict | None = None,
 ) -> tuple[dict, list[int]]:
     """Runs at given user counts with the REAL think time, exactly those levels (`fixed`; a plain search would
     go on below a failing U), users starting in steady state (`stationary_start`), one engine start. Default:
     the predicted U (Little, mean Z) alone; `users` = several levels (session #4: Little's U = 498 failed the
-    standard tier, so the real capacity is bracketed below it)."""
+    standard tier, so the real capacity is bracketed below it). `base` = the LoRA preflight's overrides (bf16
+    fallback), `lora` = VALIDATE_LORA (adapters served + each user's adapter pick)."""
+    experiment = apply_base(experiment, base)
     row = next(t for t in capacity["tiers"] if t["tier"] == tier)
     levels = sorted(set(users or [int(round(row["users_mean_z"]))]))
     if max_users:  # dry-run guard: the fake engine's R is tiny, so Little's U would be huge
@@ -132,6 +198,9 @@ def build_validation(
         engine_args
     ):  # e.g. #4e: the winner + chunked-prefill-size 256 (prefill stalls broke short answers' TPOT)
         exp["engine_args"] = {**(experiment.get("engine_args") or {}), **engine_args}
+    if lora:
+        exp["lora"], flags = lora_settings(lora, lora_root)
+        exp["engine_args"] = {**(exp.get("engine_args") or {}), **flags}
     return exp, levels
 
 
@@ -263,6 +332,7 @@ QUANT_STEP_MIN = {
     "probe-variant": 10,
     "capacity": 45,
     "validate": 18,
+    "lora-preflight": 10,  # up to 3 engine starts (FP8, then the bf16 fallbacks) + 5 short requests each
     "cache-run": 17,
 }
 QUANT_MARGIN_MIN = 10
@@ -420,7 +490,8 @@ def _engine_pack(session_exp: dict, entry: dict | None, log_path: Path):
     )
 
 
-def check_chat(url: str) -> str:
+def check_chat(url: str, extra: dict | None = None) -> str:
+    """One short chat answer (non-empty) or an error; `extra` joins the body (e.g. {"lora_path": "a0"})."""
     import httpx
 
     body = {
@@ -428,6 +499,7 @@ def check_chat(url: str) -> str:
         "messages": [{"role": "user", "content": "Say hello in three words."}],
         "max_tokens": 16,
         "temperature": 0,
+        **(extra or {}),
     }
     r = httpx.post(f"{url}/v1/chat/completions", json=body, timeout=120)
     r.raise_for_status()
@@ -501,6 +573,44 @@ def run_preflight(session_exp: dict, out_dir: Path, help_text: str | None = None
     result["generate_ok"] = bool(gen) and all(gen)
     (out_dir / "preflight.json").write_text(json.dumps(result, indent=2) + "\n")
     return result
+
+
+def run_lora_preflight(
+    experiment: dict,
+    bases: dict[str, dict],
+    spec: dict,
+    root: str,
+    out_dir: Path,
+    ready_timeout_s: float = 600,
+) -> dict:
+    """Start the validation engine with LoRA on each base in order (FP8 first) until one answers a request per
+    checked adapter and one base request; write out_dir/lora-base.json (lora_verdict). Never raises."""
+    _, flags = lora_settings(spec, root)
+    n_check = min(int(spec["n"]), LORA_PREFLIGHT_CHECKS)
+    tried: dict[str, dict] = {}
+    for name, overrides in bases.items():
+        exp = apply_base(experiment, overrides)
+        exp = {**exp, "engine_args": {**(exp.get("engine_args") or {}), **flags}}
+        rec: dict = {"ok": False, "model": exp.get("model", exp.get("model_path"))}
+        t0 = time.time()
+        try:
+            with _engine_pack(exp, None, out_dir / "lora-preflight" / f"{name}.server.log") as eng:
+                eng.wait_ready(ready_timeout_s)
+                rec["ready_s"] = round(time.time() - t0, 1)
+                answers = {"base": check_chat(eng.base_url)[:80]}
+                for i in range(n_check):
+                    answers[f"a{i}"] = check_chat(eng.base_url, {"lora_path": f"a{i}"})[:80]
+                rec["answers"], rec["ok"] = answers, True
+        except Exception as e:
+            rec["error"] = f"{type(e).__name__}: {e}"[-600:]
+        tried[name] = rec
+        print(f"[lora-preflight] {name}: {'OK' if rec['ok'] else 'FAILED ' + rec['error']}", flush=True)
+        if rec["ok"]:
+            break
+    verdict = {**lora_verdict(tried, bases), "lora": spec}
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "lora-base.json").write_text(json.dumps(verdict, indent=2) + "\n")
+    return verdict
 
 
 def run_quality_pack(
@@ -868,6 +978,21 @@ def main(argv: list[str] | None = None) -> None:
     v.add_argument(
         "--engine-args", help="flags merged over the experiment's, as JSON: '{\"chunked-prefill-size\": 256}'"
     )
+    v.add_argument("--lora", help='VALIDATE_LORA JSON: {"rank": 16, "n": 16, "dist": "zipf", "s": 1.0}')
+    v.add_argument("--lora-root", default="~/loras", help="adapters at <root>/r<rank>/a<i>")
+    v.add_argument("--base", type=Path, help="lora-base.json of the LoRA preflight: its base's overrides")
+    lp = sub.add_parser("lora-preflight", help="FP8 + LoRA answers? else the next base → lora-base.json")
+    lp.add_argument("--experiment", type=Path, required=True)
+    lp.add_argument("--engine-args", help="flags merged over the experiment's (JSON), as in validate")
+    lp.add_argument("--lora", required=True, help='{"rank": 16, "n": 4}: adapters loaded and asked')
+    lp.add_argument("--lora-root", required=True)
+    lp.add_argument("--bases", required=True, help='ordered: {"fp8": {}, "bf16": {"_model": "qwen3-4b"}}')
+    lp.add_argument("--out", type=Path, required=True)
+    lp.add_argument("--ready-timeout-s", type=float, default=600)
+    lb = sub.add_parser("lora-base", help="lora-base.json → shell: LORA_BASE=<name|none> LORA_FALLBACK=0|1")
+    lb.add_argument("verdict", type=Path)
+    ls = sub.add_parser("lora-spec", help="VALIDATE_LORA JSON → '<rank> <n> <bf16 model dir>' (adapter step)")
+    ls.add_argument("spec")
     p = sub.add_parser("preflight")
     p.add_argument("--session-exp", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
@@ -960,12 +1085,31 @@ def main(argv: list[str] | None = None) -> None:
             a.max_users,
             [int(x) for x in a.users.split(",") if x.strip()] if a.users else None,
             json.loads(a.engine_args) if a.engine_args else None,
+            json.loads(a.lora) if a.lora else None,
+            a.lora_root,
+            (_read(a.base) or {}).get("overrides") if a.base else None,
         )
         if levels[-1] <= 0:
             sys.exit("predicted U is 0: nothing to validate")
         a.out.write_text(yaml.safe_dump(exp, sort_keys=False))
         print(",".join(map(str, levels)))
 
+    elif a.cmd == "lora-preflight":
+        exp = _read(a.experiment)
+        if a.engine_args:
+            exp = {**exp, "engine_args": {**(exp.get("engine_args") or {}), **json.loads(a.engine_args)}}
+        v = run_lora_preflight(
+            exp, json.loads(a.bases), json.loads(a.lora), a.lora_root, a.out, a.ready_timeout_s
+        )
+        why = "first choice" if not v["fallback"] else "FALLBACK, the first base failed"
+        print(f"LoRA base: {v['base']} ({why})" if v["base"] else "LoRA base: NONE served LoRA")
+    elif a.cmd == "lora-base":
+        print(lora_base_shell(_read(a.verdict) or {}))
+    elif a.cmd == "lora-spec":
+        from cli.run import _model
+
+        spec = json.loads(a.spec)
+        print(spec["rank"], spec["n"], _model({"model": spec.get("model", "qwen3-4b")})[0])
     elif a.cmd == "preflight":
         a.out.mkdir(parents=True, exist_ok=True)
         help_text = a.help_file.read_text() if a.help_file and a.help_file.exists() else None
