@@ -1,0 +1,23 @@
+
+[validate-compile 04:46:27] start validate
+[stage] extracted 8.9G in 78s -> /tmp/venvs/sglang
+450
+{
+  "run_dir": "results/runs/20261010-1142_session4h_validate-compile/validate",
+  "users": {
+    "strict": 0,
+    "standard": 0,
+    "relaxed": 450
+  },
+  "measured_now": [
+    450
+  ]
+}
+
+[validate-compile 05:05:42] done validate
+
+[validate-compile 05:05:46] start report
+
+[validate-compile 05:05:47] done report
+
+[validate-compile 05:05:47] start push

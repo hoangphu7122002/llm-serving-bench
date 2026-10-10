@@ -1,0 +1,23 @@
+{
+  "base": "fp8",
+  "fallback": false,
+  "overrides": {},
+  "tried": {
+    "fp8": {
+      "ok": true,
+      "model": "qwen3-4b-fp8",
+      "ready_s": 50.6,
+      "answers": {
+        "base": "Hello there friend! \ud83d\ude0a",
+        "a0": "Hello there friend! \ud83d\ude0a",
+        "a1": "Hello there friend! \ud83d\ude0a",
+        "a2": "Hello there! \ud83d\ude0a",
+        "a3": "Hello there! \ud83d\ude0a"
+      }
+    }
+  },
+  "lora": {
+    "rank": 16,
+    "n": 4
+  }
+}

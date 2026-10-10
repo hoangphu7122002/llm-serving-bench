@@ -1,0 +1,49 @@
+
+[lora-r64-n16-zipf 05:54:13] start loras
+[stage] already staged: /tmp/venvs/sglang
+
+[lora-r64-n16-zipf 05:54:14] adapters r64 × 16 under /teamspace/studios/this_studio/loras/r64 (shapes from /teamspace/studios/this_studio/models/qwen3-4b-instruct-2507)
+random LoRA r=64 (288 tensors) → /teamspace/studios/this_studio/loras/r64/a0
+random LoRA r=64 (288 tensors) → /teamspace/studios/this_studio/loras/r64/a1
+random LoRA r=64 (288 tensors) → /teamspace/studios/this_studio/loras/r64/a2
+random LoRA r=64 (288 tensors) → /teamspace/studios/this_studio/loras/r64/a3
+random LoRA r=64 (288 tensors) → /teamspace/studios/this_studio/loras/r64/a4
+random LoRA r=64 (288 tensors) → /teamspace/studios/this_studio/loras/r64/a5
+random LoRA r=64 (288 tensors) → /teamspace/studios/this_studio/loras/r64/a6
+random LoRA r=64 (288 tensors) → /teamspace/studios/this_studio/loras/r64/a7
+random LoRA r=64 (288 tensors) → /teamspace/studios/this_studio/loras/r64/a8
+random LoRA r=64 (288 tensors) → /teamspace/studios/this_studio/loras/r64/a9
+random LoRA r=64 (288 tensors) → /teamspace/studios/this_studio/loras/r64/a10
+random LoRA r=64 (288 tensors) → /teamspace/studios/this_studio/loras/r64/a11
+random LoRA r=64 (288 tensors) → /teamspace/studios/this_studio/loras/r64/a12
+random LoRA r=64 (288 tensors) → /teamspace/studios/this_studio/loras/r64/a13
+random LoRA r=64 (288 tensors) → /teamspace/studios/this_studio/loras/r64/a14
+random LoRA r=64 (288 tensors) → /teamspace/studios/this_studio/loras/r64/a15
+
+[lora-r64-n16-zipf 05:54:24] done loras
+
+[lora-r64-n16-zipf 05:54:24] start validate
+
+[lora-r64-n16-zipf 05:54:24] LoRA base: fp8 (fallback=0) from results/runs/20261010-1142_session6a_lora-preflight/lora-base.json
+[stage] already staged: /tmp/venvs/sglang
+450
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+{
+  "run_dir": "results/runs/20261010-1142_session6e_lora-r64-n16-zipf/validate",
+  "users": {
+    "strict": 0,
+    "standard": 0,
+    "relaxed": 0
+  },
+  "measured_now": [
+    450
+  ]
+}
+
+[lora-r64-n16-zipf 06:05:57] done validate
+
+[lora-r64-n16-zipf 06:06:00] start report
+
+[lora-r64-n16-zipf 06:06:01] done report
+
+[lora-r64-n16-zipf 06:06:02] start push
