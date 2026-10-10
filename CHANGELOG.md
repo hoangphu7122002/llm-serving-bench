@@ -526,3 +526,13 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
 - ~1.6 h L4 ≈ 1.3 credits for 8 plans. The watcher's copy-back failed (`rsync` missing on the Studio): harmless,
   every plan pushes to HF; pulled with `make runs-pull`.
 
+## Step 38 — Plans validate-pdmux (#4j) / lora-r16-n16-zipf-triton (#6g): two more flags for the next GPU start (2026-10-10)
+
+```
+ #4d (default chunking, std 0.82) ── vs ── #4j + enable-pdmux (no chunking)   prefill and decode in parallel SM groups
+ #6c (r16 x 16 Zipf, csgmv, 0.64) ─── vs ── #6g + lora-backend triton        LoRA cost is extra prefill work
+ run: make session VENDOR=lightning PLAN=validate-pdmux,lora-r16-n16-zipf-triton,validate-vllm SESSION_NO=4j,6g,7a
+```
+
+- Both only set `VALIDATE_ENGINE_ARGS`; no code change. pdmux risk: SGLang warns of slowdown with torch >= 2.7, the
+  `spatial` ops may fail on L4 (then the step fails fast, the next plan runs). validate-vllm comes in a separate PR.
