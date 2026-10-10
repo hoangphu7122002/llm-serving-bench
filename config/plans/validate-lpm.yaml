@@ -1,0 +1,21 @@
+# Plan validate-lpm — FP8 + chunk 256 + schedule-policy lpm at U = 450 (real think time).
+# Run (with its sibling and the LoRA plans, one GPU start):  make session VENDOR=lightning PLAN=validate-compile,validate-lpm,… SESSION_NO=4h,4i,…
+# Why (note 07 §9): the waiting queue is served fcfs (default). lpm (longest prefix match) prefills first the request
+# whose prompt start is already cached (follow-up turns, shared system prompt) → shorter prefills → may cut TTFT, the
+# side chunk 256 made worse (TTFT miss 13 %). Expected small: the queue is mostly empty (p50 0, p90 2 at U 450).
+# Reused (not measured again): #4's capacity search, winner config and env; #4e (chunk 256, U 450) as the comparison.
+name: validate-lpm
+session_no: 4i
+question: With chunk 256 + schedule-policy lpm, does FP8 beat #4e (0.84) at U = 450 (TTFT misses below 13 %)?
+time_cap_h: 0.55            # the validate step needs ~18 min + 10 min margin before it starts
+steps: [validate, report, push]
+final_steps: [report, push]
+dry_skip: []
+deadline_guard: true
+margin_s: 300
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_USERS: "450"
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256, "schedule-policy": "lpm"}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: fp8

@@ -1,0 +1,21 @@
+# Plan validate-compile — FP8 + chunk 256 + torch.compile at U = 450 (real think time).
+# Run (with its sibling and the LoRA plans, one GPU start):  make session VENDOR=lightning PLAN=validate-compile,validate-lpm,… SESSION_NO=4h,4i,…
+# Why (note 07 §9): chunk 256 is the best chunk (standard 0.84) but no chunk reaches 90 %. The decode batch is small
+# (running p50 3, max 12 at U 450, below torch-compile-max-bs 32), where torch.compile fuses kernels → a faster decode
+# step → lower base TPOT (27 ms), so the chunk steps that remain hurt short answers less.
+# Reused (not measured again): #4's capacity search, winner config and env; #4e (chunk 256, U 450) as the comparison.
+name: validate-compile
+session_no: 4h
+question: With chunk 256 + torch.compile, does FP8 beat #4e (0.84) / reach ≥ 90 % standard at U = 450?
+time_cap_h: 0.65            # like validate-chunk1024 + ~5 min for the compile at engine start
+steps: [validate, report, push]
+final_steps: [report, push]
+dry_skip: []
+deadline_guard: true
+margin_s: 300
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_USERS: "450"
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256, "enable-torch-compile": true}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: fp8

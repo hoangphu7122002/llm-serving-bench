@@ -472,3 +472,11 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
 - 512 / 1024: no big stall, but several ~100–200 ms chunk steps still break short rag / code answers' TPOT.
 - Mixed chunk was already on (base flags since session 3). Next on 1 L4: max-running-requests, speculative decoding, engines (#6).
 
+
+## Step 34 — Plans validate-compile (#4h) / validate-lpm (#4i): two SGLang flags on top of chunk 256 (2026-10-10)
+
+```
+ #4e chunk 256 (std 0.84) ─┬─ + enable-torch-compile   faster small-batch decode step → lower base TPOT
+                           └─ + schedule-policy lpm    cached-prefix requests prefilled first → TTFT
+ run in the next ONE GPU start, together with the multi-LoRA plans (#6)
+```
