@@ -1,0 +1,23 @@
+# Plan lora-r16-n16-zipf-triton — #6c (16 rank-16 adapters, Zipf) with the triton LoRA backend instead of csgmv.
+# Run (with pdmux and vLLM):  make session VENDOR=lightning PLAN=validate-pdmux,lora-r16-n16-zipf-triton,validate-vllm SESSION_NO=4j,6g,7a
+# Why (note docs/notes/08-gpu-session-6-multi-lora.md): the LoRA cost is extra prefill work (-14 pt vs no LoRA). SGLang's
+# default lora-backend is csgmv; "triton" is the other kernel path, it may be cheaper at prefill. Only that flag changes.
+# Comparison: #6c (r16 x 16 Zipf, csgmv, std 0.64). Adapters, slots (min(8, n + 1)) and base as in lora-r16-n16-zipf.
+# Reused (not measured again): #4's capacity search, winner config and env; #6c as the csgmv comparison.
+name: lora-r16-n16-zipf-triton
+session_no: 6g
+question: Does the triton LoRA backend win back part of the 14-pt LoRA cost vs #6c (csgmv, 0.64) at U = 450?
+time_cap_h: 0.6             # adapters (seconds) + engine start with LoRA + 10 min measure (~15 min) + 10 min margin
+steps: [loras, validate, report, push]
+final_steps: [report, push]
+dry_skip: []
+deadline_guard: true
+margin_s: 300
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_USERS: "450"
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256, "lora-backend": "triton"}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: fp8
+  VALIDATE_LORA: '{"rank": 16, "n": 16, "dist": "zipf", "s": 1.0}'
+  LORA_BASE_FROM: lora-preflight
