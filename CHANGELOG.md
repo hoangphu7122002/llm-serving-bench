@@ -550,3 +550,16 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
   (own venv `~/venvs/vllm`, own archive); `cleanup_engines` also kills vLLM; a missing vLLM archive stops only that step.
 - One-time, on the Studio CPU: `ENGINE=vllm SLIM=1 bash scripts/vendors/lightning/setup_studio.sh` (~15 min; archive size like SGLang's, ~3.5 GB).
 - Chain: `make session VENDOR=lightning PLAN=validate-pdmux,lora-r16-n16-zipf-triton,validate-vllm SESSION_NO=4j,6g,7a`.
+
+## Step 40 — GPU sessions #4j / #6g / #7a: pdmux crashes (SGLang bug), triton LoRA = csgmv, vLLM loses on L4 (2026-10-10) · note 09
+
+```
+ U 450                       standard   TTFT miss   TPOT miss
+ #4e SGLang chunk 256 (ref)  0.84       13 %        5 %
+ #4j + enable-pdmux          engine crash at start: Scheduler has no gpu_id (SGLang 0.5.20 bug, not L4)
+ #6g LoRA r16 x 16 triton    0.62       33 %        19 %      = csgmv 0.64 (within spread)
+ #7a vLLM 0.30.0 budget 256  0.61       32 %        19 %      FP8 weight-only (Marlin) on sm89 → slower prefill
+```
+
+- SGLang stays the engine on L4; vLLM only with real FP8 (not sm89) or bf16 (not planned). pdmux: patch later.
+- 3 attempts (tmux launch failure, laptop DNS loss, then OK); ~1 h L4 ≈ 0.8 credit. Copy-back still fails; pulled from HF.

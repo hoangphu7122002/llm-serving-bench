@@ -1,0 +1,61 @@
+{
+  "reference": "",
+  "rows": [
+    {
+      "config": "validate",
+      "level": "U=450",
+      "klass": "all",
+      "n": 743,
+      "valid_pct": 100.0,
+      "repetitive_pct": 0.13458950201884254,
+      "agree_pct": null,
+      "divergence": null,
+      "pairs": 0,
+      "is_reference": false,
+      "canary_pct": 100.0,
+      "canary_n": 19
+    },
+    {
+      "config": "validate",
+      "level": "U=450",
+      "klass": "chat",
+      "n": 470,
+      "valid_pct": 100.0,
+      "repetitive_pct": 0.2127659574468085,
+      "agree_pct": null,
+      "divergence": null,
+      "pairs": 0,
+      "is_reference": false,
+      "canary_pct": null,
+      "canary_n": 0
+    },
+    {
+      "config": "validate",
+      "level": "U=450",
+      "klass": "code",
+      "n": 123,
+      "valid_pct": 100.0,
+      "repetitive_pct": 0.0,
+      "agree_pct": null,
+      "divergence": null,
+      "pairs": 0,
+      "is_reference": false,
+      "canary_pct": null,
+      "canary_n": 0
+    },
+    {
+      "config": "validate",
+      "level": "U=450",
+      "klass": "rag",
+      "n": 150,
+      "valid_pct": 100.0,
+      "repetitive_pct": 0.0,
+      "agree_pct": null,
+      "divergence": null,
+      "pairs": 0,
+      "is_reference": false,
+      "canary_pct": null,
+      "canary_n": 0
+    }
+  ]
+}
