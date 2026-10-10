@@ -22,6 +22,7 @@ class RequestRecord:
     )  # prompt tokens served from the prefix cache (engine's cache report); -1 = not reported
     answer: str = ""  # the streamed answer text (saved apart from the timings: levels/U=*.answers.parquet)
     prompt_sha: str = ""  # hash of the conversation sent: pairs the same prompt across configs
+    adapter: str = ""  # LoRA adapter of the user's session; "" = base model
 
 
 @dataclass(frozen=True)

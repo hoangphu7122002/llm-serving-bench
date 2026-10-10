@@ -67,7 +67,7 @@ def save_level(records, path: Path, window: dict, **cols) -> None:
     ]
     lit = [pl.lit(v).alias(k) for k, v in cols.items()]
     pl.DataFrame(timing).with_columns(lit).write_parquet(path)
-    keep = ("user", "klass", "turn", "prompt_sha", "out_tok", "status", "answer")
+    keep = ("user", "klass", "turn", "prompt_sha", "adapter", "out_tok", "status", "answer")
     if "all_records" in window:
         bounds = (window["window_start"], window["window_end"])
         answers = [(r, in_measure_window(r, *bounds)) for r in window["all_records"]]
@@ -258,13 +258,16 @@ async def _simulate(
     limits = httpx.Limits(max_connections=users + 8, max_keepalive_connections=users + 8)
     async with httpx.AsyncClient(base_url=base_url, limits=limits, timeout=None) as http:
 
-        async def send(messages, max_tokens):
+        async def send(messages, max_tokens, adapter):
+            sampling = exp.get("sampling")
+            if adapter is not None:
+                sampling = {**(sampling or {}), "lora_path": adapter}
             return await stream_chat(
                 http,
                 model=exp.get("served_model", "default"),
                 messages=messages,
                 max_tokens=max_tokens,
-                sampling=exp.get("sampling"),
+                sampling=sampling,
             )
 
         every_s = exp.get("canary", {}).get("every_s", 0)
@@ -287,6 +290,7 @@ async def _simulate(
                 max_measure_s=cfg.get("max_measure_s"),
                 stats=stats,
                 stationary=cfg.get("stationary_start", False),  # users start mid-think, as in steady state
+                lora=exp.get("lora"),  # {n, dist, s}: one adapter per user session
             )
         finally:
             if canary:

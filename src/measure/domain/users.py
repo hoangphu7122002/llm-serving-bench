@@ -24,7 +24,22 @@ from shared.types import RequestRecord
 from workload.spec.domain.sampler import sample_session
 from workload.spec.domain.spec import WorkloadSpec
 
-Send = Callable[[list[dict], int], Awaitable[tuple[RequestRecord, str]]]
+Send = Callable[
+    [list[dict], int, str | None], Awaitable[tuple[RequestRecord, str]]
+]  # messages, max_tokens, adapter
+
+
+def pick_adapter(rng: random.Random, n: int, dist: str, s: float = 1.0) -> str | None:
+    """The LoRA adapter a user keeps for its whole session: a0 … a{n-1}; None when n == 0 (base model).
+
+    uniform: every adapter equally likely; zipf: adapter i has weight 1 / (i + 1)^s (a0 = popular)."""
+    if n == 0:
+        return None
+    if dist == "uniform":
+        return f"a{rng.randrange(n)}"
+    if dist == "zipf":
+        return f"a{rng.choices(range(n), weights=[1 / (i + 1) ** s for i in range(n)])[0]}"
+    raise ValueError(f"unknown lora dist {dist!r} (zipf | uniform)")
 
 
 def mean_think_s(spec: WorkloadSpec, samples: int = 200, seed: int = 0) -> float:
@@ -71,6 +86,7 @@ async def _user(
     start_delay_s: float,
     stop: asyncio.Event,
     out: list[RequestRecord],
+    lora: dict | None = None,
 ) -> None:
     try:
         await asyncio.wait_for(stop.wait(), timeout=start_delay_s)
@@ -79,6 +95,8 @@ async def _user(
         pass
     while not stop.is_set():
         session = sample_session(spec, rng)
+        # one adapter per session; drawn only with LoRA on, so the rng stream is unchanged without it
+        adapter = pick_adapter(rng, lora["n"], lora["dist"], lora.get("s", 1.0)) if lora else None
         messages: list[dict] = []
         for i, turn in enumerate(session.turns):
             if stop.is_set():
@@ -87,7 +105,7 @@ async def _user(
                 {"role": "user", "content": prompts.message(_kind(session.class_name, i), turn.new_tok, rng)}
             )
             sha = prompt_sha(messages)
-            record, answer = await send(messages, turn.out_tok)
+            record, answer = await send(messages, turn.out_tok, adapter)
             out.append(
                 dataclasses.replace(
                     record,
@@ -98,6 +116,7 @@ async def _user(
                     out_tok=turn.out_tok,
                     answer=answer,
                     prompt_sha=sha,
+                    adapter=adapter or "",
                 )
             )
             if record.status != "ok":
@@ -123,11 +142,13 @@ async def run_users(
     max_measure_s: float | None = None,
     stats: dict | None = None,
     stationary: bool = False,
+    lora: dict | None = None,
 ) -> list[RequestRecord]:
     """Run n_users concurrently; return records of requests sent in the measurement window.
 
     start_spread_s: users' first requests are spread uniformly over [0, start_spread_s]
     (default: the spec's mean think time); stationary=True replaces that by stationary_delays.
+    lora: {n, dist, s} → each user session picks one adapter (see pick_adapter); None / n = 0 → base model.
     The window is [warmup_s, warmup_s + measure_s], extended until
     min_requests were sent in it or max_measure_s (default 4 × measure_s) is reached.
     If given, `stats` receives the actual window length (window_s) — throughput must be divided by it —
@@ -146,7 +167,7 @@ async def run_users(
         else [rngs[u].uniform(0, spread) for u in range(n_users)]
     )
     tasks = [
-        asyncio.create_task(_user(u, spec, prompts, send, rngs[u], delays[u], stop, records))
+        asyncio.create_task(_user(u, spec, prompts, send, rngs[u], delays[u], stop, records, lora))
         for u in range(n_users)
     ]
     window_start = t0 + warmup_s

@@ -32,7 +32,7 @@ def simulate(fake, n_users, workload, warmup_s, measure_s, seed=0):
     async def go():
         async with httpx.AsyncClient(transport=fake.transport(), base_url="http://fake") as http:
 
-            async def send(messages, max_tokens):
+            async def send(messages, max_tokens, adapter):
                 return await stream_chat(http, model="m", messages=messages, max_tokens=max_tokens)
 
             return await run_users(n_users, workload, WordPrompts(), send, warmup_s, measure_s, seed=seed)
@@ -73,7 +73,7 @@ def test_stats_keep_every_record_and_the_window_bounds():
     async def go():
         async with httpx.AsyncClient(transport=fake.transport(), base_url="http://fake") as http:
 
-            async def send(messages, max_tokens):
+            async def send(messages, max_tokens, adapter):
                 return await stream_chat(http, model="m", messages=messages, max_tokens=max_tokens)
 
             return await run_users(
@@ -109,7 +109,7 @@ def simulate_kw(fake, n_users, workload, **kw):
     async def go():
         async with httpx.AsyncClient(transport=fake.transport(), base_url="http://fake") as http:
 
-            async def send(messages, max_tokens):
+            async def send(messages, max_tokens, adapter):
                 return await stream_chat(http, model="m", messages=messages, max_tokens=max_tokens)
 
             return await run_users(n_users, workload, WordPrompts(), send, **kw)
@@ -184,7 +184,7 @@ think: {fixed_s: 0}
         fake = FakeLLM(prefill_s=0.0, decode_s=0.0)
         async with httpx.AsyncClient(transport=fake.transport(), base_url="http://fake") as http:
 
-            async def send(messages, max_tokens):
+            async def send(messages, max_tokens, adapter):
                 return await stream_chat(http, model="m", messages=messages, max_tokens=max_tokens)
 
             return await run_users(1, workload, prompts, send, 0.0, 0.02, seed=0)
@@ -214,3 +214,28 @@ think: {median_s: 116, p90_s: 1567, max_s: 3600}
 """)
     d = stationary_delays(heavy, 20000, seed=2)
     assert 600 < sum(d) / len(d) < 780  # residual mean ≈ 684 s vs mean Z ≈ 352 s
+
+
+def test_each_user_session_keeps_one_adapter_and_records_it():
+    seen = []
+
+    async def go(lora):
+        async def send(messages, max_tokens, adapter):
+            seen.append(adapter)
+            return await stream_chat(http, model="m", messages=messages, max_tokens=max_tokens)
+
+        async with httpx.AsyncClient(
+            transport=FakeLLM(prefill_s=0.0, decode_s=0.0).transport(), base_url="http://fake"
+        ) as http:
+            return await run_users(3, spec(turns=3), WordPrompts(), send, 0.0, 0.05, seed=0, lora=lora)
+
+    recs = asyncio.run(go({"n": 4, "dist": "uniform"}))
+    assert all(r.adapter in {"a0", "a1", "a2", "a3"} for r in recs)
+    assert all(a is not None for a in seen)
+    assert (
+        set(r.adapter for r in recs if r.user == 0 and r.turn < 3)
+        and len({r.adapter for r in recs if r.user == 0}) >= 1
+    )
+    seen.clear()
+    recs = asyncio.run(go(None))
+    assert set(seen) == {None} and {r.adapter for r in recs} == {""}
