@@ -1,0 +1,1 @@
+python -m cli.run results/runs/20261009-1913_session4e_validate-chunk/configs/validation.yaml --run-dir results/runs/20261009-1913_session4e_validate-chunk/validate

@@ -363,3 +363,21 @@ def test_a_failed_sync_never_launches_a_plan_and_still_stops(tmp_path):
 def test_the_sync_resets_to_origin_main_and_keeps_ignored_files():
     assert "git reset -q --hard origin/main" in watch.PULL and "git pull" not in watch.PULL
     assert "git clean" not in watch.PULL  # heavy run files (ignored) must survive
+
+
+def test_marker_is_found_among_other_output_lines(tmp_path):
+    w, _, _ = make(tmp_path)
+    w.remote.run = lambda cmd, timeout: (0, "Last login: today\nDONE\n")
+    assert w.marker() == "DONE"
+    w.remote.run = lambda cmd, timeout: (1, "")
+    assert w.marker() is None
+
+
+def test_a_studio_that_already_stopped_itself_is_not_a_stop_failure(tmp_path):
+    """#4e: the chain stopped the Studio itself; `stop` raised "not running" and the watcher cried wolf."""
+    w, events, _ = make(tmp_path, studio_kw={"stop_failures": 99}, remote_kw={"marker_after": 0})
+    w.studio.running = lambda: False
+    lines = []
+    w.log = lines.append
+    assert w.run() == "DONE"  # no "COULD NOT STOP" RuntimeError
+    assert events.count("stop") == 1 and any("already stopped" in ln for ln in lines)

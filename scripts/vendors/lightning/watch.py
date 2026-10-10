@@ -194,7 +194,10 @@ class Watcher:
         except Exception as e:  # a flaky ssh must not end the session early
             self.log(f"[watch] marker poll failed: {e}")
             return None
-        return out.strip() if code == 0 and out.strip() in ("DONE", "FAILED") else None
+        found = [ln.strip() for ln in out.splitlines() if ln.strip() in ("DONE", "FAILED")]
+        if code == 0 and not found and out.strip():  # a login banner / profile echo around the marker
+            self.log(f"[watch] marker poll: unexpected output {out.strip()[-200:]!r}")
+        return found[-1] if code == 0 and found else None
 
     def run(self) -> str:
         """Returns DONE, FAILED, CAP, INTERRUPTED or ERROR. The Studio is stopped on every path."""
@@ -252,6 +255,9 @@ class Watcher:
 
     def _stop(self) -> None:
         for i in range(self.stop_retries):
+            if i and not self._studio_running():  # the Studio stopped itself (chain self-stop / deadman)
+                self.log("[watch] Studio already stopped")
+                return
             try:
                 self.studio.stop()
                 self.log("[watch] Studio stopped")

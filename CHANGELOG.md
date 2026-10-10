@@ -436,3 +436,14 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
 
 - `validate` can merge flags over the reused config (`VALIDATE_ENGINE_ARGS`, JSON).
 - ~1 h L4 ≈ 0.85 credit, of which ~20 min lost to two failed starts (fixed: PR #61).
+
+## Step 31 — GPU session #4e: chunk 256 trades stalls for first-token waits; next chunk 512 / 1024 (2026-10-09) · note 07 §8
+
+```
+                 longest gap p90   TPOT miss   TTFT miss   standard (U 300 / 450)
+ default (#4d)   ~620 ms           12–13 %     6–8 %       0.85 / 0.82
+ chunk 256 (#4e) ~100 ms           4–5 %       13 %        0.86 / 0.84
+ next: #4f chunk 512 · #4g chunk 1024 at U 450, ONE GPU start (make session PLAN=validate-chunk512,validate-chunk1024)
+```
+
+- The watcher now finds DONE / FAILED among other output lines and treats an already stopped Studio as stopped.

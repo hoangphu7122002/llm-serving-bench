@@ -1,0 +1,21 @@
+# Plan validate-chunk1024 — FP8 + chunked-prefill-size 1024 at U = 450 (real think time): between #4d and #4e.
+# Run (with its sibling, one GPU start):  make session VENDOR=lightning PLAN=validate-chunk512,validate-chunk1024 SESSION_NO=4f,4g
+# Why (note 07 §7–8): default chunking → stalls (longest gap p90 ~620 ms) break short answers' TPOT (miss 13 %);
+# chunk 256 (#4e) → no stalls (p90 ~100 ms, TPOT miss 5 %) but long prompts wait longer (TTFT miss 6 → 13 %).
+# Standard ≈ 0.84 both ways. A middle chunk may keep most of the stall cut at a smaller TTFT cost.
+# Reused (not measured again): #4's capacity search, winner config and env; #4d / #4e at U = 450 as the comparison.
+name: validate-chunk1024
+session_no: 4g
+question: With chunked-prefill-size 1024, does FP8 reach ≥ 90 % standard at U = 450 (real think time)?
+time_cap_h: 0.55            # the validate step needs ~18 min + 10 min margin before it starts
+steps: [validate, report, push]
+final_steps: [report, push]
+dry_skip: []
+deadline_guard: true
+margin_s: 300
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_USERS: "450"
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 1024}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: fp8
