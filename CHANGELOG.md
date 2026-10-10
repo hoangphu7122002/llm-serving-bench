@@ -491,3 +491,21 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
 ```
 
 - No LoRA configured → no extra rng draw: every earlier result and test is unchanged.
+
+## Step 36 — Multi-LoRA plans #6a–#6f: FP8 preflight (bf16 fallback) + 5 configs (2026-10-10)
+
+```
+ one L4 start:  #4h compile · #4i lpm · #6a lora-preflight · #6b–#6f LoRA runs (U 450, chunk 256, 10 min each)
+ #6a  loras → lora-preflight: FP8 winner + LoRA (4 × r16) starts and answers?
+        yes → lora-base.json {base: fp8}            → #6b–#6f on FP8, compared with #4e (reused, 0.84)
+        no  → bf16 + FP8 KV → bf16 + bf16 KV        → first that answers = {base: bf16…, fallback: true}
+              → #6a's validate measures that base WITHOUT LoRA (fair baseline); #6b–#6f run on it
+        none answers → {base: null} → LoRA runs skipped (logged)
+ #6b r16×1 zipf · #6c r16×16 zipf · #6d r16×64 zipf · #6e r64×16 zipf · #6f r16×64 uniform
+ slots: max-loras-per-batch = min(8, n + 1) — SGLang default, above the running batch (p50 3), ≤ 0.75 GB at r64
+```
+
+- New plan params: `VALIDATE_LORA` (experiment `lora: {n, dist, s}` + `enable-lora`, `lora-paths`, `max-lora-rank`,
+  `max-loras-per-batch`), `LORA_BASE_FROM` (read the preflight's verdict, same session ID), `VALIDATE_IF_FALLBACK`.
+- New steps `loras` (random adapters under `~/loras/r<rank>/`, idempotent) and `lora-preflight`. Needs the LoRA
+  client PR (`lora_path` per user, `make_random_lora.py --count`).

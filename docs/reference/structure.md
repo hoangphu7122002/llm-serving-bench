@@ -64,9 +64,10 @@ llm-serving-bench/
 │   ├── run_plan.sh             #   run_plan.sh <plan>: runs config/plans/<plan>.yaml — steps in order, deadline margin,
 │   │                           #   a failed step is logged in steps.txt and the next runs, DONE / FAILED markers
 │   ├── steps/                  #   one file per step, shared by every plan: record · preflight · quality · probe · winner ·
-│   │                           #   capacity · validate · cache · report · push (+ _lib.sh); each runs alone, resumable, DRY=1
+│   │                           #   capacity · validate · cache · loras · lora-preflight · report · push (+ _lib.sh); each runs
+│   │                           #   alone, resumable, DRY=1
 │   ├── plan_steps.py           #   python helpers of the steps (configs from winner.json, quality f7 / pack + gate, preflight,
-│   │                           #   cache configs, time guards, dry-run configs)
+│   │                           #   cache configs, LoRA flags + FP8/bf16 LoRA preflight, time guards, dry-run configs)
 │   └── vendors/                #   everything that only makes sense on one GPU provider; SAME verbs in each cli.py:
 │       │                       #   setup · check · session --plan P --session N --id ID · status · stop · score
 │       ├── lightning/          #     Lightning AI Studio (VM + SSH, credits)

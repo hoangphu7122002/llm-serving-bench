@@ -1,0 +1,25 @@
+# Plan lora-r64-n16-zipf — 16 rank-64 adapters, Zipf popularity (rank cost).
+# Run (one GPU start, after validate-compile / validate-lpm and the LoRA preflight #6a):
+#   make session VENDOR=lightning PLAN=validate-compile,validate-lpm,lora-preflight,lora-r16-n1-zipf,lora-r16-n16-zipf,lora-r16-n64-zipf,lora-r64-n16-zipf,lora-r16-n64-uniform SESSION_NO=4h,4i,6a,6b,6c,6d,6e,6f ID=<id>
+# Why: rank × 4 at the same mix as #6c: 4 × the LoRA matmul work and slot memory (0.75 GB for 8 slots, less KV).
+# Base: the #4 FP8 winner + chunk 256 at U = 450, or the bf16 base lora-preflight (#6a) picked in this session
+# (its lora-base.json; "LoRA base: …" in the log). Slots: max-loras-per-batch = min(8, n + 1) (plan_steps.py).
+# Reused (not measured again): #4's capacity search, winner config and env; #4e (chunk 256, U 450, standard 0.84) as
+# the no-LoRA comparison (or #6a's bf16 baseline on a fallback).
+name: lora-r64-n16-zipf
+session_no: 6e
+question: Does rank 64 instead of 16 (16 adapters, Zipf) cost more standard attainment at U = 450?
+time_cap_h: 0.6             # adapters (seconds) + engine start with LoRA + 10 min measure (~15 min) + 10 min margin
+steps: [loras, validate, report, push]
+final_steps: [report, push]
+dry_skip: []
+deadline_guard: true
+margin_s: 300
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_USERS: "450"
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: fp8
+  VALIDATE_LORA: '{"rank": 64, "n": 16, "dist": "zipf", "s": 1.0}'
+  LORA_BASE_FROM: lora-preflight
