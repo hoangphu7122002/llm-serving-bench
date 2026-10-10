@@ -1,0 +1,23 @@
+
+[validate-chunk512 03:01:50] start validate
+[stage] extracted 8.9G in 88s -> /tmp/venvs/sglang
+450
+{
+  "run_dir": "results/runs/20261010-0957_session4f_validate-chunk512/validate",
+  "users": {
+    "strict": 0,
+    "standard": 0,
+    "relaxed": 450
+  },
+  "measured_now": [
+    450
+  ]
+}
+
+[validate-chunk512 03:15:37] done validate
+
+[validate-chunk512 03:15:40] start report
+
+[validate-chunk512 03:15:41] done report
+
+[validate-chunk512 03:15:42] start push

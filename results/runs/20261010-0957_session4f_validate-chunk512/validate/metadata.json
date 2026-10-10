@@ -1,0 +1,19 @@
+{
+  "git_commit": "0c3ea004e711f8cad9ad90d51a5f15eebec383e4",
+  "git_dirty": false,
+  "host": "cs-01m4hvxzj3dde2r76ncyv6qj6e",
+  "python": "3.12.13",
+  "started_at": "2026-10-10T03:03:21+0000",
+  "experiment": "g4-capacity-best-validate",
+  "gpu": "L4",
+  "platform": "lightning-gcp",
+  "plan": "validate-chunk512",
+  "data_version": "unknown",
+  "status": "ok",
+  "finished_at": "2026-10-10T03:15:37+0000",
+  "users": {
+    "strict": 0,
+    "standard": 0,
+    "relaxed": 450
+  }
+}

@@ -458,3 +458,17 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
    ready on first use) → refused for credit anyway → next account
  status / stop act on every account · --account NAME forces one · python scripts/vendors/modal/accounts.py status
 ```
+
+## Step 33 — GPU sessions #4f / #4g: chunk 512 / 1024 do not beat 256; no chunk reaches 90 % (2026-10-10) · note 07 §9
+
+```
+                 longest gap p90   TPOT miss   TTFT miss   standard (U 450)
+ default (#4d)   ~620 ms           13 %        6 %         0.82
+ chunk 256 (#4e) ~100 ms           5 %         13 %        0.84   ← best
+ chunk 512 (#4f) ~120 ms           13 %        12 %        0.80
+ chunk 1024(#4g) ~200 ms           14 %        9 %         0.82
+```
+
+- 512 / 1024: no big stall, but several ~100–200 ms chunk steps still break short rag / code answers' TPOT.
+- Mixed chunk was already on (base flags since session 3). Next on 1 L4: max-running-requests, speculative decoding, engines (#6).
+

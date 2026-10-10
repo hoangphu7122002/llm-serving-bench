@@ -31,3 +31,4 @@ deleted; on GCP removed uv cache (9.2 GB), venv dir (8.7 GB, archive kept and ve
 | 2026-10-09 | Lightning GCP | L4 | ~1.7 | ~1.3 (est.) | GPU #4 resumed (same id): capacity · validate U=498 · cache on/off/HiCache · push; then GPU #4c chained (int4 lean): INT4 ✓ quality + probe; self-stopped 16:28 · balance before: 19.51 |
 | 2026-10-09 | Lightning GCP | L4 | ~1.1 | ~0.85 (est.) | GPU #4d validate-u: FP8 at U 300/375/450 → standard 0.85/0.84/0.82 (flat: prefill stalls); ~20 min lost to 2 failed starts (dead laptop watcher, refused git pull → PR #61) |
 | 2026-10-09 | Lightning GCP | L4 | ~0.6 | ~0.5 (est.) | GPU #4e validate-chunk: FP8 + chunk 256 at U 300/450 → std 0.86/0.84 (stalls gone, TTFT misses up); self-stopped |
+| 2026-10-10 | Lightning GCP | L4 | ~0.5 | ~0.4 (est.) | GPU #4f/#4g validate-chunk512/1024 in one start: FP8 at U 450 → std 0.80 / 0.82 (256 stays best at 0.84); self-stopped 10:30 |

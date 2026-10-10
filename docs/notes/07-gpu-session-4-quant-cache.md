@@ -157,3 +157,31 @@ FP8 winner + `chunked-prefill-size 256`, same levels and method as #4d:
 - The laptop watcher missed the DONE marker (run complete, pushed) and then took the Studio's own stop for a
   stop failure: marker lines are now searched in the whole output, an already stopped Studio is not a failure.
 
+
+## 9. GPU sessions #4f / #4g (plans validate-chunk512 / 1024): 256 stays the best chunk; still below 90 %
+
+*2026-10-10 10:01–10:30 · ~0.5 h L4 ≈ 0.4 credit, ONE start · `results/runs/20261010-0957_session4f_validate-chunk512`,
+`…_session4g_validate-chunk1024`* — #4's FP8 winner + chunk 512 / 1024, U = 450, 10 min each, same method:
+
+| U = 450 | #4d default | #4e chunk 256 | #4f chunk 512 | #4g chunk 1024 |
+|---|---|---|---|---|
+| standard | 0.82 | **0.84** | 0.80 | 0.82 |
+| relaxed | 0.95 | **0.98** | 0.93 | 0.93 |
+| longest gap per request, p90 | 617 ms | **104 ms** | 120 ms | 196 ms |
+| TPOT misses | 13 % | **5 %** | 13 % | 14 % |
+| TTFT misses | 6 % | 13 % | 12 % | 9 % |
+| TTFT p90 | 1.12 s | 1.64 s | 1.63 s | 1.33 s |
+
+```
+ chunk 512 / 1024: no single big stall any more (only 2–3 of ~100 TPOT misses have a gap > 300 ms) …
+   … but every chunk step slows the decode batch by ~100–200 ms, and a long prompt needs several steps
+   10-token answer:  ▪▪ [150] ▪▪ [150] ▪▪ [150] ▪▪   TPOT ≈ 60–75 ms ✗   → misses back to ~13 %, mostly rag / code
+ chunk 256: steps short enough for a 50 ms TPOT; the price is TTFT (13 % misses)
+```
+
+- Best chunk on one L4 = **256** (standard 0.84). No chunk size reaches 90 % standard at U = 450: one GPU only
+  moves the misses between TTFT and TPOT.
+- `--enable-mixed-chunk` (prefill and decode in one batch) has been on in every run since session 3 (base flags), so
+  it is not a new lever.
+- Next (1 L4 first, user choice 2026-10-10): `max-running-requests` caps, speculative decoding, then other engines
+  (#6); two-GPU PD (#5) waits.
