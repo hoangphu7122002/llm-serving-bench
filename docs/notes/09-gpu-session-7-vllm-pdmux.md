@@ -1,6 +1,6 @@
 # 09 — GPU session #4j / #6g / #7a: pdmux, LoRA triton backend, vLLM (one L4)
 
-*2026-10-10 12:4x–13:5x, plans 4j, 6g, 7a of ONE Lightning start (third attempt) · runs
+*2026-10-10 12:47–13:19 (Studio UTC), plans 4j, 6g, 7a of ONE Lightning start (third attempt) · runs
 `results/runs/20261010-1632_session{4j,6g,7a}_*` · method as #4d–#4i: U = 450, real think time, 10 min.*
 
 ## 1. Results @ U = 450, 10 min, 0 failed requests
