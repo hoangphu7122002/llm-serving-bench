@@ -6,6 +6,8 @@
 # #4e; FP8 fails → every LoRA plan runs on the first bf16 base that answers, and this plan's validate step measures
 # that base WITHOUT LoRA at the same U / chunk (else nothing fair to compare). Order tried: FP8 (winner as is) →
 # bf16 weights + FP8 KV → bf16 weights + bf16 KV (the spike's known-good setup). None answers → LoRA runs skipped.
+# A bf16 base runs every LoRA plan (and its baseline) at U = 200 (`_users`): bf16 holds ~214 standard users, U 450
+# would only measure overload.
 # Reused (not measured again): #4's capacity search, winner config and env; #4e (chunk 256, U 450, standard 0.84).
 name: lora-preflight
 session_no: 6a
@@ -23,6 +25,6 @@ params:
   VALIDATION_MEASURE_S: 600
   ANSWERS_REFERENCE: fp8
   LORA_PREFLIGHT: '{"rank": 16, "n": 4}'
-  LORA_BASES: '{"fp8": {}, "bf16": {"_model": "qwen3-4b"}, "bf16-kvbf16": {"_model": "qwen3-4b", "kv-cache-dtype": null}}'
+  LORA_BASES: '{"fp8": {}, "bf16": {"_model": "qwen3-4b", "_users": 200}, "bf16-kvbf16": {"_model": "qwen3-4b", "kv-cache-dtype": null, "_users": 200}}'
   LORA_BASE_FROM: lora-preflight   # its own verdict: the validate step runs only on a fallback base
   VALIDATE_IF_FALLBACK: "1"

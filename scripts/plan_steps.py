@@ -136,11 +136,13 @@ def lora_settings(spec: dict, root: str) -> tuple[dict, dict]:
 
 def apply_base(experiment: dict, base: dict | None) -> dict:
     """The experiment on another base: `_model` swaps the weights (not when a literal model_path is set: dry
-    run, tests), other keys are engine flags merged over the experiment's, None removes one (the KV dtype)."""
+    run, tests), `_users` is read by the validate step (lora_base_shell), other keys are engine flags merged
+    over the experiment's, None removes one (the KV dtype)."""
     if not base:
         return experiment
     base = dict(base)
     model = base.pop("_model", None)
+    base.pop("_users", None)
     out = {**experiment}
     if model and "model_path" not in experiment:
         out["model"] = model
@@ -162,9 +164,12 @@ def lora_verdict(tried: dict[str, dict], bases: dict[str, dict]) -> dict:
 
 
 def lora_base_shell(verdict: dict) -> str:
-    """lora-base.json as shell for the validate step: LORA_BASE (name | none) and LORA_FALLBACK (0 | 1)."""
+    """lora-base.json as shell for the validate step: LORA_BASE (name | none), LORA_FALLBACK (0 | 1) and, when
+    the base sets `_users` (bf16 holds ~214 standard users, U 450 would only measure overload), LORA_USERS."""
     base = verdict.get("base") or "none"
-    return f"LORA_BASE={shlex.quote(base)}\nLORA_FALLBACK={int(bool(verdict.get('fallback')))}"
+    out = f"LORA_BASE={shlex.quote(base)}\nLORA_FALLBACK={int(bool(verdict.get('fallback')))}"
+    users = (verdict.get("overrides") or {}).get("_users")
+    return f"{out}\nLORA_USERS={int(users)}" if users else out
 
 
 def build_validation(

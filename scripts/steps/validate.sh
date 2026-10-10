@@ -24,6 +24,7 @@ if [ -n "${LORA_BASE_FROM:-}" ]; then
   if [ -n "$BASE_FILE" ] && [ -f "$BASE_FILE" ]; then
     eval "$(steps lora-base "$BASE_FILE")"
     log "LoRA base: $LORA_BASE (fallback=$LORA_FALLBACK) from $BASE_FILE"
+    if [ -n "${LORA_USERS:-}" ]; then VALIDATE_USERS="$LORA_USERS"; log "LoRA base sets U = $LORA_USERS"; fi
     if [ "$LORA_BASE" = none ]; then log "no base served LoRA in the preflight: validation skipped"; exit 0; fi
     if [ "${VALIDATE_IF_FALLBACK:-0}" = 1 ] && [ "$LORA_FALLBACK" = 0 ]; then
       log "FP8 serves LoRA: no extra no-LoRA baseline needed (#4e reused)"; finish_step; exit 0

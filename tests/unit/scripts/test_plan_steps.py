@@ -461,6 +461,13 @@ def test_lora_verdict_is_the_first_base_that_answered_and_says_fallback():
     assert steps.lora_base_shell(none) == "LORA_BASE=none\nLORA_FALLBACK=0"
 
 
+def test_a_fallback_base_can_lower_the_users_and_it_is_not_an_engine_flag():
+    v = {"base": "bf16", "fallback": True, "overrides": {"_model": "qwen3-4b", "_users": 200}}
+    assert steps.lora_base_shell(v) == "LORA_BASE=bf16\nLORA_FALLBACK=1\nLORA_USERS=200"
+    out = steps.apply_base(FP8_EXP, v["overrides"])
+    assert "_users" not in out["engine_args"] and out["model"] == "qwen3-4b"
+
+
 def test_lora_preflight_tries_bases_in_order_stops_at_the_first_that_answers(tmp_path, monkeypatch):
     started, asked = [], []
 
