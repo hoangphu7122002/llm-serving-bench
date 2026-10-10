@@ -536,3 +536,17 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
 
 - Both only set `VALIDATE_ENGINE_ARGS`; no code change. pdmux risk: SGLang warns of slowdown with torch >= 2.7, the
   `spatial` ops may fail on L4 (then the step fails fast, the next plan runs). validate-vllm comes in a separate PR.
+
+## Step 39 — Plan validate-vllm (#7a): the same FP8 config and load on vLLM 0.30.0 (2026-10-10)
+
+```
+ #4e SGLang chunk 256 (std 0.84, FCFS)  ──vs──  #7a vLLM 0.30.0: FP8 w + FP8 KV, prefix cache, max-num-batched-tokens 256, U 450
+ VALIDATE_ENGINE=vllm-default → engine + flags REPLACED (SGLang flags would stop vLLM) → stage ENGINE=vllm venv → run
+```
+
+- New: `config/engines/vllm-default.yaml` (`served-model-name default`, `kv-cache-dtype fp8_e4m3`, `gpu-memory-utilization 0.90`,
+  `max-model-len 32768`, `enable-prefix-caching`, `enable-prompt-tokens-details` so `cached_tokens` fills `prefix_hit`);
+  plan param `VALIDATE_ENGINE` (+ `plan_steps.py engine-kind`); `ENGINE=vllm` in `setup_studio.sh` / `stage_env.sh`
+  (own venv `~/venvs/vllm`, own archive); `cleanup_engines` also kills vLLM; a missing vLLM archive stops only that step.
+- One-time, on the Studio CPU: `ENGINE=vllm SLIM=1 bash scripts/vendors/lightning/setup_studio.sh` (~15 min; archive size like SGLang's, ~3.5 GB).
+- Chain: `make session VENDOR=lightning PLAN=validate-pdmux,lora-r16-n16-zipf-triton,validate-vllm SESSION_NO=4j,6g,7a`.

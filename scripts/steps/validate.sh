@@ -6,6 +6,10 @@
 #           configs/capacity-best.yaml. Plan param VALIDATE_FROM: best-txt | capacity-best | <earlier run dir>
 #           (validate-u: that run's capacity-best + best.env). VALIDATE_USERS=300,375,450: those levels instead of U.
 #           VALIDATE_ENGINE_ARGS='{"chunked-prefill-size": 256}': flags merged over that config (JSON).
+#           VALIDATE_ENGINE=vllm-default: another engine preset (config/engines/): replaces the config's engine AND its
+#           flags (VALIDATE_ENGINE_ARGS are then that engine's own), stages that engine's venv (stage_env.sh
+#           ENGINE=<kind>; setup: ENGINE=vllm SLIM=1 bash scripts/vendors/lightning/setup_studio.sh); a dry run keeps
+#           the fake engine.
 #           LoRA (plans lora-*): VALIDATE_LORA='{"rank": 16, "n": 16, "dist": "zipf", "s": 1.0}' serves adapters
 #           $LORA_ROOT/r<rank>/a<i> and gives each user one; LORA_BASE_FROM=<preflight plan> reads that plan's
 #           lora-base.json in this session (same SESSION_ID) and runs on its base (bf16 when FP8 + LoRA failed);
@@ -36,12 +40,19 @@ if [ -n "${LORA_BASE_FROM:-}" ]; then
   fi
 fi
 load_env
-engine_python
+ENGINE_KIND=sglang
+[ -n "${VALIDATE_ENGINE:-}" ] && ENGINE_KIND="$(steps engine-kind "$VALIDATE_ENGINE")"
+engine_python "$ENGINE_KIND"
 validate_source
+ENGINE_FLAG=""
+if [ -n "${VALIDATE_ENGINE:-}" ]; then
+  if [ "$DRY" = 1 ]; then log "DRY: the fake engine stands in for $VALIDATE_ENGINE"; else ENGINE_FLAG="$VALIDATE_ENGINE"; fi
+fi
 steps validate --capacity-json "$SRC/$BEST/capacity.json" \
   --experiment "$SRC/configs/$BEST.yaml" --out "$SESSION_DIR/configs/validation.yaml" \
   ${VALIDATION_MEASURE_S:+--measure-s "$VALIDATION_MEASURE_S"} ${VALIDATION_MAX_U:+--max-users "$VALIDATION_MAX_U"} \
   ${VALIDATE_USERS:+--users "$VALIDATE_USERS"} ${VALIDATE_ENGINE_ARGS:+--engine-args "$VALIDATE_ENGINE_ARGS"} \
+  ${ENGINE_FLAG:+--engine "$ENGINE_FLAG"} \
   ${VALIDATE_LORA:+--lora "$VALIDATE_LORA" --lora-root "$LORA_ROOT"} ${BASE_FILE:+--base "$BASE_FILE"}
 cli run "$SESSION_DIR/configs/validation.yaml" --run-dir "$SESSION_DIR/validate"
 finish_step

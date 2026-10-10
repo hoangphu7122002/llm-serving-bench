@@ -52,7 +52,7 @@ llm-serving-bench/
 │   ├── hardware.yaml           #   L4 · L40S · A100 · H100 datasheet numbers
 │   ├── models.yaml             #   qwen3-0.6b · qwen3-4b · qwen3-4b-fp8 (+ extension models as comments)
 │   ├── slo.yaml                #   strict · standard · relaxed + pass_ratio 0.90
-│   ├── engines/                #   sglang-default.yaml (+ vllm.yaml · trtllm.yaml later)
+│   ├── engines/                #   sglang-default.yaml · vllm-default.yaml (+ trtllm.yaml later)
 │   ├── experiments/            #   g1-dev-qwen3-0.6b · g2-baseline-qwen3-4b · g3-probe-backends (probe)
 │   └── plans/                  #   backends.yaml · quant-cache.yaml: steps, per-step params, time cap, the question
 │
