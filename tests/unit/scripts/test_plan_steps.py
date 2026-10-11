@@ -516,6 +516,30 @@ def test_lora_plans_read_the_preflight_verdict_and_serve_their_adapters():
     assert len(seen) == 5
 
 
+def test_lora_capacity_plans_run_fixed_levels_on_fp8_without_the_preflight():
+    """Session 13: LoRA at the knee (U 150-300), not at overload. FP8 + LoRA is known OK, so no LORA_BASE_FROM
+    (validate.sh keeps the config's own FP8 base) and no preflight step; the slots are the tune plan's only knob."""
+    import json
+
+    want = {  # plan: (levels, rank, n, dist, slots)
+        "lora-cap-a": ("150,225,300", 16, 16, "zipf", None),
+        "lora-cap-b": ("150,225", 64, 16, "zipf", None),
+        "lora-cap-c": ("150,225", 16, 64, "uniform", None),
+        "lora-tune-slots": ("225", 16, 64, "uniform", 16),
+    }
+    for name, (levels, rank, n, dist, slots) in want.items():
+        plan = steps.load_plan(name)
+        p = plan["params"]
+        assert plan["steps"] == ["loras", "validate", "report", "push"] and "LORA_BASE_FROM" not in p
+        assert p["VALIDATE_USERS"] == levels
+        assert json.loads(p["VALIDATE_ENGINE_ARGS"]) == {"chunked-prefill-size": 256}
+        spec = json.loads(p["VALIDATE_LORA"])
+        assert (spec["rank"], spec["n"], spec["dist"], spec.get("max_per_batch")) == (rank, n, dist, slots)
+        flags = steps.lora_settings(spec, "/l")[1]
+        assert flags["max-loras-per-batch"] == (slots or min(8, n + 1))
+        assert "enable-lora-overlap-loading" not in flags
+
+
 # ---- another engine on the reused config (plan validate-vllm, GPU session #7a) ---------------------------
 def test_validate_engine_replaces_engine_and_flags_not_merges_them():
     """The reused winner's flags are SGLang's (attention-backend, enable-mixed-chunk, fp8_e4m3 …): vLLM would
