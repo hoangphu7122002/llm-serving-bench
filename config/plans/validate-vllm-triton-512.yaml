@@ -1,0 +1,29 @@
+# Plan validate-vllm-triton-512 — #7a (vLLM 0.30.0, FP8 + FP8 KV, U = 450) with real FP8 GEMMs: linear-backend triton, token budget 512.
+# Run (one GPU start):  make session VENDOR=lightning PLAN=validate-vllm-triton,validate-vllm-triton-512 SESSION_NO=7b,7c
+# Why (note 09): in #7a vLLM logged "Your GPU does not have native support for FP8 computation … Weight-only FP8 compression
+# will be used leveraging the Marlin kernel". The checkpoint is block-FP8 (128 x 128); vLLM's block kernels in priority order
+# (vllm/model_executor/kernels/linear/__init__.py _POSSIBLE_FP8_BLOCK_KERNELS at v0.30.0) are DeepGEMM / Cutlass block / B12x
+# (sm90+ only), then Marlin (weight-only, bf16 math) → the L4 (sm89) stops at Marlin, an unfair engine comparison.
+# --linear-backend triton (arg_utils.py:1680) filters to TritonFp8BlockScaledMMKernel (is_supported on any CUDA GPU): real
+# W8A8 block FP8 on the Ada FP8 tensor cores, like SGLang. Layers without a triton kernel keep automatic selection.
+# Token budget 512: max-num-batched-tokens counts decode tokens too, so 512 gives prefill ~500 tokens per step (≤ 12 decodes running): checks whether a larger budget helps vLLM (SGLang chunk 512 #4f: 0.80).
+# Compare with #7a (0.61, Marlin) and SGLang #4e (chunk 256, standard 0.84, FCFS; vLLM has no lpm).
+# Check in server.log: no "Weight-only FP8" / Marlin warning; the kernel line names TritonFp8BlockScaledMMKernel.
+# Reused (not measured again): #4's capacity search, winner config and env; venv ~/cache/vllm-venv.tar.zst (built 2026-10-10).
+# Risks: triton GEMM autotune/compile adds to the cold start (#7a: ~7 min to ready; ready_timeout 15 min).
+name: validate-vllm-triton-512
+session_no: 7c
+question: With real FP8 GEMMs (linear-backend triton, token budget 512), does vLLM beat #7a (0.61) and reach SGLang's #4e (0.84) at U = 450?
+time_cap_h: 0.75            # stage venv ~2 min + cold start ≤ ~10 min + validate 10.5 min + report / push + margin
+steps: [validate, report, push]
+final_steps: [report, push]
+dry_skip: []
+deadline_guard: true
+margin_s: 300
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_USERS: "450"
+  VALIDATE_ENGINE: vllm-default
+  VALIDATE_ENGINE_ARGS: '{"max-num-batched-tokens": 512, "linear-backend": "triton"}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""     # no other engine's answers in this run to pair with
