@@ -1,0 +1,4 @@
+# PD-multiplexing config for SGLang 0.5.20 (--pdmux-config-path): 4 SM groups on the L4 (2 normal streams + 2 green-context splits).
+# Why a file: --sm-group-num alone sizes only the attention-backend list; the stream groups come from this file (default 8) → IndexError (#4m).
+# Keep it equal to the CLI --sm-group-num in the plan.
+sm_group_num: 4

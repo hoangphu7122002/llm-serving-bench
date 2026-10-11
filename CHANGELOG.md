@@ -631,3 +631,15 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
 - Hypothesis (not verified in the source): pdmux keeps one attention backend per SM group; fewer groups free the ~3.8 GiB. #4n only runs its measurement if it
   starts; a failed step never stops the chain.
 
+## Step 47 — #4m pdmux: --sm-group-num alone breaks graph capture (SGLang bug); plans #4o (8 groups) and #4p (4 groups via config file) (2026-10-11)
+
+```
+ #4m (4 groups by CLI): IndexError decode_attn_backend_group[stream_idx]
+   attention_backend_setup.py:115  backends = --sm-group-num (4)      pdmux_context.PDMuxConfig  streams = file default (8, CLI ignored)
+ #4o validate-pdmux     : 8 groups (both agree), mem-fraction-static 0.65, decode graphs to batch 16
+ #4p validate-pdmux-g4  : config/pdmux/sm4.yaml via --pdmux-config-path + --sm-group-num 4 (both agree)
+ run: make session VENDOR=lightning PLAN=validate-pdmux,validate-pdmux-g4 SESSION_NO=4o,4p
+```
+
+- Memory is no longer the limit at 0.65 (#4m got through weights, KV pool and the OOM point). `validate-pdmux-lean` (3 groups, CLI) is removed: same bug.
+

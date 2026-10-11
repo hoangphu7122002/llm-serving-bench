@@ -1,0 +1,31 @@
+# Plan validate-pdmux-g4 (#4p) — FP8 + PD-Multiplexing (no chunking) at U = 450 (real think time).
+# Run:  make session VENDOR=lightning PLAN=validate-pdmux,validate-pdmux-g4 SESSION_NO=4o,4p
+# Why (note 07): a long prefill stalls decode on the one L4 (interference → TPOT misses). SGLang 0.5.20 PD-Multiplexing
+# (enable-pdmux) splits the GPU's SMs into green-context streams, so prefill and decode run at the same time.
+# Needs (SGLang asserts, validation_hook.py at v0.5.20): chunked prefill off (-1) and overlap schedule off. "false" drops an inherited flag.
+# History (each crash is a SGLang 0.5.20 pdmux bug or a memory limit; the path is untested upstream):
+#   #4j  AttributeError gpu_id / tp_size                      → patched in the staged venv (stage_env.sh)
+#   #4k  auto mem-fraction-static = -0.099                     → set explicitly
+#   #4l  0.80: CUDA OOM in graph capture (22.01 / 22.03 GiB)   → 0.65 (8 groups hold ~3.8 GiB of attention workspaces beyond the static pool)
+#   #4m  --sm-group-num 4: IndexError decode_attn_backend_group[stream_idx] in graph capture. Cause (source, v0.5.20): the attention-backend
+#        list has --sm-group-num entries (attention_backend_setup.py:115), but the stream groups are sized by the pdmux config FILE
+#        (pdmux_context.PDMuxConfig default sm_group_num 8; init_pdmux ignores the CLI value) → more streams than backends.
+#        #4n (3 groups) hit the same bug.
+# Comparison: #4d (default chunking, std 0.82) and #4e (chunk 256, 0.84).
+# #4p: 4 groups the right way: config/pdmux/sm4.yaml (--pdmux-config-path, path relative to the repo root = the engine's cwd) AND --sm-group-num 4,
+# so streams and backends match; frees ~2 GiB vs 8 groups. Same memory flags as #4o.
+name: validate-pdmux-g4
+session_no: 4p
+question: With PD-Multiplexing (4 SM groups, no chunking), does FP8 beat #4d (0.82) / #4e (0.84) at U = 450?
+time_cap_h: 0.55            # the validate step needs ~18 min + 10 min margin before it starts
+steps: [validate, report, push]
+final_steps: [report, push]
+dry_skip: []
+deadline_guard: true
+margin_s: 300
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_USERS: "450"
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": -1, "enable-mixed-chunk": false, "enable-pdmux": true, "disable-overlap-schedule": true, "mem-fraction-static": 0.65, "cuda-graph-max-bs-decode": 16, "sm-group-num": 4, "pdmux-config-path": "config/pdmux/sm4.yaml"}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: fp8
