@@ -35,3 +35,5 @@ deleted; on GCP removed uv cache (9.2 GB), venv dir (8.7 GB, archive kept and ve
 | 2026-10-10 | Lightning GCP | L4 | ~1.6 | ~1.3 (est.) | ONE start, 8 plans: #4h compile 0.75 · #4i lpm 0.79 · #6a FP8+LoRA OK · #6b–f LoRA 0.65/0.64/0.64/0.56/0.56; self-stopped ~13:20 (copy-back: rsync missing, pulled from HF) |
 | 2026-10-10 | Lightning GCP | L4 | ~1.0 | ~0.8 (est.) | ONE start (3rd attempt; #1 tmux fail, #2 DNS loss): #4j pdmux crash (SGLang bug) · #6g LoRA triton 0.62 · #7a vLLM 0.61 (vs SGLang 0.84); copy-back failed, pulled from HF |
 | 2026-10-11 | Lightning GCP | L4 | ~1.2 | ~1 (est.) | 4 starts: #7b/#7c vLLM + triton linear 0.825 / 0.780 (~0.7 h) · #4k/#4l/#4m+#4n pdmux crashes (SGLang 0.5.20 bug; STOPPED, note 09 part 2); watcher worked, self-stopped each time |
+| 2026-10-11 | Lightning GCP | L4 | ~2.4 | ~1.9 (est.) | ONE start, chain + deadman: #8a SGLang chunk 256 / #8b vLLM triton 256 at U 150-900 (note 10); Studio self-stopped ~20:21 local, no laptop |
+| 2026-10-11 | Modal | L40S ×3 | ~1.8 | ~$5 (est.) | M1-M3 (#9a/#9b/#9c) at U 450/900/1350: std 0.98-1.00, relaxed 1.0 (note 10); ~$4.2 + ~$0.8 first launch aborted after ~8 min (tight --hours) |

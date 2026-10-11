@@ -656,6 +656,19 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
   Plans only set `VALIDATE_USERS` / `VALIDATE_ENGINE_ARGS`; no code change.
 - Next: B3 with the same two plans on a Modal L40S at higher U (PR #75: vLLM image, `--gpu L40S`).
 
+## Step 49 — Results 2026-10-11: standard knee at U 225-300 on one L4; L40S capacity is above U 1350 (2026-10-11)
+
+```
+ L4  standard>=0.90 (interp.):  SGLang chunk 256 ~U 260 · vLLM triton ~U 320     relaxed>=0.90: ~U 560 / ~U 615
+ L40S (Modal) U 450 / 900 / 1350: std 1.00 / 0.999 / 0.982 (SGLang) · 1.00 / 0.998 / 0.985 (vLLM) · relaxed 1.0 everywhere
+ users per $/h (rough): L4 ~0.79/h -> ~330 / ~400 · L40S ~2.3/h -> >= ~590 (limit not reached)
+```
+
+- Note 10. vLLM degrades far more gracefully than SGLang past capacity on L4; on L40S the engines are equal and chunking matters little.
+- Ops: Lightning chain + deadman worked, Studio stopped itself. Modal: 3 detached containers in parallel; first launch (tight --hours) would have cut 9c's last level, relaunched with 2.5/2.5/2.0 h (~$0.8 lost).
+- Next: adaptive max-capacity search on L40S (separate PR; step may be renumbered to 50). Possible hardening PR: `timeout --signal=INT` without -k, function timeout 24 h.
+- Compute log: 2 rows (L4 ~1.9 credits, Modal ~$5, both approx).
+
 ## Step 50 — Find the maximum U automatically: VALIDATE_SEARCH + plans capacity-l40s-sglang (#10a) / capacity-l40s-vllm (#10b) (2026-10-11)
 
 (Number may need renumbering: a results PR takes 49.)

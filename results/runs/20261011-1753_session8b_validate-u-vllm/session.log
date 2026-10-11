@@ -1,0 +1,29 @@
+
+[validate-u-vllm 11:54:53] start validate
+[stage] extracted 7.6G in 41s -> /tmp/venvs/vllm
+150,225,300,600,750,900
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+{
+  "run_dir": "results/runs/20261011-1753_session8b_validate-u-vllm/validate",
+  "users": {
+    "strict": 0,
+    "standard": 300,
+    "relaxed": 600
+  },
+  "measured_now": [
+    150,
+    225,
+    300,
+    600,
+    750,
+    900
+  ]
+}
+
+[validate-u-vllm 13:02:04] done validate
+
+[validate-u-vllm 13:02:07] start report
+
+[validate-u-vllm 13:02:09] done report
+
+[validate-u-vllm 13:02:09] start push

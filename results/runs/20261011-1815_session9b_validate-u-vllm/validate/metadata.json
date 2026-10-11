@@ -1,0 +1,19 @@
+{
+  "git_commit": "0dc2e80b4f816816b9a0533fb09dc8782cfcc0ff",
+  "git_dirty": false,
+  "host": "modal",
+  "python": "3.12.1",
+  "started_at": "2026-10-11T11:23:39+0000",
+  "experiment": "g4-capacity-best-validate",
+  "gpu": "L40S",
+  "platform": "modal",
+  "plan": "validate-u-vllm",
+  "data_version": "unknown",
+  "status": "ok",
+  "finished_at": "2026-10-11T11:57:55+0000",
+  "users": {
+    "strict": 900,
+    "standard": 1350,
+    "relaxed": 1350
+  }
+}
