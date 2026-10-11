@@ -13,6 +13,11 @@ Optional `search` keys of a find-the-maximum run (plan param VALIDATE_SEARCH, sc
   deadline_stop  before a NEW level SESSION_DEADLINE - margin must leave room for it, else the search stops:
                  status "ok-partial" + bracket {tier: {pass, fail}} in metadata; summary + report still made
   confirm        re-measure each final passing U once more (other seed): levels/confirm_U=<n>.*
+Optional `search` keys of a fixed run with repeats (plan param VALIDATE_REPEATS, plan final-l4-*):
+  fixed, levels  the Us to measure (ascending), one engine start
+  repeat_seeds   [1, 2, 3]: every U once per seed (another request stream each): levels/rep<seed>_U=<n>.*
+                 (never levels/U=*: the base levels and the repeats stay apart); summary.parquet = mean per U;
+                 deadline_stop ends the run cleanly (ok-partial) before a repeat that would not fit
 Every level json also has client_lag_p99_ms / client_lag_max_ms (event-loop lag of this load generator).
 """
 
@@ -37,6 +42,7 @@ from measure.adapters.gpu import GpuSampler
 from measure.adapters.lag import lag_summary, sample_loop_lag
 from measure.adapters.record import append_run_index, write_run_files
 from measure.domain.metrics import prefix_hit_share, summarize
+from measure.domain.repeats import rep_stem, repeat_jobs, summary_rows
 from measure.domain.search import CapacitySearch, SearchStop, level_estimate_s, stop_before_deadline
 from measure.domain.users import in_measure_window, run_users
 from shared.config import CONFIG_DIR, load_slos, read_yaml
@@ -161,9 +167,8 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
                     _simulate(engine.base_url, users, spec, prompts, exp, search_cfg, window, seed)
                 )
             if gpu.rows:
-                gpu_name = (
-                    f"gpu_U={users}.parquet" if stem.startswith("U=") else f"gpu_U={users}.confirm.parquet"
-                )
+                tag = stem.split("_U=")[0] if "_U=" in stem else ""  # "", "confirm" or "rep<seed>"
+                gpu_name = f"gpu_U={users}.{tag}.parquet" if tag else f"gpu_U={users}.parquet"
                 pl.DataFrame(gpu.rows).with_columns(pl.lit(users).alias("users")).write_parquet(
                     levels_dir / gpu_name
                 )
@@ -191,6 +196,7 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
         return run_level(users, f"U={users}")["attainment"]
 
     fixed = bool(search_cfg.get("fixed"))
+    repeat_seeds: list[int] = list(search_cfg.get("repeat_seeds") or []) if fixed else []
     # a find-the-maximum run (VALIDATE_SEARCH): extra metadata (bracket, reused / confirm), deadline stop
     adaptive = not fixed and any(k in search_cfg for k in ("tiers", "known", "deadline_stop", "confirm"))
     deadline = os.environ.get("SESSION_DEADLINE")
@@ -222,10 +228,34 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
         with contextlib.suppress(ValueError):  # not the main thread
             old_term = signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     users: dict[str, int] = {}
+    rep_atts: dict[int, list[dict[str, float]]] = {}  # repeats run: U → attainment of each finished repeat
     try:
         with engine:
             engine.wait_ready(timeout_s=search_cfg.get("ready_timeout_s", 900))
-            if fixed:  # given levels only (validation): no search below a failing U
+            if fixed and repeat_seeds:  # given levels, each once per seed, ascending (final-l4-* plans)
+                levels = sorted(search_cfg.get("levels") or [search_cfg["start"]])
+                for u, seed in repeat_jobs(levels, repeat_seeds):
+                    stem = rep_stem(seed, u)
+                    one = level_guard(
+                        lambda x, st=stem, sd=seed: run_level(x, st, sd)["attainment"], lambda _, st=stem: st
+                    )
+                    try:
+                        rep_atts.setdefault(u, []).append(one(u))
+                    except SearchStop as stop:  # no time for this repeat: stop cleanly, report what exists
+                        stop_reason = str(stop)
+                        break
+                users = {  # the mean over the repeats of a U (the report's verdict also uses the spread)
+                    slo.name: max(
+                        (
+                            u
+                            for u, a in rep_atts.items()
+                            if sum(x[slo.name] for x in a) / len(a) >= pass_ratio
+                        ),
+                        default=0,
+                    )
+                    for slo in slos
+                }
+            elif fixed:  # given levels only (validation): no search below a failing U
                 levels = sorted(search_cfg.get("levels") or [search_cfg["start"]])
                 atts = {u: measure(u) for u in levels}  # one engine start for every level
                 users = {
@@ -255,7 +285,13 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
         if old_term is not None:
             signal.signal(signal.SIGTERM, old_term)
         rows = [json.loads(p.read_text()) for p in sorted(levels_dir.glob("U=*.json"))]
-        if rows:
+        if repeat_seeds:  # summary.parquet = the mean over the repeats of each U
+            reps = [json.loads(p.read_text()) for p in sorted(levels_dir.glob("rep*_U=*.json"))]
+            if reps:
+                pl.DataFrame(summary_rows(reps, [slo.name for slo in slos])).write_parquet(
+                    run_dir / "summary.parquet"
+                )
+        elif rows:
             pl.DataFrame(
                 [
                     {
@@ -269,6 +305,15 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
                 ]
             ).sort("users").write_parquet(run_dir / "summary.parquet")
         meta |= {"status": status, "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "users": users}
+        if repeat_seeds:
+            meta |= {
+                "repeats": {
+                    "seeds": repeat_seeds,
+                    "levels": sorted(search_cfg.get("levels") or [search_cfg["start"]]),
+                    "done": sorted(p.stem for p in levels_dir.glob("rep*_U=*.json")),
+                },
+                "stop_reason": stop_reason,
+            }
         if adaptive and search is not None:
             meta |= {
                 "bracket": search.bracket,  # {tier: {"pass": largest passing U, "fail": smallest failing U}}

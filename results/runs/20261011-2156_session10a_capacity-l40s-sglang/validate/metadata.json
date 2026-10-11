@@ -1,0 +1,12 @@
+{
+  "git_commit": "f92c580843d2b1c1074b48c06555a53f5cf1d98c",
+  "git_dirty": false,
+  "host": "modal",
+  "python": "3.12.1",
+  "started_at": "2026-10-11T14:57:50+0000",
+  "experiment": "g4-capacity-best-validate",
+  "gpu": "L40S",
+  "platform": "modal",
+  "plan": "capacity-l40s-sglang",
+  "data_version": "unknown"
+}

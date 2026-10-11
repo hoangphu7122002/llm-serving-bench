@@ -137,3 +137,67 @@ def test_a_search_without_the_new_options_has_no_extra_metadata(tmp_path):
     exp = _search_experiment(tmp_path, start=2, max_users=4)
     meta = json.loads((Path(run_experiment(exp, argv=["x"])["run_dir"]) / "metadata.json").read_text())
     assert meta["status"] == "ok" and not {"bracket", "confirm", "reused_levels", "stop_reason"} & set(meta)
+
+
+def test_repeats_run_each_level_once_per_seed_in_separate_files(tmp_path):
+    exp = _search_experiment(
+        tmp_path, fixed=True, levels=[4, 2], start=2, max_users=4, repeat_seeds=[1, 2, 3]
+    )
+    out = run_experiment(exp, argv=["x"])
+    run = Path(out["run_dir"])
+    levels = run / "levels"
+    assert sorted(p.stem for p in levels.glob("rep*_U=*.json")) == sorted(
+        f"rep{s}_U={u}" for u in (2, 4) for s in (1, 2, 3)
+    )
+    assert not list(levels.glob("U=*")) and not list(levels.glob("confirm_U=*"))  # base levels stay empty
+    assert not list(levels.glob("gpu_U=?.parquet"))  # a repeat's GPU samples never take the base level's name
+    assert json.loads((levels / "rep2_U=4.json").read_text())["seed"] == 2
+    meta = json.loads((run / "metadata.json").read_text())
+    assert (
+        meta["status"] == "ok"
+        and meta["repeats"]["seeds"] == [1, 2, 3]
+        and meta["repeats"]["levels"] == [2, 4]
+    )
+    assert len(meta["repeats"]["done"]) == 6 and meta["users"]["standard"] == 4
+    summary = pl.read_parquet(run / "summary.parquet").sort("users")
+    assert summary["users"].to_list() == [2, 4] and summary["repeats"].to_list() == [3, 3]
+    again = run_experiment(exp, argv=["x"], run_dir=run)  # resume: nothing is measured twice
+    assert again["measured_now"] == [] and len(list(levels.glob("rep*_U=*.json"))) == 6
+
+
+def test_deadline_cuts_the_repeats_cleanly_and_the_highest_level_loses_first(tmp_path, monkeypatch):
+    import cli.run as run_mod
+
+    now = [0.0]
+    real = run_mod.stop_before_deadline
+
+    def fake_guard(fn, **kw):
+        def timed(users):  # 250 s of fake time per level-run
+            now[0] += 250
+            return fn(users)
+
+        return real(timed, **kw, clock=lambda: now[0])
+
+    monkeypatch.setattr(run_mod, "stop_before_deadline", fake_guard)
+    monkeypatch.setenv("SESSION_DEADLINE", "1000")
+    exp = _search_experiment(
+        tmp_path, fixed=True, levels=[2, 4], start=2, max_users=4, repeat_seeds=[1, 2], deadline_stop=True,
+        deadline_margin_s=100,
+    )  # fmt: skip
+    run = Path(run_experiment(exp, argv=["x"])["run_dir"])
+    meta = json.loads((run / "metadata.json").read_text())
+    # estimate 181 s per run: three fit (ends 931 > 900 for the 4th) = rep1_U=2, rep2_U=2, rep1_U=4
+    assert meta["status"] == "ok-partial" and "deadline" in meta["stop_reason"]
+    assert meta["repeats"]["done"] == ["rep1_U=2", "rep1_U=4", "rep2_U=2"]
+    assert pl.read_parquet(run / "summary.parquet").sort("users")["repeats"].to_list() == [2, 1]
+
+
+def test_a_fixed_run_without_repeats_is_unchanged(tmp_path):
+    exp = _search_experiment(tmp_path, fixed=True, levels=[2, 4], start=2, max_users=4)
+    run = Path(run_experiment(exp, argv=["x"])["run_dir"])
+    meta = json.loads((run / "metadata.json").read_text())
+    assert "repeats" not in meta and sorted(p.stem for p in (run / "levels").glob("U=*.json")) == [
+        "U=2",
+        "U=4",
+    ]
+    assert not list((run / "levels").glob("rep*"))

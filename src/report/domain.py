@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from measure.domain.metrics import meets
+
 PASS_RATIO = 0.90  # config/slo.yaml pass_ratio
 
 
@@ -148,3 +150,126 @@ def confirm_rows(confirm: dict[str, dict]) -> tuple[list[str], list[list]]:
                 ]
             )
     return ["tier", "U", "first sample", "confirm sample", "verdict"], rows
+
+
+# ---- repeats (plan final-l4-*): mean ± sd of attainment over the repeats of a level ----------------------
+
+TIER_ORDER = ("strict", "standard", "relaxed")
+CLASS_ORDER = ("chat", "rag", "code")
+
+
+def mean_sd(values: list[float]) -> dict:
+    """{n, mean, sd, min, max} of `values`; sd = sample sd (n − 1), None for a single value (no error bar)."""
+    n = len(values)
+    mean = sum(values) / n
+    sd = (sum((v - mean) ** 2 for v in values) / (n - 1)) ** 0.5 if n > 1 else None
+    return {"n": n, "mean": mean, "sd": sd, "min": min(values), "max": max(values)}
+
+
+def repeat_stats(levels: list[dict]) -> dict[int, dict[str, dict]]:
+    """U → tier → mean_sd of the attainment over the repeats of that U. levels = levels/rep*_U=*.json."""
+    by_u: dict[int, dict[str, list[float]]] = {}
+    for lv in levels:
+        for tier, att in lv["attainment"].items():
+            by_u.setdefault(int(lv["users"]), {}).setdefault(tier, []).append(att)
+    return {u: {t: mean_sd(v) for t, v in tiers.items()} for u, tiers in sorted(by_u.items())}
+
+
+EPS = 1e-9  # float noise: mean − sd exactly at the pass ratio holds
+
+
+def edge_verdict(stat: dict, pass_ratio: float = PASS_RATIO) -> str:
+    """Does the capacity edge hold at this level and tier? RULE: it holds when mean − sd >= pass_ratio (the
+    pessimistic end of the error bar still passes); it fails otherwise. One repeat has no sd: judged on the
+    mean alone and marked as such."""
+    if stat["sd"] is None:
+        return ("holds" if stat["mean"] >= pass_ratio else "fails") + " (single run, no sd)"
+    return "holds" if stat["mean"] - stat["sd"] >= pass_ratio - EPS else "fails"
+
+
+def class_attainment(records: list, slo) -> dict[str, float]:
+    """Share of each class's requests meeting `slo` (failed ones count as misses): {klass: attainment}.
+    records = RequestRecord of one level (the window), slo = shared.types.SLO."""
+    seen: dict[str, list[bool]] = {}
+    for r in records:
+        seen.setdefault(r.klass, []).append(meets(r, slo))
+    return {k: sum(v) / len(v) for k, v in seen.items()}
+
+
+def fmt_pm(stat: dict | None, digits: int = 3) -> str:
+    """`0.912 ± 0.011` (sd of one value: `0.912 ± –`); None -> en dash."""
+    if stat is None:
+        return "–"
+    sd = "–" if stat["sd"] is None else f"{stat['sd']:.{digits}f}"
+    return f"{stat['mean']:.{digits}f} ± {sd}"
+
+
+def _tier_key(t: str) -> int:
+    return TIER_ORDER.index(t) if t in TIER_ORDER else 9
+
+
+def repeat_tier_rows(
+    stats: dict[int, dict[str, dict]], planned: int | None = None
+) -> tuple[list[str], list[list]]:
+    """Per (U, tier): repeats, mean ± sd, min, max and the capacity-edge verdict."""
+    head = ["U", "tier", "repeats", "mean ± sd", "min", "max", "capacity edge"]
+    rows = []
+    for u, tiers in stats.items():
+        for tier in sorted(tiers, key=_tier_key):
+            s = tiers[tier]
+            n = f"{s['n']} of {planned}" if planned and s["n"] != planned else s["n"]
+            rows.append([u, tier, n, fmt_pm(s), f"{s['min']:.3f}", f"{s['max']:.3f}", edge_verdict(s)])
+    return head, rows
+
+
+def repeat_class_rows(
+    class_runs: dict[int, dict[str, list[dict[str, float]]]],
+) -> tuple[list[str], list[list]]:
+    """Per (U, tier): mean ± sd of each class's attainment over the repeats.
+    class_runs[U][tier] = one {klass: attainment} per repeat (a repeat without that class is left out)."""
+    classes = sorted(
+        {k for tiers in class_runs.values() for runs in tiers.values() for run in runs for k in run},
+        key=lambda k: CLASS_ORDER.index(k) if k in CLASS_ORDER else 9,
+    )
+    rows = []
+    for u, tiers in sorted(class_runs.items()):
+        for tier in sorted(tiers, key=_tier_key):
+            cells = []
+            for k in classes:
+                vals = [run[k] for run in tiers[tier] if k in run]
+                cells.append(fmt_pm(mean_sd(vals)) if vals else None)
+            rows.append([u, tier, *cells])
+    return ["U", "tier", *classes], rows
+
+
+def edge_rows(stats: dict[int, dict[str, dict]]) -> tuple[list[str], list[list]]:
+    """Per tier: the largest measured U whose edge holds (mean − sd >= pass ratio), the next that fails."""
+    tiers = sorted({t for s in stats.values() for t in s}, key=_tier_key)
+    rows = []
+    for tier in tiers:
+        holds = [u for u, s in stats.items() if tier in s and edge_verdict(s[tier]).startswith("holds")]
+        fails = [u for u, s in stats.items() if tier in s and edge_verdict(s[tier]).startswith("fails")]
+        rows.append(
+            [
+                tier,
+                max(holds, default=None),
+                min((u for u in fails if u > max(holds, default=0)), default=None),
+            ]
+        )
+    return ["tier", "largest U that holds", "next U (fails)"], rows
+
+
+def repeat_level_rows(levels: list[dict]) -> tuple[list[str], list[list]]:
+    """One row per single repeat: U, seed, attainment per tier, n, client lag p99. levels = rep*_U=*.json."""
+    tiers = sorted({t for lv in levels for t in lv["attainment"]}, key=_tier_key)
+    rows = [
+        [
+            lv["users"],
+            lv.get("seed"),
+            *[lv["attainment"].get(t) for t in tiers],
+            lv.get("n"),
+            lv.get("client_lag_p99_ms"),
+        ]
+        for lv in sorted(levels, key=lambda lv: (lv["users"], lv.get("seed") or 0))
+    ]
+    return ["U", "seed", *tiers, "n", "client lag p99 ms"], rows
