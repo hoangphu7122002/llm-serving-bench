@@ -173,6 +173,49 @@ def lora_base_shell(verdict: dict) -> str:
     return f"{out}\nLORA_USERS={int(users)}" if users else out
 
 
+SEARCH_KEYS = {"start", "max_users", "rel_tol", "tiers", "known", "confirm"}
+
+
+def search_settings(spec: dict, clamp: int | None = None) -> dict:
+    """VALIDATE_SEARCH → the experiment's `search` keys (cli.run). Unset option = the CapacitySearch default.
+
+      start / max_users / rel_tol   ramp: start, 2*start, ... up to max_users, then bisect until the gap is
+                                    within rel_tol of the passing U (default 0.05)
+      tiers    ["standard", "relaxed"]: only these SLO tiers are searched (default all). Skip "strict" when
+               it already fails at `start`: a failing start makes the search probe U = 1, then bisect.
+               Every tier's attainment is still recorded per level.
+      known    {"450": {"strict": .., "standard": .., "relaxed": ..}}: levels measured in an EARLIER run (same
+               config, same hardware): never measured again, listed as `reused_levels` in metadata.
+      confirm    true: measure each final passing U once more (other seed), report whether it agrees.
+    `clamp` (dry run only): max_users = clamp, start = clamp / 4, known levels above it dropped."""
+    bad = set(spec) - SEARCH_KEYS
+    if bad:
+        raise ValueError(f"VALIDATE_SEARCH: unknown keys {sorted(bad)} (allowed: {sorted(SEARCH_KEYS)})")
+    if "start" not in spec:
+        raise ValueError("VALIDATE_SEARCH: `start` is required")
+    start, top = int(spec["start"]), int(spec.get("max_users", spec["start"]))
+    known = {int(u): {t: float(a) for t, a in att.items()} for u, att in (spec.get("known") or {}).items()}
+    if clamp:  # the fake engine: a few tiny levels instead of thousands of users
+        top, start = clamp, max(1, clamp // 4)
+        known = {u: a for u, a in known.items() if u <= top}
+    if not 1 <= start <= top:
+        raise ValueError(f"VALIDATE_SEARCH: need 1 <= start <= max_users, got {start}, {top}")
+    tiers = list(spec.get("tiers") or [])
+    out = {
+        "start": start,
+        "max_users": top,
+        "rel_tol": float(spec.get("rel_tol", 0.05)),
+        "deadline_stop": True,
+    }
+    if tiers:
+        out["tiers"] = tiers
+    if known:
+        out["known"] = {str(u): a for u, a in sorted(known.items())}
+    if spec.get("confirm"):
+        out["confirm"] = True
+    return out
+
+
 def build_validation(
     experiment: dict,
     capacity: dict,
@@ -185,6 +228,7 @@ def build_validation(
     lora_root: str = "~/loras",
     base: dict | None = None,
     engine: str | None = None,
+    search: dict | None = None,
 ) -> tuple[dict, list[int]]:
     """Runs at given user counts with the REAL think time, exactly those levels (`fixed`; a plain search would
     go on below a failing U), users starting in steady state (`stationary_start`), one engine start. Default:
@@ -192,7 +236,13 @@ def build_validation(
     standard tier, so the real capacity is bracketed below it). `base` = the LoRA preflight's overrides (bf16
     fallback), `lora` = VALIDATE_LORA (adapters served + each user's adapter pick). `engine` = another engine
     preset (VALIDATE_ENGINE, e.g. vllm-default): it REPLACES the reused config's engine and flags (the old
-    engine's, e.g. SGLang's attention-backend would stop vLLM); `engine_args` = the new engine's own."""
+    engine's, e.g. SGLang's attention-backend would stop vLLM); `engine_args` = the new engine's own.
+
+    `search` = VALIDATE_SEARCH (find the MAX U instead of fixed levels; exclusive with `users`): {start,
+    max_users, rel_tol, tiers, known, confirm} → CapacitySearch from `start` (ramp ×2 up to `max_users`, then
+    bisect to rel_tol), with a deadline stop. See search_settings. Returns [start] as the levels."""
+    if search and users:
+        raise ValueError("VALIDATE_USERS and VALIDATE_SEARCH cannot be combined")
     if engine and lora:
         raise ValueError("VALIDATE_ENGINE and VALIDATE_LORA cannot be combined (LoRA flags are SGLang's)")
     experiment = apply_base(experiment, base)
@@ -200,11 +250,18 @@ def build_validation(
     levels = sorted(set(users or [int(round(row["users_mean_z"]))]))
     if max_users:  # dry-run guard: the fake engine's R is tiny, so Little's U would be huge
         levels = sorted({min(u, max_users) for u in levels})
-    search = {**experiment.get("search", {}), "start": levels[0], "max_users": levels[-1], "rel_tol": 0}
-    search.update(fixed=True, levels=levels, stationary_start=True)
-    search.update(measure_s=measure_s, max_measure_s=measure_s + 300)
-    search.pop("min_requests", None)
-    exp = {**experiment, "name": f"{experiment['name']}-validate", "search": search}
+    if search:
+        cfg = search_settings(search, max_users)
+        levels = [cfg["start"]]
+        sc = {**experiment.get("search", {}), **cfg}
+        sc.pop("fixed", None)
+        sc.pop("levels", None)
+    else:
+        sc = {**experiment.get("search", {}), "start": levels[0], "max_users": levels[-1], "rel_tol": 0}
+        sc.update(fixed=True, levels=levels)
+    sc.update(stationary_start=True, measure_s=measure_s, max_measure_s=measure_s + 300)
+    sc.pop("min_requests", None)
+    exp = {**experiment, "name": f"{experiment['name']}-validate", "search": sc}
     if engine:
         exp["engine"] = engine
         exp["engine_args"] = dict(engine_args or {})
@@ -1007,6 +1064,11 @@ def main(argv: list[str] | None = None) -> None:
         help="engine preset (config/engines/<name>.yaml) replacing the experiment's; --engine-args are then "
         "its only flags beyond the preset's (not merged over the old engine's)",
     )
+    v.add_argument(
+        "--search",
+        help='VALIDATE_SEARCH JSON: find the max U: {"start": 1350, "max_users": 4096, "rel_tol": 0.05, '
+        '"tiers": ["standard", "relaxed"], "known": {"450": {"standard": 1.0}}, "confirm": true}',
+    )
     v.add_argument("--lora", help='VALIDATE_LORA JSON: {"rank": 16, "n": 16, "dist": "zipf", "s": 1.0}')
     v.add_argument("--lora-root", default="~/loras", help="adapters at <root>/r<rank>/a<i>")
     v.add_argument("--base", type=Path, help="lora-base.json of the LoRA preflight: its base's overrides")
@@ -1120,6 +1182,7 @@ def main(argv: list[str] | None = None) -> None:
             a.lora_root,
             (_read(a.base) or {}).get("overrides") if a.base else None,
             a.engine,
+            json.loads(a.search) if a.search else None,
         )
         if levels[-1] <= 0:
             sys.exit("predicted U is 0: nothing to validate")

@@ -10,6 +10,10 @@
 #           flags (VALIDATE_ENGINE_ARGS are then that engine's own), stages that engine's venv (stage_env.sh
 #           ENGINE=<kind>; setup: ENGINE=vllm SLIM=1 bash scripts/vendors/lightning/setup_studio.sh); a dry run keeps
 #           the fake engine.
+#           VALIDATE_SEARCH='{"start": 1350, "max_users": 4096, "rel_tol": 0.05, "tiers": ["standard", "relaxed"],
+#           "known": {"450": {...}}, "confirm": true}' (plans capacity-*): find the MAX U instead of fixed levels (ramp from
+#           start, bisect), see scripts/plan_steps.py search_settings. Stops cleanly before SESSION_DEADLINE − margin_s
+#           (status ok-partial + bracket in metadata.json). Plans leave VALIDATE_USERS out (the two are exclusive).
 #           LoRA (plans lora-*): VALIDATE_LORA='{"rank": 16, "n": 16, "dist": "zipf", "s": 1.0}' serves adapters
 #           $LORA_ROOT/r<rank>/a<i> and gives each user one; LORA_BASE_FROM=<preflight plan> reads that plan's
 #           lora-base.json in this session (same SESSION_ID) and runs on its base (bf16 when FP8 + LoRA failed);
@@ -52,7 +56,8 @@ steps validate --capacity-json "$SRC/$BEST/capacity.json" \
   --experiment "$SRC/configs/$BEST.yaml" --out "$SESSION_DIR/configs/validation.yaml" \
   ${VALIDATION_MEASURE_S:+--measure-s "$VALIDATION_MEASURE_S"} ${VALIDATION_MAX_U:+--max-users "$VALIDATION_MAX_U"} \
   ${VALIDATE_USERS:+--users "$VALIDATE_USERS"} ${VALIDATE_ENGINE_ARGS:+--engine-args "$VALIDATE_ENGINE_ARGS"} \
-  ${ENGINE_FLAG:+--engine "$ENGINE_FLAG"} \
+  ${ENGINE_FLAG:+--engine "$ENGINE_FLAG"} ${VALIDATE_SEARCH:+--search "$VALIDATE_SEARCH"} \
   ${VALIDATE_LORA:+--lora "$VALIDATE_LORA" --lora-root "$LORA_ROOT"} ${BASE_FILE:+--base "$BASE_FILE"}
+export BENCH_DEADLINE_MARGIN_S="${PLAN_MARGIN_S:-600}"  # VALIDATE_SEARCH starts no level later than SESSION_DEADLINE - this
 cli run "$SESSION_DIR/configs/validation.yaml" --run-dir "$SESSION_DIR/validate"
 finish_step

@@ -669,3 +669,26 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
 - Next: adaptive max-capacity search on L40S (separate PR; step may be renumbered to 50). Possible hardening PR: `timeout --signal=INT` without -k, function timeout 24 h.
 - Compute log: 2 rows (L4 ~1.9 credits, Modal ~$5, both approx).
 
+## Step 50 — Find the maximum U automatically: VALIDATE_SEARCH + plans capacity-l40s-sglang (#10a) / capacity-l40s-vllm (#10b) (2026-10-11)
+
+(Number may need renumbering: a results PR takes 49.)
+
+```
+ L40S, U = 1350: SGLang chunk 256 std 0.982 / relaxed 1.0 · vLLM triton 256 std 0.985 / 1.0   -> limits NOT reached, fixed lists (<= 900) say nothing
+ search (one engine start per engine, real think time, 10-min levels):
+   ramp 1350 (reused) -> 2700 -> 4096 cap -> bisect to 5 %      tiers: standard + relaxed (strict not searched)
+   reused (Modal 2026-10-11): 450 / 900 / 1350      confirm: final passing U measured again, other seed
+   ~6-12 levels = ~1.3-2.7 h per engine (ceiling 3 h)      run: modal run --detach ... --plan capacity-l40s-{sglang,vllm} --session-no 10a / 10b
+```
+
+- `VALIDATE_SEARCH` (JSON: start, max_users, rel_tol, tiers, known, confirm) replaces `VALIDATE_USERS`; unset = every default unchanged
+  (`build_validation` keeps `fixed` + `levels`). `CapacitySearch` got `known` (pre-filled cache, listed as `reused`), `search(tiers)` and a
+  per-tier `bracket`; a failing start with a passing known level below it bisects from that level instead of probing U = 1.
+- Deadline stop: before each NEW level `SESSION_DEADLINE` - `margin_s` must leave room for `measure_s + warm-up + 150 s`; else `SearchStop`,
+  status `ok-partial` + bracket per tier in `metadata.json`, summary and report still written (SIGTERM from the step's `timeout` also
+  writes them). Confirm: `levels/confirm_U=<n>.*` + `metadata.confirm {tier: {U, attainment, first, agrees}}`; it never changes the result.
+- Client health: every level json has `client_lag_p99_ms` / `client_lag_max_ms` (event-loop lag sampled every 100 ms); the report
+  warns above 50 ms (capacity is then a lower bound). The report shows levels sorted numerically, the bracket and capacity per tier
+  (it used to take the last level by string order). Unit tests: search, deadline, plan_steps, report, lag, confirm; integration: one run each.
+- Risks: noise +-2 pt near the boundary (confirm says), client bottleneck at U in the thousands, vLLM cold start ~9 min, `ok-partial` runs
+  (read the bracket, the capacity is then only bounded).

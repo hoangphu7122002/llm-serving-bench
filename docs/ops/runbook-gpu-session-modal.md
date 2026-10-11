@@ -73,6 +73,24 @@ modal volume get bench-results runs/ results/runs/                       # or: p
 - Image: the first build adds the vLLM venv (~6–10 min on CPU, ~10 GB; the SGLang layers stay cached), cents.
 - Not on Modal: the SGLang pdmux patch of `stage_env.sh` (step 42) — a Modal run does not stage, so `validate-pdmux` would still crash.
 
+### Find the maximum U (plans `capacity-l40s-sglang` 10a / `capacity-l40s-vllm` 10b)
+
+When the limits are above every fixed level (L40S: standard 0.98 / relaxed 1.0 at U = 1350), a plan sets `VALIDATE_SEARCH`
+instead of `VALIDATE_USERS`: the run ramps U from `start` (x2 up to `max_users`), then bisects until the gap is within
+`rel_tol` of the passing U, for the `tiers` listed (skip `strict` when it already fails at `start`: a failing start would
+probe U = 1). `known` pre-fills levels from an earlier run (same config + hardware): never measured again, marked
+`reused_levels` in `metadata.json` and the report. No new level starts when it would not end `margin_s` before the session
+deadline: the run ends `ok-partial` with the bracket `{pass, fail}` per tier, and summary + report are still written.
+`confirm` measures each final passing U once more (other seed) and reports whether it agrees (the result does not change).
+Every level records `client_lag_p99_ms` (event-loop lag of the load generator); the report warns above 50 ms. One plan per
+call, both in parallel (the container ends with the plan; `--hours` is a ceiling, ~1.3-2.7 h of L40S per engine):
+
+```bash
+ID=$(date +%Y%m%d-%H%M)
+modal run --detach scripts/vendors/modal/app.py::session --plan capacity-l40s-sglang --session-no 10a --session-id $ID --gpu L40S --hours 3 --env-json '{}'
+modal run --detach scripts/vendors/modal/app.py::session --plan capacity-l40s-vllm   --session-no 10b --session-id $ID --gpu L40S --hours 3 --env-json '{}'
+```
+
 ## Where outputs live (from session #4)
 
 ```

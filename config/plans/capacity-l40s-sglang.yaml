@@ -1,0 +1,37 @@
+# Plan capacity-l40s-sglang — SGLang (FP8 + chunk 256) on a Modal L40S: the LARGEST U with standard >= 0.90 and relaxed >= 0.90, found by a search.
+# Run (Modal, one plan per call, both engines in parallel; DO NOT start before the owner says so):
+#   modal run --detach scripts/vendors/modal/app.py::session --plan capacity-l40s-sglang --session-no 10a --session-id <id> --gpu L40S --hours 3 --env-json '{}'
+#   modal run --detach scripts/vendors/modal/app.py::session --plan capacity-l40s-vllm   --session-no 10b --session-id <id> --gpu L40S --hours 3 --env-json '{}'
+# Why: on the L40S the limits were NOT reached at U = 1350 (SGLang chunk 256: standard 0.982 / relaxed 1.0; vLLM triton 256: 0.985 / 1.0), so the fixed
+# level lists of validate-u-* (<= 900) say nothing about the real maximum. A fixed list would need guesses; the search finds it by itself.
+# What the search does (VALIDATE_SEARCH, scripts/plan_steps.py search_settings; CapacitySearch, src/measure/domain/search.py), real think time,
+# stationary start, 10-min levels, ONE engine start:
+#   ramp   from U = 1350 (known to pass): 2700, then 4096 (the cap). A tier that passes at 4096 is reported as "at least 4096".
+#   bisect between the last passing and the first failing U until the gap is within 5 % of the passing U (a 2700 fail needs ~4-5 levels per tier;
+#          the standard tier is searched first, its levels are shared with relaxed).  tiers = standard, relaxed: strict is not searched (it already
+#          fails at 1350: a failing start would make the search probe U = 1 and bisect from there) — its attainment is still recorded per level.
+#   confirm the final passing U of each tier is measured once more (other seed): reported only (near the boundary the noise is +-2 pt and levels
+#          have been non-monotone), the search result does not change.
+#   ~6-12 levels x ~12.5 min = ~1.3-2.7 h per engine (2 levels if both tiers pass at 2700 and 4096; the median case is ~8-9 levels, ~2 h).
+#   Deadline: no new level is started when it would not end margin_s (600 s) before the session deadline (3 h); the run then ends "ok-partial" with the
+#   bracket {pass, fail} per tier in metadata.json and still writes summary.parquet + the report. time_cap_h is only a ceiling: the Modal container ends with the plan.
+# Reused (not measured again, listed as `reused_levels` in metadata.json and the report): the L40S levels 450 / 900 / 1350 of Modal 2026-10-11, same
+#   plan config (`known` below). They are from an EARLIER run: only valid for this exact engine config on the L40S. #4's winner config + env: VALIDATE_FROM.
+# Risks: noise near the boundary (+-2 pt: the confirm row says whether the second sample agrees); the Python client may become the bottleneck at U in the
+#   thousands (every level records client_lag_p99_ms / client_lag_max_ms; the report warns above 50 ms: then TTFT / TPOT include client delay and the
+#   capacity is a lower bound); the whole search can end ok-partial (read the bracket); a failed step never stops the report / push.
+name: capacity-l40s-sglang
+session_no: 10a
+question: What is the largest U with standard >= 0.90 and with relaxed >= 0.90, for SGLang (FP8 + chunk 256) on one L40S?
+time_cap_h: 3.0             # ceiling only; engine start ~3 min + ~6-12 levels x ~12.5 min + report / push + margin
+steps: [validate, report, push]
+final_steps: [report, push]
+dry_skip: []
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256}'
+  VALIDATE_SEARCH: '{"start": 1350, "max_users": 4096, "rel_tol": 0.05, "tiers": ["standard", "relaxed"], "confirm": true, "known": {"450": {"strict": 0.988, "standard": 1.000, "relaxed": 1.0}, "900": {"strict": 0.956, "standard": 0.999, "relaxed": 1.0}, "1350": {"strict": 0.886, "standard": 0.982, "relaxed": 1.0}}}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: fp8

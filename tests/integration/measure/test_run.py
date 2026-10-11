@@ -74,3 +74,66 @@ def test_rerunning_into_the_same_run_dir_reuses_measured_levels(tmp_path):
     first = run_experiment(exp, argv=["x"])
     again = run_experiment(exp, argv=["x"], run_dir=Path(first["run_dir"]))
     assert again["measured_now"] == [] and again["users"] == first["users"]
+
+
+def _search_experiment(tmp_path, **search) -> Path:
+    path = experiment(tmp_path)
+    exp = yaml.safe_load(path.read_text())
+    exp["search"] = {"warmup_s": 0.3, "measure_s": 1.0, "rel_tol": 0, **search}
+    path.write_text(yaml.safe_dump(exp))
+    return path
+
+
+def test_search_with_confirm_records_bracket_confirm_reused_levels_and_client_lag(tmp_path):
+    known = {"1": {"standard": 1.0}}
+    exp = _search_experiment(tmp_path, start=2, max_users=4, tiers=["standard"], confirm=True, known=known)
+    out = run_experiment(exp, argv=["x"])
+    run = Path(out["run_dir"])
+    meta = json.loads((run / "metadata.json").read_text())
+    assert meta["status"] == "ok" and meta["users"] == {"standard": 4}
+    assert meta["bracket"] == {"standard": {"pass": 4, "fail": None}} and meta["stop_reason"] is None
+    assert meta["reused_levels"] == known  # known levels are marked, and never measured
+    assert out["measured_now"] == [2, 4] and not (run / "levels" / "U=1.json").exists()
+    c = meta["confirm"]["standard"]
+    assert c["U"] == 4 and c["agrees"] is True and c["first"] == 1.0 and c["attainment"] >= 0.9
+    first = json.loads((run / "levels" / "U=4.json").read_text())
+    again = json.loads((run / "levels" / "confirm_U=4.json").read_text())
+    assert again["seed"] == 1 and "seed" not in first  # a different sample of the same load
+    assert first["client_lag_p99_ms"] >= 0 and first["client_lag_max_ms"] >= first["client_lag_p99_ms"]
+    assert set(pl.read_parquet(run / "summary.parquet")["users"]) == {2, 4}  # the confirm is not a level
+
+
+def test_deadline_stops_the_search_cleanly_and_reports_the_bracket(tmp_path, monkeypatch):
+    import cli.run as run_mod
+
+    now = [0.0]
+    real = run_mod.stop_before_deadline
+
+    def fake_guard(fn, **kw):
+        def timed(users):  # 250 s of fake time per level
+            now[0] += 250
+            return fn(users)
+
+        return real(timed, **kw, clock=lambda: now[0])
+
+    monkeypatch.setattr(run_mod, "stop_before_deadline", fake_guard)
+    monkeypatch.setenv("SESSION_DEADLINE", "1000")
+    exp = _search_experiment(
+        tmp_path, start=1, max_users=64, tiers=["standard"], confirm=True, deadline_stop=True,
+        deadline_margin_s=100,
+    )  # fmt: skip
+    out = run_experiment(exp, argv=["x"])
+    run = Path(out["run_dir"])
+    meta = json.loads((run / "metadata.json").read_text())
+    # level estimate 1 + 30 + 150 = 181 s: levels 1, 2, 4 fit (ends 931 > 900 for the 4th)
+    assert meta["status"] == "ok-partial" and "deadline" in meta["stop_reason"]
+    assert out["measured_now"] == [1, 2, 4] and out["users"] == {}
+    assert meta["bracket"] == {"standard": {"pass": 4, "fail": None}} and meta["confirm"] == {}
+    assert set(pl.read_parquet(run / "summary.parquet")["users"]) == {1, 2, 4}
+    assert pl.read_csv(tmp_path / "results" / "runs.csv")["status"].to_list() == ["ok-partial"]
+
+
+def test_a_search_without_the_new_options_has_no_extra_metadata(tmp_path):
+    exp = _search_experiment(tmp_path, start=2, max_users=4)
+    meta = json.loads((Path(run_experiment(exp, argv=["x"])["run_dir"]) / "metadata.json").read_text())
+    assert meta["status"] == "ok" and not {"bracket", "confirm", "reused_levels", "stop_reason"} & set(meta)
