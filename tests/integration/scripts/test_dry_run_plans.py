@@ -2,6 +2,7 @@
 
 backends: probe → winner → quality → capacity → validate.
 quant-cache: preflight → quality pack + gate → probe → winner → capacity → validate → cache runs → report.
+quality-vllm: quality pack of one "vLLM" label (fake engine, api vllm) + reuse of the other labels' raw files.
 Ported from the session-3 / session-4 dry-run tests."""
 
 import json
@@ -344,3 +345,74 @@ def test_default_session_dir_is_runs_id_session_n_plan():
         )
     finally:
         shutil.rmtree(run, ignore_errors=True)
+
+
+# ---- plan quality-vllm ----------------------------------------------------------------------------------
+def run_quality_vllm(
+    tmp_path: Path, name: str = "session", **extra: str
+) -> tuple[subprocess.CompletedProcess, Path]:
+    env = qc.write_dry_configs(tmp_path / f"cfg-{name}")
+    session = tmp_path / name
+    p = subprocess.run(
+        ["bash", str(ROOT / "scripts" / "run_plan.sh"), "quality-vllm"],
+        env={
+            **os.environ,
+            **env,
+            "DRY": "1",
+            "SESSION_DIR": str(session),
+            "SESSION_LOG": str(tmp_path / f"{name}.log"),
+            "PYTHON_CMD": sys.executable,
+            **extra,
+        },
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    return p, session
+
+
+def test_quality_vllm_dry_run_measures_every_label_scores_and_gates(tmp_path):
+    p, session = run_quality_vllm(tmp_path)
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert (session / "DONE").exists() and set(steps_status(session).values()) == {"ok"}
+    raw = session / "quality" / "raw"
+    assert sorted(x.stem for x in raw.glob("*.jsonl")) == ["bf16", "bf16-noise", "fp8", "vllm-fp8"]
+    meta = [json.loads(x.read_text().splitlines()[0])["meta"] for x in sorted(raw.glob("*.jsonl"))]
+    assert {(m["n"], m["seed"], m["n_tasks"]) for m in meta} == {(3, 0, meta[0]["n_tasks"])}
+    assert [m.get("api") for m in meta] == [None, None, None, "vllm"]  # only the vLLM label used its API
+    assert "| vllm-fp8 |" in (session / "report" / "quality.md").read_text()
+    gate = json.loads((session / "quality_gate.json").read_text())
+    assert set(gate) == {"bf16", "bf16-noise", "fp8", "vllm-fp8"} and gate["vllm-fp8"]["pass"]
+    assert "## Quality pack" in (session / "report" / "report.md").read_text()
+    assert "DRY: no push" in p.stdout
+
+
+def test_quality_vllm_measures_only_the_vllm_label_and_reuses_the_rest(tmp_path):
+    first, earlier = run_quality_vllm(tmp_path, "earlier")
+    assert first.returncode == 0, first.stdout + first.stderr
+    p, session = run_quality_vllm(tmp_path, "later", REUSE_FROM=str(earlier), QUALITY_MEASURE="vllm-fp8")
+    # the earlier run's own vllm-fp8.jsonl is NOT taken: that label is measured now
+    assert p.returncode == 0, p.stdout + p.stderr
+    raw = session / "quality" / "raw"
+    assert sorted(x.stem for x in raw.glob("*.jsonl")) == ["bf16", "bf16-noise", "fp8", "vllm-fp8"]
+    for label in ("bf16", "bf16-noise", "fp8"):  # copied byte for byte, not measured again
+        assert (raw / f"{label}.jsonl").read_bytes() == (
+            earlier / "quality" / "raw" / f"{label}.jsonl"
+        ).read_bytes()
+    reuse = json.loads((session / "reuse.json").read_text())["quality"]
+    assert set(reuse) == {"bf16", "bf16-noise", "fp8"} and all(
+        v["from"] == str(earlier) for v in reuse.values()
+    )
+    assert list(json.loads((session / "quality" / "labels.json").read_text())) == [
+        "vllm-fp8"
+    ]  # the only engine start
+    assert (session / "quality_gate.json").exists()
+
+
+def test_quality_vllm_stops_before_any_engine_when_a_reused_raw_file_is_missing(tmp_path):
+    p, session = run_quality_vllm(tmp_path, REUSE_FROM=str(tmp_path / "nowhere"), QUALITY_MEASURE="vllm-fp8")
+    assert p.returncode == 0, p.stdout + p.stderr  # a failed step never ends the plan
+    assert steps_status(session)["quality"].startswith("failed")
+    assert "bf16: no reused raw file" in p.stdout + p.stderr and "FATAL: reused quality raw files" in p.stdout
+    assert not (session / "quality" / "labels.json").exists() and not (session / "quality_gate.json").exists()
+    assert not (session / ".done" / "quality").exists()

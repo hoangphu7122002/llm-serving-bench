@@ -692,3 +692,29 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
   (it used to take the last level by string order). Unit tests: search, deadline, plan_steps, report, lag, confirm; integration: one run each.
 - Risks: noise +-2 pt near the boundary (confirm says), client bottleneck at U in the thousands, vLLM cold start ~9 min, `ok-partial` runs
   (read the bracket, the capacity is then only bounded).
+
+## Step 53 — Quality of vLLM vs the SGLang FP8 winner: plan quality-vllm (#11a), the references reused (2026-10-11)
+
+(Number may need renumbering: 51 = L40S search results, 52 = CPU analysis.)
+
+```
+ vLLM log: "Using KV cache scaling factor 1.0 for fp8_e4m3 (checkpoint has no q/k/v scale)"; load-test answer agreement vLLM vs SGLang 53 %
+ vs same-engine noise floor 57-61 %  -> small gap, but agreement is not ground truth: measure the quality pack on vLLM itself.
+   measured now:  vllm-fp8   (FP8 weights + FP8 KV + --linear-backend triton + budget 256, preset vllm-default)   ~25 min L4, ~0.35 credit
+   reused (copied, reuse.json):  bf16 + fp8  <- #4c (session4c_int4)      bf16-noise  <- #4 (session4_quant-cache)
+   scored:  score --reference bf16  +  gate (same thresholds as SGLang FP8, widened by bf16-noise)
+ run: make session VENDOR=lightning PLAN=quality-vllm SESSION_NO=11a
+```
+
+- Found: #4's bf16 raw file is unusable (353 of 450 tasks failed: prompt-logprob OOM), so the reference is #4c's bf16; #4 only supplies bf16-noise.
+  Scored on the laptop (CPU, nothing committed): bf16 / bf16-noise / fp8 are consistent and SGLang FP8 passes the current gate.
+- `cli quality pack --api vllm` (default `sglang`, unchanged): vLLM has no `/generate`, so lm = `/v1/completions` with `prompt_logprobs: 1`
+  (real token = highest rank, hit = rank 1), code_line = `/v1/completions` with `stop: ["\n"]`; same row format; meta gets `"api": "vllm"` only then.
+- Quality experiments: a label may name its own engine (`_engine: vllm-default`, takes no SGLang session flag). `QUALITY_MODE=engine` in
+  `steps/quality.sh`: reuse (`--skip` the measured label) -> `steps quality-check` (reused files present, n / seed / task count = the experiment's,
+  <= 5 % failed; stops BEFORE the venv / GPU) -> `label-kind` -> stage that venv -> `steps quality --only` -> score -> gate.
+- Tests: unit (adapter bodies for both APIs, prompt_logprobs parsing, engine_args / command, check, reuse skip, plan), integration (fake engine
+  serves `/v1/completions`; sglang vs vllm give equal rows; dry run of the plan measuring all labels, reusing the rest, failing early).
+- Risks: vLLM cold start (~9 min, ready timeout 15 min); prompt_logprobs shape is unverified on vLLM 0.30.0 itself (a mismatch shows as lm `errors`);
+  the raw reference files must be on the Studio (git-ignored; else `make runs-pull`); references come from two older sessions (flags unverified,
+  neither saved configs/session.yaml).

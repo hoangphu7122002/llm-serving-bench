@@ -8,6 +8,7 @@ Same helpers, same logic; only the names that collided got a suffix. One command
                fp8-ok     DIR/quality.json                                   exit 0 ok, 1 no, 2 unreadable
                validate   --capacity-json C --experiment E --out FILE        one run at the predicted U
   quant-cache  preflight · quality · gate · probe-config · allowed · best-config · cache-configs · deadline
+  quality-vllm quality-check · label-kind · reuse --skip · quality --only    (another engine's quality)
   lora-*       lora-preflight · lora-base FILE · lora-spec JSON   (FP8 + LoRA preflight, bf16 fallback)
   dry run      dry-configs --out DIR   fake-engine experiments (every plan's params) as shell exports
   engine       engine-kind PRESET                        → sglang | vllm (which venv to stage)
@@ -394,7 +395,13 @@ def fp8_ok(path: Path) -> bool:
 # =====================================================================================================
 # plan quant-cache (was GPU session 4, scripts/session4_steps.py)
 # =====================================================================================================
-PRIVATE = ("_env", "_model", "_sampling", "_concurrency")  # per-variant keys that are not engine flags
+PRIVATE = (
+    "_env",
+    "_model",
+    "_sampling",
+    "_concurrency",
+    "_engine",
+)  # per-variant keys that are not engine flags
 KV_FLAG = "kv-cache-dtype"
 HICACHE_FLAGS = {"enable-hierarchical-cache": True, "hicache-size": 8}
 # minutes per step / unit on 1×L4 (docs/ops/history/runbook-gpu-session-4.md); MARGIN = report + push + copy
@@ -416,13 +423,16 @@ CACHE_RUNS = ("on", "off", "hicache")
 
 
 def engine_args(base: dict, entry: dict | None) -> tuple[dict, dict, str | None]:
-    """(flags, env, model) of one engine entry merged over the base flags; private keys popped."""
+    """(flags, env, model) of one engine entry merged over the base flags; private keys popped.
+    An entry with its own `_engine` (another preset, e.g. vllm-default) takes no base flags: they are the
+    session engine's (SGLang's) and another engine would reject them."""
     entry = dict(entry or {})
     env = {k: str(v) for k, v in (entry.pop("_env", None) or {}).items()}
     model = entry.pop("_model", None)
+    own_engine = entry.get("_engine") is not None
     for k in PRIVATE:
         entry.pop(k, None)
-    return {**base, **entry}, env, model
+    return ({} if own_engine else {**base}) | entry, env, model
 
 
 def weights_key(entry: dict | None) -> tuple[str | None, str | None]:
@@ -538,20 +548,31 @@ def deadline_for(session_deadline: float | None, reserve_min: float) -> float | 
 # ---- engines (preflight, quality) ---------------------------------------------------------------------
 
 
+def label_preset(session_exp: dict, entry: dict | None) -> dict:
+    """Engine preset of a quality label / variant entry: its own `_engine` (a config/engines name or an inline
+    preset dict) or the session's `engine`."""
+    from shared.config import CONFIG_DIR, read_yaml
+
+    eng = (entry or {}).get("_engine") or session_exp["engine"]
+    return eng if isinstance(eng, dict) else read_yaml(CONFIG_DIR / "engines" / f"{eng}.yaml")
+
+
+def quality_api(preset: dict) -> str:
+    """How the quality pack reaches an engine: `api` of the preset, else vllm for kind vllm, else sglang."""
+    return preset.get("api") or ("vllm" if preset.get("kind") == "vllm" else "sglang")
+
+
 def _engine_pack(session_exp: dict, entry: dict | None, log_path: Path):
     from cli.run import _model
     from measure.adapters.engine import Engine
-    from shared.config import CONFIG_DIR, read_yaml
 
     flags, env, model = engine_args(session_exp.get("engine_args", {}), entry)
     if model and "model_path" not in session_exp:
         path, _ = _model({"model": model})
     else:
         path, _ = _model(session_exp)
-    eng = session_exp["engine"]
-    preset = eng if isinstance(eng, dict) else read_yaml(CONFIG_DIR / "engines" / f"{eng}.yaml")
     return Engine(
-        preset,
+        label_preset(session_exp, entry),
         python=os.environ.get("ENGINE_PYTHON", sys.executable),
         model_path=path,
         port=0,
@@ -690,8 +711,10 @@ def run_quality_pack(
     out_dir: Path,
     corpus_dir: Path | None = None,
     deadline: float | None = None,
+    only: list[str] | None = None,
 ) -> dict:
-    """One engine at a time: start → quality pack → stop. Existing raw files are kept (resume)."""
+    """One engine at a time: start → quality pack → stop. Existing raw files are kept (resume).
+    `only`: measure just these labels (the others are expected as reused raw files)."""
     from cli.quality import pack
     from workload.corpus.adapters import DATA_DIR
 
@@ -702,6 +725,11 @@ def run_quality_pack(
     status = json.loads(status_path.read_text()) if status_path.exists() else {}
     engines = (session_exp.get("preflight") or {}).get("engines") or {}
     labels, dropped = drop_failed(cfg["labels"], failed_keys(preflight or {}, engines))
+    if only is not None:
+        unknown = sorted(set(only) - set(cfg["labels"]))
+        if unknown:
+            raise SystemExit(f"--only: unknown quality labels {unknown} (known: {sorted(cfg['labels'])})")
+        labels = {k: v for k, v in labels.items() if k in only}
     for name in dropped:
         status[name] = {"status": "skipped", "why": "its weights / KV dtype failed the preflight"}
     for label, entry in labels.items():
@@ -727,6 +755,7 @@ def run_quality_pack(
                     cfg.get("concurrency", 16),
                     "default",
                     corpus_dir or DATA_DIR / "corpus",
+                    quality_api(label_preset(session_exp, entry)),
                 )
             if not r["n_tasks"]:  # an empty / missing held-out corpus would "pass" every threshold
                 raise RuntimeError(f"no quality tasks built (corpus {corpus_dir or DATA_DIR / 'corpus'})")
@@ -778,8 +807,11 @@ def probe_reusable(exp: dict, old_exp: dict, variant: str) -> bool:
     return same and (exp["variants"][variant] or {}) == (old_exp["variants"][variant] or {})
 
 
-def reuse_quality(session_exp: dict, sources: list[Path], out_dir: Path) -> dict:
-    """Copy earlier raw files into out_dir/raw (run_quality_pack then skips those labels). {label: record}."""
+def reuse_quality(
+    session_exp: dict, sources: list[Path], out_dir: Path, skip: tuple[str, ...] | list[str] = ()
+) -> dict:
+    """Copy earlier raw files into out_dir/raw (run_quality_pack then skips those labels). {label: record}.
+    `skip`: labels to measure afresh whatever the sources hold."""
     import shutil
 
     from quality.adapters.pack import read_raw
@@ -787,7 +819,7 @@ def reuse_quality(session_exp: dict, sources: list[Path], out_dir: Path) -> dict
     cfg, done = session_exp["quality"], {}
     (out_dir / "raw").mkdir(parents=True, exist_ok=True)
     for label in cfg["labels"]:
-        if (out_dir / "raw" / f"{label}.jsonl").exists():
+        if label in skip or (out_dir / "raw" / f"{label}.jsonl").exists():
             continue
         for src in sources:
             raw = src / "quality" / "raw" / f"{label}.jsonl"
@@ -808,6 +840,52 @@ def reuse_quality(session_exp: dict, sources: list[Path], out_dir: Path) -> dict
                 break
             done.setdefault(label, {"from": None, "why": f"{src.name}: {why}"})
     return done
+
+
+def measured_kind(session_exp: dict, labels: list[str]) -> str:
+    """Engine kind (sglang | vllm | custom) of the given quality labels; two kinds cannot share the one venv
+    a step stages, so that is an error."""
+    known = (session_exp.get("quality") or {}).get("labels") or {}
+    missing = [k for k in labels if k not in known]
+    if missing or not labels:
+        raise SystemExit(f"quality labels {missing or labels} not in the experiment (known: {sorted(known)})")
+    kinds = {label_preset(session_exp, known[k]).get("kind") for k in labels}
+    if len(kinds) != 1:
+        raise SystemExit(
+            f"labels {labels} run on different engine kinds {sorted(map(str, kinds))}: one step each"
+        )
+    return kinds.pop()
+
+
+def check_quality_inputs(session_exp: dict, raw_dir: Path, measure: list[str]) -> list[str]:
+    """Problems that would make a quality comparison meaningless, before any engine starts: every label NOT
+    measured here must be a reused raw file with this experiment's n / seed, the same task count as the
+    others and <= 5 % failed tasks; the reference and noise labels must exist. [] = fine."""
+    from quality.adapters.pack import read_raw
+
+    cfg = session_exp["quality"]
+    labels = list(cfg["labels"])
+    problems = [f"{role} label {cfg[role]!r} is not in the experiment" for role in ("reference", "noise")
+                if cfg.get(role) and cfg[role] not in labels]  # fmt: skip
+    n_tasks = {}
+    for label in labels:
+        if label in measure:
+            continue
+        path = raw_dir / f"{label}.jsonl"
+        if not path.exists():
+            problems.append(f"{label}: no reused raw file (REUSE_FROM must hold a complete {label}.jsonl)")
+            continue
+        meta, rows = read_raw(path)
+        if (meta.get("n"), meta.get("seed")) != (cfg.get("n", 50), cfg.get("seed", 0)):
+            want = f"{cfg.get('n', 50)}/{cfg.get('seed', 0)}"
+            problems.append(f"{label}: n / seed {meta.get('n')}/{meta.get('seed')} != {want}")
+        share = sum("error" in r for r in rows) / len(rows) if rows else 1.0
+        if share > MAX_REUSE_ERROR_SHARE:
+            problems.append(f"{label}: {share:.0%} failed tasks")
+        n_tasks[label] = meta.get("n_tasks")
+    if len(set(n_tasks.values())) > 1:
+        problems.append(f"reused files hold different task counts: {n_tasks}")
+    return problems
 
 
 def reuse_probe(exp: dict, sources: list[Path], run_dir: Path) -> dict:
@@ -927,6 +1005,21 @@ def write_dry_configs(out: Path) -> dict[str, str]:
             },
         },
     }
+    # plan quality-vllm: the same fake engine answers as "vLLM" (api vllm: /v1/completions + prompt_logprobs)
+    quality_exp = {
+        **common,
+        "name": "dry-quality-vllm",
+        "engine_args": {},
+        "quality": {
+            **session["quality"],
+            "labels": {
+                "bf16": {},
+                "fp8": {"_model": "qwen3-4b-fp8", **kv},
+                "bf16-noise": {"attention-backend": "triton"},
+                "vllm-fp8": {"_engine": {**engine, "api": "vllm"}, "_model": "qwen3-4b-fp8", **kv},
+            },
+        },
+    }
     search = {"start": 2, "max_users": 8, "warmup_s": 0.2, "measure_s": 0.8, "rel_tol": 0}
     best = {**common, "name": "dry-best", "engine_args": {}, "canary": {"every_s": 0.3}, "search": search}
     cache_search = {"warmup_s": 0.2, "measure_s": 1}
@@ -947,6 +1040,7 @@ def write_dry_configs(out: Path) -> dict[str, str]:
         "BEST_TEMPLATE": best,
         "CACHE_ON_TEMPLATE": on,
         "CACHE_OFF_TEMPLATE": off,
+        "QUALITY_EXP": quality_exp,
     }
     env = {  # dry-run sizes (real: 900 s validation, 600 s per cache run at the predicted U)
         "QUALITY_CORPUS_DIR": str(out / "corpus"),
@@ -954,6 +1048,9 @@ def write_dry_configs(out: Path) -> dict[str, str]:
         "VALIDATION_MAX_U": "4",
         "CACHE_MEASURE_S": "1",
         "CACHE_MAX_U": "4",
+        # plan quality-vllm: no earlier sessions on the fake engine: measure every label of the dry experiment
+        # (the plan's REUSE_FROM names real runs: their n = 50 never matches the dry n = 3: nothing is reused)
+        "QUALITY_MEASURE": "bf16,fp8,bf16-noise,vllm-fp8",
     }
     for key, exp in files.items():
         path = out / f"{key.lower()}.yaml"
@@ -1094,6 +1191,17 @@ def main(argv: list[str] | None = None) -> None:
     q.add_argument("--out", type=Path, required=True, help="quality dir: raw/<label>.jsonl + labels.json")
     q.add_argument("--corpus-dir", type=Path, help="default: data/corpus")
     q.add_argument("--reserve-min", type=float, default=0, help="minutes to keep for the later steps")
+    q.add_argument("--only", help="comma-separated labels to measure (the others must be reused raw files)")
+    qc = sub.add_parser(
+        "quality-check",
+        help="engine mode: reused raw files complete + same n / seed? (exit 1 = stop, no GPU)",
+    )
+    qc.add_argument("--session-exp", type=Path, required=True)
+    qc.add_argument("--raw-dir", type=Path, required=True)
+    qc.add_argument("--measure", required=True, help="comma-separated labels measured in this run")
+    lk = sub.add_parser("label-kind", help="engine kind of the labels to measure (picks the venv to stage)")
+    lk.add_argument("--session-exp", type=Path, required=True)
+    lk.add_argument("--labels", required=True, help="comma-separated quality labels")
     g = sub.add_parser("gate")
     g.add_argument("--session-exp", type=Path, required=True)
     g.add_argument("--scores", type=Path, required=True, help="report/quality.json of `cli.quality score`")
@@ -1139,6 +1247,7 @@ def main(argv: list[str] | None = None) -> None:
     ru.add_argument("--from", dest="sources", required=True, help="comma-separated earlier run dirs")
     ru.add_argument("--exp", type=Path, required=True, help="session exp (quality) or probe config (probe)")
     ru.add_argument("--session-dir", type=Path, required=True)
+    ru.add_argument("--skip", default="", help="quality: comma-separated labels to measure afresh")
     dc = sub.add_parser("dry-configs", help="write the fake-engine experiments; print them as shell exports")
     dc.add_argument("--out", type=Path, required=True)
     d = sub.add_parser("deadline", help="print SESSION_DEADLINE − reserve (nothing when no deadline)")
@@ -1212,9 +1321,20 @@ def main(argv: list[str] | None = None) -> None:
         print(json.dumps({k: r[k] for k in ("int4_ok", "hicache_ok", "generate_ok", "errors")}, indent=2))
     elif a.cmd == "quality":
         dl = deadline_for(_session_deadline(), a.reserve_min + QUANT_MARGIN_MIN)
-        r = run_quality_pack(_read(a.session_exp), _read(a.preflight), a.out, a.corpus_dir, dl)
+        only = [x for x in a.only.split(",") if x] if a.only else None
+        r = run_quality_pack(_read(a.session_exp), _read(a.preflight), a.out, a.corpus_dir, dl, only)
         print(json.dumps(r, indent=2))
         sys.exit(1 if any(v["status"] == "error" for v in r.values()) else 0)
+    elif a.cmd == "quality-check":
+        problems = check_quality_inputs(
+            _read(a.session_exp), a.raw_dir, [x for x in a.measure.split(",") if x]
+        )
+        for p in problems:
+            print(f"[quality-check] PROBLEM: {p}", file=sys.stderr)
+        print("[quality-check] ok" if not problems else f"[quality-check] {len(problems)} problem(s): stop")
+        sys.exit(1 if problems else 0)
+    elif a.cmd == "label-kind":
+        print(measured_kind(_read(a.session_exp), [x for x in a.labels.split(",") if x]))
     elif a.cmd == "gate":
         from quality.domain.score import gate_all
 
@@ -1289,7 +1409,7 @@ def main(argv: list[str] | None = None) -> None:
         sources = [x for x in sources if x.is_dir()]
         exp = _read(a.exp)
         if a.what == "quality":
-            rec = reuse_quality(exp, sources, a.session_dir / "quality")
+            rec = reuse_quality(exp, sources, a.session_dir / "quality", [x for x in a.skip.split(",") if x])
         else:
             rec = reuse_probe(exp, sources, a.session_dir / "probe")
         _record_reuse(a.session_dir, a.what, rec)
