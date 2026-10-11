@@ -607,3 +607,15 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
 
 - `launch` failure said only "could not start the chain in tmux: " (stdout was empty; the cause was in stderr). Now the error has exit code + stdout + stderr. ssh exit 255 (connection reset) is retried once after 10 s; the launch command is idempotent (`tmux has-session … ||  tmux new`), so a retry never starts the chain twice.
 - Copy-back used `scp -r` of whole run dirs (rsync is missing on the Studio): 589 s TimeoutExpired of paid GPU time. Now always light-only: `tar` over ssh with the HEAVY (.gitignore) patterns excluded, timeout 180 s (was 600), still before the stop and still never blocking it. Heavy files come from the HF runs repo: `make runs-pull SESSION=runs/<dir>`.
+
+## Step 45 — #4k pdmux gets past the patch, then needs mem-fraction-static; plan fixed, re-run as #4l (2026-10-11)
+
+```
+ #4j: AttributeError gpu_id        → patched (step 42)
+ #4k: green contexts OK on L4 (8 SM groups: prefill/decode 40/18 … 30/28 of 58 SMs)
+      ValueError: auto mem-fraction-static = -0.099 under pdmux → no KV cache
+ #4l: validate-pdmux + "mem-fraction-static": 0.80      run: make session VENDOR=lightning PLAN=validate-pdmux SESSION_NO=4l
+```
+
+- Only the plan's `VALIDATE_ENGINE_ARGS` changes. More upstream pdmux problems may still appear (the path is untested upstream).
+
