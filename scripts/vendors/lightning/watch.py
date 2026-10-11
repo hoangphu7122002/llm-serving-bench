@@ -19,8 +19,8 @@ early → ALERT), copies every run's results + logs back, then stops the Studio.
 it runs on DONE, FAILED, the cap, Ctrl-C, or any error (also a failed or hung copy). Copy comes BEFORE stop (a
 stopped Studio can't be copied from) and has its own timeout, bounded by the time left under the cap. Results:
 results/runs/<id>_session<N>_<plan>, log ~/session<N>.log, tmux session<first N>. Once <run>/HF.txt exists
-(the driver pushed the heavy files to the HF runs repo) only the light files are copied back (rsync,
-.gitignore patterns excluded).
+(the driver pushed the heavy files to the HF runs repo) the heavy files are never copied back (laptop: `make
+runs-pull SESSION=runs/<dir>`); copy-back is ALWAYS light-only: tar over ssh, .gitignore patterns excluded.
 
 The real Studio / ssh adapters are created only in main(); the Watcher takes any objects with the same methods
 (see FakeStudio in tests/unit/scripts). Never run this against a real Studio without the human's go-ahead.
@@ -41,7 +41,9 @@ HOURS = 5.5  # default wall-clock cap of a session (--hours)
 CAP_S = int(HOURS * 3600)
 POLL_S = 60
 DRY_POLL_S = 2
-COPY_TIMEOUT_S = 600
+COPY_TIMEOUT_S = 180  # light files only (tar over ssh): seconds, not minutes
+LAUNCH_RETRY_WAIT_S = 10
+SSH_CONNECTION_ERROR = 255  # ssh's own exit code (e.g. "Connection reset"), not the remote command's
 REPO_DIR = "~/llm-serving-bench"
 MACHINE = "L4"
 DEFAULT_STUDIO = (
@@ -300,9 +302,13 @@ class SshRemote:
         self.sessions = sessions or [session]
         self.caps_s = caps_s or [CAP_S] * len(self.sessions)
 
-    def run(self, cmd: str, timeout: float) -> tuple[int, str]:
+    def run_full(self, cmd: str, timeout: float) -> tuple[int, str, str]:
         p = subprocess.run(["ssh", "-A", self.host, cmd], capture_output=True, text=True, timeout=timeout)
-        return p.returncode, p.stdout
+        return p.returncode, p.stdout, p.stderr
+
+    def run(self, cmd: str, timeout: float) -> tuple[int, str]:
+        code, out, _ = self.run_full(cmd, timeout)
+        return code, out
 
     def launch(self, session_id: str, deadline: float) -> None:
         """The chain in tmux <first plan's tmux name>, plus a deadman tmux that stops the Studio at the end
@@ -311,34 +317,51 @@ class SshRemote:
         path = f"~/chain_{session_id}.sh"
         dead_s = int(sum(self.caps_s)) + len(self.caps_s) * 300 + GRACE_S + DEADMAN_EXTRA_S
         deadman = f"sleep {dead_s}; echo deadman-stop >> {self.session.log}; {STOP_ON_STUDIO}"
+        chain, dm = self.sessions[0].tmux, f"deadman_{session_id}"
+        # idempotent: an existing tmux session is left alone, so a retry never starts the chain twice
+        chain_cmd = shlex.quote(f"bash {path}")
         cmd = (
             f"cat > {path} <<'CHAIN_EOF'\n{script}CHAIN_EOF\n"
-            f"tmux new -d -s {self.sessions[0].tmux} {shlex.quote(f'bash {path}')} && "
-            f"tmux new -d -s deadman_{session_id} {shlex.quote(deadman)}"
+            f"(tmux has-session -t {chain} 2>/dev/null || tmux new -d -s {chain} {chain_cmd}) && "
+            f"(tmux has-session -t {dm} 2>/dev/null || tmux new -d -s {dm} {shlex.quote(deadman)})"
         )
-        code, out = self.run(cmd, 120)
-        if code != 0:
-            raise RuntimeError(f"could not start the chain in tmux: {out}")
+        for attempt in (1, 2):
+            code, out, err = self.run_full(cmd, 120)
+            if code == 0:
+                return
+            if code == SSH_CONNECTION_ERROR and attempt == 1:  # safe: the command above is idempotent
+                time.sleep(LAUNCH_RETRY_WAIT_S)
+                continue
+            break
+        raise RuntimeError(
+            f"could not start the chain in tmux (exit {code}, attempt {attempt}): "
+            f"stdout={out.strip()[-300:]!r} stderr={err.strip()[-500:]!r}"
+        )
 
     def copy_back(self, session_id: str, dest: Path, timeout: float) -> None:
-        """Every plan's run dir + log; all copy calls share ONE deadline of `timeout` seconds."""
+        """Every plan's run dir + log, LIGHT files only; all calls share ONE deadline of `timeout` seconds."""
         dest.mkdir(parents=True, exist_ok=True)
         deadline = time.monotonic() + timeout
         for s in self.sessions:
             src_dir = f"{REPO_DIR}/{s.results}/{s.run_name(session_id)}"
-            light = self.run(f"test -e {src_dir}/HF.txt", 60)[0] == 0
             for src in (src_dir, s.log):
                 left = deadline - time.monotonic()
                 if left <= 0:
                     raise TimeoutError("copy deadline reached")
-                subprocess.run(copy_command(self.host, src, dest, light), timeout=left, check=False)
+                p = subprocess.run(["ssh", self.host, tar_command(src)], capture_output=True, timeout=left)
+                if p.returncode != 0:
+                    print(f"[watch] copy of {src} failed (exit {p.returncode}): {p.stderr.decode()[-300:]}")
+                    continue
+                x = subprocess.run(["tar", "-xzf", "-", "-C", str(dest)], input=p.stdout, capture_output=True)
+                if x.returncode != 0:
+                    print(f"[watch] untar of {src} failed: {x.stderr.decode()[-300:]}")
 
 
-def copy_command(host: str, src: str, dest: Path, light: bool) -> list[str]:
-    """scp -r everything, or rsync without the heavy files (already in the HF runs repo)."""
-    if not light:
-        return ["scp", "-r", f"{host}:{src}", str(dest)]
-    return ["rsync", "-a", *[f"--exclude={p}" for p in HEAVY], f"{host}:{src}", str(dest)]
+def tar_command(src: str) -> str:
+    """Remote command: tar.gz of `src` (relative to its parent) on stdout, without the heavy files
+    (they are in the HF runs repo). Light files are KBs, so this takes seconds."""
+    ex = " ".join(f"--exclude={shlex.quote(p)}" for p in HEAVY)
+    return f"cd $(dirname {src}) && tar -czf - {ex} $(basename {src})"
 
 
 class LocalDryRun:

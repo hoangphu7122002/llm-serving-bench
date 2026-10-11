@@ -600,3 +600,10 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
 - `vllm-requirements.txt` is a `uv pip compile` freeze (vllm / torch / flashinfer pins = the Studio's; other packages as resolved on
   2026-10-11), not a copy of the Studio venv. Runbook: [runbook-gpu-session-modal.md](docs/ops/runbook-gpu-session-modal.md).
 - Tests: `tests/unit/scripts/test_modal_app.py`, `test_vendor_cli.py`, `tests/integration/scripts/test_engine_python.py`. Not run on Modal yet (image build untested).
+
+## Step 44 — Watcher: launch errors show stderr (+ safe retry), copy-back is light-only and short (2026-10-11)
+
+(Number may need renumbering if another PR also took 43/44.)
+
+- `launch` failure said only "could not start the chain in tmux: " (stdout was empty; the cause was in stderr). Now the error has exit code + stdout + stderr. ssh exit 255 (connection reset) is retried once after 10 s; the launch command is idempotent (`tmux has-session … ||  tmux new`), so a retry never starts the chain twice.
+- Copy-back used `scp -r` of whole run dirs (rsync is missing on the Studio): 589 s TimeoutExpired of paid GPU time. Now always light-only: `tar` over ssh with the HEAVY (.gitignore) patterns excluded, timeout 180 s (was 600), still before the stop and still never blocking it. Heavy files come from the HF runs repo: `make runs-pull SESSION=runs/<dir>`.

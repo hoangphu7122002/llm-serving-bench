@@ -208,7 +208,7 @@ def test_session_names_driver_env_log_and_results_from_plan_and_number(tmp_path)
 def test_ssh_launch_runs_the_chain_in_tmux_with_a_self_stop_and_a_deadman(monkeypatch):
     remote = watch.SshRemote("host", S4, caps_s=[3600])
     sent = []
-    monkeypatch.setattr(remote, "run", lambda cmd, timeout: (sent.append(cmd), (0, ""))[1])
+    monkeypatch.setattr(remote, "run_full", lambda cmd, timeout: (sent.append(cmd), (0, "", ""))[1])
     remote.launch("abc", 1234.0)
     assert "cat > ~/chain_abc.sh" in sent[0] and "tmux new -d -s session4 'bash ~/chain_abc.sh'" in sent[0]
     assert "bash scripts/run_plan.sh quant-cache" in sent[0] and "SESSION_NO=4" in sent[0]
@@ -270,13 +270,58 @@ def test_unknown_studio_state_never_ends_the_session(tmp_path):
     assert w.run() == "DONE"
 
 
-def test_light_copy_leaves_the_heavy_files_in_the_hf_runs_repo(tmp_path):
-    full = watch.copy_command("h", "~/x", tmp_path, light=False)
-    assert full[:2] == ["scp", "-r"]
-    light = watch.copy_command("h", "~/x", tmp_path, light=True)
-    assert (
-        light[0] == "rsync" and "--exclude=*.answers.parquet" in light and "--exclude=quality/raw/" in light
-    )
+def test_copy_back_is_light_only_tar_over_ssh():
+    cmd = watch.tar_command("~/r/results/runs/x")
+    assert cmd.startswith("cd $(dirname ~/r/results/runs/x) && tar -czf -")
+    assert "--exclude='*.answers.parquet'" in cmd and "--exclude=quality/raw/" in cmd
+    assert "rsync" not in cmd and watch.COPY_TIMEOUT_S <= 180
+
+
+def _ssh(monkeypatch, results):
+    remote = watch.SshRemote("host", S4, caps_s=[3600])
+    calls = []
+
+    def fake_run(argv, **kw):
+        calls.append(argv[-1])
+        code, out, err = results.pop(0)
+        return watch.subprocess.CompletedProcess(argv, code, out, err)
+
+    monkeypatch.setattr(watch.subprocess, "run", fake_run)
+    monkeypatch.setattr(watch.time, "sleep", lambda s: None)
+    return remote, calls
+
+
+def test_launch_error_carries_exit_code_and_stderr(monkeypatch):
+    remote, _ = _ssh(monkeypatch, [(1, "", "tmux: duplicate session")])
+    with pytest.raises(RuntimeError, match=r"exit 1.*duplicate session"):
+        remote.launch("abc", 0.0)
+
+
+def test_launch_retries_once_on_ssh_connection_error_and_is_idempotent(monkeypatch):
+    remote, calls = _ssh(monkeypatch, [(255, "", "Connection reset"), (0, "", "")])
+    remote.launch("abc", 0.0)
+    assert len(calls) == 2 and calls[0] == calls[1]
+    assert "tmux has-session -t session4 2>/dev/null ||" in calls[0]  # a retry never starts the chain twice
+    assert "tmux has-session -t deadman_abc 2>/dev/null ||" in calls[0]
+
+
+def test_launch_gives_up_after_one_retry_and_never_retries_other_errors(monkeypatch):
+    remote, calls = _ssh(monkeypatch, [(255, "", "reset"), (255, "", "reset again")])
+    with pytest.raises(RuntimeError, match=r"attempt 2.*reset again"):
+        remote.launch("abc", 0.0)
+    assert len(calls) == 2
+    remote, calls = _ssh(monkeypatch, [(2, "", "boom")])
+    with pytest.raises(RuntimeError):
+        remote.launch("abc", 0.0)
+    assert len(calls) == 1
+
+
+def test_copy_back_timeout_still_stops_and_a_failed_tar_does_not_raise(tmp_path, monkeypatch):
+    w, events, _ = make(tmp_path, remote_kw={"marker_after": 0, "copy_error": TimeoutError()})
+    assert w.run() == "DONE" and events[-2:] == ["copy", "stop"]
+    remote, calls = _ssh(monkeypatch, [(1, b"", b"no such dir")] * 2)
+    remote.copy_back("s1", tmp_path, 60)  # logs, continues
+    assert len(calls) == 2
 
 
 def _stub_driver(tmp_path, body):
