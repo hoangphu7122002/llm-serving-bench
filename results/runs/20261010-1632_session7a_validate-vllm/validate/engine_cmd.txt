@@ -1,0 +1,1 @@
+/tmp/venvs/vllm/bin/python -m vllm.entrypoints.openai.api_server --model /teamspace/studios/this_studio/models/qwen3-4b-instruct-2507-fp8 --host 127.0.0.1 --port 60389 --served-model-name default --kv-cache-dtype fp8_e4m3 --gpu-memory-utilization 0.9 --max-model-len 32768 --enable-prefix-caching --enable-prompt-tokens-details --max-num-batched-tokens 256

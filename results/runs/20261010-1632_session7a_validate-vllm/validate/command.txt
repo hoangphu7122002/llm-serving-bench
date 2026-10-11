@@ -1,0 +1,1 @@
+python -m cli.run results/runs/20261010-1632_session7a_validate-vllm/configs/validation.yaml --run-dir results/runs/20261010-1632_session7a_validate-vllm/validate
