@@ -1,0 +1,2 @@
+validate ok 2010 s
+report ok 6 s

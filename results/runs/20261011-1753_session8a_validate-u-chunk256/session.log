@@ -1,0 +1,28 @@
+
+[validate-u-chunk256 10:57:28] start validate
+[stage] extracted 8.9G in 86s -> /tmp/venvs/sglang
+[stage] patched SGLang pdmux: self.gpu_id / self.tp_size -> self.ps.*
+150,225,600,750,900
+{
+  "run_dir": "results/runs/20261011-1753_session8a_validate-u-chunk256/validate",
+  "users": {
+    "strict": 0,
+    "standard": 225,
+    "relaxed": 225
+  },
+  "measured_now": [
+    150,
+    225,
+    600,
+    750,
+    900
+  ]
+}
+
+[validate-u-chunk256 11:54:44] done validate
+
+[validate-u-chunk256 11:54:48] start report
+
+[validate-u-chunk256 11:54:50] done report
+
+[validate-u-chunk256 11:54:50] start push
