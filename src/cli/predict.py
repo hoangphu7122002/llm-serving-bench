@@ -5,7 +5,8 @@
 
 Prints one row per SLO tier (config/slo.yaml): max concurrency C and what limits it, predicted
 TTFT / TPOT, time a user waits per answer R, and users U (Little's law). Optimistic by design:
-datasheet peaks, no queueing, no prefill/decode interference — measurements show the gap.
+datasheet peaks, no queueing, no prefill/decode interference — measurements show the gap (docs/notes/12).
+--prefill-eff / --decode-overhead-ms apply the two numbers measured on the L4 (still no queueing).
 """
 
 from __future__ import annotations
@@ -27,9 +28,15 @@ def main() -> None:
     p.add_argument("--think-s", type=float, default=30.0, help="think time Z between a user's requests")
     p.add_argument("--mem-fraction", type=float, default=0.9, help="GPU memory share for weights + KV")
     p.add_argument("--tp", type=int, default=1, help="tensor-parallel GPUs per engine (e.g. 2 for 30B-A3B)")
+    p.add_argument(
+        "--prefill-eff", type=float, default=1.0, help="share of peak FLOP/s prefill reaches (measured ~0.17)"
+    )
+    p.add_argument(
+        "--decode-overhead-ms", type=float, default=0.0, help="fixed ms per decode step (measured ~7.8 on L4)"
+    )
     a = p.parse_args()
 
-    gpu = load_gpu(a.gpu)
+    gpu = load_gpu(a.gpu).calibrated(a.prefill_eff, a.decode_overhead_ms / 1e3)
     model = load_model_spec(a.model, kv_dtype=a.kv_dtype)
     slos, _ = load_slos()
     weights_gb, kv_kib = model.weight_bytes_total / 1e9, model.kv_bytes_per_token / 1024

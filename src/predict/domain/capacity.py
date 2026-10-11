@@ -38,13 +38,14 @@ def decode_step_s(model: ModelSpec, gpu: GPU, batch: int, ctx: int, tp: int = 1)
     bytes_read = model.weight_bytes_read(batch) + batch * ctx * model.kv_bytes_per_token
     flops = 2 * model.active_params * batch
     roof = max(bytes_read / tp / gpu.bw_bytes_s, flops / tp / _peak_flops(model, gpu))
-    return roof + all_reduce_s(model, gpu, batch, tp)
+    return roof + gpu.decode_overhead_s + all_reduce_s(model, gpu, batch, tp)
 
 
 def prefill_s(model: ModelSpec, gpu: GPU, in_tok: int, tp: int = 1) -> float:
     """Prefill of one prompt: ~2 FLOPs per active parameter per prompt token, at least one read of the weights
-    the prompt touches (a long prompt touches every expert), split over tp GPUs, plus the all-reduces."""
-    compute = 2 * model.active_params * in_tok / tp / _peak_flops(model, gpu)
+    the prompt touches (a long prompt touches every expert), split over tp GPUs, plus the all-reduces.
+    The compute part runs at gpu.prefill_eff of the peak (1 by default: datasheet)."""
+    compute = 2 * model.active_params * in_tok / tp / (_peak_flops(model, gpu) * gpu.prefill_eff)
     memory = model.weight_bytes_read(in_tok) / tp / gpu.bw_bytes_s
     return max(compute, memory) + all_reduce_s(model, gpu, in_tok, tp)
 

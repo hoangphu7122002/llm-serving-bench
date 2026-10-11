@@ -1,0 +1,13 @@
+== A. Calibration: two numbers measured on an EMPTY L4 server (SGLang FP8 + FP8 KV, chunk 256, run 8a)
+  requests that arrived on an idle server: 167
+  prefill  : TTFT = 0.197 ms per prompt token  (datasheet roofline 0.033 ms/token) -> efficiency 0.169
+  decode   : TPOT p50 = 21.6 ms at context ~1486  (roofline 13.8 ms) -> fixed overhead 7.8 ms per step
+  check on the same L4, other dtype (bf16, batch 1, ctx 1125): predicted 35.2 ms, measured 33.9 ms (+4 %)
+
+== B. Out of sample: the SAME two numbers (eff 0.169, overhead 7.8 ms) applied to the L40S, nothing refitted
+  run                            prefill ms/tok  meas / pred / err       idle TPOT ms  meas / pred / err
+  9a SGLang chunk 256               0.0634 / 0.0651 /   +3 %             9.9 /  12.6 /  +27 %
+  9b vLLM triton 256                0.0629 / 0.0651 /   +3 %            12.1 /  12.6 /   +4 %
+  9c SGLang default chunk           0.0414 / 0.0651 /  +57 %            10.3 /  12.6 /  +22 %
+  (paper model without calibration: prefill 0.0110 ms/tok, idle TPOT 4.8 ms)
+

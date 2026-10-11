@@ -121,3 +121,12 @@ def test_tensor_parallel_halves_the_read_and_adds_all_reduce():
 def test_kv_capacity_counts_every_gpu_with_tp():
     expected = int((2 * 24e9 * 0.9 - MOE.weight_bytes_total) // (96 * 1024))
     assert kv_capacity_tokens(MOE, L4_PCIE, 0.9, tp=2) == expected
+
+
+def test_calibrated_gpu_slows_prefill_and_adds_a_fixed_decode_overhead():
+    slow = L4.calibrated(prefill_eff=0.25, decode_overhead_s=0.008)
+    assert prefill_s(QWEN3_4B, slow, in_tok=4096) == pytest.approx(4 * prefill_s(QWEN3_4B, L4, in_tok=4096))
+    assert decode_step_s(QWEN3_4B, slow, batch=1, ctx=0) == pytest.approx(
+        decode_step_s(QWEN3_4B, L4, batch=1, ctx=0) + 0.008
+    )
+    assert L4.prefill_eff == 1.0 and L4.decode_overhead_s == 0.0  # the datasheet GPU is untouched
