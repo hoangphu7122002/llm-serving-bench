@@ -1,0 +1,1 @@
+python -m cli.run /results/runs/20261011-1815_session9c_validate-u-chunk256/configs/validation.yaml --run-dir /results/runs/20261011-1815_session9c_validate-u-chunk256/validate
