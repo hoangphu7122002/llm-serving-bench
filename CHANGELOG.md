@@ -731,3 +731,21 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
 - Risks: vLLM cold start (~9 min, ready timeout 15 min); prompt_logprobs shape is unverified on vLLM 0.30.0 itself (a mismatch shows as lm `errors`);
   the raw reference files must be on the Studio (git-ignored; else `make runs-pull`); references come from two older sessions (flags unverified,
   neither saved configs/session.yaml).
+
+## Step 56 — Trace analysis closed (note 13) + roadmap synced to 2026-10-11
+
+(Number may need renumbering: 51, 52, 54, 55 are reserved or taken by other PRs.)
+
+```
+ RQ1  prefill share of TOKENS 96 % (chat 91, rag 99, code 99)   but of L4 GPU TIME 44 % (chat 25 → decode-bound; rag 76, code 74)
+      over the day: tokens 94.4–97.2 %, GPU time 36–52 %; the swing is the class mix (code share 11 → 51 %), not a class
+ Velocity  peak hour ÷ mean 1.7 (conv) / 3.0 (code) / 19.9 (burstgpt); inter-arrival CV 1.7 / 2.0 / 17
+ Sessions  90 % of prompt tokens are re-sent history (BurstGPT; upper bound); measured prefix hit in our runs only 13–15 % (short levels)
+ Spec      lengths match per class (KS 0.05–0.22, reported not fixed); k-means agrees with the class rule on only 61.8 %
+```
+
+- All 7 steps of roadmap §4 already existed (step 11); re-ran step 2 on the local data, no new step code. `docs/notes/13-trace-analysis-rq1-4v.md`:
+  RQ1 numbers, 4V table for the slides, traces vs our load generator. Sessions come from BurstGPT (ShareGPT has no usable timestamps / token counts).
+- Roadmap §0, §3, §5, §6, §9 synced: 1×L4 techniques measured, SGLang + vLLM done, **TensorRT-LLM dropped by the user**, L40S measured,
+  credits (Lightning ~10, Modal ~$22), PD-vs-TTFT hypothesis under technique 12, length-aware routing added to G3.
+- Docs only: generator and specs unchanged.
