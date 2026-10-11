@@ -1,0 +1,24 @@
+
+[validate-vllm-triton 09:41:06] start validate
+[stage] extracted 7.6G in 89s -> /tmp/venvs/vllm
+450
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+{
+  "run_dir": "results/runs/20261011-1637_session7b_validate-vllm-triton/validate",
+  "users": {
+    "strict": 0,
+    "standard": 0,
+    "relaxed": 450
+  },
+  "measured_now": [
+    450
+  ]
+}
+
+[validate-vllm-triton 09:56:12] done validate
+
+[validate-vllm-triton 09:56:15] start report
+
+[validate-vllm-triton 09:56:17] done report
+
+[validate-vllm-triton 09:56:17] start push

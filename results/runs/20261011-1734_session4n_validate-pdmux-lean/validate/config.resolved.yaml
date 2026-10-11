@@ -1,0 +1,33 @@
+name: g4-capacity-best-validate
+model: qwen3-4b-fp8
+engine: sglang-default
+engine_args:
+  attention-backend: flashinfer
+  sampling-backend: flashinfer
+  enable-mixed-chunk: false
+  kv-cache-dtype: fp8_e4m3
+  chunked-prefill-size: -1
+  enable-pdmux: true
+  disable-overlap-schedule: true
+  mem-fraction-static: 0.55
+  sm-group-num: 3
+  cuda-graph-max-bs-decode: 8
+workload: workloads/specs/assistant-mix.yaml
+prompts: corpus
+sampling:
+  temperature: 0
+canary:
+  every_s: 30
+search:
+  start: 450
+  max_users: 450
+  warmup_s: 30
+  measure_s: 600.0
+  max_measure_s: 900.0
+  rel_tol: 0
+  fixed: true
+  levels:
+  - 450
+  stationary_start: true
+seed: 0
+winner: fp8

@@ -1,0 +1,58 @@
+
+[validate-pdmux 10:16:17] start validate
+[stage] extracted 8.9G in 80s -> /tmp/venvs/sglang
+[stage] patched SGLang pdmux: self.gpu_id / self.tp_size -> self.ps.*
+450
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/teamspace/studios/this_studio/llm-serving-bench/src/cli/run.py", line 312, in <module>
+    main()
+  File "/teamspace/studios/this_studio/llm-serving-bench/src/cli/run.py", line 307, in main
+    out = run_experiment(a.experiment, argv=["python", "-m", "cli.run", *sys.argv[1:]], run_dir=a.run_dir)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/teamspace/studios/this_studio/llm-serving-bench/src/cli/run.py", line 179, in run_experiment
+    engine.wait_ready(timeout_s=search_cfg.get("ready_timeout_s", 900))
+  File "/teamspace/studios/this_studio/llm-serving-bench/src/measure/adapters/engine.py", line 113, in wait_ready
+    raise EngineError(f"engine exited with code {self.process.returncode}:\n{self._tail()}")
+measure.adapters.engine.EngineError: engine exited with code -9:
+[2026-10-11 10:18:38] Load weight end. elapsed=5.69 s, type=Qwen3ForCausalLM, quant=fp8, fmt=e4m3, avail mem=17.42 GB, mem usage=4.30 GB.
+[2026-10-11 10:18:40] Scheduler hit an exception: Traceback (most recent call last):
+  File "/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/managers/scheduler.py", line 5841, in run_scheduler_process
+    scheduler = Scheduler(
+                ^^^^^^^^^^
+  File "/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/managers/scheduler.py", line 576, in __init__
+    self.init_model_worker()
+  File "/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/managers/scheduler.py", line 1107, in init_model_worker
+    self.init_memory_pools()
+  File "/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/managers/scheduler.py", line 1073, in init_memory_pools
+    self.init_target_memory_pool()
+  File "/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/managers/scheduler.py", line 1069, in init_target_memory_pool
+    self.tp_worker.alloc_memory_pool()
+  File "/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/managers/tp_worker.py", line 420, in alloc_memory_pool
+    self.model_runner.alloc_memory_pool(memory_pool_config)
+  File "/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/model_executor/model_runner.py", line 898, in alloc_memory_pool
+    result = self.kv_cache_configurator.configure(
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/mem_cache/kv_cache_configurator.py", line 330, in configure
+    config = self._resolve_memory_pool_config(pre_model_load_memory)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/mem_cache/kv_cache_configurator.py", line 2326, in _resolve_memory_pool_config
+    available_bytes = self._profile_available_bytes(pre_model_load_memory)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/mem_cache/kv_cache_configurator.py", line 2191, in _profile_available_bytes
+    raise ValueError(
+ValueError: Loaded weights leave no GPU memory for the KV cache under --mem-fraction-static=-0.099. Raise --mem-fraction-static above 0.199 (minimum viable = 1 - available/pre = 0.1981). If using speculative decoding, draft weights are now counted.
+
+[2026-10-11 10:18:40] Received sigquit from a child process. It usually means the child failed.
+[2026-10-11 10:18:40] kill_process_tree called: parent_pid=3490, include_parent=True, pid=3490
+
+[validate-pdmux 10:18:40] WARNING: validate failed (exit 1) — the run goes on
+
+[validate-pdmux 10:18:43] start report
+
+[validate-pdmux 10:18:44] no load-test answers to check
+
+[validate-pdmux 10:18:44] done report
+
+[validate-pdmux 10:18:44] start push

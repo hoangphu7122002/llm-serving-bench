@@ -1,0 +1,1 @@
+python -m cli.run results/runs/20261011-1637_session7c_validate-vllm-triton-512/configs/validation.yaml --run-dir results/runs/20261011-1637_session7c_validate-vllm-triton-512/validate

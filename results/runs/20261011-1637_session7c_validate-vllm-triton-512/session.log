@@ -1,0 +1,24 @@
+
+[validate-vllm-triton-512 09:56:19] start validate
+[stage] already staged: /tmp/venvs/vllm
+450
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+{
+  "run_dir": "results/runs/20261011-1637_session7c_validate-vllm-triton-512/validate",
+  "users": {
+    "strict": 0,
+    "standard": 0,
+    "relaxed": 450
+  },
+  "measured_now": [
+    450
+  ]
+}
+
+[validate-vllm-triton-512 10:09:20] done validate
+
+[validate-vllm-triton-512 10:09:24] start report
+
+[validate-vllm-triton-512 10:09:25] done report
+
+[validate-vllm-triton-512 10:09:25] start push

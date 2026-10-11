@@ -1,0 +1,59 @@
+
+[validate-pdmux 10:38:17] start validate
+[stage] extracted 8.9G in 53s -> /tmp/venvs/sglang
+[stage] patched SGLang pdmux: self.gpu_id / self.tp_size -> self.ps.*
+450
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/teamspace/studios/this_studio/llm-serving-bench/src/cli/run.py", line 312, in <module>
+    main()
+  File "/teamspace/studios/this_studio/llm-serving-bench/src/cli/run.py", line 307, in main
+    out = run_experiment(a.experiment, argv=["python", "-m", "cli.run", *sys.argv[1:]], run_dir=a.run_dir)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/teamspace/studios/this_studio/llm-serving-bench/src/cli/run.py", line 179, in run_experiment
+    engine.wait_ready(timeout_s=search_cfg.get("ready_timeout_s", 900))
+  File "/teamspace/studios/this_studio/llm-serving-bench/src/measure/adapters/engine.py", line 113, in wait_ready
+    raise EngineError(f"engine exited with code {self.process.returncode}:\n{self._tail()}")
+measure.adapters.engine.EngineError: engine exited with code -9:
+    self.init_all_cuda_graphs()
+  File "/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/managers/scheduler.py", line 1094, in init_all_cuda_graphs
+    self.tp_worker.init_cuda_graphs()
+  File "/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/managers/tp_worker.py", line 443, in init_cuda_graphs
+    self.model_runner.init_cuda_graphs(
+  File "/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/model_executor/model_runner.py", line 1100, in init_cuda_graphs
+    capture = capture_cuda_graphs(
+              ^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/model_executor/model_runner_components/cuda_graph_setup.py", line 269, in capture_cuda_graphs
+    decode = capture_decode_graph(model_runner=model_runner)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/model_executor/model_runner_components/cuda_graph_setup.py", line 588, in capture_decode_graph
+    runner = graph_runners[model_runner.device](model_runner)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/model_executor/runner/decode_cuda_graph_runner.py", line 464, in __init__
+    self.capture()
+  File "/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/model_executor/runner/decode_cuda_graph_runner.py", line 1051, in capture
+    self._capture_one_stream(i)
+  File "/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/model_executor/runner/decode_cuda_graph_runner.py", line 1102, in _capture_one_stream
+    self.capture_one_shape(
+  File "/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/model_executor/runner/decode_cuda_graph_runner.py", line 1128, in capture_one_shape
+    forward_batch, attn_backend, pp_proxy_tensors = self.capture_prepare(
+                                                    ^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/venvs/sglang/lib/python3.12/site-packages/sglang/srt/model_executor/runner/decode_cuda_graph_runner.py", line 946, in capture_prepare
+    attn_backend = self.model_runner.decode_attn_backend_group[stream_idx]
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+IndexError: list index out of range
+
+[2026-10-11 10:41:48] Received sigquit from a child process. It usually means the child failed.
+[2026-10-11 10:41:48] kill_process_tree called: parent_pid=3579, include_parent=True, pid=3579
+
+[validate-pdmux 10:41:48] WARNING: validate failed (exit 1) — the run goes on
+
+[validate-pdmux 10:41:50] start report
+
+[validate-pdmux 10:41:51] no load-test answers to check
+
+[validate-pdmux 10:41:51] done report
+
+[validate-pdmux 10:41:52] start push
