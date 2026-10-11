@@ -1,0 +1,12 @@
+OUR LOAD (all level files)
+           n  in_p50  in_p90  in_max  out_p50  out_p90
+klass                                                 
+chat   12525   855.0  3105.0    8230     46.0    395.0
+code    3239  1779.0  5939.0    7686      8.0     48.0
+rag     4103  3304.0  5755.0    7954     16.0     60.0
+TRACES (results/traces/class_lengths.csv)
+       requests  in_p50  in_p90  out_p50  out_p90
+class                                            
+chat   28162804   588.0  2668.0     43.0    353.0
+code   16803695  1930.0  6251.0      8.0     43.0
+rag     4097253  3348.0  6004.0     15.0     61.0

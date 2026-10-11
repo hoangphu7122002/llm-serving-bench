@@ -692,3 +692,16 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
   (it used to take the last level by string order). Unit tests: search, deadline, plan_steps, report, lag, confirm; integration: one run each.
 - Risks: noise +-2 pt near the boundary (confirm says), client bottleneck at U in the thousands, vLLM cold start ~9 min, `ok-partial` runs
   (read the bracket, the capacity is then only bounded).
+
+## Step 52 — CPU analysis of sessions #8/#9: knee, GPU picture, strict, answers, traces · note 11 (2026-10-11)
+
+(Number may need renumbering: step 51 is reserved for the L40S search-results PR.)
+
+- Knee (L4, std): misses are TTFT (74-94 % at U <= 300); with no long (>= 3k) prefill pending the miss rate is ~2 % even in a queue, with one it is 16-58 %.
+  U150 < U225 attainment is sample: 25 of 30 misses are the same requests in both engines.
+- GPU: util % and power (L4 at 72 W cap from U225) do not show saturation; tokens/s does: SGLang flat at ~190, vLLM ~228 tok/s (U >= 750). The std knee (U ~260-320) comes before it.
+  L40S U1350: 40 misses, all chat TTFT, tokens/s still linear, TPOT p99 19 ms; headroom guess ~U 2000 (not measured).
+- Strict on L4: TTFT is the larger part, but TPOT p90 (32-35 ms) alone caps it at 0.82-0.87; 4k+ prompts need 0.83-1.36 s alone. Out of reach on one L4 for this mix.
+- Answers: agree vLLM vs SGLang 52-55 % vs same-engine noise floor 57-61 % (4-7 pt, not conclusive); vLLM canary 100 % identical, SGLang 35-86 %. Agreement is not quality.
+- Traces: our load matches class lengths; chat prompts longer only because of multi-turn history.
+- Code: `scripts/analysis/{l4_knee.py,levels.py,answers_compare.sh}` + unit test; outputs `results/analysis/report/`.

@@ -1,0 +1,64 @@
+
+=== 20261011-1753_session8a_validate-u-chunk256  U=150  n=294  strict attainment=0.752  misses=73  TTFT-only=36 TPOT-only=12 both=25
+         n  ttft_miss  tpot_miss  miss  ttft_p50  ttft_p90  tpot_p50_ms  tpot_p90_ms  miss%  tpot>30ms%
+klass                                                                                                  
+chat   186         32         16    37      0.12      0.90        22.62        28.80   19.9         8.6
+code    44         11          9    13      0.47      2.85        20.27        41.16   29.5        20.5
+rag     64         18         12    23      0.76      1.49        22.22        41.66   35.9        18.8
+all classes TPOT p50=22.3 ms p90=34.8 ms; share of requests with TPOT>30ms=12.6%; strict if TPOT only: 0.874; if TTFT only: 0.793
+requests sent into an EMPTY server (inflight=0): the floor of what this GPU does
+         n  ttft_p50  ttft_p90  tpot_p50_ms
+bucket                                     
+<1k     31      0.05      0.12        20.97
+1-2k    15      0.26      0.35        21.90
+2-4k    25      0.41      0.74        22.11
+>=4k     8      1.36      2.02        22.70
+TTFT miss by bucket: {'1-2k': {'sum': 10, 'size': 55}, '2-4k': {'sum': 12, 'size': 80}, '<1k': {'sum': 11, 'size': 122}, '>=4k': {'sum': 28, 'size': 37}}
+
+=== 20261011-1753_session8a_validate-u-chunk256  U=225  n=343  strict attainment=0.717  misses=97  TTFT-only=50 TPOT-only=29 both=18
+         n  ttft_miss  tpot_miss  miss  ttft_p50  ttft_p90  tpot_p50_ms  tpot_p90_ms  miss%  tpot>30ms%
+klass                                                                                                  
+chat   206         36         22    51      0.13      0.77        22.55        30.32   24.8        10.7
+code    59         11          9    17      0.47      1.61        21.16        35.31   28.8        15.3
+rag     78         21         16    29      0.77      1.57        22.60        37.79   37.2        20.5
+all classes TPOT p50=22.3 ms p90=33.0 ms; share of requests with TPOT>30ms=13.7%; strict if TPOT only: 0.863; if TTFT only: 0.802
+requests sent into an EMPTY server (inflight=0): the floor of what this GPU does
+         n  ttft_p50  ttft_p90  tpot_p50_ms
+bucket                                     
+<1k     28      0.09      0.17        21.21
+1-2k    20      0.21      0.31        21.39
+2-4k    23      0.50      0.74        21.85
+>=4k    10      0.85      1.70        21.53
+TTFT miss by bucket: {'1-2k': {'sum': 8, 'size': 76}, '2-4k': {'sum': 17, 'size': 82}, '<1k': {'sum': 7, 'size': 126}, '>=4k': {'sum': 36, 'size': 59}}
+
+=== 20261011-1753_session8b_validate-u-vllm  U=150  n=294  strict attainment=0.724  misses=81  TTFT-only=39 TPOT-only=20 both=22
+         n  ttft_miss  tpot_miss  miss  ttft_p50  ttft_p90  tpot_p50_ms  tpot_p90_ms  miss%  tpot>30ms%
+klass                                                                                                  
+chat   186         34         19    42      0.12      0.79        24.58        30.01   22.6        10.2
+code    44         11          7    12      0.47      3.74        21.84        37.09   27.3        15.9
+rag     64         16         16    27      0.73      1.47        24.29        35.50   42.2        25.0
+all classes TPOT p50=24.3 ms p90=31.9 ms; share of requests with TPOT>30ms=14.3%; strict if TPOT only: 0.857; if TTFT only: 0.793
+requests sent into an EMPTY server (inflight=0): the floor of what this GPU does
+         n  ttft_p50  ttft_p90  tpot_p50_ms
+bucket                                     
+<1k     29      0.08      0.13        23.69
+1-2k    13      0.27      0.35        24.21
+2-4k    19      0.45      0.73        23.96
+>=4k     7      1.32      2.16        24.93
+TTFT miss by bucket: {'1-2k': {'sum': 6, 'size': 55}, '2-4k': {'sum': 15, 'size': 80}, '<1k': {'sum': 14, 'size': 122}, '>=4k': {'sum': 26, 'size': 37}}
+
+=== 20261011-1753_session8b_validate-u-vllm  U=225  n=343  strict attainment=0.665  misses=115  TTFT-only=53 TPOT-only=39 both=23
+         n  ttft_miss  tpot_miss  miss  ttft_p50  ttft_p90  tpot_p50_ms  tpot_p90_ms  miss%  tpot>30ms%
+klass                                                                                                  
+chat   206         42         34    65      0.13      0.86        24.80        31.71   31.6        16.5
+code    59         11          9    18      0.47      1.37        22.85        36.40   30.5        15.3
+rag     78         23         19    32      0.77      1.61        24.50        40.36   41.0        24.4
+all classes TPOT p50=24.5 ms p90=33.6 ms; share of requests with TPOT>30ms=18.1%; strict if TPOT only: 0.819; if TTFT only: 0.778
+requests sent into an EMPTY server (inflight=0): the floor of what this GPU does
+         n  ttft_p50  ttft_p90  tpot_p50_ms
+bucket                                     
+<1k     30      0.08      0.17        23.93
+1-2k    17      0.21      0.31        23.51
+2-4k    16      0.61      0.76        24.31
+>=4k    10      0.83      1.49        23.18
+TTFT miss by bucket: {'1-2k': {'sum': 10, 'size': 76}, '2-4k': {'sum': 18, 'size': 82}, '<1k': {'sum': 11, 'size': 126}, '>=4k': {'sum': 37, 'size': 59}}
