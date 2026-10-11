@@ -5,7 +5,8 @@
 # Gives every step: strict mode, repo root as cwd, the plan's params as env defaults, and
 #   log MSG            timestamped line          cli NAME ARGS…    PYTHONPATH=src python -m cli.NAME ARGS…
 #   steps ARGS…        scripts/plan_steps.py     engine_python [KIND]  export ENGINE_PYTHON: the staged venv's python
-#                      (KIND sglang by default | vllm; skipped when DRY=1; a missing vllm archive stops the step)
+#                      (KIND sglang by default | vllm; skipped when DRY=1; a missing vllm archive stops the step;
+#                      ENGINE_PYTHON_<KIND>, e.g. ENGINE_PYTHON_VLLM, names a ready venv instead of staging — Modal)
 #   begin STEP         skip the step if .done/STEP exists (FORCE=1 redoes)
 #   validate_source    VALIDATE_FROM → SRC + BEST   lora_verdict_file  this session's LoRA preflight verdict
 #   finish_step        mark the step done        load_env          source the winner's env (configs/best.env), if any
@@ -48,8 +49,12 @@ begin() {
 }
 engine_python() {  # the staged venv's python (KIND = sglang | vllm); not needed (and not staged) in a dry run
   [ "$DRY" = "1" ] && return 0
-  local kind="${1:-sglang}" py
-  if [ "$kind" = sglang ]; then
+  local kind="${1:-sglang}" py var
+  var="ENGINE_PYTHON_$(printf %s "$kind" | tr '[:lower:]' '[:upper:]')"
+  if [ -n "${!var:-}" ]; then  # a platform that bakes the venvs into its image (Modal) names each kind's python
+    [ -x "${!var}" ] || { log "FATAL: $var=${!var} is not executable"; exit 1; }
+    export ENGINE_PYTHON="${!var}"
+  elif [ "$kind" = sglang ]; then
     export ENGINE_PYTHON="${ENGINE_PYTHON:-$(ENGINE=sglang bash scripts/vendors/lightning/stage_env.sh)}"
   else  # another engine's venv: no archive = fail this step now (not an empty python minutes later)
     py="$(ENGINE="$kind" bash scripts/vendors/lightning/stage_env.sh)" || {

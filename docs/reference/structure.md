@@ -80,9 +80,10 @@ llm-serving-bench/
 │       │   └── smoke_test.sh   #       on a GPU machine: preflight + docker GPU + server + bench_serving
 │       └── modal/              #     Modal (serverless containers, per-second billing, $30/month credit)
 │           ├── README.md · cli.py   # the six verbs (`make session|score VENDOR=modal`)
-│           ├── app.py          #       image (pinned SGLang) · volumes (models, results) · setup / check / session
+│           ├── app.py          #       image (pinned SGLang + vLLM venvs) · volumes (models, results, cache) · setup / check / session
 │           │                   #       (same driver) · score (CPU: pull from the HF runs repo, score, push reports)
-│           └── sglang-requirements.txt  # exact package versions of the Studio SGLang venv
+│           ├── sglang-requirements.txt  # exact package versions of the Studio SGLang venv
+│           └── vllm-requirements.txt    # vllm 0.30.0 venv (uv pip compile; pins torch 2.13.0 like SGLang)
 │
 ├── results/
 │   ├── runs.csv                # run index: one row per run

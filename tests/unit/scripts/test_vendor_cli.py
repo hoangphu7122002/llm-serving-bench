@@ -1,6 +1,7 @@
 """Both vendors expose the same six verbs; each verb maps to the expected commands (nothing is run)."""
 
 import importlib.util
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -112,3 +113,34 @@ def test_score_needs_a_run_name_or_session_id_plan(vendor):
     with pytest.raises(SystemExit):
         cli.parse_args(["score", "--session", "4", "--id", "i1"])
     assert cli.parse_args(["score", "--run", "i1_session4_p"]).run == "i1_session4_p"
+
+
+def test_modal_check_engine_flag_and_l40s_session():
+    cli = load("modal")
+
+    def cmd(*argv):
+        return cli.commands(cli.parse_args(list(argv)))[0]
+
+    assert cmd("check")[3:] == ["--gpu", "L4"]  # default: exactly as before
+    assert cmd("check", "--gpu", "L40S", "--engine", "all")[3:] == ["--gpu", "L40S", "--engine", "all"]
+    assert cmd("session", "--plan", "p", "--session", "7b", "--id", "i", "--gpu", "L40S")[9:11] == [
+        "--gpu",
+        "L40S",
+    ]
+    with pytest.raises(SystemExit):
+        cli.parse_args(["check", "--engine", "trt"])
+
+
+def test_modal_session_env_becomes_one_json_arg():
+    cli = load("modal")
+    argv = ["session", "--plan", "p", "--session", "7b", "--id", "i", "--env", "VALIDATE_USERS=300,450"]
+    argv += ["--env", 'VALIDATE_ENGINE_ARGS={"linear-backend": "triton"}']
+    cmd = cli.commands(cli.parse_args(argv))[0]
+    assert cmd[-2] == "--env-json"
+    assert json.loads(cmd[-1]) == {
+        "VALIDATE_USERS": "300,450",
+        "VALIDATE_ENGINE_ARGS": '{"linear-backend": "triton"}',
+    }
+    assert "--env-json" not in cli.commands(cli.parse_args(argv[:7]))[0]
+    with pytest.raises(SystemExit):
+        cli.parse_args(argv[:7] + ["--env", "NOVALUE"])
