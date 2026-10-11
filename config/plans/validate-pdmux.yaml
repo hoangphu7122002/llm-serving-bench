@@ -12,10 +12,14 @@
 # #4k got past it (green contexts work on the L4: 8 SM groups, 40/18 … 30/28) but the auto mem-fraction-static came out NEGATIVE
 # (-0.099) with pdmux → "Loaded weights leave no GPU memory for the KV cache". Fixed: mem-fraction-static 0.80 (weights ~5 GB; the KV
 # pool stays ~14 GB, usage was < 6 % at U 450; the rest is room for the CUDA graphs of every SM group). Re-run as #4l.
+# #4l (0.80) died in CUDA graph capture: CUDA out of memory, GPU 22.01 / 22.03 GiB in use with only 48 MiB in graph pools → ~3.8 GiB
+# beyond the 0.80 static pool was already taken BEFORE capture. Hypothesis: pdmux builds one attention backend (FlashInfer workspaces)
+# per SM group (8 groups) — that is also why the auto fraction was negative. #4m: fewer groups (sm-group-num 4), mem-fraction-static
+# 0.65 (weights ~5 GB + ~9 GB KV, usage < 6 %), decode CUDA graphs only up to batch 16 (running max seen: 12).
 # Reused (not measured again): #4's capacity search, winner config and env; #4d (default chunking, std 0.82) as the
 # comparison, since chunking is off here (#4e, chunk 256, 0.84, as a second reference).
 name: validate-pdmux
-session_no: 4l
+session_no: 4m
 question: With PD-Multiplexing (no chunking), does FP8 beat #4d (0.82) / #4e (0.84) at U = 450?
 time_cap_h: 0.55            # the validate step needs ~18 min + 10 min margin before it starts
 steps: [validate, report, push]
@@ -26,6 +30,6 @@ margin_s: 300
 params:
   VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
   VALIDATE_USERS: "450"
-  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": -1, "enable-mixed-chunk": false, "enable-pdmux": true, "disable-overlap-schedule": true, "mem-fraction-static": 0.80}'
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": -1, "enable-mixed-chunk": false, "enable-pdmux": true, "disable-overlap-schedule": true, "mem-fraction-static": 0.65, "sm-group-num": 4, "cuda-graph-max-bs-decode": 16}'
   VALIDATION_MEASURE_S: 600
   ANSWERS_REFERENCE: fp8

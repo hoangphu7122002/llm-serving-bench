@@ -619,3 +619,15 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
 
 - Only the plan's `VALIDATE_ENGINE_ARGS` changes. More upstream pdmux problems may still appear (the path is untested upstream).
 
+## Step 46 — #4l pdmux: CUDA out of memory in graph capture; plans #4m (4 SM groups) and #4n (3 groups, leaner) (2026-10-11)
+
+```
+ #4l (mem-fraction-static 0.80): GPU 22.01 / 22.03 GiB used with only 48 MiB in graph pools → OOM in decode CUDA graph capture
+ #4m validate-pdmux       : sm-group-num 4, mem-fraction-static 0.65, cuda-graph-max-bs-decode 16
+ #4n validate-pdmux-lean  : sm-group-num 3 (the minimum), 0.55, graphs to batch 8      (cheap fallback: a crash costs ~3 min of L4)
+ run: make session VENDOR=lightning PLAN=validate-pdmux,validate-pdmux-lean SESSION_NO=4m,4n
+```
+
+- Hypothesis (not verified in the source): pdmux keeps one attention backend per SM group; fewer groups free the ~3.8 GiB. #4n only runs its measurement if it
+  starts; a failed step never stops the chain.
+
