@@ -642,3 +642,16 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
 - Note 09 part 2. 7a lost to the Marlin weight-only fallback (sm89), not to vLLM itself; with real block FP8 the gap to SGLang is within day-to-day spread. Budget 256 is best for both engines.
 - The two pdmux plans got a "STOPPED" header line. Compute log row added (~1.2 h L4, approx).
 
+## Step 48 — Plans validate-u-chunk256 (#8a) / validate-u-vllm (#8b): standard below U 300 and relaxed above U 450, both engines, one L4 (2026-10-11)
+
+```
+ U:   150  225  [300]  [450]  600  750  900          [ ] = measured: SGLang chunk 256 (#4e) 0.86 / 0.84 std · vLLM #7b at 450 = 0.825
+ #8a  SGLang FP8 + chunk 256:   150, 225, 600, 750, 900            (5 levels)
+ #8b  vLLM 0.30 + triton 256:   150, 225, 300, 600, 750, 900       (6 levels; 300 is new for vLLM)
+      down: does standard ever reach 0.90?   up: the largest U with relaxed >= 0.90 = capacity (users / $, B3 on a Modal L40S)
+ run: make session VENDOR=lightning PLAN=validate-u-chunk256,validate-u-vllm SESSION_NO=8a,8b   (~2.3 h L4, ~1.9 credits)
+```
+
+- Why not 200-350 first planned: those levels were already measured for SGLang (#4d / #4e) and the standard tier is flat there (0.86 -> 0.84).
+  Plans only set `VALIDATE_USERS` / `VALIDATE_ENGINE_ARGS`; no code change.
+- Next: B3 with the same two plans on a Modal L40S at higher U (PR #75: vLLM image, `--gpu L40S`).
