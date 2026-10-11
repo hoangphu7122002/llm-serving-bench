@@ -1,0 +1,23 @@
+
+[validate-vllm 13:01:07] start validate
+[stage] extracted 7.6G in 41s -> /tmp/venvs/vllm
+450
+{
+  "run_dir": "results/runs/20261010-1632_session7a_validate-vllm/validate",
+  "users": {
+    "strict": 0,
+    "standard": 0,
+    "relaxed": 0
+  },
+  "measured_now": [
+    450
+  ]
+}
+
+[validate-vllm 13:19:02] done validate
+
+[validate-vllm 13:19:05] start report
+
+[validate-vllm 13:19:06] done report
+
+[validate-vllm 13:19:06] start push

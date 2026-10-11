@@ -561,3 +561,15 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
 
 - vLLM 0.30's block-FP8 kernels before Marlin are sm90+ only, so the L4 (and an L40S, same sm89) fell to Marlin in #7a.
   `--linear-backend triton` picks `TritonFp8BlockScaledMMKernel` (any CUDA GPU). Plans only set `VALIDATE_ENGINE_ARGS`; no code change.
+## Step 40 — GPU sessions #4j / #6g / #7a: pdmux crashes (SGLang bug), triton LoRA = csgmv, vLLM loses on L4 (2026-10-10) · note 09
+
+```
+ U 450                       standard   TTFT miss   TPOT miss
+ #4e SGLang chunk 256 (ref)  0.84       13 %        5 %
+ #4j + enable-pdmux          engine crash at start: Scheduler has no gpu_id (SGLang 0.5.20 bug, not L4)
+ #6g LoRA r16 x 16 triton    0.62       33 %        19 %      = csgmv 0.64 (within spread)
+ #7a vLLM 0.30.0 budget 256  0.61       32 %        19 %      FP8 weight-only (Marlin) on sm89 → slower prefill
+```
+
+- SGLang stays the engine on L4; vLLM only with real FP8 (not sm89) or bf16 (not planned). pdmux: patch later.
+- 3 attempts (tmux launch failure, laptop DNS loss, then OK); ~1 h L4 ≈ 0.8 credit. Copy-back still fails; pulled from HF.
