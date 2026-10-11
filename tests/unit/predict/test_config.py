@@ -37,3 +37,8 @@ def test_int4_model_reads_about_a_quarter_of_the_bf16_bytes():
 
     bf16, int4 = load_model_spec("qwen3-4b"), load_model_spec("qwen3-4b-w4a16")
     assert int4.weight_bytes == 0.53 and 0.25 < int4.weight_bytes / bf16.weight_bytes < 0.3
+
+
+def test_the_shipped_l40s_entry_is_the_datasheet():
+    gpu = load_gpu("L40S")
+    assert (gpu.mem_bytes, gpu.bw_bytes_s, gpu.flops_bf16, gpu.flops_fp8) == (48e9, 864e9, 362e12, 733e12)

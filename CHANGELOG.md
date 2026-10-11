@@ -775,6 +775,20 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
   integration (fake engine: repeat files, resume, deadline cut, unchanged fixed run), dry runs of both plans.
 - Risks: an edge is a knife edge, so a "fails" verdict is a result; the load generator may lag at U 560 / 615 (warning in the report); vLLM cold start ~9 min.
 
+## Step 55 — Paper model vs measurement (RQ2): table, calibration, out-of-sample test · note 12 (2026-10-11)
+
+(Number may need renumbering: 51 = L40S search results, 52 = CPU analysis, 53 = quality-vllm, 54 = final-config PR.)
+
+- The paper model is 10-20x too optimistic on the mix (L4 FP8 standard 5 301 vs measured ~260-320; L40S FP8 19 087 vs > 1 350); prefill speed is 5.7-5.9x
+  too fast, idle TPOT 1.6x (L4) to 2.1-2.5x (L40S). It is never pessimistic.
+- Cause: Little's law never charges the GPU for prefill (2k tokens = ~0.4 s on the L4: prefill alone fills it at U ~900) and ignores head-of-line waits and chunk
+  interleave; decode overhead (7.8 ms/step) barely moves the standard knee.
+- Two numbers measured on an empty L4 (prefill 17 % of FP8 peak, +7.8 ms per decode step) + an engine simulator predict the L40S: prefill +3 %, strict knee
+  1 278 vs ~1 260 measured, standard 1 906 / relaxed 2 181 (measured > 1 350), replayed attainment within 1.5 pt. Idle TPOT +4 to +27 %. On the L4 itself standard is 0.5-0.6x of measured.
+- Code: `GPU.calibrated(prefill_eff, decode_overhead_s)` + `make predict ARGS="--prefill-eff .. --decode-overhead-ms .."`; `predict/domain/{calibration,engine_sim}.py`;
+  `scripts/analysis/predict_vs_measured.py` (needs local level files); outputs `results/analysis/predict/`. Unit tests for all three.
+- Scaling table (4B / 8B / 14B / 32B / 30B-A3B on L4 and L40S) is a PREDICTION; the 8B-32B architecture numbers are assumptions (model cards, not in the repo).
+
 ## Step 56 — Trace analysis closed (note 13) + roadmap synced to 2026-10-11
 
 (Number may need renumbering: 51, 52, 54, 55 are reserved or taken by other PRs.)

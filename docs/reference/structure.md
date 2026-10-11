@@ -32,7 +32,7 @@ llm-serving-bench/
 │   │   ├── corpus/             #     domain.py (held-out split) · adapters.py (build data/corpus, load_corpus)
 │   │   ├── spec/               #     domain/{spec,sampler,prompts}.py · adapters.py (HF tokenizer)
 │   │   └── README.md           #     data sources, versions, licenses
-│   ├── predict/                #   ② paper model (dense + MoE, tp): domain/{hardware,model_spec,capacity}.py · adapters.py
+│   ├── predict/                #   ② paper model (dense + MoE, tp): domain/{hardware,model_spec,capacity,calibration,engine_sim}.py · adapters.py
 │   ├── measure/                #   ③ measurement: domain/{metrics,search,users,little}.py ·
 │   │                           #     adapters/{client,engine,gpu,record,closed_loop}.py
 │   ├── quality/                #   ④ guardrail: domain/{compare,gsm8k,tasks,score,load_checks}.py ·

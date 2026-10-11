@@ -1,0 +1,15 @@
+== G. Model-size scaling, FP8 weights + FP8 KV, chunk 256 -- PREDICTION, NOT MEASURED (4B on L4 / L40S is the measured anchor)
+  calibration from the L4 4B run: prefill eff 0.169, decode overhead 7.8 ms; MoE efficiency unknown (assumed equal)
+  model                 GPU    weights GB  fits   KV tok idle TPOT ms prefill ms/tok TTFT 4k s  std users (sim)
+  qwen3-4b              L4            4.0   yes   238410         21.4          0.197      0.81              158
+  qwen3-4b              L40S          4.0   yes   531379         12.5          0.065      0.27             1819
+  qwen3-8b              L4            8.2   yes   181874         35.3          0.401      1.64              <50
+  qwen3-8b              L40S          8.2   yes   474843         17.4          0.133      0.54              680
+  qwen3-14b             L4           14.8   yes    83394         57.3          0.724      2.96 0 (idle TPOT>50)
+  qwen3-14b             L40S         14.8   yes   347066         25.0          0.239      0.98               81
+  qwen3-32b             L4           32.8    NO        0        117.4          1.605      6.58     n/a (no fit)
+  qwen3-32b             L40S         32.8   yes    79634         45.9          0.530      2.17              <50
+  qwen3-30b-a3b (MoE)   L4           30.5    NO        0         19.1          0.398      0.67     n/a (no fit)
+  qwen3-30b-a3b (MoE)   L40S         30.5   yes   257728         11.7          0.138      0.22              620
+  fits = weights + at least 20k tokens of FP8 KV inside 90 % of GPU memory. TTFT 4k = a 4096-token prompt alone (chunked prefill speed).
+

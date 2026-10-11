@@ -1,0 +1,40 @@
+== D. Users per tier. Workload = assistant-mix as sent in the runs: mean prompt 2004, mean answer 96 tokens, Z = 351.5 s
+  P0 paper model as in `make predict` (datasheet)   P1 + prefill efficiency + decode overhead, still Little's law
+  P2 calibrated engine simulator (head-of-line + chunk interleave, Poisson arrivals, 2 seeds x 1500 s)   MEAS measured (note 10)
+
+  config                  model                       strict  standard   relaxed
+  L4 FP8 (SGLang/vLLM)    P0 paper                      3907      5301      5933
+  L4 FP8 (SGLang/vLLM)    P1 calibrated Little          1854      3918      5141
+  L4 FP8 (SGLang/vLLM)    P1b prefill rho=1              897       897       897
+  L4 FP8 (SGLang/vLLM)    P2 simulator                   <50       159       511
+  L40S FP8 (SGLang/vLLM)  P0 paper                     17661     19087     19087
+  L40S FP8 (SGLang/vLLM)  P1 calibrated Little         11794     15496     16197
+  L40S FP8 (SGLang/vLLM)  P1b prefill rho=1             2718      2718      2718
+  L40S FP8 (SGLang/vLLM)  P2 simulator                  1278      1906      2181
+  L4 bf16                 P0 paper                       355      1620      2243
+  L40S bf16               P0 paper                      7156      8497      8497
+  MEAS L4 FP8 SGLang        (note 10)                <150       ~260       ~560
+  MEAS L4 FP8 vLLM          (note 10)                <150       ~320       ~615
+  MEAS L40S FP8 SGL/vLLM    (note 10)               >1350      >1350      >1350   (standard 0.98 at U 1350, strict 0.89)
+  '<' = already below 0.90 at the lowest U tried (50), '>' = still above 0.90 at the limit tried
+
+== E. Which missing term costs how much (simulator, standard tier, users with attainment >= 0.90)
+   prefill eff  decode overhead    L4 users   L40S users
+          1.00           0.0 ms        1919         6388
+          0.17           0.0 ms         160         1931
+          1.00           7.8 ms        1894         6362
+          0.17           7.8 ms         159         1906
+          0.20           7.8 ms         377         2294
+  last row: as the row above but 15 % fewer prompt tokens to prefill (prefix-cache hit rate of note 07: not modelled elsewhere)
+
+== F. Predicted attainment (standard) at the measured levels, synthetic Poisson arrivals
+  GPU        U   sim std   meas std (SGLang)
+  L4       150     0.904               0.898
+  L4       225     0.859               0.956
+  L4       600     0.428               0.521
+  L4       750     0.112               0.140
+  L4       900     0.000               0.009
+  L40S    1350     0.986               0.982
+  L40S     450     1.000               1.000
+  L40S     900     0.999               0.999
+
