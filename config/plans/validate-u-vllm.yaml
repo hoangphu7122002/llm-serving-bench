@@ -1,0 +1,25 @@
+# Plan validate-u-vllm — how many users does vLLM 0.30.0 (FP8, --linear-backend triton, budget 256) hold at >= 90 % standard on one L4 (real think time)?
+# Run (one GPU start, both engines):  make session VENDOR=lightning PLAN=validate-u-chunk256,validate-u-vllm SESSION_NO=8a,8b
+# Why: #4d showed the default config is flat at ~0.82-0.85 standard from U 300 to 450 (prefill stalls hit short answers, not
+# load), and #4e / #7b (vLLM budget 256) stay at 0.84 / 0.825 at U = 450. With chunk 256 the misses moved to TTFT, which depends on the
+# queue and so on the load: lower U should cross 0.90. The crossing is the engine's real capacity (the number users / $ is built on).
+# Levels: 200 / 250 / 300 / 350 (450 is measured: below 0.90). 10 min each (~300-600 requests, +-2 pt noise).
+# Compare: the other engine's plan, same levels; per-class TTFT / TPOT misses from the run files.
+# Reused (not measured again): #4's winner config and env (VALIDATE_FROM); #4e / #7b at U = 450.
+# vLLM: engine preset config/engines/vllm-default.yaml; --linear-backend triton = real FP8 GEMMs on the L4 (note 09: Marlin was #7a's loss). Cold start ~7 min.
+name: validate-u-vllm
+session_no: 8b
+question: What is the largest U at >= 90 % standard for vLLM 0.30.0 (FP8, --linear-backend triton, budget 256) on one L4?
+time_cap_h: 1.15             # venv stage ~2 min + cold start ~7 min + 4 levels x ~11.5 min + report / push + margin
+steps: [validate, report, push]
+final_steps: [report, push]
+dry_skip: []
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_USERS: "200,250,300,350"
+  VALIDATE_ENGINE: vllm-default
+  VALIDATE_ENGINE_ARGS: '{"max-num-batched-tokens": 256, "linear-backend": "triton"}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""
