@@ -1,3 +1,4 @@
+# STOPPED 2026-10-11: crashes on SGLang 0.5.20 (pdmux stream/backend group mismatch, note 09) — do not run.
 # Plan validate-pdmux — FP8 + PD-Multiplexing (no chunking) at U = 450 (real think time).
 # Run (with the LoRA triton plan and vLLM):  make session VENDOR=lightning PLAN=validate-pdmux,lora-r16-n16-zipf-triton,validate-vllm SESSION_NO=4j,6g,7a
 # Why (note 07): a long prefill stalls decode on the one L4 (interference → TPOT misses). SGLang 0.5.20 PD-Multiplexing

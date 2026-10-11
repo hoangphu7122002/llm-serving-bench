@@ -1,0 +1,1 @@
+python -m cli.run results/runs/20261011-1734_session4n_validate-pdmux-lean/configs/validation.yaml --run-dir results/runs/20261011-1734_session4n_validate-pdmux-lean/validate

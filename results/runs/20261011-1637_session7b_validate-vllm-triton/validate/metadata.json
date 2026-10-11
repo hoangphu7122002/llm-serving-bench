@@ -1,0 +1,19 @@
+{
+  "git_commit": "89609b1cab09f1ea05b10a4a3f9e455d395ded46",
+  "git_dirty": false,
+  "host": "cs-01m4n563gp3mbxvsxbhqfpd7ze",
+  "python": "3.12.13",
+  "started_at": "2026-10-11T09:42:38+0000",
+  "experiment": "g4-capacity-best-validate",
+  "gpu": "L4",
+  "platform": "lightning-gcp",
+  "plan": "validate-vllm-triton",
+  "data_version": "unknown",
+  "status": "ok",
+  "finished_at": "2026-10-11T09:56:12+0000",
+  "users": {
+    "strict": 0,
+    "standard": 0,
+    "relaxed": 450
+  }
+}

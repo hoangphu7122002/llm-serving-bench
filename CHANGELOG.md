@@ -631,3 +631,14 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
 - Hypothesis (not verified in the source): pdmux keeps one attention backend per SM group; fewer groups free the ~3.8 GiB. #4n only runs its measurement if it
   starts; a failed step never stops the chain.
 
+## Step 47 — Results 2026-10-11: vLLM + triton linear ~ SGLang (0.825 vs 0.842); pdmux stopped (2026-10-11)
+
+```
+ 7b vLLM 0.30 + --linear-backend triton, budget 256: std 0.825 (TTFT miss 16.9%, TPOT miss 0.8%)   [7a Marlin: 0.607]
+ 7c same, budget 512:                                std 0.780   (SGLang chunk 256 = 0.842, chunk 512 = 0.80)
+ pdmux #4k-#4n: all crash on SGLang 0.5.20 (stream groups sized from the config file, attention backends from --sm-group-num) -> STOPPED, not measured
+```
+
+- Note 09 part 2. 7a lost to the Marlin weight-only fallback (sm89), not to vLLM itself; with real block FP8 the gap to SGLang is within day-to-day spread. Budget 256 is best for both engines.
+- The two pdmux plans got a "STOPPED" header line. Compute log row added (~1.2 h L4, approx).
+

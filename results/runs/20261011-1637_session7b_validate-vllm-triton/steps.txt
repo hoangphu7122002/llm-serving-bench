@@ -1,0 +1,2 @@
+validate ok 908 s
+report ok 5 s

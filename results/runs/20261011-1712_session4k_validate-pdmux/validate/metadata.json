@@ -1,0 +1,15 @@
+{
+  "git_commit": "a0ef61a5e48e19001a66e7f3f8582b8f0aa4e457",
+  "git_dirty": false,
+  "host": "cs-01m4n76babz90jckbv0z0xeynw",
+  "python": "3.12.13",
+  "started_at": "2026-10-11T10:17:39+0000",
+  "experiment": "g4-capacity-best-validate",
+  "gpu": "L4",
+  "platform": "lightning-gcp",
+  "plan": "validate-pdmux",
+  "data_version": "unknown",
+  "status": "fail",
+  "finished_at": "2026-10-11T10:18:40+0000",
+  "users": {}
+}

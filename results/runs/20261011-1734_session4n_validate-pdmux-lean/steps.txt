@@ -1,0 +1,2 @@
+validate failed (exit 1) 49 s
+report ok 3 s

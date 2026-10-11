@@ -1,0 +1,25 @@
+name: g4-capacity-best-validate
+model: qwen3-4b-fp8
+engine: vllm-default
+engine_args:
+  max-num-batched-tokens: 256
+  linear-backend: triton
+workload: workloads/specs/assistant-mix.yaml
+prompts: corpus
+sampling:
+  temperature: 0
+canary:
+  every_s: 30
+search:
+  start: 450
+  max_users: 450
+  warmup_s: 30
+  measure_s: 600.0
+  max_measure_s: 900.0
+  rel_tol: 0
+  fixed: true
+  levels:
+  - 450
+  stationary_start: true
+seed: 0
+winner: fp8
