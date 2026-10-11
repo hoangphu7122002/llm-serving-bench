@@ -1,0 +1,30 @@
+Using CPython 3.12.1 interpreter at: /usr/local/bin/python3.12
+Creating virtual environment at: .venv
+Downloading polars-runtime-32 (47.6MiB)
+Downloading pillow (6.6MiB)
+Downloading pygments (1.2MiB)
+Downloading fonttools (5.1MiB)
+Downloading kiwisolver (1.4MiB)
+Downloading pydantic-core (2.0MiB)
+Downloading matplotlib (9.4MiB)
+Downloading ruff (9.9MiB)
+Downloading numpy (15.9MiB)
+Downloading lightning-sdk (3.1MiB)
+Downloading tokenizers (3.2MiB)
+Downloading hf-xet (4.3MiB)
+ Downloaded kiwisolver
+ Downloaded pygments
+ Downloaded pydantic-core
+ Downloaded tokenizers
+ Downloaded lightning-sdk
+ Downloaded hf-xet
+ Downloaded fonttools
+ Downloaded pillow
+ Downloaded ruff
+ Downloaded matplotlib
+ Downloaded numpy
+ Downloaded polars-runtime-32
+Installed 58 packages in 187ms
+
+[capacity-l40s-vllm 14:57:48] start validate
+1350
