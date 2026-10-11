@@ -586,3 +586,17 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
 - Only the pdmux code path reads those two names; every other SGLang run is unchanged. Test:
   `tests/integration/scripts/test_stage_env.py`. Later pdmux bugs may still show at run time (upstream path untested).
 
+## Step 43 — Modal vendor runs vLLM too: both engine venvs in the image, L40S, `--env` (2026-10-11)
+
+```
+ image: /opt/sglang (unchanged) + /opt/vllm (vllm 0.30.0, torch 2.13.0)      Volume bench-cache: FlashInfer / Triton / vLLM compile caches
+ _lib.sh engine_python <kind> → ENGINE_PYTHON_<KIND> (set in the image) instead of stage_env.sh      cli: --gpu L40S · --env KEY=VALUE · check --engine
+```
+
+- Number 43 may need renumbering if another PR took it. Why: the next session runs SGLang (chunk 256) and vLLM (`--linear-backend triton`) on a Modal L40S (sm89, 48 GB). Plans are unchanged;
+  the Studio path of `engine_python` is untouched (an unset `ENGINE_PYTHON_<KIND>` falls through to the old code), and SGLang on
+  Modal still uses the same venv by default.
+- `results/runs/` (light files only) is mounted into the container: `validate-*` plans read `VALIDATE_FROM` there.
+- `vllm-requirements.txt` is a `uv pip compile` freeze (vllm / torch / flashinfer pins = the Studio's; other packages as resolved on
+  2026-10-11), not a copy of the Studio venv. Runbook: [runbook-gpu-session-modal.md](docs/ops/runbook-gpu-session-modal.md).
+- Tests: `tests/unit/scripts/test_modal_app.py`, `test_vendor_cli.py`, `tests/integration/scripts/test_engine_python.py`. Not run on Modal yet (image build untested).

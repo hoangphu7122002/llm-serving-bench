@@ -7,9 +7,10 @@ run in a Modal container. Commands: [`scripts/vendors/modal/cli.py`](../../scrip
 ```
  laptop                                   Modal (container, billed per second while it runs)
  ───────────────────────────────────────  ──────────────────────────────────────────────────────────
- cli.py session --gpu L4:2 ───────────▶ image: SGLang venv /opt/sglang (= Studio freeze) + bench venv /opt/bench
+ cli.py session --gpu L4:2 ───────────▶ image: SGLang venv /opt/sglang (= Studio freeze) + vLLM venv /opt/vllm + bench venv /opt/bench
    checkout (+ .git) mounted at /root/bench   /models  ← Volume bench-models  (setup once)
                                               /results ← Volume bench-results (commit every 5 min + at the end)
+                                              /cache   ← Volume bench-cache   (FlashInfer JIT, Triton, vLLM torch.compile)
                                               bash scripts/run_plan.sh <plan>   (engine + client in one container)
                                               timeout = --hours → container ends → billing stops
  modal volume get bench-results … ◀──────── results
@@ -37,9 +38,40 @@ modal run scripts/vendors/modal/app.py::bench --args "probe config/experiments/m
 modal volume get bench-results runs/<name> results/runs/
 ```
 
-- `--gpu`: `L4`, `L4:2`, `L4:4` (workspace limit: 10 GPUs at once).
+- `--gpu`: `L4`, `L4:2`, `L4:4`, `L40S`, … any Modal GPU name (workspace limit: 10 GPUs at once).
+- `--env KEY=VALUE` (repeatable): plan params for this run, e.g. `--env VALIDATE_USERS=300,450,600`.
+  An env value beats the plan's default, as on the Studio. One plan per call (the Studio's `PLAN=a,b` chain does not exist here).
 - Resume: same `--id` (one step alone: run it on the Studio) → finished steps are skipped, measured levels are reused (as on the Studio).
 - The laptop may sleep only with `modal run --detach …` (otherwise closing the terminal stops the app).
+
+## Both engines on an L40S (SGLang + vLLM)
+
+The image holds both engines in separate venvs (`/opt/sglang`: SGLang 0.5.20 · `/opt/vllm`: vLLM 0.30.0, torch 2.13.0,
+[`vllm-requirements.txt`](../../scripts/vendors/modal/vllm-requirements.txt)). A plan step picks its venv the same way as
+on the Studio — `engine_python <kind>` in `scripts/steps/_lib.sh`, kind from the plan's `VALIDATE_ENGINE` preset
+(`config/engines/vllm-default.yaml` → `vllm`). On Modal the venvs are ready, so `ENGINE_PYTHON_SGLANG` / `ENGINE_PYTHON_VLLM`
+(set in the image) replace the Studio's `stage_env.sh` archive. No `setup_studio.sh` step, no archive.
+
+```bash
+python scripts/vendors/modal/cli.py setup --models qwen3-4b-fp8          # once; models on the Volume (the FP8 one is enough)
+python scripts/vendors/modal/cli.py check --gpu L40S --engine all        # ~1 min: GPU, sglang + vllm versions, vllm flags
+ID=$(date +%Y%m%d-%H%M)
+python scripts/vendors/modal/cli.py session --plan validate-chunk --session 4k --id $ID --gpu L40S --hours 1.5 \
+  --env VALIDATE_USERS=300,450,600                                       # SGLang, chunked-prefill 256
+python scripts/vendors/modal/cli.py session --plan validate-vllm-triton --session 7b --id $ID --gpu L40S --hours 1.5 \
+  --env VALIDATE_USERS=300,450,600                                       # vLLM 0.30.0, --linear-backend triton (real FP8 on sm89)
+modal volume get bench-results runs/ results/runs/                       # or: pulled from the HF runs repo (plans push)
+```
+
+- L40S = sm89 like the L4 (48 GB, ~$2.3/h with 4 CPU + 16 GiB): vLLM 0.30's sm90+ block-FP8 kernels are still missing, so
+  `--linear-backend triton` (in the plan) is what gives real FP8 GEMMs. `BENCH_GPU=L40S` is recorded in each run's metadata.
+- `validate-*` plans read an earlier run (`VALIDATE_FROM`, light files only): `results/runs/` is mounted into the container
+  without the heavy files (answers, server logs, per-level parquet). Commit / pull those light files before launching.
+- Caches: `bench-cache` keeps FlashInfer JIT, Triton and `torch.compile` artefacts between containers, so the first vLLM
+  start (compile ≈ 7 min on the Studio) is shorter from the second container on. Wipe it with `modal volume rm -r bench-cache /`
+  if an engine upgrade makes a stale entry misbehave.
+- Image: the first build adds the vLLM venv (~6–10 min on CPU, ~10 GB; the SGLang layers stay cached), cents.
+- Not on Modal: the SGLang pdmux patch of `stage_env.sh` (step 42) — a Modal run does not stage, so `validate-pdmux` would still crash.
 
 ## Where outputs live (from session #4)
 
@@ -78,6 +110,7 @@ from the runs repo, runs `cli.quality score` (when `quality/raw/` exists → `re
 | | GPU | + 4 CPU, 16 GiB | per hour | Lightning |
 |---|---|---|---|---|
 | 1 × L4 | 0.80 | 0.32 | ≈ $1.1 | 0.79 |
+| 1 × L40S | 1.95 | 0.32 | ≈ $2.3 | — |
 | 2 × L4 | 1.60 | 0.32 | ≈ $1.9 | 2.37 |
 | 4 × L4 | 3.20 | 0.32 | ≈ $3.5 | 4.78 |
 

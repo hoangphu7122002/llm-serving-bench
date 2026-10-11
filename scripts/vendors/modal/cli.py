@@ -1,8 +1,9 @@
 """Modal vendor CLI — the same six verbs as scripts/vendors/lightning/cli.py.
 
     python scripts/vendors/modal/cli.py setup [--models qwen3-4b,qwen3-4b-fp8]   models → Volume (CPU, once)
-    python scripts/vendors/modal/cli.py check [--gpu L4]                         GPU, versions, flags (~1 min)
+    python scripts/vendors/modal/cli.py check [--gpu L4] [--engine sglang|vllm|all]   GPU, versions, flags
     python scripts/vendors/modal/cli.py session --plan P --session N [--id ID] [--gpu L4:2] [--hours H]
+                                             [--env KEY=VALUE …]
     python scripts/vendors/modal/cli.py status                                   running Modal apps
     python scripts/vendors/modal/cli.py stop                                     stop the app (ends billing)
     python scripts/vendors/modal/cli.py score --run NAME [--reference base]   CPU scoring
@@ -15,12 +16,15 @@ status / stop act on every account.
 Outputs: command output; `session` leaves results in Volume bench-results under runs/<id>_session<N>_<plan>
 and prints the `modal volume get` line. `-n` prints the commands instead of running them. `session` runs
 `bash scripts/run_plan.sh <plan>` in the container (function timeout = hard stop of billing).
+The image holds both engine venvs; a plan with VALIDATE_ENGINE=vllm-default uses /opt/vllm
+(scripts/steps/_lib.sh engine_python). --gpu takes any Modal GPU name (L4, L40S, A10G, …; ":N" = N of them).
 GPU runs cost money: ask the human first (docs/ops/runbook-gpu-session-modal.md).
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shlex
 import subprocess
@@ -51,11 +55,15 @@ def commands(a: argparse.Namespace) -> list[list[str]]:
     if a.verb == "setup":
         return [modal_run("setup", "--models", a.models)]
     if a.verb == "check":
-        return [modal_run("check", "--gpu", a.gpu)]
+        return [modal_run("check", "--gpu", a.gpu, *(["--engine", a.engine] if a.engine != "sglang" else []))]
     if a.verb == "session":
         args = ["--plan", a.plan, "--session-no", a.session, "--session-id", a.id]
         args += ["--gpu", a.gpu, "--hours", str(a.hours)]
-        return [modal_run("session", *args, *(["--driver", a.driver] if a.driver else []))]
+        if a.driver:
+            args += ["--driver", a.driver]
+        if a.env:
+            args += ["--env-json", json.dumps(dict(kv.split("=", 1) for kv in a.env))]
+        return [modal_run("session", *args)]
     if a.verb == "status":
         return [["modal", "app", "list"]]
     if a.verb == "stop":
@@ -76,14 +84,22 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     s = sub.add_parser("setup", help="models → Volume (CPU, once)")
     s.add_argument("--models", default="qwen3-4b,qwen3-4b-fp8")
     c = sub.add_parser("check", help="GPU, versions, flags")
-    c.add_argument("--gpu", default="L4")
+    c.add_argument("--gpu", default="L4", help="e.g. L4, L40S (default: %(default)s)")
+    c.add_argument("--engine", default="sglang", choices=["sglang", "vllm", "all"], help="venv(s) to report")
     r = sub.add_parser("session", help="run a plan in a container, billing stops at the timeout")
     r.add_argument("--plan", required=True, help="config/plans/<plan>.yaml")
     r.add_argument("--session", required=True, help="GPU-session number N → session<N>/<id>")
     r.add_argument("--id", default=time.strftime("%Y%m%d-%H%M"), help="run id (default: now)")
-    r.add_argument("--gpu", default="L4", help="e.g. L4, L4:2 (default: %(default)s)")
+    r.add_argument("--gpu", default="L4", help="e.g. L4, L4:2, L40S (default: %(default)s)")
     r.add_argument("--hours", type=float, default=3.0, help="hard cap (default: %(default)s)")
     r.add_argument("--driver", help="plan driver (default: scripts/run_plan.sh)")
+    r.add_argument(
+        "--env",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="plan param for this run, repeatable (e.g. VALIDATE_USERS=300,450)",
+    )
     sub.add_parser("status", help="running Modal apps")
     sub.add_parser("stop", help="stop the app")
     k = sub.add_parser("score", help="CPU scoring of a pushed run, reports back to the HF runs repo")
@@ -93,6 +109,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     k.add_argument("--plan")
     k.add_argument("--reference", default="")
     a = ap.parse_args(argv)
+    bad = [kv for kv in getattr(a, "env", []) if "=" not in kv or kv.startswith("=")]
+    if bad:
+        ap.error(f"--env needs KEY=VALUE, got {bad}")
     if a.verb == "score" and not (a.run or (a.session and a.id and a.plan)):
         ap.error("score needs --run NAME or --session N --id ID --plan P")
     return a
