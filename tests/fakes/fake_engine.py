@@ -2,10 +2,12 @@
 POST /v1/chat/completions. Decode slows down with the number of requests in flight, like a real
 memory-bound engine: step = decode_s × (1 + active / slowdown_at), so it has a finite capacity.
 
-For the quality pack it also answers SGLang's POST /generate (prompt logprobs, one "token" per word;
-raw completion "x = 1") and non-stream chat (needle → the code, quote → the sentence, else a short
-deterministic answer). --quality-noise p > 0 spoils about a share p of the answers and top-1 tokens,
-so a "candidate" engine scores worse than the reference.
+For the quality pack it also answers vLLM's POST /v1/completions (prompt_logprobs: 1 →
+choices[0].prompt_logprobs = [None, {token_id: {logprob, rank, decoded_token}}, …]; plain prompts → text)
+and SGLang's POST /generate (prompt logprobs, one "token" per word; raw completion "x = 1") and non-stream
+chat (needle → the code, quote → the sentence, else a short deterministic answer). --quality-noise p > 0
+spoils about a share p of the answers and top-1 tokens, so a "candidate" engine scores worse than the
+reference.
 """
 
 import argparse
@@ -52,6 +54,32 @@ def generate(body: dict) -> dict:
     return {"text": "", "meta_info": {"input_token_logprobs": tokens, "input_top_logprobs": tops}}
 
 
+def completions(body: dict) -> dict:
+    """vLLM /v1/completions: the same fake words as generate(), in vLLM's shape. With prompt_logprobs=1 each
+    position holds the real token and, when it is not the top-1, the top-1 token as rank 1."""
+    if not body.get("prompt_logprobs"):
+        stop = body.get("stop") or []
+        text = "x = = 1" if _spoiled(body["prompt"]) else "x = 1"
+        return {"choices": [{"index": 0, "text": text, "finish_reason": "stop" if stop else "length"}]}
+    out: list = []
+    for i, word in enumerate(body["prompt"].split()):
+        tid = _token_id(word)
+        if i == 0:
+            out.append(None)
+            continue
+        hit = i % 7 != 0 and not _spoiled(f"{i}:{word}")
+        if hit:
+            out.append({str(tid): {"logprob": -0.2, "rank": 1, "decoded_token": word}})
+        else:
+            out.append(
+                {
+                    str(tid): {"logprob": -2.0, "rank": 2, "decoded_token": word},
+                    str(tid + 1): {"logprob": -0.2, "rank": 1, "decoded_token": word},
+                }
+            )
+    return {"choices": [{"index": 0, "text": "", "prompt_logprobs": out}]}
+
+
 def chat_answer(prompt: str) -> str:
     noisy = _spoiled(prompt)
     if m := re.search(r"The secret code is (\S+)\.", prompt):
@@ -79,6 +107,8 @@ class H(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if self.path == "/generate":  # SGLang native API (quality pack)
             return self._json(generate(body))
+        if self.path == "/v1/completions":  # vLLM raw completion (quality pack, --api vllm)
+            return self._json(completions(body))
         if body.get("logprobs") and not body.get("stream"):  # quality check: greedy tokens + top-k logprobs
             return self._logprobs(body)
         if not body.get("stream"):  # quality pack: one plain greedy answer

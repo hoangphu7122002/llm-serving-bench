@@ -1,0 +1,35 @@
+# Plan quality-vllm — is vLLM 0.30.0 as accurate as the SGLang FP8 winner? Quality pack of ONE engine, scored against the references we already have.
+# Run:  make session VENDOR=lightning PLAN=quality-vllm SESSION_NO=11a        dry:  make dry PLAN=quality-vllm SESSION_NO=11a ID=qv
+# Expected: ~25 min on one L4 (stage venv ~2 min, vLLM cold start <= ~9 min, pack ~8 min, score + gate + report + push ~3 min) ~ 0.35 credit.
+# Why: vLLM logs "Using KV cache scaling factor 1.0 for fp8_e4m3 (checkpoint has no q/k/v scale)". In the load tests vLLM and SGLang agree on
+#   only 53 % of the answers, against a same-engine noise floor of 57-61 %: a small gap, but agreement is not ground truth. This measures the
+#   real thing, on the held-out corpus (next-token acc / PPL per class, needle, quote, code line + syntax, repetition: docs/ops/quality-pack.md),
+#   with the same thresholds as SGLang FP8 (quality_gate.json).
+# What runs: vllm-fp8 = Qwen3-4B-Instruct-2507-FP8 + --kv-cache-dtype fp8_e4m3 + --linear-backend triton + max-num-batched-tokens 256 (config/engines/
+#   vllm-default.yaml + capacity-l40s-vllm's args), via `cli quality pack --api vllm`: lm and code_line use /v1/completions (prompt_logprobs: 1 /
+#   stop "\n") instead of SGLang's /generate; the chat kinds are unchanged. scripts/steps/quality.sh mode `engine`.
+# Reused, NEVER re-measured (REUSE_FROM, copied into quality/raw, listed in reuse.json): bf16 + fp8 from #4c (results/runs/20261009-1555_session4c_int4),
+#   bf16-noise from #4 (results/runs/20261009-1254_session4_quant-cache). #4's own bf16 is unusable (OOM, 353 of 450 tasks failed). The raw files are
+#   git-ignored heavy files: they stay on the Studio when the PULL step runs `git reset --hard` (tracked paths only, no `git clean`); the step
+#   checks them BEFORE it stages the vLLM venv and stops without a GPU cost if one is missing (then:
+#   make runs-pull SESSION=runs/<name> ARGS="--include 'quality/raw/*'" from the HF runs repo). n / seed / task count must match (config/experiments/quality-vllm.yaml).
+# Risks: (1) vLLM cold start (compile + Triton GEMM autotune; ready timeout 15 min); (2) KV scale 1.0 may cost accuracy: that is what is measured;
+#   (3) prompt_logprobs: vLLM must return the top-1 and the real token's rank per position (parsed from `rank`); a server that does not shows as
+#   `errors` on the lm tasks (counted as failures, > 5 % = no valid number); (4) the references come from two earlier sessions and an older SGLang
+#   run: same weights / flags / n / seed, flags unverified (neither saved configs/session.yaml); (5) vllm archive ~/cache/vllm-venv.tar.zst (built 2026-10-10).
+name: quality-vllm
+session_no: 11a
+question: Does vLLM 0.30.0 (FP8 weights + FP8 KV, real FP8 GEMMs) keep the quality of the SGLang FP8 winner, judged by the quality gate against the bf16 reference?
+time_cap_h: 1.0               # stage venv ~2 min + cold start <= ~9 min + pack ~8 min + score / report / push + margin
+steps: [quality, report, push]
+final_steps: [report, push]
+dry_skip: []
+deadline_guard: true
+margin_s: 300
+params:
+  QUALITY_MODE: engine
+  QUALITY_EXP: config/experiments/quality-vllm.yaml
+  QUALITY_MEASURE: vllm-fp8   # labels measured now (one engine kind); every other label of the experiment must be reused
+  QUALITY_REFERENCE: bf16
+  REUSE_FROM: results/runs/20261009-1555_session4c_int4,results/runs/20261009-1254_session4_quant-cache
+  ANSWERS_REFERENCE: ""

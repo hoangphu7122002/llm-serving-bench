@@ -652,3 +652,136 @@ def test_capacity_l40s_plans_search_from_1350_with_the_l40s_levels_reused():
         assert sorted(cfg["known"], key=int) == ["450", "900", "1350"]
         assert cfg["known"]["1350"]["standard"] >= 0.9 and cfg["known"]["1350"]["relaxed"] == 1.0
     assert steps.load_plan("capacity-l40s-vllm")["params"]["ANSWERS_REFERENCE"] == ""
+
+
+# ---- quality of another engine (plan quality-vllm, GPU session #11a) --------------------------------------
+def quality_vllm_exp() -> dict:
+    from shared.config import CONFIG_DIR, read_yaml
+
+    return read_yaml(CONFIG_DIR / "experiments" / "quality-vllm.yaml")
+
+
+def test_an_entry_with_its_own_engine_takes_no_session_flags():
+    base = {"attention-backend": "flashinfer", "enable-mixed-chunk": True}
+    own = {"_engine": "vllm-default", "_model": "qwen3-4b-fp8", "linear-backend": "triton"}
+    assert steps.engine_args(base, own) == ({"linear-backend": "triton"}, {}, "qwen3-4b-fp8")
+    assert steps.engine_args(base, {"attention-backend": "triton"})[0] == {
+        "attention-backend": "triton",
+        "enable-mixed-chunk": True,
+    }  # unchanged for every other entry
+
+
+def test_the_quality_api_follows_the_engine_preset():
+    exp = quality_vllm_exp()
+    labels = exp["quality"]["labels"]
+    assert steps.quality_api(steps.label_preset(exp, labels["vllm-fp8"])) == "vllm"
+    assert steps.quality_api(steps.label_preset(exp, labels["fp8"])) == "sglang"
+    assert steps.quality_api({"kind": "custom", "api": "vllm"}) == "vllm"  # the fake engine in the dry run
+
+
+def test_vllm_fp8_label_builds_the_vllm_command_of_the_capacity_plans(tmp_path):
+    exp = quality_vllm_exp()
+    cmd = steps._engine_pack(exp, exp["quality"]["labels"]["vllm-fp8"], tmp_path / "x.log").command
+    assert cmd[1:4] == ["-m", "vllm.entrypoints.openai.api_server", "--model"]
+    assert cmd[4].endswith("qwen3-4b-instruct-2507-fp8")
+    flags = " ".join(cmd[5:])
+    for want in ("--linear-backend triton", "--kv-cache-dtype fp8_e4m3", "--max-num-batched-tokens 256",
+                 "--served-model-name default", "--enable-prefix-caching"):  # fmt: skip
+        assert want in flags, want
+    assert "attention-backend" not in flags and "enable-mixed-chunk" not in flags  # SGLang's flags stay out
+    sg = steps._engine_pack(exp, exp["quality"]["labels"]["fp8"], tmp_path / "y.log").command
+    assert "sglang.launch_server" in " ".join(sg) and "--attention-backend flashinfer" in " ".join(
+        sg
+    )  # unchanged
+
+
+def test_measured_kind_names_the_venv_and_rejects_mixed_or_unknown_labels():
+    exp = quality_vllm_exp()
+    assert steps.measured_kind(exp, ["vllm-fp8"]) == "vllm"
+    assert steps.measured_kind(exp, ["bf16", "fp8"]) == "sglang"
+    with pytest.raises(SystemExit):
+        steps.measured_kind(exp, ["bf16", "vllm-fp8"])
+    with pytest.raises(SystemExit):
+        steps.measured_kind(exp, ["vllm-bf16"])
+
+
+def _raw(dir_, label, n=50, seed=0, n_tasks=450, errors=0):
+    import json
+
+    rows = [{"id": str(i)} for i in range(n_tasks - errors)] + [{"id": "e", "error": "x"}] * errors
+    (dir_ / f"{label}.jsonl").write_text(
+        "\n".join(
+            json.dumps(x)
+            for x in [{"meta": {"label": label, "n": n, "seed": seed, "n_tasks": n_tasks}}, *rows]
+        )
+    )
+
+
+def test_quality_check_passes_when_every_other_label_is_a_reused_raw_file(tmp_path):
+    exp = quality_vllm_exp()
+    for label in ("bf16", "fp8", "bf16-noise"):
+        _raw(tmp_path, label)
+    assert steps.check_quality_inputs(exp, tmp_path, ["vllm-fp8"]) == []
+
+
+def test_quality_check_flags_missing_other_n_seed_task_count_and_failed_files(tmp_path):
+    exp = quality_vllm_exp()
+    _raw(tmp_path, "bf16", n=20)  # other n
+    _raw(tmp_path, "fp8", seed=1, n_tasks=300)  # other seed + task count
+    out = steps.check_quality_inputs(exp, tmp_path, ["vllm-fp8"])
+    assert any(p.startswith("bf16: n / seed 20/0") for p in out)
+    assert any(p.startswith("fp8: n / seed 50/1") for p in out)
+    assert any("different task counts" in p for p in out)
+    assert any(p.startswith("bf16-noise: no reused raw file") for p in out)
+    _raw(tmp_path, "bf16", errors=353)  # session #4's bf16
+    assert any(
+        p.startswith("bf16: 78% failed") for p in steps.check_quality_inputs(exp, tmp_path, ["vllm-fp8"])
+    )
+
+
+def test_quality_check_needs_the_reference_and_noise_labels_in_the_experiment(tmp_path):
+    exp = quality_vllm_exp()
+    exp["quality"]["reference"] = "bf16-x"
+    assert any(
+        "reference label 'bf16-x'" in p
+        for p in steps.check_quality_inputs(exp, tmp_path, list(exp["quality"]["labels"]))
+    )
+
+
+def test_reuse_skips_the_label_that_is_measured_now(tmp_path):
+    old, new = tmp_path / "old", tmp_path / "new"
+    (old / "quality" / "raw").mkdir(parents=True)
+    for label in ("fp8", "vllm-fp8"):
+        _raw(old / "quality" / "raw", label)
+    exp = quality_vllm_exp()
+    rec = steps.reuse_quality(exp, [old], new / "quality", skip=["vllm-fp8"])
+    assert set(rec) == {"fp8"} and rec["fp8"]["from"] == str(old)
+    assert sorted(x.name for x in (new / "quality" / "raw").glob("*")) == ["fp8.jsonl"]
+
+
+def test_run_quality_pack_only_rejects_an_unknown_label(tmp_path):
+    with pytest.raises(SystemExit):
+        steps.run_quality_pack(quality_vllm_exp(), None, tmp_path, only=["nope"])
+
+
+def test_quality_vllm_plan_measures_one_vllm_label_and_reuses_the_references_of_4c_and_4():
+    plan = steps.load_plan("quality-vllm")
+    p = plan["params"]
+    assert plan["session_no"] == "11a" and plan["steps"] == ["quality", "report", "push"]
+    assert plan["final_steps"] == ["report", "push"] and plan["deadline_guard"] and plan["time_cap_h"] <= 1.0
+    assert (
+        p["QUALITY_MODE"] == "engine"
+        and p["QUALITY_MEASURE"] == "vllm-fp8"
+        and p["QUALITY_REFERENCE"] == "bf16"
+    )
+    assert p["REUSE_FROM"].split(",") == [
+        "results/runs/20261009-1555_session4c_int4",  # bf16 + fp8 (session #4's bf16 OOMed)
+        "results/runs/20261009-1254_session4_quant-cache",  # bf16-noise
+    ]
+    exp = quality_vllm_exp()
+    assert (exp["quality"]["n"], exp["quality"]["seed"]) == (
+        50,
+        0,
+    )  # = the meta line of the reference raw files
+    assert exp["quality"]["reference"] == p["QUALITY_REFERENCE"] and exp["quality"]["noise"] == "bf16-noise"
+    assert "vllm-fp8" in exp["quality"]["labels"] and p["QUALITY_EXP"].endswith("quality-vllm.yaml")

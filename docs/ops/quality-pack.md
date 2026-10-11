@@ -94,6 +94,29 @@ make quality ARGS="score --raw-dir results/runs/<name>/quality/raw --out results
 make answers RUN=results/runs/<name> ARGS="--reference base"
 ```
 
+## Another engine (vLLM)
+
+`pack` takes `--api sglang|vllm` (default `sglang`, raw files unchanged). vLLM has no `/generate`, so `lm` and `code_line` go to
+`POST /v1/completions` instead; chat kinds are the same on both. Rows have the same format, so `score` cannot tell the engines apart
+(a vLLM raw file only adds `"api": "vllm"` to its meta line).
+
+| task | SGLang | vLLM |
+|---|---|---|
+| lm | `/generate` `return_logprob`, `logprob_start_len: 0`, `top_logprobs_num: 1` | `/v1/completions` `prompt_logprobs: 1`, `max_tokens: 1` |
+| code_line | `/generate` `stop: ["\n"]` | `/v1/completions` `stop: ["\n"]` |
+
+vLLM's `prompt_logprobs[i]` = `{token_id: {logprob, rank, decoded_token}}`: the real token, plus the top-1 when it is another one. The real
+token is the entry with the highest rank, a hit = its rank is 1 (position 0 is `null`). A server without it gives `errors` on the lm tasks.
+
+Plan `quality-vllm` (GPU session #11a, ~25 min L4) measures ONE label, `vllm-fp8` (Qwen3-4B-Instruct-2507-FP8 + FP8 KV +
+`--linear-backend triton`, preset `vllm-default`), and **reuses** the others (`REUSE_FROM`, reuse.json): bf16 + SGLang fp8 from #4c
+(`20261009-1555_session4c_int4`), bf16-noise from #4 (`20261009-1254_session4_quant-cache`; #4's own bf16 is unusable: OOM, 353 of 450 tasks
+failed). `config/experiments/quality-vllm.yaml` fixes n 50 / seed 0 / concurrency 16 = the meta line of those files; `steps reuse` rejects other
+n / seed and `steps quality-check` stops the step before staging the venv (no GPU cost) if a reused file is missing, has another n / seed / task
+count, or > 5 % failed tasks. Then `score --reference bf16` and the gate judge `vllm-fp8` like `fp8`: same thresholds, widened by bf16-noise.
+The raw files are git-ignored: on the Studio they survive the PULL step (`reset --hard` rewrites tracked paths only); else
+`make runs-pull SESSION=runs/<name> ARGS="--include 'quality/raw/*'"`. The KV scale warning of vLLM (`Using KV cache scaling factor 1.0`) is what this measures.
+
 ## SGLang API assumptions (check against the installed version)
 
 - `POST /generate` with `return_logprob: true, logprob_start_len: 0, top_logprobs_num: 1` returns

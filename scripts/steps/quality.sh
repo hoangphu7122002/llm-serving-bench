@@ -11,6 +11,15 @@
 #                  capacity also measures best + FP8. Fails soft: on any error quality.json = {"ok": false, "error": …},
 #                  FP8 stays off, the plan goes on. Dry run: fake engine + QUALITY_PROMPTS_FILE (one prompt per line) /
 #                  QUALITY_N_PROMPTS.
+#   engine (quality-vllm) quality pack of ONE labelled engine (another engine kind, e.g. vLLM) vs earlier sessions' raw files, ~25 min.
+#        Inputs:   $QUALITY_EXP (labels as in pack; the measured label has its own `_engine`, e.g. vllm-default) ·
+#                  QUALITY_MEASURE = comma-separated labels measured now (one engine kind) · REUSE_FROM = earlier run dirs holding
+#                  the OTHER labels' complete raw files (reference, noise floor, SGLang FP8): never re-measured.
+#        Outputs:  as pack, for the measured label(s) + reuse.json (where every other raw file came from)
+#        Read it:  before staging the venv, `steps quality-check` stops the step (exit 1, no GPU cost) when a reused raw file is missing, has
+#                  another n / seed / task count than the experiment, or > 5 % failed tasks. Then: stage the kind's venv (vllm archive
+#                  ~/cache/vllm-venv.tar.zst) → start the engine → `cli quality pack --api vllm` → stop → score vs $QUALITY_REFERENCE → gate.
+#                  quality_gate.json judges every label by the thresholds of docs/ops/quality-pack.md (noise label widens them).
 #   pack (quant-cache) quality pack: FP8 / INT4 (weights, KV), ~8 min per label, 5 labels.
 #        Inputs:   $SESSION_EXP "quality" (labels bf16 · fp8 · int4 · int4-kvfp8 · bf16-noise), preflight.json (INT4
 #                  labels skipped when int4 failed), the held-out corpus (data/corpus, or QUALITY_CORPUS_DIR).
@@ -52,6 +61,27 @@ pack)
   fi
   [ "$RC" -eq 0 ] || exit "$RC"
   ;;
-*) echo "unknown QUALITY_MODE=$QUALITY_MODE (f7|pack)"; exit 2 ;;
+engine)
+  Q_EXP="${QUALITY_EXP:-$SESSION_EXP}"
+  RC=0
+  cp "$Q_EXP" "$SESSION_DIR/configs/session.yaml"
+  if [ -n "${REUSE_FROM:-}" ]; then  # the other labels' raw files (never re-measured); the measured label is always measured
+    steps reuse quality --from "$REUSE_FROM" --exp "$Q_EXP" --session-dir "$SESSION_DIR" --skip "$QUALITY_MEASURE" \
+      || log "WARNING: reuse failed"
+  fi
+  # a missing / incompatible reused file would make the comparison meaningless: stop now, before any GPU cost
+  steps quality-check --session-exp "$Q_EXP" --raw-dir "$SESSION_DIR/quality/raw" --measure "$QUALITY_MEASURE" || {
+    log "FATAL: reused quality raw files not usable (REUSE_FROM=${REUSE_FROM:-unset}); on the Studio they are git-ignored files of the earlier" \
+        "runs, else: make runs-pull SESSION=runs/<name> ARGS=\"--include 'quality/raw/*'\""; exit 1; }
+  engine_python "$(steps label-kind --session-exp "$Q_EXP" --labels "$QUALITY_MEASURE")"
+  steps quality --session-exp "$Q_EXP" --preflight "$SESSION_DIR/preflight.json" --out "$SESSION_DIR/quality" \
+    --only "$QUALITY_MEASURE" --reserve-min "${QUALITY_RESERVE_MIN:-5}" ${QUALITY_CORPUS_DIR:+--corpus-dir "$QUALITY_CORPUS_DIR"} || RC=$?
+  cli quality score --raw-dir "$SESSION_DIR/quality/raw" --reference "$QUALITY_REFERENCE" \
+    --out "$SESSION_DIR/report/quality.md" ${QUALITY_CORPUS_DIR:+--corpus-dir "$QUALITY_CORPUS_DIR"} || RC=1
+  [ -f "$SESSION_DIR/report/quality.json" ] && { steps gate --session-exp "$Q_EXP" \
+    --scores "$SESSION_DIR/report/quality.json" --out "$SESSION_DIR/quality_gate.json" || RC=1; }
+  [ "$RC" -eq 0 ] || exit "$RC"
+  ;;
+*) echo "unknown QUALITY_MODE=$QUALITY_MODE (f7|pack|engine)"; exit 2 ;;
 esac
 finish_step

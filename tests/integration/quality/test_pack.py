@@ -50,3 +50,20 @@ def test_pack_then_score_ranks_the_noisy_engine_below_the_reference(tmp_path):
     assert cand_s["instr_valid"] < ref_s["instr_valid"] == 100.0
     md = (raw / "quality.md").read_text()
     assert "| bf16 |" in md and "| int4 |" in md and "**int4** vs bf16" in md
+
+
+def test_vllm_api_gives_the_same_rows_as_sglang_on_the_same_answers(tmp_path):
+    """The fake engine answers /generate (SGLang) and /v1/completions (vLLM) alike: same rows."""
+    corpus, raw = tmp_path / "corpus", tmp_path / "raw"
+    write_corpus(corpus, n_per_class=120)
+    with engine(tmp_path, "e", 0.3) as eng:
+        eng.wait_ready(timeout_s=10)
+        for label, api in (("sg", "sglang"), ("vl", "vllm")):
+            out = str(raw / f"{label}.jsonl")
+            main(["pack", "--url", eng.base_url, "--label", label, "--api", api, "--out", out,
+                  "--n", "6", "--concurrency", "4", "--corpus-dir", str(corpus)])  # fmt: skip
+    (sg_meta, sg), (vl_meta, vl) = read_raw(raw / "sg.jsonl"), read_raw(raw / "vl.jsonl")
+    assert "api" not in sg_meta and vl_meta["api"] == "vllm"  # SGLang raw files keep their format
+    assert not [r for r in sg + vl if "error" in r]
+    assert any("lm" in r for r in sg) and any(r["kind"] == "code_line" for r in sg)
+    assert sg == vl

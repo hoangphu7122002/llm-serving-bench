@@ -4,6 +4,7 @@
     make quality ARGS="kl --reference URL --candidate URL"   # same URL twice → run-to-run noise floor
     make quality ARGS="gsm8k --url URL --n 250 --out g.json"
     make quality ARGS="pack --url URL --label fp8 --out results/q/fp8.jsonl"         # GPU side: raw answers
+    make quality ARGS="pack --url URL --label vllm-fp8 --api vllm --out results/q/vllm-fp8.jsonl"  # vLLM
     make quality ARGS="score --raw-dir results/q --reference bf16 --out results/q/quality.md"   # CPU side
 
 kl: greedy continuations of real prompts (chat / rag / code corpus) with top-k logprobs from both servers,
@@ -86,14 +87,27 @@ def _tasks(corpus_dir: Path, n: int, seed: int) -> list[Task]:
     return build_tasks(load_corpus(corpus_dir, part="eval"), n, seed)
 
 
-def pack(url: str, label: str, out: Path, n: int, seed: int, concurrency: int, model: str, corpus_dir: Path):
-    """GPU side: run every task against one engine and keep the raw answers (no scoring here)."""
+def pack(
+    url: str,
+    label: str,
+    out: Path,
+    n: int,
+    seed: int,
+    concurrency: int,
+    model: str,
+    corpus_dir: Path,
+    api: str = "sglang",
+):
+    """GPU side: run every task against one engine and keep the raw answers (no scoring here).
+    api = how lm / code_line reach the engine: sglang (/generate, default) or vllm (/v1/completions)."""
     from quality.adapters.pack import run_pack, write_raw
 
     tasks = _tasks(corpus_dir, n, seed)
     started = datetime.now(UTC).isoformat(timespec="seconds")
-    rows = asyncio.run(run_pack(url, tasks, concurrency, model))
+    rows = asyncio.run(run_pack(url, tasks, concurrency, model, api=api))
     meta = {"label": label, "n": n, "seed": seed, "url": url, "n_tasks": len(tasks), "started_at": started}
+    if api != "sglang":  # SGLang raw files keep their exact format
+        meta["api"] = api
     write_raw(rows, out, meta)
     return {"label": label, "n_tasks": len(tasks), "errors": sum("error" in r for r in rows), "out": str(out)}
 
@@ -151,6 +165,7 @@ def main(argv: list[str] | None = None) -> None:
     pk.add_argument("--label", required=True, help="engine name in the table, e.g. bf16 / fp8 / int4")
     pk.add_argument("--n", type=int, default=50, help="tasks per kind")
     pk.add_argument("--concurrency", type=int, default=16)
+    pk.add_argument("--api", choices=["sglang", "vllm"], default="sglang", help="lm / code_line endpoints")
     sc = sub.add_parser("score", help="quality pack, CPU side: score <raw-dir>/*.jsonl → quality.md + .json")
     sc.add_argument("--raw-dir", type=Path, required=True)
     sc.add_argument("--reference", default="bf16", help="label the others are compared with")
@@ -168,7 +183,7 @@ def main(argv: list[str] | None = None) -> None:
     a = ap.parse_args(argv)
 
     if a.cmd == "pack":
-        r = pack(a.url, a.label, a.out, a.n, a.seed, a.concurrency, a.model, a.corpus_dir)
+        r = pack(a.url, a.label, a.out, a.n, a.seed, a.concurrency, a.model, a.corpus_dir, a.api)
         print(json.dumps(r, indent=2))
         return
     if a.cmd == "score":
