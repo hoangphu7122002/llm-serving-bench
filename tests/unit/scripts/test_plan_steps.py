@@ -518,7 +518,7 @@ def test_lora_plans_read_the_preflight_verdict_and_serve_their_adapters():
 
 def test_lora_capacity_plans_run_fixed_levels_on_fp8_without_the_preflight():
     """Session 13: LoRA at the knee (U 150-300), not at overload. FP8 + LoRA is known OK, so no LORA_BASE_FROM
-    (validate.sh keeps the config's own FP8 base) and no preflight step; slots are the tune plan's only knob."""
+    (validate.sh keeps the config's own FP8 base), no preflight step; slots are the tune plan's only knob."""
     import json
 
     want = {  # plan: (levels, rank, n, dist, slots)
