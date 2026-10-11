@@ -54,3 +54,39 @@ No failed request in any run. Zipf, n = 64: 61 adapters used, the top 8 take 58 
 - Same-day control (chunk 256, no flags) to size the spread; `--lora-backend triton` and `--max-lora-chunk-size`
   vs csgmv; `--enable-lora-overlap-loading` for the uniform case.
 - One-GPU prefill / decode separation: `--enable-pdmux` (SM partition via green contexts) — to check on L4.
+
+## 5. The same study on vLLM 0.30.0 (plans `lora-vllm-preflight` #14a, `lora-cap-vllm` #14b)
+
+Read in the vLLM v0.30.0 source (GitHub tag, 2026-10-12); nothing here is measured yet.
+
+```
+                    SGLang (#6)                          vLLM 0.30.0
+ serve adapters     --lora-paths a0=P0 a1=P1 …           --lora-modules a0=P0 a1=P1 …   (or one JSON per adapter)
+ GPU slots          --max-loras-per-batch (min(8,n+1))   --max-loras (min(8,n): base-only requests take no slot)
+ CPU cache          all adapters                         --max-cpu-loras (default = max-loras; LRU) → we set max(n, slots)
+ rank               --max-lora-rank R                    --max-lora-rank R, only {1,8,16,32,64,128,256,320,512}
+ request            sampling field  "lora_path": "a3"    "model": "a3"   (the adapter IS a served model; other names 404)
+ prefix cache       per adapter                          per adapter (block hash gets the adapter name as extra key)
+```
+
+- Where: flags `vllm/config/lora.py` (LoRAConfig, `MaxLoRARanks`; `max_cpu_loras < max_loras` raises), `vllm/engine/arg_utils.py`,
+  `--lora-modules` parser `vllm/entrypoints/launchers/cli_args.py` (name=path or JSON), `vllm/entrypoints/openai/models/serving.py`
+  (each static module is loaded at start via `engine_client.add_lora`: a bad path or a rank above `--max-lora-rank` stops the server at
+  start; a request model that is neither the base name nor an adapter is "The model `x` does not exist" 404), scheduler
+  `vllm/v1/core/sched/scheduler.py` (a request whose adapter would exceed `max_loras` waits, base requests never do),
+  `vllm/lora/worker_manager.py` (LRU cache of `max_cpu_loras`), `vllm/v1/core/kv_cache_utils.py` (LoRA name in the block hash).
+- FP8 weights + LoRA: expected to work. `BaseLinearLayerWithLoRA._apply_sync` calls the wrapped layer's own `quant_method.apply` (the
+  block-FP8 / Triton kernel) on the bf16 activation and adds the bf16 adapter product with the punica kernels; the class sets
+  `requires_unquantized_input = True`, so the pre-quantized-activation fusion is off for LoRA layers (`fusion/quant_activation.py`).
+  The LoRA branch never touches the KV cache, so FP8 KV is independent. Upstream has no test for block-FP8 + LoRA (its quantized LoRA tests
+  are AWQ / GPTQ), and an issue (#42488) reports FP8 W8A8 Llama + LoRA working on 0.20 while AWQ breaks. Open risks: issues #38606 (KV block
+  corruption under rapid adapter alternation with prefix caching + chunked prefill, open) and #50602 (LoRA kernels not bit-stable), which
+  would show as noisy answers, not as errors. If FP8 + LoRA fails to start or answer, the preflight falls back to bf16 weights at U = 200
+  like #6a (bf16 KV needs `kv-cache-dtype: auto`: in vLLM the FP8 KV is a preset arg, a null cannot drop it).
+- Code: `lora_settings(spec, root, kind)` in `scripts/plan_steps.py` (kind from `VALIDATE_ENGINE`, SGLang unchanged), experiment key
+  `lora.style: model` → `cli/run.py _adapter_sender` → `measure/adapters/client.py with_adapter`; `lora-preflight` starts the exact capacity
+  engine with 16 adapters, asks the base once and a0 … a3 by model name, and records `adapter_differs` (false = every adapter answered like
+  the base: warning, the LoRA may be ignored). The dry-run fake engine returns 404 for model names not in `--lora-modules`.
+- Run: `make session VENDOR=lightning PLAN=lora-vllm-preflight,lora-cap-vllm SESSION_NO=14a,14b` (~1.3 h ~ 1.0 credit, ONE vLLM start for the
+  capacity plan): r16 × 16 adapters Zipf at U = 225 / 300 / 375 / 450, 10 min each; compare with vLLM without LoRA (standard 0.953 / 0.912 /
+  0.825 at 225 / 300 / 450; U = 375 has no reference) and with SGLang's LoRA cost (−14 pt at U = 450, §2).

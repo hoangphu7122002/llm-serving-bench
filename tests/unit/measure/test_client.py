@@ -64,3 +64,43 @@ def test_cached_prompt_tokens_from_the_usage_chunk_are_recorded():
     assert record.cached_tok == 120
     record, _ = run(FakeLLM(prefill_s=0.0, decode_s=0.0), max_tokens=3)
     assert record.cached_tok == -1  # the engine did not report it
+
+
+# ---- LoRA adapter in the request: SGLang (sampling `lora_path`) vs vLLM (the request's `model`) ----------
+def _send(fake: FakeLLM, adapter, style=None, sampling=None):
+    from cli.run import _adapter_sender
+
+    exp = {"sampling": sampling, **({"lora": {"n": 4, "dist": "zipf", "style": style}} if style else {})}
+
+    async def go():
+        async with httpx.AsyncClient(transport=fake.transport(), base_url="http://fake") as http:
+            return await _adapter_sender(http, exp)(MSGS, 3, adapter)
+
+    asyncio.run(go())
+    return fake.requests[-1]
+
+
+def test_sampling_style_sends_the_adapter_as_lora_path_and_keeps_the_model():
+    body = _send(FakeLLM(prefill_s=0, decode_s=0), "a3", sampling={"temperature": 0})
+    assert body["model"] == "default" and body["lora_path"] == "a3" and body["temperature"] == 0
+    explicit = _send(FakeLLM(prefill_s=0, decode_s=0), "a3", style="sampling")
+    assert explicit["model"] == "default" and explicit["lora_path"] == "a3"
+
+
+def test_model_style_sends_the_adapter_as_the_model_and_no_lora_path():
+    body = _send(FakeLLM(prefill_s=0, decode_s=0), "a3", style="model", sampling={"temperature": 0})
+    assert body["model"] == "a3" and "lora_path" not in body and body["temperature"] == 0
+
+
+def test_a_base_request_is_the_same_in_both_styles():
+    for style in (None, "sampling", "model"):
+        body = _send(FakeLLM(prefill_s=0, decode_s=0), None, style=style)
+        assert body["model"] == "default" and "lora_path" not in body
+
+
+def test_unknown_lora_style_is_rejected():
+    from measure.adapters.client import with_adapter
+
+    with pytest.raises(ValueError):
+        with_adapter("default", None, "a0", "header")
+    assert with_adapter("default", {"t": 1}, None, "model") == ("default", {"t": 1})

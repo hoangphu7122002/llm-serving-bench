@@ -36,7 +36,7 @@ from pathlib import Path
 import httpx
 import polars as pl
 
-from measure.adapters.client import stream_chat
+from measure.adapters.client import stream_chat, with_adapter
 from measure.adapters.engine import Engine
 from measure.adapters.gpu import GpuSampler
 from measure.adapters.lag import lag_summary, sample_loop_lag
@@ -387,6 +387,22 @@ async def _canary(http: httpx.AsyncClient, exp: dict, every_s: float, out: list[
         await asyncio.sleep(every_s)
 
 
+def _adapter_sender(http: httpx.AsyncClient, exp: dict):
+    """The load's `send(messages, max_tokens, adapter)`: a user's LoRA adapter goes into the request the way
+    the engine wants it, `exp["lora"]["style"]`: "sampling" (default, SGLang `lora_path`) | "model" (vLLM)."""
+    style = (exp.get("lora") or {}).get("style", "sampling")
+
+    async def send(messages, max_tokens, adapter):
+        model, sampling = with_adapter(
+            exp.get("served_model", "default"), exp.get("sampling"), adapter, style
+        )
+        return await stream_chat(
+            http, model=model, messages=messages, max_tokens=max_tokens, sampling=sampling
+        )
+
+    return send
+
+
 async def _simulate(
     base_url: str,
     users: int,
@@ -399,18 +415,7 @@ async def _simulate(
 ):
     limits = httpx.Limits(max_connections=users + 8, max_keepalive_connections=users + 8)
     async with httpx.AsyncClient(base_url=base_url, limits=limits, timeout=None) as http:
-
-        async def send(messages, max_tokens, adapter):
-            sampling = exp.get("sampling")
-            if adapter is not None:
-                sampling = {**(sampling or {}), "lora_path": adapter}
-            return await stream_chat(
-                http,
-                model=exp.get("served_model", "default"),
-                messages=messages,
-                max_tokens=max_tokens,
-                sampling=sampling,
-            )
+        send = _adapter_sender(http, exp)
 
         every_s = exp.get("canary", {}).get("every_s", 0)
         canary = (

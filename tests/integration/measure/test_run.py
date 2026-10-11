@@ -201,3 +201,32 @@ def test_a_fixed_run_without_repeats_is_unchanged(tmp_path):
         "U=4",
     ]
     assert not list((run / "levels").glob("rep*"))
+
+
+def _lora_experiment(tmp_path, style: str, served: list[str]) -> Path:
+    """The fake engine started like vLLM with --lora-modules: it answers only `default` and those adapters."""
+    path = _search_experiment(tmp_path, start=4, max_users=4, tiers=["standard"])
+    exp = yaml.safe_load(path.read_text())
+    exp["lora"] = {"n": 3, "dist": "uniform", "s": 1.0, "style": style}
+    exp["engine_args"] = {"enable-lora": True, "lora-modules": [f"{a}=/x/{a}" for a in served]}
+    path.write_text(yaml.safe_dump(exp))
+    return path
+
+
+def _answers(out) -> pl.DataFrame:
+    run = Path(out["run_dir"])
+    return pl.concat([pl.read_parquet(p) for p in (run / "levels").glob("U=*.answers.parquet")])
+
+
+def test_vllm_style_lora_users_call_their_adapter_by_model_name(tmp_path):
+    out = run_experiment(_lora_experiment(tmp_path, "model", ["a0", "a1", "a2"]), argv=["x"])
+    rows = _answers(out)
+    assert set(rows["adapter"]) <= {"a0", "a1", "a2"} and rows["adapter"].n_unique() >= 2
+    assert set(rows["status"]) == {"ok"}  # every adapter name was a served model
+
+
+def test_vllm_style_request_for_an_adapter_the_engine_does_not_serve_fails(tmp_path):
+    out = run_experiment(_lora_experiment(tmp_path, "model", ["a0"]), argv=["x"])
+    rows = _answers(out)
+    assert set(rows.filter(pl.col("adapter") != "a0")["status"]) == {"404"}
+    assert set(rows.filter(pl.col("adapter") == "a0")["status"]) == {"ok"}
