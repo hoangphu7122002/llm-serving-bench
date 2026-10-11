@@ -1,0 +1,210 @@
+
+=== 20261011-1753_session8a_validate-u-chunk256  U=150  n=294  misses=30 (10.2%)  TTFT-only=26 TPOT-only=2 both=2
+         n  in_p50  ttft_miss  tpot_miss  miss  miss%
+klass                                                
+chat   186   730.5         16          1    16    8.6
+code    44  1653.0          7          0     7   15.9
+rag     64  3189.0          5          3     7   10.9
+          n  ttft_miss  tpot_miss  miss  miss%
+bucket                                        
+<1k     122          9          0     9      7
+1-2k     55          7          1     7     12
+2-4k     80          2          1     2      2
+>=4k     37         10          2    12     32
+by in-flight at send (terciles):
+      inflight_min  inflight_max    n  miss  ttft_miss  miss%
+q                                                            
+low              0             1  172     5          4    2.9
+mid              2             2   55     4          4    7.3
+high             3            14   67    21         20   31.3
+                                   n  miss  ttft_miss  miss%
+no long prefill pending          251     5          4    2.0
+>=1 long (>=3k) prefill pending   43    25         24   58.1
+queue x long prefill (2x2):
+                            n  miss  ttft_miss  miss%
+busy        lp                                       
+inflight<3  long pending   14     5          4   35.7
+            no long       213     4          4    1.9
+inflight>=3 long pending   29    20         20   69.0
+            no long        38     1          0    2.6
+in-flight at send: median misses 4 vs hits 1; TTFT misses with in_tok<2k: 16 of 28; corr(inflight, ttft)=0.75 corr(in_tok, ttft)=0.28
+
+=== 20261011-1753_session8a_validate-u-chunk256  U=225  n=343  misses=15 (4.4%)  TTFT-only=13 TPOT-only=1 both=1
+         n  in_p50  ttft_miss  tpot_miss  miss  miss%
+klass                                                
+chat   206   873.5         12          0    12    5.8
+code    59  1945.0          0          0     0    0.0
+rag     78  3632.5          2          2     3    3.8
+          n  ttft_miss  tpot_miss  miss  miss%
+bucket                                        
+<1k     126          4          0     4      3
+1-2k     76          1          0     1      1
+2-4k     82          0          1     1      1
+>=4k     59          9          1     9     15
+by in-flight at send (terciles):
+      inflight_min  inflight_max    n  miss  ttft_miss  miss%
+q                                                            
+low              0             1  190     5          5    2.6
+mid              2             2   74     4          4    5.4
+high             3             6   79     6          5    7.6
+                                   n  miss  ttft_miss  miss%
+no long prefill pending          298     8          8    2.7
+>=1 long (>=3k) prefill pending   45     7          6   15.6
+queue x long prefill (2x2):
+                            n  miss  ttft_miss  miss%
+busy        lp                                       
+inflight<3  long pending   22     2          2    9.1
+            no long       242     7          7    2.9
+inflight>=3 long pending   23     5          4   21.7
+            no long        56     1          1    1.8
+in-flight at send: median misses 2 vs hits 1; TTFT misses with in_tok<2k: 5 of 14; corr(inflight, ttft)=0.21 corr(in_tok, ttft)=0.77
+
+=== 20261011-1753_session8b_validate-u-vllm  U=150  n=294  misses=29 (9.9%)  TTFT-only=27 TPOT-only=1 both=1
+         n  in_p50  ttft_miss  tpot_miss  miss  miss%
+klass                                                
+chat   186   730.5         17          1    17    9.1
+code    44  1653.0          7          0     7   15.9
+rag     64  3189.0          4          1     5    7.8
+          n  ttft_miss  tpot_miss  miss  miss%
+bucket                                        
+<1k     122          9          0     9      7
+1-2k     55          6          0     6     10
+2-4k     80          3          1     3      3
+>=4k     37         10          1    11     29
+by in-flight at send (terciles):
+      inflight_min  inflight_max    n  miss  ttft_miss  miss%
+q                                                            
+low              0             1  163     6          5    3.7
+mid              2             2   56     4          4    7.1
+high             3            16   75    19         19   25.3
+                                   n  miss  ttft_miss  miss%
+no long prefill pending          249     5          4    2.0
+>=1 long (>=3k) prefill pending   45    24         24   53.3
+queue x long prefill (2x2):
+                            n  miss  ttft_miss  miss%
+busy        lp                                       
+inflight<3  long pending   18     5          5   27.8
+            no long       201     5          4    2.5
+inflight>=3 long pending   27    19         19   70.4
+            no long        48     0          0    0.0
+in-flight at send: median misses 4 vs hits 1; TTFT misses with in_tok<2k: 15 of 28; corr(inflight, ttft)=0.76 corr(in_tok, ttft)=0.24
+
+=== 20261011-1753_session8b_validate-u-vllm  U=225  n=343  misses=16 (4.7%)  TTFT-only=15 TPOT-only=1 both=0
+         n  in_p50  ttft_miss  tpot_miss  miss  miss%
+klass                                                
+chat   206   873.5         13          0    13    6.3
+code    59  1945.0          0          0     0    0.0
+rag     78  3632.5          2          1     3    3.8
+          n  ttft_miss  tpot_miss  miss  miss%
+bucket                                        
+<1k     126          3          0     3      2
+1-2k     76          4          0     4      5
+2-4k     82          0          1     1      1
+>=4k     59          8          0     8     13
+by in-flight at send (terciles):
+      inflight_min  inflight_max    n  miss  ttft_miss  miss%
+q                                                            
+low              0             1  178     5          5    2.8
+mid              2             2   78     4          4    5.1
+high             3             6   87     7          6    8.0
+                                   n  miss  ttft_miss  miss%
+no long prefill pending          296     7          7    2.4
+>=1 long (>=3k) prefill pending   47     9          8   19.1
+queue x long prefill (2x2):
+                            n  miss  ttft_miss  miss%
+busy        lp                                       
+inflight<3  long pending   22     3          3   13.6
+            no long       234     6          6    2.6
+inflight>=3 long pending   25     6          5   24.0
+            no long        62     1          1    1.6
+in-flight at send: median misses 2 vs hits 1; TTFT misses with in_tok<2k: 7 of 15; corr(inflight, ttft)=0.27 corr(in_tok, ttft)=0.75
+
+=== 20261011-1753_session8b_validate-u-vllm  U=300  n=501  misses=44 (8.8%)  TTFT-only=39 TPOT-only=5 both=0
+         n  in_p50  ttft_miss  tpot_miss  miss  miss%
+klass                                                
+chat   309   954.0         32          2    34   11.0
+code    82  1903.5          3          1     4    4.9
+rag    110  3263.0          4          2     6    5.5
+          n  ttft_miss  tpot_miss  miss  miss%
+bucket                                        
+<1k     180         11          2    13      7
+1-2k    116          7          0     7      6
+2-4k    142          8          2    10      7
+>=4k     63         13          1    14     22
+by in-flight at send (terciles):
+      inflight_min  inflight_max    n  miss  ttft_miss  miss%
+q                                                            
+low              0             2  241    10          7    4.1
+mid              3             3   94    10          9   10.6
+high             4            10  166    24         23   14.5
+                                   n  miss  ttft_miss  miss%
+no long prefill pending          407     8          5    2.0
+>=1 long (>=3k) prefill pending   94    36         34   38.3
+queue x long prefill (2x2):
+                            n  miss  ttft_miss  miss%
+busy        lp                                       
+inflight<3  long pending   20     6          6   30.0
+            no long       221     4          1    1.8
+inflight>=3 long pending   74    30         28   40.5
+            no long       186     4          4    2.2
+in-flight at send: median misses 4 vs hits 2; TTFT misses with in_tok<2k: 18 of 39; corr(inflight, ttft)=0.26 corr(in_tok, ttft)=0.62
+
+=== 20261009-1913_session4e_validate-chunk  U=300  n=523  misses=73 (14.0%)  TTFT-only=54 TPOT-only=6 both=13
+         n  in_p50  ttft_miss  tpot_miss  miss  miss%
+klass                                                
+chat   320   947.0         42         10    44   13.8
+code    88  1726.0         12          3    13   14.8
+rag    115  3161.0         13          6    16   13.9
+          n  ttft_miss  tpot_miss  miss  miss%
+bucket                                        
+<1k     190         26          7    27     14
+1-2k    121         11          0    11      9
+2-4k    147         14          5    16     10
+>=4k     65         16          7    19     29
+by in-flight at send (terciles):
+      inflight_min  inflight_max    n  miss  ttft_miss  miss%
+q                                                            
+low              0             2  247     8          6    3.2
+mid              3             4  137    14         13   10.2
+high             5            25  139    51         48   36.7
+                                   n  miss  ttft_miss  miss%
+no long prefill pending          398    10          5    2.5
+>=1 long (>=3k) prefill pending  125    63         62   50.4
+queue x long prefill (2x2):
+                            n  miss  ttft_miss  miss%
+busy        lp                                       
+inflight<3  long pending   21     3          3   14.3
+            no long       226     5          3    2.2
+inflight>=3 long pending  104    60         59   57.7
+            no long       172     5          2    2.9
+in-flight at send: median misses 6 vs hits 2; TTFT misses with in_tok<2k: 37 of 67; corr(inflight, ttft)=0.79 corr(in_tok, ttft)=0.18
+
+=== 20261009-1913_session4e_validate-chunk  U=450  n=710  misses=112 (15.8%)  TTFT-only=79 TPOT-only=20 both=13
+         n  in_p50  ttft_miss  tpot_miss  miss  miss%
+klass                                                
+chat   457   867.0         67          6    68   14.9
+code   115  1771.0         10          9    17   14.8
+rag    138  3347.5         15         18    27   19.6
+          n  ttft_miss  tpot_miss  miss  miss%
+bucket                                        
+<1k     287         30          2    31     10
+1-2k    181         17          5    20     11
+2-4k    154         16          8    21     13
+>=4k     88         29         18    40     45
+by in-flight at send (terciles):
+      inflight_min  inflight_max    n  miss  ttft_miss  miss%
+q                                                            
+low              0             3  318    19         17    6.0
+mid              4             5  218    32         23   14.7
+high             6            12  174    61         52   35.1
+                                   n  miss  ttft_miss  miss%
+no long prefill pending          516    31         15    6.0
+>=1 long (>=3k) prefill pending  194    81         77   41.8
+queue x long prefill (2x2):
+                            n  miss  ttft_miss  miss%
+busy        lp                                       
+inflight<3  long pending   12     3          3   25.0
+            no long       177     4          4    2.3
+inflight>=3 long pending  182    78         74   42.9
+            no long       339    27         11    8.0
+in-flight at send: median misses 6 vs hits 4; TTFT misses with in_tok<2k: 47 of 92; corr(inflight, ttft)=0.41 corr(in_tok, ttft)=0.54

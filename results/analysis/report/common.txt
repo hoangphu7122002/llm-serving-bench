@@ -1,0 +1,2 @@
+U=150: misses 8a_validate-u-chunk256=30 sion8b_validate-u-vllm=29 same requests=25; classes={'chat': 13, 'code': 7, 'rag': 5}; median in_tok=1699 median in-flight=5
+U=225: misses 8a_validate-u-chunk256=15 sion8b_validate-u-vllm=16 same requests=13; classes={'chat': 10, 'rag': 3}; median in_tok=5324 median in-flight=2
