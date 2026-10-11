@@ -785,3 +785,61 @@ def test_quality_vllm_plan_measures_one_vllm_label_and_reuses_the_references_of_
     )  # = the meta line of the reference raw files
     assert exp["quality"]["reference"] == p["QUALITY_REFERENCE"] and exp["quality"]["noise"] == "bf16-noise"
     assert "vllm-fp8" in exp["quality"]["labels"] and p["QUALITY_EXP"].endswith("quality-vllm.yaml")
+
+
+# ---- VALIDATE_REPEATS (plans final-l4-*) ----------------------------------------------------------------
+
+
+def test_repeats_make_fixed_levels_with_seeds_and_a_deadline_stop():
+    cap = {"tiers": [{"tier": "standard", "users_mean_z": 498.0}]}
+    spec = {"levels": [560, 260], "seeds": [1, 2, 3]}
+    exp, levels = steps.build_validation({"name": "b", "search": {"min_requests": 300}}, cap, repeats=spec)
+    sc = exp["search"]
+    assert levels == [260, 560] and sc["levels"] == [260, 560] and sc["fixed"] and sc["deadline_stop"]
+    assert sc["repeat_seeds"] == [1, 2, 3] and sc["stationary_start"] and "min_requests" not in sc
+    assert sc["start"] == 260 and sc["max_users"] == 560
+
+
+def test_repeats_clamp_keeps_distinct_levels_for_the_dry_run():
+    cap = {"tiers": [{"tier": "standard", "users_mean_z": 498.0}]}
+    spec = {"levels": [260, 560], "seeds": [1, 2]}
+    assert steps.build_validation({"name": "b"}, cap, repeats=spec, max_users=4)[1] == [2, 4]
+    assert steps.build_validation({"name": "b"}, cap, repeats={**spec, "levels": [500]}, max_users=4)[1] == [
+        4
+    ]
+
+
+def test_repeats_reject_bad_specs_and_other_level_options():
+    cap = {"tiers": [{"tier": "standard", "users_mean_z": 498.0}]}
+    ok = {"levels": [260], "seeds": [1, 2]}
+    for bad in ({"levels": [260]}, {"seeds": [1]}, {**ok, "extra": 1}, {"levels": [0], "seeds": [1]},
+                {"levels": [260], "seeds": [1, 1]}):  # fmt: skip
+        with pytest.raises(ValueError):
+            steps.build_validation({"name": "b"}, cap, repeats=bad)
+    with pytest.raises(ValueError):
+        steps.build_validation({"name": "b"}, cap, repeats=ok, users=[300])
+    with pytest.raises(ValueError):
+        steps.build_validation({"name": "b"}, cap, repeats=ok, search={"start": 10})
+
+
+def test_without_repeats_the_validation_is_unchanged():
+    cap = {"tiers": [{"tier": "standard", "users_mean_z": 498.0}]}
+    sc = steps.build_validation({"name": "b"}, cap, users=[300, 450])[0]["search"]
+    assert "repeat_seeds" not in sc and "deadline_stop" not in sc
+
+
+def test_final_plans_declare_the_engines_edges_with_three_seeds():
+    import json
+
+    sg, vl = steps.load_plan("final-l4-sglang"), steps.load_plan("final-l4-vllm")
+    assert json.loads(sg["params"]["VALIDATE_REPEATS"]) == {"levels": [260, 560], "seeds": [1, 2, 3]}
+    assert json.loads(vl["params"]["VALIDATE_REPEATS"]) == {"levels": [320, 615], "seeds": [1, 2, 3]}
+    assert json.loads(sg["params"]["VALIDATE_ENGINE_ARGS"]) == {"chunked-prefill-size": 256}
+    assert vl["params"]["VALIDATE_ENGINE"] == "vllm-default"
+    assert (sg["session_no"], vl["session_no"], sg["time_cap_h"], vl["time_cap_h"]) == (
+        "12a",
+        "12b",
+        2.0,
+        2.3,
+    )
+    assert sg["deadline_guard"] and vl["deadline_guard"] and sg["params"]["VALIDATION_MEASURE_S"] == 600

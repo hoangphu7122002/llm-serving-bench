@@ -96,6 +96,13 @@ make score VENDOR=modal SESSION_NO=4 PLAN=quant-cache ID=<id>                   
   the preflight writes `lora-base.json`, FP8 or a bf16 fallback, that the later LoRA plans of the same ID read; see
   the plan headers). Time budget: the driver checks
   `SESSION_DEADLINE` before long steps and skips one that no longer fits.
+- **Final configuration, 1×L4 (plans `final-l4-sglang` 12a + `final-l4-vllm` 12b):** each engine's best config at its own two capacity
+  edges (SGLang U 260 / 560, vLLM U 320 / 615), every level run 3 times with other request streams (`VALIDATE_REPEATS`
+  `{"levels": [...], "seeds": [1, 2, 3]}`, files `levels/rep<seed>_U=<n>.*`, one engine start, levels ascending, deadline-aware:
+  no repeat starts that would not fit, status `ok-partial`). The report ("Final configuration") gives mean ± sd, min / max per level and
+  tier, mean ± sd per class (chat / rag / code), and the verdict per tier: the capacity edge **holds** when mean − sd >= 0.90 (a single
+  repeat is judged on its mean and marked). ~1.4 h ≈ 1.1 credits per plan; both in ONE start (~2.9 h ≈ 2.3 credits, run it only after the
+  owner says so): `make session VENDOR=lightning PLAN=final-l4-sglang,final-l4-vllm SESSION_NO=12a,12b`. Rehearse: `make dry PLAN=final-l4-sglang SESSION_NO=12a ID=fa`.
 - Order of work: prepare on CPU, `make dry`, then the real start. If the driver fails, read the log, fix on
   CPU, and re-launch with the same `--id` (finished steps are skipped).
 - Old command → new verb: `gpu_session_watch.py --session 4` → `cli.py session --plan quant-cache --session 4`;

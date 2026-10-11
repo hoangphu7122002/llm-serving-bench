@@ -217,6 +217,30 @@ def search_settings(spec: dict, clamp: int | None = None) -> dict:
     return out
 
 
+REPEAT_KEYS = {"levels", "seeds"}
+
+
+def repeat_settings(spec: dict, clamp: int | None = None) -> dict:
+    """VALIDATE_REPEATS → the experiment's `search` keys (cli.run): fixed levels, each once per seed.
+
+      {"levels": [260, 560], "seeds": [1, 2, 3]}   levels run ascending, one engine start, each U once per
+      seed (another request stream of the same load): levels/rep<seed>_U=<n>.*, see measure/domain/repeats.py.
+    A deadline stop ends the run cleanly before a repeat that would not fit (ok-partial, what was measured is
+    reported). `clamp` (dry run only): the levels are scaled down so the highest = clamp (distinct, >= 1)."""
+    bad = set(spec) - REPEAT_KEYS
+    if bad or not spec.get("levels") or not spec.get("seeds"):
+        raise ValueError(
+            f"VALIDATE_REPEATS: needs `levels` and `seeds`, only those keys (got {sorted(spec)})"
+        )
+    levels = sorted({int(u) for u in spec["levels"]})
+    seeds = [int(x) for x in spec["seeds"]]
+    if min(levels) < 1 or len(set(seeds)) != len(seeds):
+        raise ValueError(f"VALIDATE_REPEATS: levels must be >= 1 and seeds distinct, got {levels}, {seeds}")
+    if clamp:
+        levels = sorted({max(1, round(clamp * u / levels[-1])) for u in levels})
+    return {"fixed": True, "levels": levels, "repeat_seeds": seeds, "deadline_stop": True}
+
+
 def build_validation(
     experiment: dict,
     capacity: dict,
@@ -230,6 +254,7 @@ def build_validation(
     base: dict | None = None,
     engine: str | None = None,
     search: dict | None = None,
+    repeats: dict | None = None,
 ) -> tuple[dict, list[int]]:
     """Runs at given user counts with the REAL think time, exactly those levels (`fixed`; a plain search would
     go on below a failing U), users starting in steady state (`stationary_start`), one engine start. Default:
@@ -241,9 +266,14 @@ def build_validation(
 
     `search` = VALIDATE_SEARCH (find the MAX U instead of fixed levels; exclusive with `users`): {start,
     max_users, rel_tol, tiers, known, confirm} → CapacitySearch from `start` (ramp ×2 up to `max_users`, then
-    bisect to rel_tol), with a deadline stop. See search_settings. Returns [start] as the levels."""
+    bisect to rel_tol), with a deadline stop. See search_settings. Returns [start] as the levels.
+
+    `repeats` = VALIDATE_REPEATS ({levels, seeds}; exclusive with `users` and `search`): the fixed
+    levels, each measured once per seed, with a deadline stop. See repeat_settings."""
     if search and users:
         raise ValueError("VALIDATE_USERS and VALIDATE_SEARCH cannot be combined")
+    if repeats and (search or users):
+        raise ValueError("VALIDATE_REPEATS cannot be combined with VALIDATE_USERS or VALIDATE_SEARCH")
     if engine and lora:
         raise ValueError("VALIDATE_ENGINE and VALIDATE_LORA cannot be combined (LoRA flags are SGLang's)")
     experiment = apply_base(experiment, base)
@@ -251,7 +281,11 @@ def build_validation(
     levels = sorted(set(users or [int(round(row["users_mean_z"]))]))
     if max_users:  # dry-run guard: the fake engine's R is tiny, so Little's U would be huge
         levels = sorted({min(u, max_users) for u in levels})
-    if search:
+    if repeats:
+        sc = {**experiment.get("search", {}), **repeat_settings(repeats, max_users)}
+        levels = sc["levels"]
+        sc.update(start=levels[0], max_users=levels[-1], rel_tol=0)
+    elif search:
         cfg = search_settings(search, max_users)
         levels = [cfg["start"]]
         sc = {**experiment.get("search", {}), **cfg}
@@ -1166,6 +1200,10 @@ def main(argv: list[str] | None = None) -> None:
         help='VALIDATE_SEARCH JSON: find the max U: {"start": 1350, "max_users": 4096, "rel_tol": 0.05, '
         '"tiers": ["standard", "relaxed"], "known": {"450": {"standard": 1.0}}, "confirm": true}',
     )
+    v.add_argument(
+        "--repeats",
+        help='VALIDATE_REPEATS JSON: each level once per seed: {"levels": [260, 560], "seeds": [1, 2, 3]}',
+    )
     v.add_argument("--lora", help='VALIDATE_LORA JSON: {"rank": 16, "n": 16, "dist": "zipf", "s": 1.0}')
     v.add_argument("--lora-root", default="~/loras", help="adapters at <root>/r<rank>/a<i>")
     v.add_argument("--base", type=Path, help="lora-base.json of the LoRA preflight: its base's overrides")
@@ -1292,6 +1330,7 @@ def main(argv: list[str] | None = None) -> None:
             (_read(a.base) or {}).get("overrides") if a.base else None,
             a.engine,
             json.loads(a.search) if a.search else None,
+            json.loads(a.repeats) if a.repeats else None,
         )
         if levels[-1] <= 0:
             sys.exit("predicted U is 0: nothing to validate")

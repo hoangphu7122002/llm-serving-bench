@@ -731,3 +731,27 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
 - Risks: vLLM cold start (~9 min, ready timeout 15 min); prompt_logprobs shape is unverified on vLLM 0.30.0 itself (a mismatch shows as lm `errors`);
   the raw reference files must be on the Studio (git-ignored; else `make runs-pull`); references come from two older sessions (flags unverified,
   neither saved configs/session.yaml).
+
+## Step 54 — Final configuration on 1×L4: capacity edges with error bars, plans final-l4-sglang / final-l4-vllm (#12a / #12b) (2026-10-11)
+
+(Number may need renumbering: 51 = L40S search results, 52 = CPU analysis, 53 = quality-vllm; this PR is built on step 53.)
+
+```
+ engine (best config)           standard edge   relaxed edge      each level x 3 seeds (other request streams), 10 min, real think time
+ SGLang FP8 + chunk 256         U 260           U 560             -> 6 level-runs ~75 min + start ~3 min
+ vLLM 0.30.0 triton, budget 256 U 320           U 615             -> 6 level-runs ~75 min + start ~9 min
+ report: mean +- sd (min / max) per level x tier, per class; edge "holds" when mean - sd >= 0.90
+ run: make session VENDOR=lightning PLAN=final-l4-sglang,final-l4-vllm SESSION_NO=12a,12b   (~2.9 h ~ 2.3 credits, ONE start)
+```
+
+- Why: the capacity numbers of notes 10 / 11 are single runs (noise ~±2 pt near the edge). Roadmap §3 asks for the final matrix (3 tiers × 3 classes × 3 repeats)
+  so the users / $ figure carries an error bar.
+- `VALIDATE_REPEATS` (plan param, `scripts/plan_steps.py repeat_settings`): `{levels, seeds}` → a fixed run, each U once per seed (`search.repeat_seeds`), levels ascending,
+  one engine start, `deadline_stop` (ends `ok-partial`, the highest level loses its repeats first). Files `levels/rep<seed>_U=<n>.*` (the pattern of `confirm_U=<n>`);
+  `levels/U=*` is untouched, so the base-level readers never see a repeat. `summary.parquet` = mean per U (`repeats` column); metadata `repeats {seeds, levels, done}`.
+  Unset, every existing plan and run is byte-identical.
+- Report "Final configuration": per (U, tier) mean ± sd (sample sd, n − 1), min / max, verdict; per class mean ± sd (from the level parquet, `meets` per request, failures = misses);
+  per repeat table; client-lag warning; "k of 3 repeats" warning when stopped early. Rule: holds iff mean − sd >= 0.90 (inclusive); one repeat = no sd, judged on the mean and marked.
+- Tests: unit (stem parsing / job order, repeat_settings + clamp + exclusivity, mean ± sd, verdict rule, class attainment, report rendering incl. base levels kept out),
+  integration (fake engine: repeat files, resume, deadline cut, unchanged fixed run), dry runs of both plans.
+- Risks: an edge is a knife edge, so a "fails" verdict is a result; the load generator may lag at U 560 / 615 (warning in the report); vLLM cold start ~9 min.

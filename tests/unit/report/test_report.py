@@ -220,3 +220,120 @@ def test_report_of_fixed_runs_keeps_working_one_level_and_several(tmp_path):
     text = build_report(tmp_path).read_text()
     assert "## Validation: 2 levels (U = 450..900)" in text and "Capacity search" not in text
     assert text.index("| 450 |") < text.index("| 900 |")
+
+
+# ---- repeats: mean ± sd, verdict, per-class ------------------------------------------------------------
+
+
+def test_mean_sd_uses_the_sample_sd_and_a_single_run_has_none():
+    from report.domain import mean_sd
+
+    s = mean_sd([0.90, 0.92, 0.94])
+    assert s["n"] == 3 and abs(s["mean"] - 0.92) < 1e-12 and abs(s["sd"] - 0.02) < 1e-12
+    assert (s["min"], s["max"]) == (0.90, 0.94)
+    assert mean_sd([0.9])["sd"] is None
+
+
+def test_edge_holds_when_mean_minus_sd_reaches_the_pass_ratio():
+    from report.domain import edge_verdict, mean_sd
+
+    assert edge_verdict(mean_sd([0.93, 0.95, 0.97])) == "holds"  # 0.95 - 0.02 = 0.93
+    assert edge_verdict(mean_sd([0.90, 0.92, 0.94])) == "holds"  # mean - sd = 0.90 exactly: inclusive
+    assert edge_verdict(mean_sd([0.88, 0.92, 0.96])) == "fails"  # mean 0.92 passes, mean - sd = 0.88 does not
+    assert edge_verdict(mean_sd([0.95])) == "holds (single run, no sd)"
+    assert edge_verdict(mean_sd([0.89])) == "fails (single run, no sd)"
+
+
+def _rec(klass, ttft, status="ok", t_send=0.0):
+    from shared.types import RequestRecord
+
+    tt = (t_send + ttft, t_send + ttft + 0.01, t_send + ttft + 0.02) if status == "ok" else ()
+    return RequestRecord(t_send=t_send, token_times=tt, in_tok=10, status=status, klass=klass)
+
+
+def test_class_attainment_counts_failures_and_uses_the_class_ttft_limit():
+    from report.domain import class_attainment
+    from shared.config import load_slos
+
+    standard = next(s for s in load_slos()[0] if s.name == "standard")  # TTFT 1 s, rag / code 2 s
+    recs = [
+        _rec("chat", 0.5),
+        _rec("chat", 1.5),
+        _rec("rag", 1.5),
+        _rec("rag", 2.5),
+        _rec("code", 0.1, "500"),
+    ]
+    assert class_attainment(recs, standard) == {"chat": 0.5, "rag": 0.5, "code": 0.0}
+
+
+def test_repeat_stats_and_class_rows():
+    from report.domain import repeat_class_rows, repeat_stats, repeat_tier_rows
+
+    lv = lambda u, s, std: {"users": u, "seed": s, "attainment": {"standard": std, "strict": 0.5}}  # noqa: E731
+    stats = repeat_stats([lv(560, 1, 0.8), lv(260, 1, 0.93), lv(260, 2, 0.95), lv(260, 3, 0.97)])
+    assert list(stats) == [260, 560] and stats[260]["standard"]["n"] == 3
+    head, rows = repeat_tier_rows(stats, planned=3)
+    assert head[:3] == ["U", "tier", "repeats"]
+    by = {(r[0], r[1]): r for r in rows}
+    assert by[(260, "standard")][3] == "0.950 ± 0.020" and by[(260, "standard")][-1] == "holds"
+    assert by[(560, "standard")][2] == "1 of 3" and by[(560, "standard")][-1].startswith("fails")
+    assert [r[1] for r in rows[:2]] == ["strict", "standard"]  # tier order, not alphabetical
+    head, rows = repeat_class_rows(
+        {260: {"standard": [{"chat": 0.9, "code": 1.0}, {"chat": 1.0, "rag": 0.8}]}}
+    )
+    assert head == ["U", "tier", "chat", "rag", "code"]
+    assert rows == [[260, "standard", "0.950 ± 0.071", "0.800 ± –", "1.000 ± –"]]
+
+
+def _rep_run(
+    tmp_path, planned_seeds=(1, 2, 3), done=((260, 1, 0.95), (260, 2, 0.93), (260, 3, 0.97), (560, 1, 0.7))
+):
+    d = tmp_path / "validate" / "levels"
+    d.mkdir(parents=True)
+    for u, seed, att in done:
+        lv = {
+            "users": u,
+            "seed": seed,
+            "n": 3,
+            "attainment": {"strict": 0.4, "standard": att, "relaxed": 1.0},
+            "client_lag_p99_ms": 60.0 if (u, seed) == (560, 1) else 3.0,
+            "client_lag_max_ms": 90.0,
+        }
+        (d / f"rep{seed}_U={u}.json").write_text(json.dumps(lv))
+        recs = [_rec("chat", 0.1, t_send=i) for i in range(2)] + [_rec("rag", 5.0), _rec("code", 0.1)]
+        pl.DataFrame(
+            [
+                {**{k: v for k, v in r.__dict__.items() if k != "answer"}, "token_times": list(r.token_times)}
+                for r in recs
+            ]
+        ).write_parquet(d / f"rep{seed}_U={u}.parquet")
+    (d / "U=260.json").write_text(
+        json.dumps({"users": 260, "attainment": {"standard": 0.01}, "n": 1})
+    )  # base level
+    (d / "confirm_U=260.json").write_text(json.dumps({"users": 260, "attainment": {"standard": 0.02}}))
+    meta = {
+        "status": "ok-partial",
+        "stop_reason": "deadline: 3 min left",
+        "repeats": {"seeds": list(planned_seeds), "levels": [260, 560]},
+    }
+    (tmp_path / "validate" / "metadata.json").write_text(json.dumps(meta))
+
+
+def test_report_of_a_repeats_run_shows_mean_sd_verdicts_classes_and_keeps_base_levels_out(tmp_path):
+    _rep_run(tmp_path)
+    text = build_report(tmp_path).read_text()
+    assert "## Final configuration: 2 levels (U = 260..560), 3 repeats each (seeds 1, 2, 3)" in text
+    assert "mean − sd >= 0.90" in text and "stopped early (deadline: 3 min left)" in text
+    assert "| 260 | standard | 3 | 0.950 ± 0.020 | 0.930 | 0.970 | holds |" in text
+    assert "| 560 | standard | 1 of 3 | 0.700 ± – | 0.700 | 0.700 | fails (single run, no sd) |" in text
+    assert "| 260 | relaxed | 3 | 1.000 ± 0.000 |" in text and "| strict | None |" not in text
+    assert (
+        "### Attainment per class" in text
+        and "| 260 | standard | 1.000 ± 0.000 | 0.000 ± 0.000 | 1.000 ± 0.000 |" in text
+    )
+    assert "| standard | 260 | 560 |" in text  # largest U that holds, next U that fails
+    assert "WARNING: 4 of 6 planned repeats were measured" in text
+    assert "WARNING: client lag p99 = 60 ms" in text and "U = 560" in text
+    assert "0.01" not in text and "0.02" not in text.replace(
+        "0.020", ""
+    )  # U=260 / confirm_U=260 never mix in

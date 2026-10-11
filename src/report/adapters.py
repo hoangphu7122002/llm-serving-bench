@@ -11,17 +11,27 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import polars as pl  # noqa: E402
 
+from measure.domain.repeats import parse_rep_stem  # noqa: E402
 from report.domain import (  # noqa: E402
+    PASS_RATIO,
     cache_rows,
     capacity_rows,
+    class_attainment,
     confirm_rows,
+    edge_rows,
     gate_rows,
     lag_warnings,
     level_rows,
     md_table,
+    repeat_class_rows,
+    repeat_level_rows,
+    repeat_stats,
+    repeat_tier_rows,
     search_rows,
     validation_verdict,
 )
+from shared.config import load_slos, read_yaml  # noqa: E402
+from shared.types import SLO, RequestRecord  # noqa: E402
 
 PROBE_COLS = [
     "variant",
@@ -82,8 +92,92 @@ def _cache_run(run_dir: Path) -> dict:
     return out
 
 
+def _records(parquet: Path) -> list[RequestRecord]:
+    """The requests of one level file (levels/<stem>.parquet) as RequestRecords."""
+    fields = set(RequestRecord.__dataclass_fields__)
+    return [
+        RequestRecord(
+            **{k: v for k, v in row.items() if k in fields} | {"token_times": tuple(row["token_times"])}
+        )
+        for row in pl.read_parquet(parquet).to_dicts()
+    ]
+
+
+def _run_slos(vdir: Path) -> list[SLO]:
+    """The SLO tiers the run was judged by: its own `slo_tiers` (tests, dry run) else config/slo.yaml."""
+    cfg = vdir / "config.resolved.yaml"
+    own = (read_yaml(cfg) or {}).get("slo_tiers") if cfg.exists() else None
+    if own:
+        return [
+            SLO(n, t["ttft_s"], t["tpot_s"], tuple(sorted(t.get("ttft_by_class", {}).items())))
+            for n, t in own.items()
+        ]
+    return load_slos()[0]
+
+
+def _repeat_levels(vdir: Path) -> list[dict]:
+    """levels/rep<seed>_U=<n>.json of a repeats run (never U=* nor confirm_U=*), sorted by (U, seed)."""
+    out = []
+    for p in (vdir / "levels").glob("rep*_U=*.json") if vdir.exists() else []:
+        if parse_rep_stem(p.stem):
+            out.append(json.loads(p.read_text()) | {"_stem": p.stem})
+    return sorted(out, key=lambda lv: (lv["users"], lv.get("seed") or 0))
+
+
+def _repeats_section(vdir: Path, levels: list[dict]) -> list[str]:
+    """Final configuration: every level measured once per seed: mean ± sd per tier and class, verdicts."""
+    meta = _json(vdir / "metadata.json") or {}
+    planned = meta.get("repeats") or {}
+    seeds, n_levels = planned.get("seeds") or [], len(planned.get("levels") or [])
+    stats = repeat_stats(levels)
+    slos = _run_slos(vdir)
+    class_runs: dict[int, dict[str, list[dict[str, float]]]] = {}
+    for lv in levels:
+        parquet = vdir / "levels" / f"{lv['_stem']}.parquet"
+        if not parquet.exists():  # light copy of a run (heavy parquet kept on the Hub): tiers only
+            continue
+        records = _records(parquet)
+        for slo in slos:
+            class_runs.setdefault(int(lv["users"]), {}).setdefault(slo.name, []).append(
+                class_attainment(records, slo)
+            )
+    head = f"## Final configuration: {len(stats)} levels (U = {min(stats)}..{max(stats)})"
+    out = [
+        f"{head}, {len(seeds) or '?'} repeats each (seeds {', '.join(map(str, seeds)) or '?'}), "
+        "real think time",
+        "attainment = share of requests meeting the tier's SLO. A repeat = the same load with another seed "
+        "(another request stream), so the spread over the repeats is the measurement noise. "
+        f"mean ± sd uses the sample sd (n − 1). **Capacity edge rule:** a tier's edge HOLDS at a level when "
+        f"mean − sd >= {PASS_RATIO:.2f}, else it FAILS "
+        "(a single repeat has no sd: judged on the mean, marked).",
+        f"status: {meta.get('status', '?')}"
+        + (
+            f" — stopped early ({meta['stop_reason']}); only what was measured is shown"
+            if meta.get("stop_reason")
+            else ""
+        ),
+        "### Attainment per tier (mean ± sd over the repeats)",
+        md_table(*repeat_tier_rows(stats, len(seeds) or None)),
+        "### Capacity edge per tier",
+        md_table(*edge_rows(stats)),
+    ]
+    if class_runs:
+        out += [
+            "### Attainment per class (mean ± sd over the repeats)",
+            "class attainment = share of that class's requests meeting the tier's SLO (failures = misses)",
+            md_table(*repeat_class_rows(class_runs)),
+        ]
+    out += ["### Every repeat", md_table(*repeat_level_rows(levels))]
+    if n_levels and len(levels) < n_levels * len(seeds):
+        out.append(f"WARNING: {len(levels)} of {n_levels * len(seeds)} planned repeats were measured")
+    return [*out, *lag_warnings(levels)]
+
+
 def _validation_section(vdir: Path) -> list[str]:
-    """Validation run: one fixed U, several levels, or a find-the-maximum search (bracket, capacity)."""
+    """Validation run: one fixed U, several levels, a find-the-maximum search (bracket, capacity) or a
+    repeats run (final-l4-*: every level once per seed, mean ± sd)."""
+    if repeats := _repeat_levels(vdir):
+        return _repeats_section(vdir, repeats)
     levels = [json.loads(p.read_text()) for p in vdir.glob("levels/U=*.json")] if vdir.exists() else []
     levels.sort(key=lambda lv: lv["users"])
     meta = _json(vdir / "metadata.json") or {}
