@@ -574,3 +574,15 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
 
 - vLLM 0.30's block-FP8 kernels before Marlin are sm90+ only, so the L4 (and an L40S, same sm89) fell to Marlin in #7a.
   `--linear-backend triton` picks `TritonFp8BlockScaledMMKernel` (any CUDA GPU). Plans only set `VALIDATE_ENGINE_ARGS`; no code change.
+
+## Step 42 — Patch SGLang 0.5.20 pdmux in the staged venv; re-run plan validate-pdmux as #4k (2026-10-11)
+
+```
+ #4j crash: multiplexing_mixin.py reads Scheduler.gpu_id / .tp_size → moved to Scheduler.ps in 0.5.20 (AttributeError)
+ stage_env.sh (ENGINE=sglang) → sed self.gpu_id / self.tp_size → self.ps.* in the staged copy (idempotent, archive untouched)
+ run: make session VENDOR=lightning PLAN=validate-pdmux SESSION_NO=4k
+```
+
+- Only the pdmux code path reads those two names; every other SGLang run is unchanged. Test:
+  `tests/integration/scripts/test_stage_env.py`. Later pdmux bugs may still show at run time (upstream path untested).
+
