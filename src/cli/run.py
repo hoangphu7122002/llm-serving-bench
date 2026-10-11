@@ -7,6 +7,13 @@ simulate U users, summarize, save levels/U=<n>.parquet) → summary.parquet + on
 Re-running with --run-dir reuses every level already on disk (Studio restarts, interrupted runs).
 Experiment keys: name, model | model_path, engine (preset name or inline), engine_args, workload,
 prompts (corpus | words), slo_tiers | config/slo.yaml, pass_ratio, sampling, search, seed, results_dir.
+Optional `search` keys of a find-the-maximum run (plan param VALIDATE_SEARCH, scripts/plan_steps.py):
+  tiers          search only these SLO tiers (every tier is still recorded per level)
+  known          {U: {tier: attainment}} of an EARLIER run: reused, never run again (metadata reused_levels)
+  deadline_stop  before a NEW level SESSION_DEADLINE - margin must leave room for it, else the search stops:
+                 status "ok-partial" + bracket {tier: {pass, fail}} in metadata; summary + report still made
+  confirm        re-measure each final passing U once more (other seed): levels/confirm_U=<n>.*
+Every level json also has client_lag_p99_ms / client_lag_max_ms (event-loop lag of this load generator).
 """
 
 from __future__ import annotations
@@ -16,6 +23,7 @@ import asyncio
 import contextlib
 import json
 import os
+import signal
 import sys
 import time
 from pathlib import Path
@@ -26,9 +34,10 @@ import polars as pl
 from measure.adapters.client import stream_chat
 from measure.adapters.engine import Engine
 from measure.adapters.gpu import GpuSampler
+from measure.adapters.lag import lag_summary, sample_loop_lag
 from measure.adapters.record import append_run_index, write_run_files
 from measure.domain.metrics import prefix_hit_share, summarize
-from measure.domain.search import CapacitySearch
+from measure.domain.search import CapacitySearch, SearchStop, level_estimate_s, stop_before_deadline
 from measure.domain.users import in_measure_window, run_users
 from shared.config import CONFIG_DIR, load_slos, read_yaml
 from shared.types import SLO
@@ -142,42 +151,81 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
     measured_now: list[int] = []
     status = "fail"
 
-    def measure(users: int) -> dict[str, float]:
-        path = levels_dir / f"U={users}.parquet"
+    def run_level(users: int, stem: str, seed: int | None = None) -> dict:
+        """One load level → levels/<stem>.{parquet,json,…}; reused when the files exist (resume)."""
+        path = levels_dir / f"{stem}.parquet"
         if not path.exists():
             with GpuSampler(interval_s=search_cfg.get("gpu_interval_s", 0.5)) as gpu:
                 window: dict = {}
                 records = asyncio.run(
-                    _simulate(engine.base_url, users, spec, prompts, exp, search_cfg, window)
+                    _simulate(engine.base_url, users, spec, prompts, exp, search_cfg, window, seed)
                 )
             if gpu.rows:
+                gpu_name = (
+                    f"gpu_U={users}.parquet" if stem.startswith("U=") else f"gpu_U={users}.confirm.parquet"
+                )
                 pl.DataFrame(gpu.rows).with_columns(pl.lit(users).alias("users")).write_parquet(
-                    levels_dir / f"gpu_U={users}.parquet"
+                    levels_dir / gpu_name
                 )
             s = summarize(records, slos, window_s=window["window_s"])
             save_level(records, path, window, users=users)
-            (levels_dir / f"U={users}.json").write_text(
-                json.dumps(
-                    {
-                        "users": users,
-                        "attainment": s.attainment,
-                        "n": s.n,
-                        "n_failed": s.n_failed,
-                        "total_tps": s.total_tps,
-                        "window_s": window["window_s"],
-                        "prefix_hit": prefix_hit_share(records),
-                        "gpu": gpu.unavailable or "sampled",
-                    }
-                )
-            )
-            measured_now.append(users)
-        return json.loads((levels_dir / f"U={users}.json").read_text())["attainment"]
+            info = {
+                "users": users,
+                "attainment": s.attainment,
+                "n": s.n,
+                "n_failed": s.n_failed,
+                "total_tps": s.total_tps,
+                "window_s": window["window_s"],
+                "prefix_hit": prefix_hit_share(records),
+                "gpu": gpu.unavailable or "sampled",
+                **lag_summary(window.get("client_lag", [])),
+            }
+            if seed is not None:
+                info["seed"] = seed
+            (levels_dir / f"{stem}.json").write_text(json.dumps(info))
+            if seed is None:
+                measured_now.append(users)
+        return json.loads((levels_dir / f"{stem}.json").read_text())
 
+    def measure(users: int) -> dict[str, float]:
+        return run_level(users, f"U={users}")["attainment"]
+
+    fixed = bool(search_cfg.get("fixed"))
+    # a find-the-maximum run (VALIDATE_SEARCH): extra metadata (bracket, reused / confirm), deadline stop
+    adaptive = not fixed and any(k in search_cfg for k in ("tiers", "known", "deadline_stop", "confirm"))
+    deadline = os.environ.get("SESSION_DEADLINE")
+    margin_s = float(search_cfg.get("deadline_margin_s") or os.environ.get("BENCH_DEADLINE_MARGIN_S") or 600)
+    guard = (
+        {"deadline": float(deadline), "margin_s": margin_s, "level_s": level_estimate_s(search_cfg)}
+        if search_cfg.get("deadline_stop") and deadline
+        else None
+    )
+
+    def level_guard(fn, stem_of):
+        """`fn` that raises SearchStop when a new level would not fit before the session deadline."""
+        if not guard:
+            return fn
+        return stop_before_deadline(
+            fn, **guard, is_new=lambda u: not (levels_dir / f"{stem_of(u)}.json").exists()
+        )
+
+    confirm_seed = exp.get("seed", 0) + 1  # another sample of the same load: noise, not a different test
+
+    def measure_confirm(users: int) -> dict[str, float]:
+        return run_level(users, f"confirm_U={users}", confirm_seed)["attainment"]
+
+    search: CapacitySearch | None = None
+    stop_reason: str | None = None
+    confirm: dict[str, dict] = {}
+    old_term = None
+    if search_cfg.get("deadline_stop"):  # `timeout` ends the step with SIGTERM: still write summary + bracket
+        with contextlib.suppress(ValueError):  # not the main thread
+            old_term = signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     users: dict[str, int] = {}
     try:
         with engine:
             engine.wait_ready(timeout_s=search_cfg.get("ready_timeout_s", 900))
-            if search_cfg.get("fixed"):  # given levels only (validation): no search below a failing U
+            if fixed:  # given levels only (validation): no search below a failing U
                 levels = sorted(search_cfg.get("levels") or [search_cfg["start"]])
                 atts = {u: measure(u) for u in levels}  # one engine start for every level
                 users = {
@@ -185,16 +233,27 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
                     for slo in slos
                 }
             else:
+                wanted = search_cfg.get("tiers")
+                searched = [slo.name for slo in slos if not wanted or slo.name in wanted]
+                if not searched:
+                    raise ValueError(f"search tiers {wanted} match none of {[slo.name for slo in slos]}")
                 search = CapacitySearch(
-                    measure,
+                    level_guard(measure, lambda u: f"U={u}"),
                     pass_ratio,
                     start=search_cfg.get("start", 8),
                     max_users=search_cfg.get("max_users", 1024),
                     rel_tol=search_cfg.get("rel_tol", 0.05),
+                    known={int(u): a for u, a in (search_cfg.get("known") or {}).items()},
                 )
-                users = {slo.name: search.max_users(slo.name) for slo in slos}
-        status = "ok"
+                users, stop_reason = search.search(searched)
+                if search_cfg.get("confirm") and stop_reason is None:
+                    confirm = _confirm(
+                        search, users, pass_ratio, level_guard(measure_confirm, lambda u: f"confirm_U={u}")
+                    )
+        status = "ok-partial" if stop_reason else "ok"
     finally:
+        if old_term is not None:
+            signal.signal(signal.SIGTERM, old_term)
         rows = [json.loads(p.read_text()) for p in sorted(levels_dir.glob("U=*.json"))]
         if rows:
             pl.DataFrame(
@@ -210,6 +269,13 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
                 ]
             ).sort("users").write_parquet(run_dir / "summary.parquet")
         meta |= {"status": status, "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "users": users}
+        if adaptive and search is not None:
+            meta |= {
+                "bracket": search.bracket,  # {tier: {"pass": largest passing U, "fail": smallest failing U}}
+                "stop_reason": stop_reason,
+                "reused_levels": {str(u): search.results[u] for u in search.reused},
+                "confirm": confirm,
+            }
         (run_dir / "metadata.json").write_text(json.dumps(meta, indent=2) + "\n")
         append_run_index(
             results / "runs.csv",
@@ -226,6 +292,30 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
             },
         )
     return {"run_dir": str(run_dir), "users": users, "measured_now": measured_now}
+
+
+def _confirm(search: CapacitySearch, users: dict[str, int], pass_ratio: float, measure) -> dict[str, dict]:
+    """Re-measure each tier's final passing U once more (other seed). Near the boundary the noise is ~±2 pt
+    and levels are not always monotone: this only REPORTS whether the 2nd sample agrees (result unchanged)."""
+    out: dict[str, dict] = {}
+    samples: dict[int, dict[str, float]] = {}
+    for tier, u in users.items():
+        if u <= 0:
+            continue
+        try:
+            if u not in samples:
+                samples[u] = measure(u)
+        except SearchStop as stop:
+            out[tier] = {"U": u, "skipped": str(stop)}
+            continue
+        att = samples[u][tier]
+        out[tier] = {
+            "U": u,
+            "attainment": att,
+            "first": search.results[u][tier],
+            "agrees": att >= pass_ratio,
+        }
+    return out
 
 
 CANARY_PROMPT = (
@@ -253,7 +343,14 @@ async def _canary(http: httpx.AsyncClient, exp: dict, every_s: float, out: list[
 
 
 async def _simulate(
-    base_url: str, users: int, spec: WorkloadSpec, prompts, exp: dict, cfg: dict, stats: dict
+    base_url: str,
+    users: int,
+    spec: WorkloadSpec,
+    prompts,
+    exp: dict,
+    cfg: dict,
+    stats: dict,
+    seed: int | None = None,
 ):
     limits = httpx.Limits(max_connections=users + 8, max_keepalive_connections=users + 8)
     async with httpx.AsyncClient(base_url=base_url, limits=limits, timeout=None) as http:
@@ -276,6 +373,7 @@ async def _simulate(
             if every_s
             else None
         )
+        lag = asyncio.create_task(sample_loop_lag(stats.setdefault("client_lag", [])))
         try:
             return await run_users(
                 users,
@@ -284,7 +382,7 @@ async def _simulate(
                 send,
                 warmup_s=cfg.get("warmup_s", 30),
                 measure_s=cfg.get("measure_s", 120),
-                seed=exp.get("seed", 0),
+                seed=exp.get("seed", 0) if seed is None else seed,
                 start_spread_s=cfg.get("start_spread_s"),  # default: the spec's mean think time
                 min_requests=cfg.get("min_requests", 0),
                 max_measure_s=cfg.get("max_measure_s"),
@@ -293,6 +391,9 @@ async def _simulate(
                 lora=exp.get("lora"),  # {n, dist, s}: one adapter per user session
             )
         finally:
+            lag.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await lag
             if canary:
                 canary.cancel()
                 with contextlib.suppress(asyncio.CancelledError):

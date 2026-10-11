@@ -566,3 +566,89 @@ def test_validate_vllm_plan_runs_vllm_at_u450_like_validate_lpm():
         steps.load_plan("validate-vllm")["session_no"] == "7a"
         and steps.load_plan("validate-vllm")["steps"][0] == "validate"
     )
+
+
+# ---- VALIDATE_SEARCH: find the largest U instead of fixed levels ------------------------------------------
+
+SEARCH = {
+    "start": 1350,
+    "max_users": 4096,
+    "rel_tol": 0.05,
+    "tiers": ["standard", "relaxed"],
+    "confirm": True,
+    "known": {"450": {"standard": 1.0, "relaxed": 1.0}, "1350": {"standard": 0.98, "relaxed": 1.0}},
+}
+
+
+def test_validate_search_sets_the_search_and_leaves_fixed_unset():
+    exp, levels = steps.build_validation({"name": "b"}, CAP450, measure_s=600, search=SEARCH)
+    s = exp["search"]
+    assert levels == [1350] and "fixed" not in s and "levels" not in s
+    assert (s["start"], s["max_users"], s["rel_tol"]) == (1350, 4096, 0.05)
+    assert s["tiers"] == ["standard", "relaxed"] and s["confirm"] and s["deadline_stop"]
+    assert s["known"] == {
+        "450": {"standard": 1.0, "relaxed": 1.0},
+        "1350": {"standard": 0.98, "relaxed": 1.0},
+    }
+    assert s["stationary_start"] and s["measure_s"] == 600 and s["max_measure_s"] == 900
+
+
+def test_validate_search_drops_a_fixed_search_of_the_reused_config():
+    reused = {"name": "b", "search": {"fixed": True, "levels": [450], "min_requests": 5, "warmup_s": 20}}
+    s = steps.build_validation(reused, CAP450, search={"start": 100})[0]["search"]
+    assert "fixed" not in s and "levels" not in s and "min_requests" not in s and s["warmup_s"] == 20
+    assert "tiers" not in s and "known" not in s and "confirm" not in s  # unset = the search defaults
+    assert s["rel_tol"] == 0.05 and s["max_users"] == 100
+
+
+def test_validate_without_search_is_unchanged():
+    """Defaults stay byte-identical: no search key leaks into a fixed validation."""
+    exp, levels = steps.build_validation({"name": "b"}, CAP450, users=[300, 450])
+    assert exp["search"] == {
+        "start": 300,
+        "max_users": 450,
+        "rel_tol": 0,
+        "fixed": True,
+        "levels": [300, 450],
+        "stationary_start": True,
+        "measure_s": steps.VALIDATION_MEASURE_S,
+        "max_measure_s": steps.VALIDATION_MEASURE_S + 300,
+    }
+
+
+def test_validate_search_is_clamped_in_the_dry_run_and_checked():
+    s = steps.build_validation({"name": "b"}, CAP450, max_users=8, search=SEARCH)[0]["search"]
+    assert (s["start"], s["max_users"]) == (2, 8) and "known" not in s  # known levels above the clamp dropped
+    with pytest.raises(ValueError, match="cannot be combined"):
+        steps.build_validation({"name": "b"}, CAP450, users=[450], search=SEARCH)
+    with pytest.raises(ValueError, match="unknown keys"):
+        steps.search_settings({"start": 10, "tires": ["standard"]})
+    with pytest.raises(ValueError, match="start"):
+        steps.search_settings({"start": 5000, "max_users": 4096})
+
+
+def test_capacity_l40s_plans_search_from_1350_with_the_l40s_levels_reused():
+    import json
+
+    for name, session, engine, args in (
+        ("capacity-l40s-sglang", "10a", None, {"chunked-prefill-size": 256}),
+        (
+            "capacity-l40s-vllm",
+            "10b",
+            "vllm-default",
+            {"max-num-batched-tokens": 256, "linear-backend": "triton"},
+        ),
+    ):
+        plan = steps.load_plan(name)
+        p = plan["params"]
+        assert plan["session_no"] == session and plan["deadline_guard"] and plan["time_cap_h"] == 3.0
+        assert plan["steps"] == ["validate", "report", "push"] and "VALIDATE_USERS" not in p
+        assert p.get("VALIDATE_ENGINE") == engine and json.loads(p["VALIDATE_ENGINE_ARGS"]) == args
+        assert p["VALIDATION_MEASURE_S"] == 600
+        spec = json.loads(p["VALIDATE_SEARCH"])
+        cfg = steps.search_settings(spec)
+        assert (cfg["start"], cfg["max_users"], cfg["rel_tol"]) == (1350, 4096, 0.05)
+        assert cfg["tiers"] == ["standard", "relaxed"] and cfg["confirm"] is True
+        assert sorted(cfg["known"], key=int) == ["450", "900", "1350"]
+        assert cfg["known"]["1350"]["standard"] >= 0.9 and cfg["known"]["1350"]["relaxed"] == 1.0
+    assert steps.load_plan("capacity-l40s-vllm")["params"]["ANSWERS_REFERENCE"] == ""

@@ -11,7 +11,17 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import polars as pl  # noqa: E402
 
-from report.domain import cache_rows, capacity_rows, gate_rows, md_table, validation_verdict  # noqa: E402
+from report.domain import (  # noqa: E402
+    cache_rows,
+    capacity_rows,
+    confirm_rows,
+    gate_rows,
+    lag_warnings,
+    level_rows,
+    md_table,
+    search_rows,
+    validation_verdict,
+)
 
 PROBE_COLS = [
     "variant",
@@ -69,6 +79,49 @@ def _cache_run(run_dir: Path) -> dict:
         )
         out["ttft_s"] = df["ttft"].to_list()
         out["ttft_followup_s"] = df.filter(pl.col("turn") >= 1)["ttft"].to_list()
+    return out
+
+
+def _validation_section(vdir: Path) -> list[str]:
+    """Validation run: one fixed U, several levels, or a find-the-maximum search (bracket, capacity)."""
+    levels = [json.loads(p.read_text()) for p in vdir.glob("levels/U=*.json")] if vdir.exists() else []
+    levels.sort(key=lambda lv: lv["users"])
+    meta = _json(vdir / "metadata.json") or {}
+    searched = "bracket" in meta
+    if not levels:
+        return ["## Validation: not run"]
+    if len(levels) == 1 and not searched:
+        v = levels[0]
+        return [
+            f"## Validation: U = {v['users']} with real think time",
+            validation_verdict(v["attainment"]),
+            *lag_warnings(levels),
+        ]
+    reused = meta.get("reused_levels") or {}
+    head, rows = level_rows(levels, reused)
+    title = "Capacity search" if searched else "Validation"
+    out = [
+        f"## {title}: {len(rows)} levels (U = {rows[0][0]}..{rows[-1][0]}), real think time",
+        "attainment = share of requests meeting the tier's SLO (pass ≥ 0.90)",
+        md_table(head, rows),
+    ]
+    if searched:
+        status = meta.get("status", "?")
+        line = f"status: {status}"
+        if meta.get("stop_reason"):
+            line += f" — search stopped early ({meta['stop_reason']}); the bracket is the last word"
+        out.append(line)
+        out.append(md_table(*search_rows(meta)))
+        if reused:
+            out.append(
+                f"reused from an earlier run (not measured here): U = {', '.join(sorted(reused, key=int))}"
+            )
+        if meta.get("confirm"):
+            out += [
+                "### Confirm (final passing U measured again, other seed)",
+                md_table(*confirm_rows(meta["confirm"])),
+            ]
+    out += lag_warnings(levels)
     return out
 
 
@@ -153,17 +206,7 @@ def build_report(session: Path) -> Path:
     else:
         parts.append("## Capacity (F8): not run")
 
-    levels = (
-        sorted((session / "validate" / "levels").glob("U=*.json")) if (session / "validate").exists() else []
-    )
-    if levels:
-        v = json.loads(levels[-1].read_text())
-        parts += [
-            f"## Validation: U = {v['users']} with real think time",
-            validation_verdict(v["attainment"]),
-        ]
-    else:
-        parts.append("## Validation: not run")
+    parts += _validation_section(session / "validate")
 
     runs = {p.name: _cache_run(p) for p in sorted(session.glob("cache-*")) if list(p.glob("levels/U=*.json"))}
     if runs:

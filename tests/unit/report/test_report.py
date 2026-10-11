@@ -117,3 +117,106 @@ def test_session4_report_shows_preflight_gate_and_cache_runs(tmp_path):
     assert "## Quality pack" in text and "| bf16 | 1 |" in text and "| fp8 | FAIL | needle 1 < 2 |" in text
     assert "| cache-off | 50 | 9 | 0.5 |" in text
     assert gate_rows({"x": {"pass": True, "reasons": []}}) == [["x", "PASS", "all thresholds met"]]
+
+
+# ---- validation section: fixed levels and find-the-maximum searches -------------------------------------
+
+
+def _levels(tmp_path, *rows):
+    d = tmp_path / "validate" / "levels"
+    d.mkdir(parents=True)
+    for u, att, lag in rows:
+        lv = {
+            "users": u,
+            "attainment": att,
+            "n": 10 * u,
+            "client_lag_p99_ms": lag,
+            "client_lag_max_ms": lag * 3,
+        }
+        (d / f"U={u}.json").write_text(json.dumps(lv))
+    (d / "confirm_U=450.json").write_text(json.dumps({"users": 450, "attainment": {"standard": 0.1}}))
+
+
+def test_level_rows_sorted_numerically_with_reused_levels_marked():
+    from report.domain import level_rows
+
+    levels = [
+        {"users": 1350, "attainment": {"standard": 0.98, "relaxed": 1.0}, "n": 9, "client_lag_p99_ms": 3.0},
+        {"users": 450, "attainment": {"standard": 0.5, "relaxed": 0.6}, "n": 5},  # measured now wins
+    ]
+    head, rows = level_rows(levels, {"450": {"standard": 1.0, "relaxed": 1.0}, "900": {"standard": 1.0}})
+    assert head == ["U", "standard", "relaxed", "n", "client lag p99 ms", "source"]
+    assert [r[0] for r in rows] == [450, 900, 1350]  # not 1350 before 450
+    assert rows[0][1] == 0.5 and rows[1][-1].startswith("reused") and rows[1][2] is None
+
+
+def test_lag_warning_only_above_50_ms_p99():
+    from report.domain import lag_warnings
+
+    levels = [
+        {"users": 2000, "client_lag_p99_ms": 120.0, "client_lag_max_ms": 900.0},
+        {"users": 1000, "client_lag_p99_ms": 50.0},
+        {"users": 500},
+    ]
+    out = lag_warnings(levels)
+    assert len(out) == 1 and "U = 2000" in out[0] and "120 ms" in out[0] and "bottleneck" in out[0]
+
+
+def test_search_and_confirm_rows():
+    from report.domain import confirm_rows, search_rows
+
+    meta = {
+        "users": {"standard": 1700},
+        "bracket": {
+            "standard": {"pass": 1700, "fail": 1800},
+            "relaxed": {"pass": 2700, "fail": None},
+        },
+    }
+    _, rows = search_rows(meta)
+    assert rows[0][:4] == ["standard", 1700, 1700, 1800]
+    assert rows[1][1] is None and "NOT finished" in rows[1][4]  # no capacity: only the bracket
+    meta["users"]["relaxed"] = 4096
+    assert "at least" in search_rows(meta)[1][1][4]
+    _, c = confirm_rows(
+        {
+            "standard": {"U": 1700, "attainment": 0.87, "first": 0.91, "agrees": False},
+            "relaxed": {"U": 4096, "skipped": "deadline: 3 min left"},
+        }
+    )
+    assert "DISAGREES" in c[0][4] and c[1][4].startswith("skipped")
+
+
+def test_report_of_a_search_shows_sorted_levels_bracket_confirm_and_lag_warning(tmp_path):
+    _levels(
+        tmp_path,
+        (1350, {"standard": 0.98, "relaxed": 1.0}, 4.0),
+        (2700, {"standard": 0.84, "relaxed": 0.97}, 80.0),
+    )
+    meta = {
+        "status": "ok-partial",
+        "stop_reason": "deadline: 4 min left",
+        "users": {"standard": 1350},
+        "bracket": {"standard": {"pass": 1350, "fail": 2700}, "relaxed": {"pass": 2700, "fail": None}},
+        "reused_levels": {"450": {"standard": 1.0, "relaxed": 1.0}},
+        "confirm": {"standard": {"U": 1350, "attainment": 0.97, "first": 0.98, "agrees": True}},
+    }
+    (tmp_path / "validate" / "metadata.json").write_text(json.dumps(meta))
+    text = build_report(tmp_path).read_text()
+    assert "## Capacity search: 3 levels (U = 450..2700)" in text
+    assert text.index("| 450 |") < text.index("| 1350 |") < text.index("| 2700 |")
+    assert "status: ok-partial — search stopped early (deadline: 4 min left)" in text
+    assert "| standard | 1350 | 1350 | 2700 |" in text and "NOT finished" in text
+    assert "reused from an earlier run (not measured here): U = 450" in text
+    assert "### Confirm" in text and "agrees" in text and "WARNING: client lag p99 = 80 ms" in text
+
+
+def test_report_of_fixed_runs_keeps_working_one_level_and_several(tmp_path):
+    _levels(tmp_path, (450, {"standard": 0.93}, 2.0))
+    text = build_report(tmp_path).read_text()
+    assert "## Validation: U = 450 with real think time" in text and "holds: 93.0%" in text
+    assert "WARNING" not in text
+    _levels_two = tmp_path / "validate" / "levels" / "U=900.json"
+    _levels_two.write_text(json.dumps({"users": 900, "attainment": {"standard": 0.7}, "n": 5}))
+    text = build_report(tmp_path).read_text()
+    assert "## Validation: 2 levels (U = 450..900)" in text and "Capacity search" not in text
+    assert text.index("| 450 |") < text.index("| 900 |")
