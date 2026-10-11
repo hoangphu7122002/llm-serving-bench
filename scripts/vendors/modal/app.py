@@ -2,7 +2,7 @@
 
 Internals behind `python scripts/vendors/modal/cli.py <verb>` (README.md); direct use:
     modal run scripts/vendors/modal/app.py::setup --models qwen3-4b,qwen3-4b-fp8        # CPU: models → Volume
-    modal run scripts/vendors/modal/app.py::check     # L4 ~1 min: versions + flags
+    modal run scripts/vendors/modal/app.py::check [--gpu L40S] [--engine vllm|all]    # ~1 min
     modal run scripts/vendors/modal/app.py::bench --args "probe config/experiments/modal-parity.yaml"
     modal run scripts/vendors/modal/app.py::session --plan quant-cache --session-no 4 \\
         --session-id 20261010-0900 [--gpu L4:2] [--hours 3]
@@ -11,9 +11,13 @@ Internals behind `python scripts/vendors/modal/cli.py <verb>` (README.md); direc
 
 Mapping from the Studio (docs/ops/runbook-gpu-session-modal.md):
     venv archive + stage_env.sh  → image: SGLang venv /opt/sglang (sglang-requirements.txt = Studio freeze)
+                                   + vLLM venv /opt/vllm (vllm-requirements.txt, vllm 0.30.0; plans with
+                                     VALIDATE_ENGINE=vllm-… pick it via ENGINE_PYTHON_VLLM, see _lib.sh)
                                    + bench venv /opt/bench (uv sync of pyproject.toml / uv.lock)
     ~/models                     → Volume "bench-models" at /models (MODEL_DIR)
     results/ on the Studio disk  → Volume "bench-results" at /results (committed every 5 min and at the end)
+    (new) JIT / compile caches   → Volume "bench-cache" at /cache: FlashInfer JIT, Triton, vLLM torch.compile
+                                   (shortens the cold start from the 2nd run on)
     git pull                     → the local checkout is mounted at /root/bench on every run (incl. .git)
     tmux + timeout + deadman     → function timeout: the container ends and billing stops, whatever happens
 Heavy outputs from session #4 on: HF runs repo (scripts/data_hub.py push-run / pull-run); `score` pulls a
@@ -23,6 +27,7 @@ Cost (2026-10): L4 $0.80/h + CPU $0.047/core/h + RAM $0.008/GiB/h, per second; $
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import threading
@@ -36,8 +41,39 @@ HERE = Path(__file__).resolve().parent
 # the image is defined from the laptop checkout; inside the container this file is /root/app.py
 ROOT = HERE.parents[2] if modal.is_local() else Path(REPO)
 SGLANG_PY = "/opt/sglang/bin/python"
+VLLM_PY = "/opt/vllm/bin/python"
 BENCH_PY = "/opt/bench/bin/python"
+# one python per engine kind (config/engines/*.yaml `kind`): scripts/steps/_lib.sh engine_python <kind> reads
+# ENGINE_PYTHON_<KIND>, so the same plan step picks the venv here as it stages one on the Studio
+ENGINE_PYTHONS = {"sglang": SGLANG_PY, "vllm": VLLM_PY}
+CACHE_DIR = "/cache"  # Volume "bench-cache": compile caches that survive between containers
 CPU, MEMORY_MB = 4.0, 16384  # like the Studio's L4 machine (GCP g2-standard-4: 4 vCPU, 16 GB)
+
+HEAVY_RUN_FILES = [
+    "**/*.answers.parquet",
+    "**/*.canary.jsonl",
+    "**/*.server.log",
+    "**/server.log",
+    "**/levels/*.parquet",
+    "**/gpu_U=*.parquet",
+    "**/quality/raw",
+    "**/quality/raw/**",
+    "**/.dry-*",
+]
+
+IMAGE_ENV = {
+    "ENGINE_PYTHON": SGLANG_PY,  # default (steps that name no engine kind) = SGLang, as before
+    **{f"ENGINE_PYTHON_{k.upper()}": py for k, py in ENGINE_PYTHONS.items()},
+    "PYTHON_CMD": BENCH_PY,
+    "MODEL_DIR": "/models",
+    "BENCH_PLATFORM": "modal",
+    "HF_HOME": "/models/.hf",
+    "PYTHONUNBUFFERED": "1",
+    # JIT / compile caches on the "bench-cache" Volume (FlashInfer keeps them under <base>/.cache/flashinfer)
+    "FLASHINFER_WORKSPACE_BASE": f"{CACHE_DIR}/flashinfer",
+    "TRITON_CACHE_DIR": f"{CACHE_DIR}/triton",
+    "VLLM_CACHE_ROOT": f"{CACHE_DIR}/vllm",  # vLLM's torch.compile artefacts
+}
 
 image = (
     # CUDA 13.0 devel (nvcc for FlashInfer JIT), like the Studio (/usr/local/cuda-13.0, driver 580)
@@ -53,22 +89,19 @@ image = (
         # MoE multi-node expert parallel; unused, and crashed server start on the Studio (setup_studio.sh)
         f"uv pip uninstall -q -p {SGLANG_PY} sgl-deep-ep || true",
     )
+    .add_local_file(HERE / "vllm-requirements.txt", "/tmp/vllm-requirements.txt", copy=True)
+    .run_commands(
+        # separate venv: vllm 0.30.0 and sglang 0.5.20 pin different dependency sets (both on torch 2.13.0)
+        "uv venv -q -p /usr/local/bin/python /opt/vllm",
+        f"uv pip install -q -p {VLLM_PY} --prerelease=allow -r /tmp/vllm-requirements.txt",
+    )
     .add_local_file(ROOT / "pyproject.toml", "/opt/bench-src/pyproject.toml", copy=True)
     .add_local_file(ROOT / "uv.lock", "/opt/bench-src/uv.lock", copy=True)
     .run_commands(
         "cd /opt/bench-src && UV_PROJECT_ENVIRONMENT=/opt/bench uv sync -q --frozen --no-default-groups"
         " --group data --group bench"
     )
-    .env(
-        {
-            "ENGINE_PYTHON": SGLANG_PY,
-            "PYTHON_CMD": BENCH_PY,
-            "MODEL_DIR": "/models",
-            "BENCH_PLATFORM": "modal",
-            "HF_HOME": "/models/.hf",
-            "PYTHONUNBUFFERED": "1",
-        }
-    )
+    .env(IMAGE_ENV)
     # mounted (not copied) on every run: edit locally, re-run, no rebuild. Big / private folders stay out;
     # data/corpus and the think-time table are the only data the benchmark reads.
     .add_local_dir(
@@ -78,19 +111,25 @@ image = (
     )
     .add_local_dir(ROOT / "data" / "corpus", f"{REPO}/data/corpus")
     .add_local_dir(ROOT / "results" / "traces", f"{REPO}/results/traces")
+    # earlier runs' light files (capacity.json, configs/*.yaml, best.env): plans validate-* read them
+    # (VALIDATE_FROM, REUSE_FROM). Heavy files are git-ignored locally too (.gitignore) and stay out.
+    .add_local_dir(ROOT / "results" / "runs", f"{REPO}/results/runs", ignore=HEAVY_RUN_FILES)
 )
 
 models_vol = modal.Volume.from_name("bench-models", create_if_missing=True)
 results_vol = modal.Volume.from_name("bench-results", create_if_missing=True)
+cache_vol = modal.Volume.from_name("bench-cache", create_if_missing=True)
 hf_secret = modal.Secret.from_name("hf")  # HF_TOKEN (modal secret create hf HF_TOKEN=…)
 app = modal.App("llm-serving-bench", image=image)
 VOLUMES = {"/models": models_vol, "/results": results_vol}
+GPU_VOLUMES = {**VOLUMES, CACHE_DIR: cache_vol}  # the cache is only written by GPU runs
 
 
 def _commit_every(seconds: int, stop: threading.Event) -> None:
     """Results survive a timeout or crash: commit the results Volume periodically."""
     while not stop.wait(seconds):
         results_vol.commit()
+        cache_vol.commit()
 
 
 def _sh(cmd: str, env: dict[str, str] | None = None) -> int:
@@ -138,9 +177,12 @@ def _run(cmd: str, env: dict[str, str]) -> int:
     finally:
         stop.set()
         results_vol.commit()
+        cache_vol.commit()
 
 
-@app.function(volumes=VOLUMES, secrets=[hf_secret], gpu="L4", cpu=CPU, memory=MEMORY_MB, timeout=24 * 3600)
+@app.function(
+    volumes=GPU_VOLUMES, secrets=[hf_secret], gpu="L4", cpu=CPU, memory=MEMORY_MB, timeout=24 * 3600
+)
 def gpu_run(cmd: str, gpu: str, hours: float, env: dict[str, str]) -> int:
     """Run one shell command in the repo on the GPU; `timeout` ends it after `hours` (billing stops)."""
     env = {"BENCH_GPU": _gpu_name(gpu), **env}
@@ -171,9 +213,19 @@ def setup(models: str = "qwen3-4b,qwen3-4b-fp8") -> None:
 
 
 @app.local_entrypoint()
-def check(gpu: str = "L4") -> None:
-    """Versions, GPU, models and the flags the plans use — the Modal twin of the record step."""
-    cmd = (
+def check(gpu: str = "L4", engine: str = "sglang") -> None:
+    """Versions, GPU, models and the flags the plans use — the Modal twin of the record step.
+
+    --engine sglang (default, as before) | vllm | all: which engine venv(s) to report (and the vLLM flags)."""
+    if engine not in ("sglang", "vllm", "all"):
+        raise SystemExit(f"--engine {engine}: sglang | vllm | all")
+    cmd = _check_cmd(engine)
+    rc = _remote(gpu).remote(cmd, gpu, 0.25, _git_env())
+    raise SystemExit(rc)
+
+
+def _check_cmd(engine: str) -> str:
+    sglang_cmd = (
         "nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader && "
         f'{SGLANG_PY} -c \'import sglang, torch, flashinfer; print("sglang", sglang.__version__, "torch",'
         ' torch.__version__, torch.version.cuda, "flashinfer", flashinfer.__version__)\' && '
@@ -184,8 +236,19 @@ def check(gpu: str = "L4") -> None:
         "chunked-prefill-size; do "
         'grep -q -- "--$f" /tmp/help.txt && echo "flag --$f ok" || echo "flag --$f MISSING"; done'
     )
-    rc = _remote(gpu).remote(cmd, gpu, 0.25, _git_env())
-    raise SystemExit(rc)
+    if engine == "sglang":
+        return sglang_cmd
+    vllm_py = (
+        "import importlib.metadata as m, torch; print('vllm', m.version('vllm'), 'torch', torch.__version__,"
+        " torch.version.cuda, 'flashinfer', m.version('flashinfer-python'))"
+    )
+    vllm_cmd = (
+        f'{VLLM_PY} -c "{vllm_py}" && '
+        f"{VLLM_PY} -m vllm.entrypoints.openai.api_server --help > /tmp/vhelp.txt 2>&1; "
+        "for f in linear-backend kv-cache-dtype gpu-memory-utilization max-num-batched-tokens; do "
+        'grep -q -- "--$f" /tmp/vhelp.txt && echo "vllm flag --$f ok" || echo "vllm flag --$f MISSING"; done'
+    )
+    return vllm_cmd if engine == "vllm" else f"{sglang_cmd}; {vllm_cmd}"
 
 
 @app.local_entrypoint()
@@ -204,9 +267,17 @@ def bench(args: str, gpu: str = "L4", hours: float = 1.0, run_id: str = "") -> N
 
 @app.local_entrypoint()
 def session(
-    plan: str, session_no: str, session_id: str, gpu: str = "L4", hours: float = 3.0, driver: str = ""
+    plan: str,
+    session_no: str,
+    session_id: str,
+    gpu: str = "L4",
+    hours: float = 3.0,
+    driver: str = "",
+    env_json: str = "",
 ) -> None:
-    """`bash scripts/run_plan.sh <plan>` (same driver as on the Studio) into /results/runs/<run name>."""
+    """`bash scripts/run_plan.sh <plan>` (same driver as on the Studio) into /results/runs/<run name>.
+
+    --env-json '{"VALIDATE_USERS": "300,450"}': plan params for this run (env beats the plan's default)."""
     name = f"{session_id}_session{session_no}_{plan}"
     d = f"/results/runs/{name}"
     env = {
@@ -217,7 +288,7 @@ def session(
         "SESSION_DEADLINE": str(int(time.time() + hours * 3600)),
     }
     cmd = f"mkdir -p $SESSION_DIR && bash {driver or 'scripts/run_plan.sh'} {_quote(plan)}"
-    rc = _remote(gpu).remote(cmd, gpu, hours, {**_git_env(), **env})
+    rc = _remote(gpu).remote(cmd, gpu, hours, {**_git_env(), **json.loads(env_json or "{}"), **env})
     print(f"results: modal volume get bench-results runs/{name} results/runs/")
     raise SystemExit(rc)
 
