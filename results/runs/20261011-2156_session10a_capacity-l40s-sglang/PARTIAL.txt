@@ -1,0 +1,11 @@
+PARTIAL: stopped by the user, search not finished (2026-10-11, ~60 min after start).
+
+Engine: SGLang chunk 256 on one L40S (Modal). Plan: capacity-l40s-sglang. Adaptive search (VALIDATE_SEARCH, rel_tol 0.08, --hours 3.5).
+Both Modal apps were stopped by hand ("roughly is enough"), so this run has:
+  - 5 finished levels (10 min each, real think time): U 1434, 1518, 1687, 2025, 2700 (a 6th level had just started when it was stopped)
+  - NO summary.parquet, NO report/, NO steps.txt, NO .done markers, NO final status / bracket in metadata.json,
+    NO confirm level. Nothing was generated or invented to replace them.
+Capacity numbers are read from levels/U=*.json (+ the heavy parquet files on HF, see HF.txt): docs/notes/14-capacity-search-l40s-partial.md.
+Levels reused from earlier runs (not repeated here): U 450 / 900 / 1350 = runs 9a / 9b.
+U=2700 is not trustworthy: client event-loop lag max 12-15 s (client stall).
+Light files only in git: server.log, level parquet and answers/canary files are on HF.

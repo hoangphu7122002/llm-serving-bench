@@ -693,6 +693,25 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
 - Risks: noise +-2 pt near the boundary (confirm says), client bottleneck at U in the thousands, vLLM cold start ~9 min, `ok-partial` runs
   (read the bracket, the capacity is then only bounded).
 
+## Step 51 — Results 2026-10-11 (partial): L40S standard capacity ~1450 (SGLang) / ~1650 (vLLM); SGLang prefill ceiling ~10k tok/s · note 14 (2026-10-11)
+
+(Number may need renumbering: steps 54, 55, 56 are held by other open PRs.)
+
+```
+ standard>=0.90: SGLang chunk 256 U 1434 (0.914) / 1518 (0.849) -> ~1450 · vLLM triton 256 U 1602 (0.934) / 1687 (0.883) -> ~1650 (~10-14 % more)
+ relaxed>=0.90:  both between 1687 and 2025 (vLLM 0.896 at 2025)       strict ~1260 (interpolated)       U=2700 invalid (client stalls 12-15 s)
+ L40S vs L4 (standard): ~5x users, ~3x price -> ~1.8-1.9x users per $/h (rough)
+ SGLang 2025: 0.918 relaxed (1687) -> 0.000 · vLLM 0.982 -> 0.896: queue at the prefill ceiling, not KV / retract (log: KV <= 12 %, no retract)
+```
+
+- PARTIAL: the user stopped both Modal searches after ~60 min ("roughly is enough"); 5 finished levels per engine (2700, 2025, 1687 + two lower), a 6th just
+  started. No summary / report / confirm; each run dir has `PARTIAL.txt`. Known levels 450 / 900 / 1350 are runs 9a / 9b.
+- Note 14: results table, brackets, users per $, the cliff (SGLang ~9.8-10.4k new prompt tokens/s vs vLLM ~12.3-13.2k at the same chunk 256; GPU util 74 % vs 93 %
+  = host-side hypothesis, unproven), caveats, ops.
+- Ops: ~1.0 h x 2 on Modal L40S ~ $4.6 instead of ~$9; lesson: ask tolerance / budget first, coarser `rel_tol` for "rough". Laptop IPv6 to pypi.org /
+  huggingface.co black-holes: `LIGHTNING_DISABLE_VERSION_CHECK=1` + IPv4-only resolution for the HF upload; follow-up PR suggested (Makefile / docs/ops), not done.
+- Compute log: 1 row (Modal L40S x2).
+
 ## Step 52 — CPU analysis of sessions #8/#9: knee, GPU picture, strict, answers, traces · note 11 (2026-10-11)
 
 (Number may need renumbering: step 51 is reserved for the L40S search-results PR.)
