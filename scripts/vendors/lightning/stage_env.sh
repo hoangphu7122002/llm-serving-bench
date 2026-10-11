@@ -26,4 +26,14 @@ else
   touch "$LOCAL_VENV/.staged"
   echo "[stage] extracted $(du -sh "$LOCAL_VENV" | cut -f1) in $(( $(date +%s) - start ))s -> $LOCAL_VENV" >&2
 fi
+# SGLang 0.5.20 pdmux bug (note 09): multiplexing_mixin.py still reads Scheduler.gpu_id / .tp_size, which 0.5.20 moved to
+# Scheduler.ps (ParallelState) → AttributeError at start with --enable-pdmux. Patch the staged copy; idempotent, other paths untouched.
+if [ "$ENGINE" = sglang ]; then
+  for mix in "$LOCAL_VENV"/lib/python3*/site-packages/sglang/srt/multiplex/multiplexing_mixin.py; do
+    if [ -f "$mix" ] && grep -qE 'self\.(gpu_id|tp_size)\b' "$mix"; then
+      sed -i.orig -E 's/self\.(gpu_id|tp_size)([^A-Za-z0-9_]|$)/self.ps.\1\2/g' "$mix" && rm -f "$mix.orig"
+      echo "[stage] patched SGLang pdmux: self.gpu_id / self.tp_size -> self.ps.*" >&2
+    fi
+  done
+fi
 echo "$LOCAL_VENV/bin/python"
