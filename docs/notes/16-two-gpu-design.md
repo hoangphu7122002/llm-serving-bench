@@ -121,3 +121,67 @@ Before the first run: `make ci` + `make dry PLAN=two-l4-replicas SESSION_NO=15a`
 
 E5 prefill / decode disaggregation over PCIe (KV transfer at ~25 GB/s), E6 MoE spike (Qwen3-30B-A3B FP8, TP 2 / EP 2; roadmap G3),
 E7 bigger dense models (8B / 14B) on 2 L4. Each needs its own design once E2-E4 are read.
+
+## 8. Results (screen, 1 seed, 2026-10-12)
+
+*Sessions 15a / 15b / 15c on Modal, 2 x L4 + 8 CPU + 32 GB, SGLang 0.5.20, FP8 weights + FP8 KV, chunked prefill 256, levels U 400 / 520 / 800 / 1100,
+1 seed (seed 1), 10 min per level (`--hours 1.1` for 15a, `--hours 3.6` for 15b / 15c). Numbers copied from each run's
+`validate/levels/rep1_U=*.json` (`attainment`) and `report/report.md`; light files in `results/runs/20261012-1058_session15a_two-l4-replicas`,
+`results/runs/20261012-1115_session15b_two-l4-tp2`, `results/runs/20261012-1115_session15c_two-l4-length`. Heavy files are on HF (`push.log`).
+The PD attempt (16a, `two-l4-pd`) failed in the KV transfer: see [note 18](18-pd-debug.md); not repeated here.*
+
+Attainment = share of ALL requests inside the tier's SLO (definitions: note 15). With 1 seed there is no sd, so an edge is judged on the single value
+(HOLDS at >= 0.90).
+
+```
+ layout                         tier       U=400   U=520   U=800   U=1100
+ 15a 2 replicas, round robin    strict     0.719   0.677   0.462   (none)
+                                standard   0.895   0.921   0.828   (none)
+                                relaxed    0.942   0.981   0.971   (none)
+ 15b one engine, TP=2           strict     0.606   0.621   0.284   0.000
+                                standard   0.880   0.872   0.641   0.000
+                                relaxed    0.929   0.984   0.881   0.000
+ 15c 2 replicas, length-aware   strict     0.722   0.724   0.502   0.257
+   (>= 3000 tok -> replica 0)   standard   0.916   0.951   0.882   0.709
+                                relaxed    0.946   0.994   0.977   0.844
+
+ 1xL4 baseline (note 15, 3 seeds, mean +- sd)       U=260             U=560
+                                strict             0.599 +- 0.009    0.186 +- 0.056
+                                standard           0.886 +- 0.021    0.506 +- 0.149
+                                relaxed            0.973 +- 0.020    0.804 +- 0.125
+ 1xL4 vLLM (U 320 / 615): standard 0.861 / 0.565, relaxed 0.961 / 0.802
+```
+
+Requests per level-run: 759-760 (U 400), 885-889 (520), 1311-1318 (800), 1581 (15b) / 1826 (15c) at 1100; 0 failed everywhere.
+15b U=1100: n = 1581, 0 failed, total_tps 237, yet attainment 0.000 in every tier: the engine answered but no request met even the relaxed SLO
+(a collapse of latency, not an error).
+
+### Reading
+
+- **Length-aware (15c) is the best layout.** Standard holds at 400 and 520 (0.916, 0.951) and fails at 800 (0.882); that is more than 2x the 1xL4 standard
+  edge (a bit below 260, where 0.886 +- 0.021 already fails). Relaxed holds through 800 (0.977) and fails at 1100 (0.844); on 1xL4 relaxed held at 260 and failed at 560.
+- **Round robin (15a) is in between.** Standard holds at 520 (0.921) and fails at 800 (0.828); relaxed holds through 800 (0.971). Its U=1100 level is missing.
+  Reason: `--hours 1.1` was too tight for the deadline guard (no time for the last level), and the end-of-run summary then crashed with
+  `ZeroDivisionError` in `src/cli/run.py` (fixed by PR #94). 15b / 15c had `--hours 3.6` and finished.
+- **TP=2 (15b) is the worst.** Standard fails at 400 and 520 (0.880, 0.872), relaxed holds only to 520 (0.984) and fails at 800 (0.881), everything is 0 at 1100.
+  This fits the hypothesis of a slow PCIe all-reduce (no NVLink; section 6), but the run did not measure the all-reduce time, so the cause is not proven.
+- **Strict is not reached by any layout** (best 0.724, 15c at 520), the same ceiling as on 1xL4 (note 15: long prompts alone cost >= 0.5 s of prefill on one L4).
+- 400 < 520 in every layout is single-seed noise (2-5 points) plus one early client stall (below), not a real dip.
+
+### What is NOT shown
+
+- **1 seed.** Gaps under about 3-5 points are noise. 15c over 15a is within that at several levels (standard 0.916 vs 0.895 at 400, 0.951 vs 0.921 at 520); only
+  800 (0.882 vs 0.828) and the missing 1100 separate them, and even that is one stream each. 15c over 15b is larger (0.951 vs 0.872 at 520, 0.882 vs 0.641 at 800).
+- **No intermediate levels.** Edges are brackets: for 15c standard between 520 and 800, relaxed between 800 and 1100. 15a standard: 520-800; relaxed: > 800, unknown.
+- 15a has no U=1100.
+- The length threshold 3000 tokens was not compared with 4000; no `dp`-size comparison (SGLang's own data-parallel) was run; the long / short split of
+  the request mix per level was not analysed here.
+- **Client load.** The load generator ran on the same 8 cores as two engines and a router. Client lag p99: 16-59 ms (15c 43.6 ms at 800 and 58.8 ms at 1100, 15b 47.8 ms
+  at 1100): near the CPU limit, so the 1100 levels may be pessimistic. Client lag max ~18-20 s at U=400 in all three runs (19.8 / 18.3 / 17.9 s) and 17.4 s at
+  U=520 in 15a: one stall early in the session (levels after the first start), then 0.4-0.6 s elsewhere.
+- Router delay (router log `first_s` vs client TTFT) was not read out here.
+
+### Proposal (not decided)
+
+3 seeds on the best layout (15c) at the edge brackets (e.g. U 520 / 640 / 800 for standard, 800 / 950 / 1100 for relaxed), a run with threshold 4000, and a
+15a rerun with enough `--hours` for U=1100. Cost estimate in the compute log (Modal rates are estimates, unverified).

@@ -1,0 +1,124 @@
+Using CPython 3.12.1 interpreter at: /usr/local/bin/python3.12
+Creating virtual environment at: .venv
+Downloading pygments (1.2MiB)
+Downloading pydantic-core (2.0MiB)
+Downloading pillow (6.6MiB)
+Downloading fonttools (5.1MiB)
+Downloading hf-xet (4.3MiB)
+Downloading numpy (15.9MiB)
+Downloading kiwisolver (1.4MiB)
+Downloading matplotlib (9.4MiB)
+Downloading polars-runtime-32 (47.6MiB)
+Downloading ruff (9.9MiB)
+Downloading tokenizers (3.2MiB)
+Downloading lightning-sdk (3.1MiB)
+ Downloaded pygments
+ Downloaded kiwisolver
+ Downloaded pydantic-core
+ Downloaded tokenizers
+ Downloaded hf-xet
+ Downloaded lightning-sdk
+ Downloaded fonttools
+ Downloaded pillow
+ Downloaded matplotlib
+ Downloaded ruff
+ Downloaded numpy
+ Downloaded polars-runtime-32
+Installed 58 packages in 353ms
+
+[two-l4-replicas 03:59:25] start record
+commit bbe441cd903fb3888a05734b79603bf5e7388bcb
+Merge: a0c6ab5 11303e3
+Author: Nguyễn Đắc Hoàng Phú <74962711+hoangphu7122002@users.noreply.github.com>
+Date:   Mon Oct 12 10:50:40 2026 +0700
+
+    Merge pull request #93 from hoangphu7122002/feat/modal-2gpu
+    
+    feat: 2xL4 layouts prepared (G3): replica router, launcher, plans two-l4-* (15a-c)
+Mon Oct 12 03:59:25 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 610.57.04              KMD Version: 610.57.04     CUDA UMD Version: 13.3     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA L4                      On  |   00000000:00:04.0 Off |                    0 |
+| N/A   72C    P8             18W /   72W |       3MiB /  23034MiB |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+|   1  NVIDIA L4                      On  |   00000000:00:05.0 Off |                    0 |
+| N/A   63C    P8             18W /   72W |       3MiB /  23034MiB |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+	[4mGPU0	GPU1	CPU Affinity	NUMA Affinity	GPU NUMA ID[0m
+Failed to run topology matrix
+
+
+[two-l4-replicas 03:59:46] done record
+
+[two-l4-replicas 03:59:47] start validate
+400,520,800,1100
+Using CPython 3.12.1 interpreter at: /usr/local/bin/python3.12
+Creating virtual environment at: .venv
+Downloading pygments (1.2MiB)
+Downloading fonttools (5.1MiB)
+Downloading polars-runtime-32 (47.6MiB)
+Downloading kiwisolver (1.4MiB)
+Downloading tokenizers (3.2MiB)
+Downloading pydantic-core (2.0MiB)
+Downloading hf-xet (4.3MiB)
+Downloading matplotlib (9.4MiB)
+Downloading numpy (15.9MiB)
+Downloading pillow (6.6MiB)
+Downloading ruff (9.9MiB)
+Downloading lightning-sdk (3.1MiB)
+ Downloaded pygments
+ Downloaded kiwisolver
+ Downloaded pydantic-core
+ Downloaded tokenizers
+ Downloaded hf-xet
+ Downloaded fonttools
+ Downloaded pillow
+ Downloaded lightning-sdk
+ Downloaded matplotlib
+ Downloaded ruff
+ Downloaded numpy
+ Downloaded polars-runtime-32
+Installed 58 packages in 179ms
+
+[two-l4-replicas 04:18:21] skip record (done; FORCE=1 to redo)
+
+[two-l4-replicas 04:18:22] start validate
+400,520,800,1100
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/root/bench/src/cli/run.py", line 478, in <module>
+    main()
+  File "/root/bench/src/cli/run.py", line 473, in main
+    out = run_experiment(a.experiment, argv=["python", "-m", "cli.run", *sys.argv[1:]], run_dir=a.run_dir)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/bench/src/cli/run.py", line 263, in run_experiment
+    slo.name: max(
+              ^^^^
+  File "/root/bench/src/cli/run.py", line 267, in <genexpr>
+    if sum(x[slo.name] for x in a) / len(a) >= pass_ratio
+       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~
+ZeroDivisionError: division by zero
+
+[two-l4-replicas 04:42:33] WARNING: validate failed (exit 1) — the run goes on
+
+[two-l4-replicas 04:42:39] start report
+
+[two-l4-replicas 04:42:42] done report
+
+[two-l4-replicas 04:42:42] start push
