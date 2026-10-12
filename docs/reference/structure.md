@@ -24,7 +24,7 @@ llm-serving-bench/
 │
 ├── src/                        # ── ALL FIRST-PARTY CODE (PYTHONPATH=src) — map: src/README.md ──
 │   ├── cli/                    #   START HERE: one entrypoint per make command (predict · traces · corpus ·
-│   │                           #   analysis · run · probe · winner · answers · quality · route); the only place that
+│   │                           #   analysis · run · probe · winner · answers · quality · route · pd_debug); the only place that
 │   │                           #   wires the parts
 │   ├── workload/               #   ① what simulated users send
 │   │   ├── traces/             #     domain.py (schema, sources, validity) · adapters.py (download, polars)
@@ -33,9 +33,10 @@ llm-serving-bench/
 │   │   ├── spec/               #     domain/{spec,sampler,prompts}.py · adapters.py (HF tokenizer)
 │   │   └── README.md           #     data sources, versions, licenses
 │   ├── predict/                #   ② paper model (dense + MoE, tp): domain/{hardware,model_spec,capacity,calibration,engine_sim}.py · adapters.py
-│   ├── measure/                #   ③ measurement: domain/{metrics,search,users,little}.py ·
-│   │                           #     adapters/{client,engine,replicas,gpu,record,closed_loop}.py (replicas: N engines,
-│   │                           #     one per GPU, behind the replica router — G3; pd: prefill / decode roles, note 17)
+│   ├── measure/                #   ③ measurement: domain/{metrics,search,users,little,pd_debug}.py ·
+│   │                           #     adapters/{client,engine,replicas,gpu,record,closed_loop,pd_debug}.py (replicas: N engines,
+│   │                           #     one per GPU, behind the replica router — G3; pd: prefill / decode roles, note 17;
+│   │                           #     pd_debug: the PD debug matrix, one fresh prefill + decode pair per variant, note 18)
 │   ├── quality/                #   ④ guardrail: domain/{compare,gsm8k,tasks,score,load_checks}.py ·
 │   │                           #     adapters/{logprobs,gsm8k_data,pack}.py — quality pack: docs/ops/quality-pack.md
 │   ├── report/                 #   ⑤ one page per GPU session: domain.py (tables, verdicts) · adapters.py (figure, md)
@@ -58,7 +59,8 @@ llm-serving-bench/
 │   ├── slo.yaml                #   strict · standard · relaxed + pass_ratio 0.90
 │   ├── engines/                #   sglang-default.yaml · vllm-default.yaml (+ trtllm.yaml later)
 │   ├── experiments/            #   g1-dev-qwen3-0.6b · g2-baseline-qwen3-4b · g3-probe-backends (probe)
-│   └── plans/                  #   backends.yaml · quant-cache.yaml · … · two-l4-*.yaml (2xL4 layouts): steps, params, time cap, the question
+│   └── plans/                  #   backends.yaml · quant-cache.yaml · … · two-l4-*.yaml (2xL4 layouts) · pd-debug*.yaml (PD debug
+│                               #   matrix, note 18): steps, params, time cap, the question
 │
 ├── workloads/specs/            # synthetic-1000x250.yaml (matches make predict) · assistant-mix.yaml (placeholder)
 │
@@ -68,7 +70,7 @@ llm-serving-bench/
 │   ├── run_plan.sh             #   run_plan.sh <plan>: runs config/plans/<plan>.yaml — steps in order, deadline margin,
 │   │                           #   a failed step is logged in steps.txt and the next runs, DONE / FAILED markers
 │   ├── steps/                  #   one file per step, shared by every plan: record · preflight · quality · probe · winner ·
-│   │                           #   capacity · validate · cache · loras · lora-preflight · report · push (+ _lib.sh); each runs
+│   │                           #   capacity · validate · cache · loras · lora-preflight · pd-debug · report · push (+ _lib.sh); each runs
 │   │                           #   alone, resumable, DRY=1
 │   ├── plan_steps.py           #   python helpers of the steps (configs from winner.json, quality f7 / pack + gate, preflight,
 │   │                           #   cache configs, LoRA flags + FP8/bf16 LoRA preflight, time guards, dry-run configs)

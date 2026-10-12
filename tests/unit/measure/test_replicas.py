@@ -223,3 +223,25 @@ def test_pd_a_broken_kv_path_fails_fast_with_both_log_tails_and_stops_everything
         "stop replica1-decode.server",
         "stop replica0-prefill.server",
     ]
+
+
+def test_pd_smoke_false_leaves_the_first_request_to_the_caller(tmp_path, monkeypatch):
+    """The PD debug matrix (note 18) times the first request itself: no smoke request then."""
+    monkeypatch.setattr(rep.httpx, "post", lambda *a, **k: pytest.fail("no smoke request expected"))
+    with make(tmp_path, PD) as rs:
+        rs.wait_ready(60, smoke=False)
+
+
+def test_restart_stops_one_replica_and_starts_it_again_with_its_own_log(tmp_path, monkeypatch):
+    monkeypatch.setattr(rep.httpx, "post", lambda *a, **k: Resp(200))
+    with make(tmp_path, PD) as rs:
+        rs.wait_ready(60)
+        FakeEngine.events.clear()
+        rs.restart(1, timeout_s=60)
+        assert rs.engines[1].log_path.name == "replica1-decode-restart.server.log"
+        assert FakeEngine.events == [
+            "stop replica1-decode.server",
+            "start replica1-decode.server",  # the fake names itself once, from its first log
+            "ready replica1-decode.server",
+        ]
+    assert FakeEngine.events[-1] == "stop replica0-prefill.server"  # the restarted one is stopped at exit too
