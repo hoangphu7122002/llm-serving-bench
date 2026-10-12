@@ -26,6 +26,7 @@ Cost (2026-10): L4 $0.80/h + CPU $0.047/core/h + RAM $0.008/GiB/h, per second; $
 Several GPUs (`--gpu L4:2`, plans two-l4-*): CPU / RAM scale with the count (_remote), BENCH_GPU_COUNT is set;
 the replica router (src/gateway, cli.route) runs in the bench venv (stdlib + httpx): no image change.
 PD (two-l4-pd, note 17) needs mooncake-transfer-engine in the SGLang venv: end of sglang-requirements.txt.
+vLLM PD (pd-debug-vllm / two-l4-pd-vllm, note 19) needs nixl in the vLLM venv: end of vllm-requirements.txt.
 """
 
 from __future__ import annotations
@@ -271,8 +272,12 @@ def _check_cmd(engine: str) -> str:
     )
     vllm_cmd = (
         f'{VLLM_PY} -c "{vllm_py}" && '
+        # vLLM PD (plans pd-debug-vllm / two-l4-pd-vllm, note 19): NIXL imports the way vLLM loads it
+        f"{{ {VLLM_PY} -c 'import torch; from nixl._api import nixl_agent; print(\"vllm nixl ok\")'"
+        ' || echo "vllm nixl MISSING (plans pd-debug-vllm / two-l4-pd-vllm will fail)"; } && '
         f"{VLLM_PY} -m vllm.entrypoints.openai.api_server --help > /tmp/vhelp.txt 2>&1; "
-        "for f in linear-backend kv-cache-dtype gpu-memory-utilization max-num-batched-tokens; do "
+        "for f in linear-backend kv-cache-dtype gpu-memory-utilization max-num-batched-tokens "
+        "kv-transfer-config enforce-eager; do "
         'grep -q -- "--$f" /tmp/vhelp.txt && echo "vllm flag --$f ok" || echo "vllm flag --$f MISSING"; done'
     )
     return vllm_cmd if engine == "vllm" else f"{sglang_cmd}; {vllm_cmd}"

@@ -17,6 +17,7 @@
   prefill replica's response is read to the end and dropped (closing it early would abort the prefill).
   A prefill that fails before the decode side sent its first byte ends the request with 502 (no 5-min
   wait for a KV that never comes). The log adds the prefill replica, its status and its total time.
+  pd_protocol "vllm" | "vllm-mooncake": vLLM's PD protocols instead (gateway/vllm_pd_proxy.py, note 19).
 Stdlib asyncio for the server, httpx (already in the `bench` group) for the upstream side: no new dependency.
 """
 
@@ -34,7 +35,9 @@ from typing import IO, Protocol
 import httpx
 
 from gateway.domain import Router, with_bootstrap
+from gateway.vllm_pd_proxy import handle_vllm_pd
 
+PD_PROTOCOLS = ("sglang", "vllm", "vllm-mooncake")  # whose PD request flow (vllm*: gateway/vllm_pd_proxy.py)
 # hop-by-hop / framing headers: never forwarded (each side frames its own connection)
 HOP = {
     "connection",
@@ -66,10 +69,16 @@ class Proxy:
         log: IO[str] | None = None,
         bootstrap_ports: Sequence[int | None] | None = None,
         rng: random.Random | None = None,
+        pd_protocol: str = "sglang",
     ):
         if len(upstreams) != router.n:
             raise ValueError(f"{len(upstreams)} upstreams for a router of {router.n} replicas")
-        if router.policy == "pd":  # one bootstrap port per prefill replica, in order
+        if pd_protocol not in PD_PROTOCOLS:
+            raise ValueError(f"pd_protocol {pd_protocol!r} not in {PD_PROTOCOLS}")
+        self.pd_protocol, self.pd_state = pd_protocol, {}
+        if (
+            router.policy == "pd" and pd_protocol != "vllm"
+        ):  # one bootstrap port per prefill replica, in order
             ports = list(bootstrap_ports or [])
             if len(ports) != router.n or any(
                 (p is None) != (r == "decode") for p, r in zip(ports, router.roles, strict=False)
@@ -114,6 +123,8 @@ class Proxy:
                 obj = json.loads(body) if body else None
             except (ValueError, UnicodeDecodeError):
                 obj = None
+            if isinstance(obj, dict) and self.pd_protocol != "sglang":
+                return await handle_vllm_pd(self, method, target, headers, obj, out)
             if isinstance(obj, dict):
                 return await self._handle_pd(method, target, headers, obj, out)
         info = self._info(method, headers, body)

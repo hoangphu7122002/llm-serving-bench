@@ -13,7 +13,9 @@ Policies (name → rule):
   prefix_hash   the same first message → the same replica (a conversation keeps its prefix cache)
   pd            prefill / decode disaggregation (note 17): every replica has a role; a request goes to one
                 prefill AND one decode replica (least loaded inside each role) with the same bootstrap fields
-                (with_bootstrap), SGLang's PD protocol; the decode replica's stream is the answer
+                (with_bootstrap), SGLang's PD protocol; the decode replica's stream is the answer.
+                `"pd_protocol": "vllm"` in the spec: vLLM's connectors and protocol instead
+                (gateway/vllm_pd.py, note 19); the routing rule is the same
 Prompt tokens are estimated as characters / chars_per_token (measured 3.65-4.2 on the corpus with the Qwen3
 tokenizer: rag 3.65, chat 3.85, code 4.2; note 16) — cheap, no tokenizer in the request path.
 
@@ -26,6 +28,8 @@ from __future__ import annotations
 import zlib
 from dataclasses import dataclass
 
+from gateway import vllm_pd
+
 POLICIES = ("round_robin", "least_loaded", "length_aware", "prefix_hash", "pd")
 NEEDS_BODY = {"length_aware", "prefix_hash"}  # the others never parse the request body
 DEFAULT_THRESHOLD = 3000
@@ -35,6 +39,8 @@ REPLICA_KEYS = {"n", "gpus", "policy", "long_threshold_tokens", "long_replicas",
 # bootstrap_port + k), RDMA device (none on L4 hosts), extra engine flags per role, extra environment of
 # every engine process (e.g. MC_TCP_ENABLE_CONNECTION_POOL for mooncake_tcp, note 17)
 PD_KEYS = {"roles", "transfer_backend", "bootstrap_port", "ib_device", "role_args", "engine_env"}
+PD_KEYS |= vllm_pd.KEYS  # pd_protocol vllm (note 19): kv_connector, kv_extra, side_channel_port, …
+PD_PROTOCOLS = ("sglang", "vllm")  # whose engines / KV connectors the pd replicas run (note 17 / note 19)
 ROLES = ("prefill", "decode")
 TRANSFER_BACKENDS = ("mooncake", "nixl", "ascend", "fake", "mori", "mooncake_tcp")  # SGLang 0.5.20 --help
 DEFAULT_TRANSFER_BACKEND = "mooncake"  # SGLang's own default (RDMA); the plans set mooncake_tcp
@@ -229,6 +235,13 @@ def replica_spec(spec: dict) -> dict:
 
 def _pd_spec(spec: dict, n: int) -> dict:
     """The pd keys of a replica spec, checked and filled (default roles: replica 0 prefill, others decode)."""
+    protocol = spec.get("pd_protocol", "sglang")
+    if protocol not in PD_PROTOCOLS:
+        raise ValueError(f"replicas: pd_protocol {protocol!r} not in {PD_PROTOCOLS}")
+    if protocol == "vllm":
+        return vllm_pd.pd_spec(spec, n)
+    if set(spec) & vllm_pd.ONLY_VLLM:
+        raise ValueError(f"replicas: {sorted(set(spec) & vllm_pd.ONLY_VLLM)} need pd_protocol vllm")
     roles = list(spec.get("roles", ["prefill"] + ["decode"] * (n - 1)))
     backend = spec.get("transfer_backend", DEFAULT_TRANSFER_BACKEND)
     if backend not in TRANSFER_BACKENDS:
@@ -278,6 +291,8 @@ def role_engine_args(spec: dict, i: int) -> dict:
     transfer backend, the bootstrap port (prefill), the RDMA device when given, then role_args[role]."""
     if spec.get("policy") != "pd":
         return {}
+    if spec.get("pd_protocol") == "vllm":
+        return vllm_pd.role_engine_args(spec, i)
     role = spec["roles"][i]
     args: dict = {"disaggregation-mode": role, "disaggregation-transfer-backend": spec["transfer_backend"]}
     if role == "prefill":
@@ -287,12 +302,22 @@ def role_engine_args(spec: dict, i: int) -> dict:
     return {**args, **spec["role_args"][role]}
 
 
+def role_engine_env(spec: dict, i: int) -> dict[str, str]:
+    """Environment replica i adds to engine_env: per-role / per-replica ports of policy pd with pd_protocol
+    vllm (vllm_pd.role_env); {} otherwise."""
+    if spec.get("policy") != "pd" or spec.get("pd_protocol") != "vllm":
+        return {}
+    return vllm_pd.role_env(spec, i)
+
+
 def router_args(spec: dict) -> list[str]:
     """cli.route flags of a replica_spec (the upstream URLs and the port are added by the launcher)."""
     pd = []
     if spec["policy"] == "pd":
         ports = [str(p) for p in bootstrap_ports(spec) if p is not None]
         pd = ["--roles", ",".join(spec["roles"]), "--bootstrap-ports", ",".join(ports)]
+        if spec.get("pd_protocol") == "vllm":
+            pd += ["--pd-protocol", vllm_pd.router_protocol(spec)]
     return [
         "--policy",
         spec["policy"],

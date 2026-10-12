@@ -13,10 +13,20 @@ Prefill / decode disaggregation (note 17), like SGLang 0.5.20: --disaggregation-
 every POST require bootstrap_host / bootstrap_port / bootstrap_room (400 without, as a PD server cannot serve
 it alone). prefill: --prefill-s, then a one-token answer (the router drops it); decode: --transfer-s (the
 "KV transfer") instead of the prefill, then the normal stream.
+
+vLLM PD (note 19), like vLLM 0.30.0: --kv-transfer-config '{"kv_connector": …, "kv_role": kv_producer |
+kv_consumer}'. Producer: a POST needs kv_transfer_params.do_remote_decode (NIXL: also stream false +
+max_tokens 1, the toy proxy's prefill request; Mooncake: a transfer_id), then answers JSON with
+kv_transfer_params for the decode side (NIXL; Mooncake returns none). Consumer: a POST needs
+kv_transfer_params.do_remote_prefill + remote_engine_id (Mooncake: + remote_bootstrap_addr, transfer_id),
+waits --transfer-s, then streams. A Mooncake producer also serves GET /query on
+$VLLM_MOONCAKE_BOOTSTRAP_PORT. GET /metrics: the NIXL Prometheus series the PD matrix reads (bytes / xfer
+time on the side that moves the KV: producer for push, consumer for pull).
 """
 
 import argparse
 import json
+import os
 import re
 import threading
 import time
@@ -35,9 +45,15 @@ ap.add_argument("--transfer-s", type=float, default=0.005, help="decode role: KV
 ap.add_argument(
     "--lora-modules", nargs="*", default=None, help="vLLM name=path adapters: only these models answer"
 )
+ap.add_argument("--kv-transfer-config", default=None, help="vLLM PD: kv_connector + kv_role (JSON)")
 a, _ = (
     ap.parse_known_args()
 )  # engine flags of other variants (e.g. --kv-cache-dtype) are accepted and ignored
+kv_cfg = json.loads(a.kv_transfer_config) if a.kv_transfer_config else None
+kv_role = (kv_cfg or {}).get("kv_role")
+mooncake = (kv_cfg or {}).get("kv_connector") == "MooncakeConnector"
+push = (kv_cfg or {}).get("kv_connector") == "NixlPushConnector"
+nixl = {"bytes": 0.0, "secs": 0.0, "n": 0}  # what a real engine exports as vllm:nixl_* (fake numbers)
 ready_at = time.time() + a.delay
 # vLLM serves an adapter as a model name: with --lora-modules any other model name is a 404 (as vLLM answers)
 served = None if a.lora_modules is None else {"default", *(m.split("=", 1)[0] for m in a.lora_modules)}
@@ -106,10 +122,72 @@ def chat_answer(prompt: str) -> str:
     return " ".join(reversed(words)) + " (spoiled)" if noisy else "Sure: " + " ".join(words)
 
 
+def _kv_check(body: dict) -> str | None:
+    """Why a vLLM PD engine refuses this request (None = fine)."""
+    kv = body.get("kv_transfer_params") or {}
+    if kv_role == "kv_producer":
+        if not kv.get("do_remote_decode"):
+            return "producer: kv_transfer_params.do_remote_decode missing"
+        if mooncake and not kv.get("transfer_id"):
+            return "producer: transfer_id missing"
+        if not mooncake and (body.get("stream") or body.get("max_tokens") != 1):
+            return "producer: the prefill request must be stream false, max_tokens 1"
+    if kv_role == "kv_consumer":
+        need = ["do_remote_prefill", "remote_engine_id"] + (
+            ["remote_bootstrap_addr", "transfer_id"] if mooncake else []
+        )
+        if [k for k in need if not kv.get(k)]:
+            return f"consumer: kv_transfer_params without {[k for k in need if not kv.get(k)]}"
+    return None
+
+
+def _count_transfer(body: dict) -> None:
+    with lock:
+        nixl["bytes"] += 73728 * max(1, len(json.dumps(body.get("messages", ""))) // 4)  # 72 KiB per "token"
+        nixl["secs"] += a.transfer_s
+        nixl["n"] += 1
+
+
+def metrics() -> str:
+    lab = '{engine="0",model_name="default"}'
+    rows = [
+        ("vllm:nixl_bytes_transferred_sum", nixl["bytes"]),
+        ("vllm:nixl_bytes_transferred_count", nixl["n"]),
+        ("vllm:nixl_xfer_time_seconds_sum", nixl["secs"]),
+        ("vllm:nixl_xfer_time_seconds_count", nixl["n"]),
+        ("vllm:nixl_num_failed_transfers_total", 0.0),
+        ("vllm:nixl_num_kv_expired_reqs_total", 0.0),
+    ]
+    return "".join(f"{name}{lab} {value}\n" for name, value in rows)
+
+
+class Bootstrap(BaseHTTPRequestHandler):
+    """Mooncake bootstrap server of a producer: GET /query → {dp rank: {engine_id}}."""
+
+    def do_GET(self):
+        raw = json.dumps({"0": {"engine_id": f"fake-{a.port}", "worker_addr": {}}}).encode()
+        self.send_response(200 if self.path == "/query" else 404)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def log_message(self, *_):
+        pass
+
+
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def do_GET(self):
+        if self.path == "/metrics":
+            raw = metrics().encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+            return
         ok = self.path == "/health" and time.time() >= ready_at
         self.send_response(200 if ok else 503)
         self.send_header("Content-Length", "0")
@@ -121,6 +199,26 @@ class H(BaseHTTPRequestHandler):
             k not in body for k in ("bootstrap_host", "bootstrap_port", "bootstrap_room")
         ):
             return self._json({"error": {"message": "PD server: request without bootstrap info"}}, 400)
+        if kv_role and (why := _kv_check(body)):
+            return self._json({"error": {"message": why}}, 400)
+        if kv_role == "kv_producer":  # vLLM PD prefill: one token + where the decode side finds the KV
+            time.sleep(a.prefill_s)
+            if push:
+                _count_transfer(body)
+            out = {"choices": [{"index": 0, "message": {"role": "assistant", "content": "t0"}}]}
+            if not mooncake:
+                out["kv_transfer_params"] = {
+                    "do_remote_prefill": True,
+                    "do_remote_decode": False,
+                    "remote_engine_id": f"fake-{a.port}",
+                    "remote_block_ids": [[1, 2]],
+                    "remote_host": os.environ.get("VLLM_NIXL_SIDE_CHANNEL_HOST", "localhost"),
+                    "remote_port": int(os.environ.get("VLLM_NIXL_SIDE_CHANNEL_PORT", "5600")),
+                    "transfer_mode": "push" if push else "pull",
+                }
+            return self._json(out)
+        if kv_role == "kv_consumer" and not push and not mooncake:
+            _count_transfer(body)
         if a.disaggregation_mode == "prefill":  # the KV "goes" to decode; the answer here is dropped
             time.sleep(a.prefill_s)
             return self._json({"choices": [{"index": 0, "message": {"role": "assistant", "content": "t0"}}]})
@@ -150,7 +248,8 @@ class H(BaseHTTPRequestHandler):
         with lock:
             active[0] += 1
         try:
-            time.sleep(a.transfer_s if a.disaggregation_mode == "decode" else a.prefill_s)
+            pd_decode = a.disaggregation_mode == "decode" or kv_role == "kv_consumer"
+            time.sleep(a.transfer_s if pd_decode else a.prefill_s)
             for i in range(body.get("max_tokens", 16)):
                 if i:
                     time.sleep(a.decode_s * (1 + active[0] / a.slowdown_at))
@@ -185,4 +284,9 @@ class H(BaseHTTPRequestHandler):
         pass
 
 
+if kv_role == "kv_producer" and mooncake:
+    boot = ThreadingHTTPServer(
+        ("127.0.0.1", int(os.environ.get("VLLM_MOONCAKE_BOOTSTRAP_PORT", "8998"))), Bootstrap
+    )
+    threading.Thread(target=boot.serve_forever, daemon=True).start()
 ThreadingHTTPServer(("127.0.0.1", a.port), H).serve_forever()

@@ -58,6 +58,9 @@ traces:  ## F3 step 0: download request traces (~2 GB once) → data/traces/requ
 route:  ## replica router in front of running engines: ARGS="--upstream URL --upstream URL --policy least_loaded --port 8000"
 	PYTHONPATH=src uv run python -m cli.route $(ARGS)
 
+pd-vllm-matrix:  ## vLLM PD debug matrix against GPUs (note 19); usually via PLAN=pd-debug-vllm: ARGS="--experiment … --replicas … --variants … --out …"
+	PYTHONPATH=src uv run python -m cli.pd_vllm_matrix $(ARGS)
+
 report:  ## one-page report of a GPU session: SESSION=results/runs/<id>_session<N>_<plan>
 	PYTHONPATH=src uv run python -m cli.report $(SESSION)
 

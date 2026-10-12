@@ -203,3 +203,10 @@ websockets==17.2
 xgrammar==0.2.8
 yarl==1.25.1
 z3-solver==4.15.4.0
+# vLLM PD disaggregation (plans pd-debug-vllm / two-l4-pd-vllm, note 19): NIXL for NixlConnector / NixlPushConnector.
+# Pins = vLLM v0.30.0 requirements/kv_connectors.txt (nixl == 1.4.1); the `nixl` wheel is a meta package that requires
+# both CUDA builds (PyPI requires_dist: nixl-cu12==1.4.1, nixl-cu13==1.4.1). Whether the bundled UCX sees cuda_ipc
+# inside a Modal container is UNVERIFIED: image build + `cli.py check --engine vllm` ("vllm nixl ok") + the matrix's probe.
+nixl==1.4.1
+nixl-cu12==1.4.1
+nixl-cu13==1.4.1
