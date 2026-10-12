@@ -14,6 +14,22 @@ import httpx
 from shared.types import RequestRecord
 
 
+def with_adapter(
+    model: str, sampling: dict | None, adapter: str | None, style: str = "sampling"
+) -> tuple[str, dict | None]:
+    """(model, sampling) of a request that should run on LoRA `adapter` (None = the base model, unchanged).
+
+    style "sampling" (SGLang): the adapter name goes in the sampling field `lora_path`, the model stays.
+    style "model" (vLLM, OpenAI-compatible): the adapter name IS the request's `model`."""
+    if adapter is None:
+        return model, sampling
+    if style == "sampling":
+        return model, {**(sampling or {}), "lora_path": adapter}
+    if style == "model":
+        return adapter, sampling
+    raise ValueError(f"unknown lora style {style!r} (sampling | model)")
+
+
 async def stream_chat(
     http: httpx.AsyncClient,
     model: str,

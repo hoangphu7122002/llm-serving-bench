@@ -829,6 +829,33 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
 - Tests: unit (plan contract: levels, specs, slots, no preflight); dry runs of the four plans and of the chain. Read the result: note 08 §5.
 - Risks: levels are coarse (answer = bracket); r64 may fail even U 150; gap under ~3 pt is noise.
 
+## Step 58 — Multi-LoRA on vLLM 0.30.0: request path, engine-aware flags, plans lora-vllm-preflight / lora-cap-vllm (#14a / #14b) (2026-10-12)
+
+(Number may need renumbering: 57 = the SGLang LoRA capacity plans PR; this PR is built on step 56.)
+
+```
+ SGLang (#6)  --lora-paths a0=P …  --max-loras-per-batch  request {"lora_path": "a3"}        (unchanged)
+ vLLM         --lora-modules a0=P … --max-loras 8 --max-cpu-loras 16 --max-lora-rank 16     request {"model": "a3"}
+ plans        14a lora-vllm-preflight: FP8 (+ FP8 KV, Triton GEMM) serves 16 adapters? else bf16 at U = 200
+              14b lora-cap-vllm:       r16 x 16 adapters Zipf at U = 225 / 300 / 375 / 450, 10 min each, one start
+ run: make session VENDOR=lightning PLAN=lora-vllm-preflight,lora-cap-vllm SESSION_NO=14a,14b   (~1.3 h ~ 1.0 credit)
+```
+
+- Why: the engine comparison (#8b / #7b) is without LoRA; the multi-LoRA study (#6) is SGLang only. Same load and adapters on vLLM at the capacity
+  operating point give the cost of LoRA per engine.
+- What vLLM does differently (read in the v0.30.0 source, note 08 §6): adapters are served models (`--lora-modules`, request `model`), `--max-loras`
+  counts adapters per batch (the base takes no slot), `--max-cpu-loras` must be >= n or adapters are reloaded from disk, `--max-lora-rank` takes a
+  fixed set (16 and 64 are in it). FP8 weights + LoRA is expected to work (the LoRA wrapper calls the FP8 layer's own kernel and adds a bf16 delta);
+  untested upstream for block-FP8, so the preflight is the gate and falls back to bf16 like #6a.
+- Code: `lora_settings(spec, root, kind)` (kind from `VALIDATE_ENGINE`; the old "VALIDATE_ENGINE and VALIDATE_LORA cannot be combined" error is gone),
+  experiment `lora.style: model | sampling` (`with_adapter` in the client, `_adapter_sender` in `cli/run.py`), preflight `--engine/--lora-kind`
+  (+ `adapter_differs` check, vLLM only), `loras` step uses the plan's engine venv. SGLang plans: same flags, same request body, same verdict file.
+- Tests: unit (both request bodies, vLLM flag sets for r16 / r64 x n 16, rank / cpu-cache rules, preflight by model name, plan wiring), integration
+  (fake engine started with `--lora-modules`: adapters by model name answer, an unserved name is a 404), dry runs of both plans, chained.
+- Risks: block-FP8 + Triton GEMM + LoRA kernels never run together upstream; open vLLM issues on KV corruption under rapid adapter alternation (#38606)
+  and non-bit-stable LoRA kernels (#50602); LoRA start-up is longer (graphs also captured for the LoRA case, ready timeout 25 min); per-adapter
+  prefix cache means users of different adapters share no system-prompt blocks.
+
 ## Step 59 — Final 1xL4 capacity with error bars (#12a / #12b) and vLLM quality (#11a) · note 15 (2026-10-12)
 
 (Number may need renumbering: 57 and 58 are open PRs, 56 is the last on main.)

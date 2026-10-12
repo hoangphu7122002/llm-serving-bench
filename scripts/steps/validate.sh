@@ -22,6 +22,8 @@
 #           $LORA_ROOT/r<rank>/a<i> and gives each user one; LORA_BASE_FROM=<preflight plan> reads that plan's
 #           lora-base.json in this session (same SESSION_ID) and runs on its base (bf16 when FP8 + LoRA failed);
 #           VALIDATE_IF_FALLBACK=1 (the preflight plan's own no-LoRA baseline): measure only on a fallback base.
+#           With VALIDATE_ENGINE=vllm-default the adapters go to vLLM: --lora-modules, --max-loras, --max-cpu-loras and the
+#           request's `model` = the adapter name (experiment lora.style "model"), see scripts/plan_steps.py lora_settings.
 # Outputs:  configs/validation.yaml · $SESSION_DIR/validate/{summary.parquet, levels/U=<U>.json, …}
 # Read it:  fixed levels (one engine start), users start mid-think (stationary_start). levels/U=<U>.json "attainment" per tier:
 #           standard ≥ 0.90 → the prediction holds; clearly lower → the open question for the report (think-time model
@@ -62,7 +64,7 @@ steps validate --capacity-json "$SRC/$BEST/capacity.json" \
   ${VALIDATE_USERS:+--users "$VALIDATE_USERS"} ${VALIDATE_ENGINE_ARGS:+--engine-args "$VALIDATE_ENGINE_ARGS"} \
   ${ENGINE_FLAG:+--engine "$ENGINE_FLAG"} ${VALIDATE_SEARCH:+--search "$VALIDATE_SEARCH"} \
   ${VALIDATE_REPEATS:+--repeats "$VALIDATE_REPEATS"} \
-  ${VALIDATE_LORA:+--lora "$VALIDATE_LORA" --lora-root "$LORA_ROOT"} ${BASE_FILE:+--base "$BASE_FILE"}
+  ${VALIDATE_LORA:+--lora "$VALIDATE_LORA" --lora-root "$LORA_ROOT" --lora-kind "$ENGINE_KIND"} ${BASE_FILE:+--base "$BASE_FILE"}
 export BENCH_DEADLINE_MARGIN_S="${PLAN_MARGIN_S:-600}"  # VALIDATE_SEARCH starts no level later than SESSION_DEADLINE - this
 cli run "$SESSION_DIR/configs/validation.yaml" --run-dir "$SESSION_DIR/validate"
 finish_step

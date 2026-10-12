@@ -25,10 +25,15 @@ ap.add_argument("--prefill-s", type=float, default=0.02)
 ap.add_argument("--decode-s", type=float, default=0.005)
 ap.add_argument("--slowdown-at", type=float, default=4.0)
 ap.add_argument("--quality-noise", type=float, default=0.0, help="share of spoiled answers / top-1 tokens")
+ap.add_argument(
+    "--lora-modules", nargs="*", default=None, help="vLLM name=path adapters: only these models answer"
+)
 a, _ = (
     ap.parse_known_args()
 )  # engine flags of other variants (e.g. --kv-cache-dtype) are accepted and ignored
 ready_at = time.time() + a.delay
+# vLLM serves an adapter as a model name: with --lora-modules any other model name is a 404 (as vLLM answers)
+served = None if a.lora_modules is None else {"default", *(m.split("=", 1)[0] for m in a.lora_modules)}
 lock, active = threading.Lock(), [0]
 
 
@@ -105,6 +110,8 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if served is not None and body.get("model", "default") not in served:
+            return self._json({"error": {"message": f"The model `{body['model']}` does not exist."}}, 404)
         if self.path == "/generate":  # SGLang native API (quality pack)
             return self._json(generate(body))
         if self.path == "/v1/completions":  # vLLM raw completion (quality pack, --api vllm)
@@ -152,9 +159,9 @@ class H(BaseHTTPRequestHandler):
         ]
         self._json({"choices": [{"index": 0, "logprobs": {"content": content}}]})
 
-    def _json(self, obj):
+    def _json(self, obj, status=200):
         raw = json.dumps(obj).encode()
-        self.send_response(200)
+        self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(raw)))
         self.end_headers()

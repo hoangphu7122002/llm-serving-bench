@@ -9,7 +9,9 @@
 # Read it:  random weights = the same compute as trained adapters (answers change, speed is what we measure).
 #           Size per adapter ≈ rank × 1.5 MB (r16 24 MB, r64 94 MB). Dry run: no torch → nothing is written but loras.txt.
 source "$(dirname "$0")/_lib.sh"; begin loras
-engine_python
+ENGINE_KIND=sglang  # the venv that runs make_random_lora.py: the plan's engine (a vLLM-only session stages one venv)
+[ -n "${VALIDATE_ENGINE:-}" ] && ENGINE_KIND="$(steps engine-kind "$VALIDATE_ENGINE")"
+engine_python "$ENGINE_KIND"
 : >"$SESSION_DIR/loras.txt"
 for spec in "${VALIDATE_LORA:-}" "${LORA_PREFLIGHT:-}"; do
   [ -n "$spec" ] || continue

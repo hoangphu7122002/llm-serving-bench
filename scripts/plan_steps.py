@@ -119,21 +119,56 @@ LORA_MAX_PER_BATCH = 8
 LORA_PREFLIGHT_CHECKS = 4  # adapters asked one request each in the preflight (+ one base request)
 
 
-def lora_settings(spec: dict, root: str) -> tuple[dict, dict]:
+# vLLM 0.30.0 (vllm/config/lora.py MaxLoRARanks): --max-lora-rank only takes these values.
+VLLM_LORA_RANKS = (1, 8, 16, 32, 64, 128, 256, 320, 512)
+
+
+def lora_engine_kind(experiment: dict, engine: str | None = None) -> str:
+    """ "vllm" | "sglang": whose LoRA flags and request style an experiment needs. `engine` = VALIDATE_ENGINE
+    (else the experiment's own preset name); an inline preset (the dry run's fake engine) counts as sglang."""
+    preset = engine or experiment.get("engine") or "sglang-default"
+    if isinstance(preset, dict):
+        return "vllm" if preset.get("kind") == "vllm" else "sglang"
+    return "vllm" if engine_kind(preset) == "vllm" else "sglang"
+
+
+def lora_settings(spec: dict, root: str, kind: str = "sglang") -> tuple[dict, dict]:
     """(experiment `lora` key, engine flags) of a plan's VALIDATE_LORA {rank, n, dist, s, max_per_batch}.
 
-    Adapters are a0 … a{n-1} under <root>/r<rank>/ (scripts/steps/loras.sh makes them). Default slots =
-    min(8, n + 1): n adapters + the base (canary requests) all fit when n is small."""
+    Adapters are a0 … a{n-1} under <root>/r<rank>/ (scripts/steps/loras.sh makes them).
+    SGLang: default slots = min(8, n + 1): n adapters + the base (canary requests) all fit when n is small.
+    vLLM (`kind`, flags verified in v0.30.0, note 08): `--lora-modules a{i}=<path>` (each adapter is loaded at
+    start), `--max-loras` GPU slots (default min(8, n): base-only requests take no slot), `--max-cpu-loras` =
+    max(n, slots) (the LRU cache of adapters in CPU memory; its default = max-loras would reload adapters
+    from disk on every miss), and the request names the adapter as its `model` (lora.style "model")."""
     rank, n = int(spec["rank"]), int(spec["n"])
-    k = int(spec.get("max_per_batch") or min(LORA_MAX_PER_BATCH, n + 1))
     exp_key = {"n": n, "dist": spec.get("dist", "zipf"), "s": float(spec.get("s", 1.0))}
+    paths = [f"a{i}={os.path.expanduser(root)}/r{rank}/a{i}" for i in range(n)]
+    if kind == "vllm":
+        if rank not in VLLM_LORA_RANKS:
+            raise ValueError(f"vLLM --max-lora-rank must be one of {VLLM_LORA_RANKS}, got {rank}")
+        k = int(spec.get("max_per_batch") or min(LORA_MAX_PER_BATCH, n))
+        flags = {
+            "enable-lora": True,
+            "lora-modules": paths,
+            "max-lora-rank": rank,
+            "max-loras": k,
+            "max-cpu-loras": max(n, k),
+        }
+        return {**exp_key, "style": "model"}, flags
+    k = int(spec.get("max_per_batch") or min(LORA_MAX_PER_BATCH, n + 1))
     flags = {
         "enable-lora": True,
-        "lora-paths": [f"a{i}={os.path.expanduser(root)}/r{rank}/a{i}" for i in range(n)],
+        "lora-paths": paths,
         "max-lora-rank": rank,
         "max-loras-per-batch": k,
     }
     return exp_key, flags
+
+
+def lora_check_body(adapter: str, kind: str = "sglang") -> dict:
+    """Extra chat-request fields that select `adapter` (preflight): SGLang `lora_path`, vLLM `model`."""
+    return {"model": adapter} if kind == "vllm" else {"lora_path": adapter}
 
 
 def apply_base(experiment: dict, base: dict | None) -> dict:
@@ -255,6 +290,7 @@ def build_validation(
     engine: str | None = None,
     search: dict | None = None,
     repeats: dict | None = None,
+    lora_kind: str | None = None,
 ) -> tuple[dict, list[int]]:
     """Runs at given user counts with the REAL think time, exactly those levels (`fixed`; a plain search would
     go on below a failing U), users starting in steady state (`stationary_start`), one engine start. Default:
@@ -269,13 +305,14 @@ def build_validation(
     bisect to rel_tol), with a deadline stop. See search_settings. Returns [start] as the levels.
 
     `repeats` = VALIDATE_REPEATS ({levels, seeds}; exclusive with `users` and `search`): the fixed
-    levels, each measured once per seed, with a deadline stop. See repeat_settings."""
+    levels, each measured once per seed, with a deadline stop. See repeat_settings.
+
+    `lora_kind` ("sglang" | "vllm"): whose LoRA flags / request style `lora` needs; default = the kind of
+    `engine`, else of the experiment's engine (the dry run passes the plan's kind: its engine is a fake)."""
     if search and users:
         raise ValueError("VALIDATE_USERS and VALIDATE_SEARCH cannot be combined")
     if repeats and (search or users):
         raise ValueError("VALIDATE_REPEATS cannot be combined with VALIDATE_USERS or VALIDATE_SEARCH")
-    if engine and lora:
-        raise ValueError("VALIDATE_ENGINE and VALIDATE_LORA cannot be combined (LoRA flags are SGLang's)")
     experiment = apply_base(experiment, base)
     row = next(t for t in capacity["tiers"] if t["tier"] == tier)
     levels = sorted(set(users or [int(round(row["users_mean_z"]))]))
@@ -305,7 +342,8 @@ def build_validation(
     ):  # e.g. #4e: the winner + chunked-prefill-size 256 (prefill stalls broke short answers' TPOT)
         exp["engine_args"] = {**(experiment.get("engine_args") or {}), **engine_args}
     if lora:
-        exp["lora"], flags = lora_settings(lora, lora_root)
+        kind = lora_kind or lora_engine_kind(experiment, engine)
+        exp["lora"], flags = lora_settings(lora, lora_root, kind)
         exp["engine_args"] = {**(exp.get("engine_args") or {}), **flags}
     return exp, levels
 
@@ -617,7 +655,7 @@ def _engine_pack(session_exp: dict, entry: dict | None, log_path: Path):
 
 
 def check_chat(url: str, extra: dict | None = None) -> str:
-    """One short chat answer (non-empty) or an error; `extra` joins the body (e.g. {"lora_path": "a0"})."""
+    """One short chat answer (non-empty) or an error; `extra` joins the body (e.g. lora_check_body("a0"))."""
     import httpx
 
     body = {
@@ -708,10 +746,13 @@ def run_lora_preflight(
     root: str,
     out_dir: Path,
     ready_timeout_s: float = 600,
+    kind: str = "sglang",
 ) -> dict:
     """Start the validation engine with LoRA on each base in order (FP8 first) until one answers a request per
-    checked adapter and one base request; write out_dir/lora-base.json (lora_verdict). Never raises."""
-    _, flags = lora_settings(spec, root)
+    checked adapter and one base request; write out_dir/lora-base.json (lora_verdict). Never raises.
+    vLLM (`kind`): the adapter is the request's `model`; the record also says whether an adapter's answer
+    differs from the base's (`adapter_differs`: false = adapters look ignored: a warning, not a failure)."""
+    _, flags = lora_settings(spec, root, kind)
     n_check = min(int(spec["n"]), LORA_PREFLIGHT_CHECKS)
     tried: dict[str, dict] = {}
     for name, overrides in bases.items():
@@ -725,12 +766,21 @@ def run_lora_preflight(
                 rec["ready_s"] = round(time.time() - t0, 1)
                 answers = {"base": check_chat(eng.base_url)[:80]}
                 for i in range(n_check):
-                    answers[f"a{i}"] = check_chat(eng.base_url, {"lora_path": f"a{i}"})[:80]
+                    answers[f"a{i}"] = check_chat(eng.base_url, lora_check_body(f"a{i}", kind))[:80]
                 rec["answers"], rec["ok"] = answers, True
+                if kind == "vllm":
+                    rec["adapter_differs"] = any(
+                        v != answers["base"] for k, v in answers.items() if k != "base"
+                    )
         except Exception as e:
             rec["error"] = f"{type(e).__name__}: {e}"[-600:]
         tried[name] = rec
         print(f"[lora-preflight] {name}: {'OK' if rec['ok'] else 'FAILED ' + rec['error']}", flush=True)
+        if rec.get("adapter_differs") is False:
+            print(
+                f"[lora-preflight] WARNING {name}: every adapter answered like the base (LoRA ignored?)",
+                flush=True,
+            )
         if rec["ok"]:
             break
     verdict = {**lora_verdict(tried, bases), "lora": spec}
@@ -1206,10 +1256,20 @@ def main(argv: list[str] | None = None) -> None:
     )
     v.add_argument("--lora", help='VALIDATE_LORA JSON: {"rank": 16, "n": 16, "dist": "zipf", "s": 1.0}')
     v.add_argument("--lora-root", default="~/loras", help="adapters at <root>/r<rank>/a<i>")
+    v.add_argument(
+        "--lora-kind", choices=["sglang", "vllm"], help="LoRA flags / request style (default: engine's)"
+    )
     v.add_argument("--base", type=Path, help="lora-base.json of the LoRA preflight: its base's overrides")
     lp = sub.add_parser("lora-preflight", help="FP8 + LoRA answers? else the next base → lora-base.json")
     lp.add_argument("--experiment", type=Path, required=True)
     lp.add_argument("--engine-args", help="flags merged over the experiment's (JSON), as in validate")
+    lp.add_argument(
+        "--engine",
+        help="engine preset replacing the experiment's (as in validate): --engine-args are its flags",
+    )
+    lp.add_argument(
+        "--lora-kind", choices=["sglang", "vllm"], help="LoRA flags / request style (default: engine's)"
+    )
     lp.add_argument("--lora", required=True, help='{"rank": 16, "n": 4}: adapters loaded and asked')
     lp.add_argument("--lora-root", required=True)
     lp.add_argument("--bases", required=True, help='ordered: {"fp8": {}, "bf16": {"_model": "qwen3-4b"}}')
@@ -1331,6 +1391,7 @@ def main(argv: list[str] | None = None) -> None:
             a.engine,
             json.loads(a.search) if a.search else None,
             json.loads(a.repeats) if a.repeats else None,
+            a.lora_kind,
         )
         if levels[-1] <= 0:
             sys.exit("predicted U is 0: nothing to validate")
@@ -1339,10 +1400,13 @@ def main(argv: list[str] | None = None) -> None:
 
     elif a.cmd == "lora-preflight":
         exp = _read(a.experiment)
-        if a.engine_args:
+        kind = a.lora_kind or lora_engine_kind(exp, a.engine)
+        if a.engine:  # another engine: its own flags only (the experiment's are the old engine's)
+            exp = {**exp, "engine": a.engine, "engine_args": json.loads(a.engine_args or "{}")}
+        elif a.engine_args:
             exp = {**exp, "engine_args": {**(exp.get("engine_args") or {}), **json.loads(a.engine_args)}}
         v = run_lora_preflight(
-            exp, json.loads(a.bases), json.loads(a.lora), a.lora_root, a.out, a.ready_timeout_s
+            exp, json.loads(a.bases), json.loads(a.lora), a.lora_root, a.out, a.ready_timeout_s, kind
         )
         why = "first choice" if not v["fallback"] else "FALLBACK, the first base failed"
         print(f"LoRA base: {v['base']} ({why})" if v["base"] else "LoRA base: NONE served LoRA")

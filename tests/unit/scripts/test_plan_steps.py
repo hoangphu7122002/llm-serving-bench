@@ -430,6 +430,72 @@ def test_lora_validation_adds_the_users_pick_and_the_lora_flags_after_the_chunk(
     assert "lora" not in steps.build_validation(FP8_EXP, CAP450, users=[450])[0]  # no LoRA → base model
 
 
+VLLM_R16_N16 = {
+    "enable-lora": True,
+    "lora-modules": [f"a{i}=/l/r16/a{i}" for i in range(16)],
+    "max-lora-rank": 16,
+    "max-loras": 8,  # = SGLang's 8 slots at n = 16 (the base takes none in vLLM)
+    "max-cpu-loras": 16,  # all adapters stay in CPU memory (default = max-loras: LRU reloads from disk)
+}
+
+
+def test_vllm_lora_settings_flags_for_rank16_and_rank64_with_16_adapters():
+    exp_key, flags = steps.lora_settings({"rank": 16, "n": 16, "dist": "zipf"}, "/l", "vllm")
+    assert exp_key == {"n": 16, "dist": "zipf", "s": 1.0, "style": "model"}
+    assert flags == VLLM_R16_N16
+    _, flags64 = steps.lora_settings({"rank": 64, "n": 16}, "/l", "vllm")
+    assert flags64 == {
+        **VLLM_R16_N16,
+        "lora-modules": [f"a{i}=/l/r64/a{i}" for i in range(16)],
+        "max-lora-rank": 64,
+    }
+    # SGLang's call is unchanged (the default kind)
+    assert steps.lora_settings({"rank": 16, "n": 16}, "/l") == steps.lora_settings(
+        {"rank": 16, "n": 16}, "/l", "sglang"
+    )
+
+
+def test_vllm_lora_slots_cpu_cache_and_rank_rules():
+    assert steps.lora_settings({"rank": 16, "n": 4}, "/l", "vllm")[1]["max-loras"] == 4  # min(8, n)
+    _, f = steps.lora_settings({"rank": 16, "n": 64, "max_per_batch": 16}, "/l", "vllm")
+    assert f["max-loras"] == 16 and f["max-cpu-loras"] == 64  # cpu cache >= n and >= max-loras
+    _, f = steps.lora_settings({"rank": 16, "n": 2, "max_per_batch": 8}, "/l", "vllm")
+    assert f["max-cpu-loras"] == 8  # vLLM refuses max-cpu-loras < max-loras
+    with pytest.raises(ValueError, match="max-lora-rank"):
+        steps.lora_settings({"rank": 12, "n": 4}, "/l", "vllm")  # not in vLLM's fixed set
+    assert 16 in steps.VLLM_LORA_RANKS and 64 in steps.VLLM_LORA_RANKS
+
+
+def test_lora_check_body_selects_the_adapter_the_engines_way():
+    assert steps.lora_check_body("a3") == {"lora_path": "a3"}
+    assert steps.lora_check_body("a3", "vllm") == {"model": "a3"}
+
+
+def test_vllm_lora_preflight_asks_by_model_name_and_flags_a_look_alike_adapter(tmp_path, monkeypatch):
+    started, asked = [], []
+
+    class Eng(_Engine):
+        def __init__(self, exp):
+            super().__init__(exp.get("model"))
+            started.append((exp.get("model"), exp["engine_args"]))
+
+    monkeypatch.setattr(steps, "_engine_pack", lambda exp, entry, log: Eng(exp))
+    monkeypatch.setattr(steps, "check_chat", lambda url, extra=None: asked.append(extra) or "hi there")
+    exp = {**FP8_EXP, "engine": "vllm-default", "engine_args": {"max-num-batched-tokens": 256}}
+    v = steps.run_lora_preflight(exp, {"fp8": {}}, {"rank": 16, "n": 6}, "/l", tmp_path, kind="vllm")
+    assert asked == [None] + [{"model": f"a{i}"} for i in range(4)]
+    assert started[0][1]["max-loras"] == 6 and started[0][1]["lora-modules"][0] == "a0=/l/r16/a0"
+    assert v["base"] == "fp8" and not v["fallback"]
+    assert v["tried"]["fp8"]["adapter_differs"] is False  # every answer equal to the base's
+    monkeypatch.setattr(
+        steps, "check_chat", lambda url, extra=None: "base" if extra is None else f"lora {extra['model']}"
+    )
+    v = steps.run_lora_preflight(exp, {"fp8": {}}, {"rank": 16, "n": 4}, "/l", tmp_path, kind="vllm")
+    assert v["tried"]["fp8"]["adapter_differs"] is True
+    sg = steps.run_lora_preflight(FP8_EXP, {"fp8": {}}, {"rank": 16, "n": 4}, "/l", tmp_path)
+    assert "adapter_differs" not in sg["tried"]["fp8"]  # SGLang's verdict has no new keys
+
+
 def test_a_fallback_base_swaps_the_weights_and_null_drops_a_flag():
     base = {"_model": "qwen3-4b", "kv-cache-dtype": None}
     out, _ = steps.build_validation(
@@ -539,6 +605,31 @@ def test_lora_capacity_plans_run_fixed_levels_on_fp8_without_the_preflight():
         assert flags["max-loras-per-batch"] == (slots or min(8, n + 1))
         assert "enable-lora-overlap-loading" not in flags
 
+def test_vllm_lora_plans_share_the_engine_and_the_verdict_and_cover_the_four_levels():
+    import json
+
+    pre, cap = (steps.load_plan(n) for n in ("lora-vllm-preflight", "lora-cap-vllm"))
+    assert (pre["session_no"], cap["session_no"]) == ("14a", "14b")
+    assert pre["steps"][:2] == ["loras", "lora-preflight"] and cap["steps"][0] == "loras"
+    p, c = pre["params"], cap["params"]
+    for q in (p, c):  # the validate-u-vllm engine: FP8 + FP8 KV (preset), Triton FP8 GEMM, budget 256
+        assert q["VALIDATE_ENGINE"] == "vllm-default"
+        assert json.loads(q["VALIDATE_ENGINE_ARGS"]) == {
+            "max-num-batched-tokens": 256,
+            "linear-backend": "triton",
+        }
+        assert q["LORA_BASE_FROM"] == "lora-vllm-preflight"
+    assert c["VALIDATE_USERS"] == "225,300,375,450" and c["VALIDATION_MEASURE_S"] == 600
+    assert json.loads(c["VALIDATE_LORA"]) == {"rank": 16, "n": 16, "dist": "zipf", "s": 1.0}
+    assert json.loads(p["LORA_PREFLIGHT"]) == {"rank": 16, "n": 16} and p["VALIDATE_IF_FALLBACK"] == "1"
+    bases = json.loads(p["LORA_BASES"])
+    assert list(bases) == ["fp8", "bf16", "bf16-kvbf16"] and bases["fp8"] == {}
+    assert all(b["_users"] == 200 and b["_model"] == "qwen3-4b" for n, b in bases.items() if n != "fp8")
+    assert (
+        bases["bf16-kvbf16"]["kv-cache-dtype"] == "auto"
+    )  # vLLM's kv dtype is a preset arg: null would not drop it
+    assert cap["deadline_guard"] and cap["time_cap_h"] >= 1.2 and pre["time_cap_h"] >= 0.75
+
 
 # ---- another engine on the reused config (plan validate-vllm, GPU session #7a) ---------------------------
 def test_validate_engine_replaces_engine_and_flags_not_merges_them():
@@ -566,9 +657,44 @@ def test_validate_without_engine_keeps_the_experiments_engine():
     assert out["engine"] == "sglang-default" and out["engine_args"]["attention-backend"] == "flashinfer"
 
 
-def test_validate_engine_and_lora_cannot_be_combined():
-    with pytest.raises(ValueError):
-        steps.build_validation(FP8_EXP, CAP450, lora={"rank": 16, "n": 4}, engine="vllm-default")
+def test_validate_engine_vllm_and_lora_give_vllms_flags_and_the_model_style():
+    """LoRA on another engine: the flags follow the effective engine (VALIDATE_ENGINE), not the old one."""
+    exp = {**FP8_EXP, "engine": "sglang-default"}
+    out, _ = steps.build_validation(
+        exp,
+        CAP450,
+        users=[225],
+        engine_args={"max-num-batched-tokens": 256, "linear-backend": "triton"},
+        engine="vllm-default",
+        lora={"rank": 16, "n": 16, "dist": "zipf", "s": 1.0},
+        lora_root="/l",
+    )
+    assert out["engine"] == "vllm-default" and out["lora"] == {
+        "n": 16,
+        "dist": "zipf",
+        "s": 1.0,
+        "style": "model",
+    }
+    assert out["engine_args"] == {
+        "max-num-batched-tokens": 256,
+        "linear-backend": "triton",
+        **VLLM_R16_N16,
+    }
+    assert "attention-backend" not in out["engine_args"] and "lora-paths" not in out["engine_args"]
+    # the same experiment on SGLang is unchanged: no style key, lora-paths, max-loras-per-batch
+    sg, _ = steps.build_validation(exp, CAP450, users=[225], lora={"rank": 16, "n": 16}, lora_root="/l")
+    assert (
+        "style" not in sg["lora"]
+        and "lora-paths" in sg["engine_args"]
+        and "lora-modules" not in sg["engine_args"]
+    )
+    # the dry run: a fake (inline) engine, the kind comes from the plan
+    dry = {**FP8_EXP, "engine": {"kind": "custom"}}
+    d, _ = steps.build_validation(
+        dry, CAP450, users=[4], lora={"rank": 16, "n": 4}, lora_root="/l", lora_kind="vllm"
+    )
+    assert d["lora"]["style"] == "model" and d["engine_args"]["max-loras"] == 4
+    assert "style" not in steps.build_validation(dry, CAP450, users=[4], lora={"rank": 16, "n": 4})[0]["lora"]
 
 
 def test_engine_kind_reads_the_preset_and_rejects_unknown_ones():

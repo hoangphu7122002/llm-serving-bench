@@ -1,0 +1,31 @@
+# Plan lora-cap-vllm — vLLM 0.30.0 with 16 rank-16 LoRA adapters (Zipf) at the capacity operating point: U = 225 / 300 / 375 / 450, one engine start.
+# Run (GPU session #14b, after #14a in the same start):
+#   make session VENDOR=lightning PLAN=lora-vllm-preflight,lora-cap-vllm SESSION_NO=14a,14b      (~1.3 h, ~1.0 credit)
+# Why: the same study as SGLang's LoRA runs (#6, note 08) on the other engine, at the load where the two engines were compared without
+# LoRA: each user session keeps one adapter a<i> (Zipf s = 1: the top 7 of 16 hold ~77 % of users) and sends it as the request's `model`;
+# vLLM's 8 GPU slots (--max-loras 8) hold the head, the rest swap in from CPU memory (--max-cpu-loras 16: all adapters stay cached). The
+# cost of LoRA on vLLM = standard attainment here vs the no-LoRA reference at the same U.
+# Base: the FP8 config of validate-u-vllm (FP8 weights + FP8 KV, --linear-backend triton, token budget 256), or the bf16 base the preflight
+# (#14a, lora-base.json, "LoRA base: …" in the log) picked: a fallback runs ONE level at U = 200 instead of the four.
+# Reused (not measured again): vLLM without LoRA (standard 0.953 at U = 225, 0.912 at 300, 0.825 at 450: #8b / #7b); SGLang's LoRA numbers (#6).
+# Levels run ascending, 10 min each (+ warm-up); U = 375 has no no-LoRA reference (interpolate 300 / 450).
+# Risks: a LoRA-specific stall shows as TTFT misses at the lowest U already (swap / slot wait), not only at 450; vLLM prefix caching keys blocks
+# per adapter, so users of different adapters share no prefix (the shared system prompts) while one user's own turns still hit.
+name: lora-cap-vllm
+session_no: 14b
+question: With 16 rank-16 adapters (Zipf), how much standard attainment does vLLM 0.30.0 lose vs no LoRA at U = 225 / 300 / 375 / 450?
+time_cap_h: 1.3             # cold start ~10 min + 4 levels x ~11.5 min + report / push + margin (the venv is staged by the preflight)
+steps: [loras, validate, report, push]
+final_steps: [report, push]
+dry_skip: []
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_USERS: "225,300,375,450"
+  VALIDATE_ENGINE: vllm-default
+  VALIDATE_ENGINE_ARGS: '{"max-num-batched-tokens": 256, "linear-backend": "triton"}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""
+  VALIDATE_LORA: '{"rank": 16, "n": 16, "dist": "zipf", "s": 1.0}'
+  LORA_BASE_FROM: lora-vllm-preflight

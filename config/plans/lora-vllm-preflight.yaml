@@ -1,0 +1,37 @@
+# Plan lora-vllm-preflight — does vLLM 0.30.0 serve LoRA adapters on the FP8 checkpoint (FP8 weights + FP8 KV, --linear-backend triton, budget 256)?
+# Run (GPU session #14a, then #14b in the same start; both plans share the session ID, so lora-cap-vllm reads this plan's verdict):
+#   make session VENDOR=lightning PLAN=lora-vllm-preflight,lora-cap-vllm SESSION_NO=14a,14b      (~1.3 h, ~1.0 credit)
+# ONE-TIME setup first (as validate-vllm): the vLLM venv on the Studio (ENGINE=vllm SLIM=1 bash scripts/vendors/lightning/setup_studio.sh).
+# Why: LoRA on vLLM was never tried here, and FP8 weights + LoRA is the open question. From the v0.30.0 source: the LoRA wrapper calls the
+# FP8 layer's own quant_method.apply on the bf16 activation and adds the bf16 adapter product (layers/base_linear.py; quantized-input
+# fusion is switched off for LoRA layers), the KV cache is not touched, prefix-cache blocks are keyed per adapter name. So it is expected to
+# work, but the combination (block-FP8 Qwen3-4B + Triton FP8 GEMM + FP8 KV + chunked prefill) has no test upstream: this plan starts the
+# exact capacity engine with 16 adapters (--enable-lora --lora-modules a0=… a15=…, --max-loras 8, --max-cpu-loras 16, --max-lora-rank 16),
+# asks the base once and adapters a0 … a3 by `"model": "a<i>"`, and writes lora-base.json like the SGLang preflight (#6a).
+# Order tried: FP8 (as is) → bf16 weights + FP8 KV → bf16 weights + bf16 KV. A bf16 base runs every LoRA plan of the session (and this
+# plan's no-LoRA baseline) at U = 200 (`_users`: bf16 holds far fewer users, a higher U would only measure overload).
+# vLLM's `kv-cache-dtype` lives in its engine preset, so "bf16 KV" sets it to auto (a null would not override the preset).
+# Reused (not measured again): #4's winner config and env; vLLM's no-LoRA reference at U = 225 / 300 / 450 (#8b, #7b).
+# Risks: cold start with LoRA is longer (CUDA graphs are also captured for the LoRA case; ~10 min, ready timeout 25 min); an adapter ignored
+# silently shows up as `adapter_differs: false` in lora-base.json (warning only).
+name: lora-vllm-preflight
+session_no: 14a
+question: Does vLLM 0.30.0 serve 16 rank-16 LoRA adapters on the FP8 checkpoint (FP8 KV, Triton FP8 GEMM, budget 256)? If not, which bf16 base does, and what is its no-LoRA standard attainment at U = 200?
+time_cap_h: 1.0             # venv stage ~2 min + one cold start ~10 min + 5 short requests; fallback only: 2 more starts (~20 min) + baseline validate ~21 min
+steps: [loras, lora-preflight, validate, report, push]
+final_steps: [report, push]
+dry_skip: []
+deadline_guard: true
+margin_s: 300
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_USERS: "200"          # only used on a fallback base (the baseline without LoRA)
+  VALIDATE_ENGINE: vllm-default
+  VALIDATE_ENGINE_ARGS: '{"max-num-batched-tokens": 256, "linear-backend": "triton"}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""
+  LORA_PREFLIGHT: '{"rank": 16, "n": 16}'
+  LORA_PREFLIGHT_READY_S: 1500
+  LORA_BASES: '{"fp8": {}, "bf16": {"_model": "qwen3-4b", "_users": 200}, "bf16-kvbf16": {"_model": "qwen3-4b", "kv-cache-dtype": "auto", "_users": 200}}'
+  LORA_BASE_FROM: lora-vllm-preflight   # its own verdict: the validate step runs only on a fallback base
+  VALIDATE_IF_FALLBACK: "1"
