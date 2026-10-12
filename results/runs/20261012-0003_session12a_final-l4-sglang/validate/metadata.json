@@ -1,0 +1,39 @@
+{
+  "git_commit": "fb1a37597ee972bf01af2bd59414fa63bdee8afa",
+  "git_dirty": false,
+  "host": "cs-01m4nyqt1yp8e4e0awgdj5t2w8",
+  "python": "3.12.13",
+  "started_at": "2026-10-11T17:09:24+0000",
+  "experiment": "g4-capacity-best-validate",
+  "gpu": "L4",
+  "platform": "lightning-gcp",
+  "plan": "final-l4-sglang",
+  "data_version": "unknown",
+  "status": "ok",
+  "finished_at": "2026-10-11T18:15:38+0000",
+  "users": {
+    "strict": 0,
+    "standard": 0,
+    "relaxed": 260
+  },
+  "repeats": {
+    "seeds": [
+      1,
+      2,
+      3
+    ],
+    "levels": [
+      260,
+      560
+    ],
+    "done": [
+      "rep1_U=260",
+      "rep1_U=560",
+      "rep2_U=260",
+      "rep2_U=560",
+      "rep3_U=260",
+      "rep3_U=560"
+    ]
+  },
+  "stop_reason": null
+}

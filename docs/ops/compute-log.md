@@ -38,3 +38,5 @@ deleted; on GCP removed uv cache (9.2 GB), venv dir (8.7 GB, archive kept and ve
 | 2026-10-11 | Lightning GCP | L4 | ~2.4 | ~1.9 (est.) | ONE start, chain + deadman: #8a SGLang chunk 256 / #8b vLLM triton 256 at U 150-900 (note 10); Studio self-stopped ~20:21 local, no laptop |
 | 2026-10-11 | Modal | L40S ×3 | ~1.8 | ~$5 (est.) | M1-M3 (#9a/#9b/#9c) at U 450/900/1350: std 0.98-1.00, relaxed 1.0 (note 10); ~$4.2 + ~$0.8 first launch aborted after ~8 min (tight --hours) |
 | 2026-10-11 | Modal | L40S ×2 | ~2.0 (1.0 each) | ~$4.6 (est.) | #10a/#10b adaptive max-capacity search, detached, stopped by the user after ~60 min: 5 levels each (U 1434-2700 / 1518-2700); std capacity ~1450 SGLang / ~1650 vLLM (note 14); the earlier aborted 3-run attempt is logged above |
+| 2026-10-11 | Lightning GCP | L4 | ~0.1 | ~0.1 (est.) | #11a quality-vllm: only vllm-fp8 measured (244 s + vLLM start), gate PASS (note 15) |
+| 2026-10-12 | Lightning GCP | L4 | ~2.25 | ~1.8 (est.) | ONE start: #12a SGLang (4038 s) + #12b vLLM (3988 s) final configuration, 2 levels x 3 seeds each (note 15) |

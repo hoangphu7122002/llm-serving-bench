@@ -1,0 +1,38 @@
+{
+  "bf16": {
+    "pass": true,
+    "reasons": [
+      "reference"
+    ]
+  },
+  "bf16-noise": {
+    "pass": true,
+    "reasons": [
+      "chat_agree 68.0 (info only: exact-text sameness, not quality)",
+      "quote tolerance widened to 8.5 pt (sampling error)",
+      "line_exact tolerance widened to 6.3 pt (sampling error)",
+      "line_valid tolerance widened to 5.2 pt (sampling error)",
+      "instr_valid tolerance widened to 6.0 pt (sampling error)"
+    ]
+  },
+  "fp8": {
+    "pass": true,
+    "reasons": [
+      "chat_agree 12.0 (info only: exact-text sameness, not quality)",
+      "quote tolerance widened to 8.5 pt (noise floor bf16-noise / sampling error)",
+      "line_exact tolerance widened to 6.3 pt (noise floor bf16-noise / sampling error)",
+      "line_valid tolerance widened to 5.2 pt (noise floor bf16-noise / sampling error)",
+      "instr_valid tolerance widened to 6.0 pt (noise floor bf16-noise / sampling error)"
+    ]
+  },
+  "vllm-fp8": {
+    "pass": true,
+    "reasons": [
+      "chat_agree 20.0 (info only: exact-text sameness, not quality)",
+      "quote tolerance widened to 8.5 pt (noise floor bf16-noise / sampling error)",
+      "line_exact tolerance widened to 6.3 pt (noise floor bf16-noise / sampling error)",
+      "line_valid tolerance widened to 5.2 pt (noise floor bf16-noise / sampling error)",
+      "instr_valid tolerance widened to 6.0 pt (noise floor bf16-noise / sampling error)"
+    ]
+  }
+}
