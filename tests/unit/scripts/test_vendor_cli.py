@@ -48,8 +48,8 @@ def test_modal_verbs_map_to_app_entrypoints():
     s = cmd(
         "session", "--plan", "quant-cache", "--session", "4", "--id", "i1", "--gpu", "L4:2", "--hours", "2"
     )
-    assert s[:2] == ["modal", "run"] and s[2].endswith("app.py::session")
-    assert s[3:] == [
+    assert s[:3] == ["modal", "run", "--detach"] and s[3].endswith("app.py::session")  # detached
+    assert s[4:] == [
         "--plan",
         "quant-cache",
         "--session-no",
@@ -123,7 +123,7 @@ def test_modal_check_engine_flag_and_l40s_session():
 
     assert cmd("check")[3:] == ["--gpu", "L4"]  # default: exactly as before
     assert cmd("check", "--gpu", "L40S", "--engine", "all")[3:] == ["--gpu", "L40S", "--engine", "all"]
-    assert cmd("session", "--plan", "p", "--session", "7b", "--id", "i", "--gpu", "L40S")[9:11] == [
+    assert cmd("session", "--plan", "p", "--session", "7b", "--id", "i", "--gpu", "L40S")[10:12] == [
         "--gpu",
         "L40S",
     ]

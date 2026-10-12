@@ -41,8 +41,9 @@ APP = str(HERE / "app.py")
 APP_NAME = "llm-serving-bench"
 
 
-def modal_run(entry: str, *args: str) -> list[str]:
-    return ["modal", "run", f"{APP}::{entry}", *args]
+def modal_run(entry: str, *args: str, detach: bool = False) -> list[str]:
+    """`modal run`; detach=True: the app outlives the laptop connection (queued or running)."""
+    return ["modal", "run", *(["--detach"] if detach else []), f"{APP}::{entry}", *args]
 
 
 def run_path(a: argparse.Namespace) -> str:
@@ -63,7 +64,7 @@ def commands(a: argparse.Namespace) -> list[list[str]]:
             args += ["--driver", a.driver]
         if a.env:
             args += ["--env-json", json.dumps(dict(kv.split("=", 1) for kv in a.env))]
-        return [modal_run("session", *args)]
+        return [modal_run("session", *args, detach=True)]  # long: must not depend on the laptop
     if a.verb == "status":
         return [["modal", "app", "list"]]
     if a.verb == "stop":
