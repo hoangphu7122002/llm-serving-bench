@@ -77,3 +77,17 @@ def test_check_shows_whether_pd_disaggregation_can_run(app):
 def test_router_log_is_a_heavy_file(app):
     gitignore = (HERE.parents[2] / ".gitignore").read_text()
     assert "*.router.jsonl" in gitignore and any("router.jsonl" in h for h in app.HEAVY_RUN_FILES)
+
+
+def test_nixl_is_a_late_layer_that_never_fails_the_build_and_check_reports_it(app):
+    """Plan pd-debug-nixl (note 18): exact pins, --no-deps (the SGLang set stays as frozen), `|| echo` (a
+    missing wheel must not break the image every other plan needs); `check` says nixl ok | MISSING."""
+    src = (HERE / "app.py").read_text()
+    assert all(p.count("==") == 1 for p in app.NIXL_PINS.split()) and "nixl-cu13==" in app.NIXL_PINS
+    layer = next(ln for ln in src.splitlines() if "NIXL_PINS}" in ln)
+    assert "--no-deps" in layer and "|| echo" in layer
+    assert src.index("NIXL_PINS}") > src.index(
+        "/opt/bench-src && UV_PROJECT_ENVIRONMENT"
+    )  # after the heavy layers
+    cmd = app._check_cmd("sglang")
+    assert "from nixl._api import nixl_agent" in cmd and "nixl MISSING" in cmd

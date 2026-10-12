@@ -25,7 +25,8 @@ session from there, scores it on CPU and pushes the reports back.
 Cost (2026-10): L4 $0.80/h + CPU $0.047/core/h + RAM $0.008/GiB/h, per second; $30/month credit.
 Several GPUs (`--gpu L4:2`, plans two-l4-*): CPU / RAM scale with the count (_remote), BENCH_GPU_COUNT is set;
 the replica router (src/gateway, cli.route) runs in the bench venv (stdlib + httpx): no image change.
-PD (two-l4-pd, note 17) needs mooncake-transfer-engine in the SGLang venv: end of sglang-requirements.txt.
+PD (two-l4-pd, note 17) needs mooncake-transfer-engine in the SGLang venv: end of sglang-requirements.txt;
+NIXL (pd-debug-nixl, note 18): a late non-failing layer (NIXL_PINS).
 vLLM PD (pd-debug-vllm / two-l4-pd-vllm, note 19): nixl (+ Mooncake) in the vLLM venv, end of
 vllm-requirements.txt.
 """
@@ -51,6 +52,8 @@ BENCH_PY = "/opt/bench/bin/python"
 # one python per engine kind (config/engines/*.yaml `kind`): scripts/steps/_lib.sh engine_python <kind> reads
 # ENGINE_PYTHON_<KIND>, so the same plan step picks the venv here as it stages one on the Studio
 ENGINE_PYTHONS = {"sglang": SGLANG_PY, "vllm": VLLM_PY}
+# PyPI 2026-09-30; the cu13 wheel bundles UCX (with its CUDA transports), libibverbs and libnuma
+NIXL_PINS = "nixl==1.5.0 nixl-cu12==1.5.0 nixl-cu13==1.5.0"
 CACHE_DIR = "/cache"  # Volume "bench-cache": compile caches that survive between containers
 CPU, MEMORY_MB = 4.0, 16384  # like the Studio's L4 machine (GCP g2-standard-4: 4 vCPU, 16 GB)
 
@@ -117,6 +120,12 @@ image = (
         "cd /opt/bench-src && UV_PROJECT_ENVIRONMENT=/opt/bench uv sync -q --frozen --no-default-groups"
         " --group data --group bench"
     )
+    # NIXL (plan pd-debug-nixl, note 18): the KV transfer backend sglang #23272 reported working where
+    # Mooncake TCP failed. A LATE layer (only it rebuilds) that never fails the build: no matching wheel →
+    # "nixl install FAILED" in the build log, `check` prints "nixl MISSING", the pd-debug-nixl variants are
+    # skipped. --no-deps keeps the pinned SGLang set untouched (nixl-cu1x need only torch + numpy, already
+    # there); nixl = a shim that picks nixl_cu13 from torch's CUDA version.
+    .run_commands(f"uv pip install -q -p {SGLANG_PY} --no-deps {NIXL_PINS} || echo 'nixl install FAILED'")
     .env(IMAGE_ENV)
     # mounted (not copied) on every run: edit locally, re-run, no rebuild. Big / private folders stay out;
     # data/corpus and the think-time table are the only data the benchmark reads.
@@ -158,7 +167,7 @@ def _gpu_name(gpu: str) -> str:
 
 
 def _gpu_count(gpu: str) -> int:
-    """"L4:2" → 2, "L4" → 1 (Modal's GPU string: kind[:count])."""
+    """ "L4:2" → 2, "L4" → 1 (Modal's GPU string: kind[:count])."""
     _, _, n = gpu.partition(":")
     return int(n or 1)
 
@@ -259,6 +268,9 @@ def _check_cmd(engine: str) -> str:
         # PD disaggregation (plan two-l4-pd, note 17): the KV transfer engine imports, and sglang finds it
         f"{{ {SGLANG_PY} -c 'from mooncake.engine import TransferEngine; print(\"mooncake ok\")'"
         ' || echo "mooncake MISSING (plan two-l4-pd will fail)"; } && '
+        # NIXL backend (plan pd-debug-nixl, note 18): imports next to torch (the shim picks nixl_cu13)
+        f"{{ {SGLANG_PY} -c 'import torch; from nixl._api import nixl_agent; print(\"nixl ok\")'"
+        ' || echo "nixl MISSING (plan pd-debug-nixl will skip its variants)"; } && '
         "ls /models && echo commit $BENCH_GIT_COMMIT dirty=$BENCH_GIT_DIRTY && "
         f"{SGLANG_PY} -m sglang.launch_server --help > /tmp/help.txt 2>&1; "
         "for f in attention-backend sampling-backend kv-cache-dtype mem-fraction-static "

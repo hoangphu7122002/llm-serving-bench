@@ -146,8 +146,10 @@ class ReplicaSet:
         self._stack = stack
         return self
 
-    def wait_ready(self, timeout_s: float = 600) -> None:
-        """Every replica healthy (they load in parallel, one shared deadline), then the router."""
+    def wait_ready(self, timeout_s: float = 600, smoke: bool = True) -> None:
+        """Every replica healthy (they load in parallel, one shared deadline), then the router; policy pd:
+        then
+        the smoke request (smoke=False leaves it to the caller, e.g. the PD debug matrix, which times it)."""
         deadline = time.monotonic() + timeout_s
         for i, e in enumerate(self.engines):
             try:
@@ -155,7 +157,7 @@ class ReplicaSet:
             except EngineError as err:
                 raise EngineError(f"replica {i} (GPU {self.spec['gpus'][i]}): {err}") from err
         self.router.wait_ready(max(30.0, deadline - time.monotonic()))
-        if self.spec["policy"] == "pd":
+        if self.spec["policy"] == "pd" and smoke:
             self.smoke(timeout_s=max(60.0, deadline - time.monotonic()))
 
     def smoke(self, timeout_s: float = 120, post: Callable | None = None) -> None:
@@ -169,6 +171,19 @@ class ReplicaSet:
         if not ok:
             tails = "\n".join(f"--- {e.log_path.name}\n{e._tail(15)}" for e in self.engines)
             raise EngineError(f"pd smoke request through the router failed ({why})\n{tails}")
+
+    def restart(self, i: int, timeout_s: float = 600, suffix: str = "restart") -> None:
+        """Stop replica i, start it again on the same port (log <name>-<suffix>.server.log), wait until
+        healthy.
+        The PD debug matrix restarts only the decode: it re-registers with the prefill, which clears SGLang's
+        per-session failure mark (note 18)."""
+        eng = self.engines[i]
+        eng.__exit__(None, None, None)
+        eng.log_path = eng.log_path.with_name(
+            eng.log_path.name.replace(".server.log", f"-{suffix}.server.log")
+        )
+        eng.__enter__()
+        eng.wait_ready(timeout_s)
 
     def __exit__(self, *exc) -> None:
         if self._stack is not None:

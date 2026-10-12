@@ -27,7 +27,7 @@ def test_vllm_check_import_tests_nixl_and_greps_the_pd_flags(app):
     assert "from nixl._api import nixl_agent" in cmd and "vllm nixl ok" in cmd and "vllm nixl MISSING" in cmd
     assert "kv-transfer-config" in cmd and "enforce-eager" in cmd
     assert "from mooncake.engine import TransferEngine" in cmd and "vllm mooncake ok" in cmd
-    assert "nixl" not in app._check_cmd("sglang")  # the SGLang check is unchanged
+    assert "vllm nixl" not in app._check_cmd("sglang")  # the SGLang check has its own nixl line (note 18)
 
 
 def test_nixl_is_pinned_in_the_vllm_venv_like_vllm_0_30_0_pins_it():

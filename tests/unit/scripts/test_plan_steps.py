@@ -1098,3 +1098,87 @@ def test_two_l4_pd_engine_flags_exist_in_the_recorded_sglang_help():
     flags = {k for i in range(s["n"]) for k in role_engine_args(s, i)} | {"disaggregation-ib-device"}
     assert steps.missing_flags(help_text, sorted(flags)) == []
     assert f"--disaggregation-transfer-backend {{{','.join(TRANSFER_BACKENDS)}}}" in help_text
+
+
+# ---- PD debug matrix (plans pd-debug 16b / pd-debug-nixl 16c, note 18) -------------------------------------
+
+
+def _pd_debug(plan: str) -> tuple[dict, list[dict], dict]:
+    import json
+
+    from measure.domain.pd_debug import probe_settings, variants
+
+    p = steps.load_plan(plan)
+    spec = json.loads(p["params"]["PD_DEBUG"])
+    return p, variants(spec), probe_settings(spec)
+
+
+def test_pd_debug_plan_runs_the_matrix_on_the_16a_engine_config_within_about_two_dollars():
+    plan, vs, probe = _pd_debug("pd-debug")
+    pd = steps.load_plan("two-l4-pd")["params"]
+    assert plan["session_no"] == "16b" and plan["steps"] == ["record", "pd-debug", "push"]
+    assert plan["deadline_guard"] and plan["final_steps"] == ["push"] and plan["dry_skip"] == ["record"]
+    assert plan["time_cap_h"] <= 0.9  # ~$2 at ~$2.2/h for 2 x L4
+    assert plan["params"]["VALIDATE_FROM"] == pd["VALIDATE_FROM"]
+    assert plan["params"]["VALIDATE_ENGINE_ARGS"] == pd["VALIDATE_ENGINE_ARGS"]  # chunk 256, as 16a
+    names = [v["name"] for v in vs]
+    assert names[:3] == [
+        "fake",
+        "tcp-base",
+        "tcp-fix",
+    ]  # cheapest proof, the 16a baseline, the candidate fix first
+    assert {
+        "tcp-queue",
+        "tcp-page16",
+        "tcp-batch16",
+        "tcp-probe",
+        "tcp-loopback",
+        "tcp-timeouts",
+        "mooncake-auto",
+    } <= set(names)
+    by = {v["name"]: v for v in vs}
+    assert by["fake"]["replicas"]["transfer_backend"] == "fake"
+    assert by["mooncake-auto"]["replicas"]["transfer_backend"] == "mooncake"
+    assert all(by[n]["replicas"]["transfer_backend"] == "mooncake_tcp" for n in names if n.startswith("tcp-"))
+    assert by["tcp-base"]["replicas"]["engine_env"] == pd_env() and by["tcp-base"]["restart_decode"]
+    assert all(v["engine_args"]["disable-cuda-graph"] is True for v in vs)  # cheap starts (note 18 says so)
+    assert not any(
+        v["replicas"]["transfer_backend"] == "nixl" for v in vs
+    )  # NIXL needs the image change: 16c
+    assert {2, 4, 16, 64} <= set(probe["levels"]) and probe["rate_rps"] == 4 and probe["long_tokens"] >= 3000
+
+
+def pd_env() -> dict:
+    import json
+
+    return json.loads(steps.load_plan("two-l4-pd")["params"]["VALIDATE_REPLICAS"])["engine_env"]
+
+
+def test_pd_debug_nixl_plan_is_separate_and_every_variant_is_gated_on_the_nixl_import():
+    plan, vs, _ = _pd_debug("pd-debug-nixl")
+    assert plan["session_no"] == "16c" and plan["steps"] == ["record", "pd-debug", "push"]
+    assert plan["time_cap_h"] <= 0.5 and plan["deadline_guard"]
+    assert vs and all(
+        v["replicas"]["transfer_backend"] == "nixl" and v["needs_module"] == "nixl._api" for v in vs
+    )
+
+
+def test_pd_debug_engine_flags_exist_in_the_recorded_sglang_help():
+    from pathlib import Path
+
+    from gateway.domain import role_engine_args
+
+    root = Path(__file__).parents[3]
+    help_text = (root / "results/runs/20261009-1254_session4_quant-cache/sglang-help.txt").read_text()
+    flags: set[str] = set()
+    for plan in ("pd-debug", "pd-debug-nixl"):
+        _, vs, _ = _pd_debug(plan)
+        for v in vs:
+            flags |= set(v["engine_args"])
+            flags |= {k for i in range(2) for k in role_engine_args(v["replicas"], i)}
+    assert {"page-size", "disable-cuda-graph", "max-running-requests"} <= flags
+    assert steps.missing_flags(help_text, sorted(flags)) == []
+
+
+def test_time_left_knows_the_pd_debug_step():
+    assert "pd-debug" in steps.QUANT_STEP_MIN

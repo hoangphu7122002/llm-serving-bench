@@ -503,6 +503,7 @@ QUANT_STEP_MIN = {
     "validate": 18,
     "lora-preflight": 10,  # up to 3 engine starts (FP8, then the bf16 fallbacks) + 5 short requests each
     "cache-run": 17,
+    "pd-debug": 6,  # >= one variant (~4 min: engine pair start + probes); the step skips what no longer fits
 }
 QUANT_MARGIN_MIN = 10
 SESSION3_STANDARD_USERS = 214  # session 3: flashinfer-mixed bf16, standard tier (note 06 §3) — fallback U

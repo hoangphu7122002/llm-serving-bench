@@ -416,3 +416,55 @@ def test_quality_vllm_stops_before_any_engine_when_a_reused_raw_file_is_missing(
     assert "bf16: no reused raw file" in p.stdout + p.stderr and "FATAL: reused quality raw files" in p.stdout
     assert not (session / "quality" / "labels.json").exists() and not (session / "quality_gate.json").exists()
     assert not (session / ".done" / "quality").exists()
+
+
+# ---- plan pd-debug (16b, note 18): the PD debug matrix on fake prefill / decode engines -----------------
+
+
+def test_pd_debug_matrix_runs_every_variant_and_a_broken_one_does_not_stop_it(tmp_path):
+    env = qc.write_dry_configs(tmp_path / "cfg")
+    session = tmp_path / "session"
+    spec = {
+        "replicas": {
+            "n": 2,
+            "policy": "pd",
+            "roles": ["prefill", "decode"],
+            "transfer_backend": "mooncake_tcp",
+        },
+        "engine_args": {"disable-cuda-graph": True},
+        "variants": [
+            {"name": "fake", "transfer_backend": "fake"},
+            {
+                "name": "broken",
+                "engine_args": {"slowdown-at": "not-a-number"},
+            },  # the fake engine exits at start
+            {"name": "tcp-base", "env": {"MC_TCP_ENABLE_CONNECTION_POOL": "true"}, "restart_decode": True},
+        ],
+    }
+    p = subprocess.run(
+        ["bash", str(ROOT / "scripts" / "run_plan.sh"), "pd-debug"],
+        env={
+            **os.environ,
+            **env,
+            "DRY": "1",
+            "SESSION_DIR": str(session),
+            "SESSION_LOG": str(tmp_path / "s.log"),
+            "PYTHON_CMD": sys.executable,
+            "PD_DEBUG": json.dumps(spec),
+        },
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert p.returncode == 0, p.stdout[-3000:] + p.stderr[-3000:]
+    assert steps_status(session)["pd-debug"] == "ok"
+    out = json.loads((session / "pd-debug" / "summary.json").read_text())
+    verdicts = {v["name"]: v["verdict"] for v in out["variants"]}
+    assert verdicts == {"fake": "OK", "broken": "NO START", "tcp-base": "OK"}
+    base = session / "pd-debug" / "tcp-base"
+    assert {"replica0-prefill.server.log", "replica1-decode.server.log", "router.server.log"} <= {
+        f.name for f in base.iterdir()
+    }
+    reqs = [json.loads(x) for x in (base / "requests.jsonl").read_text().splitlines()]
+    assert {r["phase"] for r in reqs} == {"sequential", "c2", "c4", "rate"} and all(r["ok"] for r in reqs)
+    assert "| tcp-base | OK |" in (session / "pd-debug" / "summary.md").read_text()
