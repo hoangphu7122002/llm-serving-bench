@@ -7,6 +7,7 @@ Same helpers, same logic; only the names that collided got a suffix. One command
                quality-f7 --f7 DIR/f7.json --out DIR [--n-prompts N]        → quality.json
                fp8-ok     DIR/quality.json                                   exit 0 ok, 1 no, 2 unreadable
                validate   --capacity-json C --experiment E --out FILE        one run at the predicted U
+                          [--replicas JSON]  (plans two-l4-*: n engines, one per GPU, behind the router)
   quant-cache  preflight · quality · gate · probe-config · allowed · best-config · cache-configs · deadline
   quality-vllm quality-check · label-kind · reuse --skip · quality --only    (another engine's quality)
   lora-*       lora-preflight · lora-base FILE · lora-spec JSON   (FP8 + LoRA preflight, bf16 fallback)
@@ -291,6 +292,7 @@ def build_validation(
     search: dict | None = None,
     repeats: dict | None = None,
     lora_kind: str | None = None,
+    replicas: dict | None = None,
 ) -> tuple[dict, list[int]]:
     """Runs at given user counts with the REAL think time, exactly those levels (`fixed`; a plain search would
     go on below a failing U), users starting in steady state (`stationary_start`), one engine start. Default:
@@ -308,7 +310,12 @@ def build_validation(
     levels, each measured once per seed, with a deadline stop. See repeat_settings.
 
     `lora_kind` ("sglang" | "vllm"): whose LoRA flags / request style `lora` needs; default = the kind of
-    `engine`, else of the experiment's engine (the dry run passes the plan's kind: its engine is a fake)."""
+    `engine`, else of the experiment's engine (the dry run passes the plan's kind: its engine is a fake).
+
+    `replicas` = VALIDATE_REPLICAS (plans two-l4-*, G3): {"n": 2, "policy": "round_robin" | "least_loaded" |
+    "length_aware" | "prefix_hash", "long_threshold_tokens": 3000, ...} → experiment `replicas:` (n copies of
+    the engine, one per GPU, behind the replica router; cli.run). Checked here (gateway.domain.replica_spec)
+    so a bad plan fails on the laptop. Combines with every level option above."""
     if search and users:
         raise ValueError("VALIDATE_USERS and VALIDATE_SEARCH cannot be combined")
     if repeats and (search or users):
@@ -345,7 +352,19 @@ def build_validation(
         kind = lora_kind or lora_engine_kind(experiment, engine)
         exp["lora"], flags = lora_settings(lora, lora_root, kind)
         exp["engine_args"] = {**(exp.get("engine_args") or {}), **flags}
+    if replicas:
+        exp["replicas"] = replica_settings(replicas)
     return exp, levels
+
+
+def replica_settings(spec: dict) -> dict:
+    """VALIDATE_REPLICAS → the experiment's `replicas:` (checked, defaults filled): see gateway/domain.py."""
+    from gateway.domain import replica_spec
+
+    try:
+        return replica_spec(spec)
+    except ValueError as e:
+        raise ValueError(f"VALIDATE_REPLICAS: {e}") from e
 
 
 def quality_verdict(kl: dict, noise: dict) -> dict:
@@ -1260,6 +1279,10 @@ def main(argv: list[str] | None = None) -> None:
         "--lora-kind", choices=["sglang", "vllm"], help="LoRA flags / request style (default: engine's)"
     )
     v.add_argument("--base", type=Path, help="lora-base.json of the LoRA preflight: its base's overrides")
+    v.add_argument(
+        "--replicas",
+        help='VALIDATE_REPLICAS JSON, n engines (one per GPU) behind the router: {"n": 2, "policy": "x"}',
+    )
     lp = sub.add_parser("lora-preflight", help="FP8 + LoRA answers? else the next base → lora-base.json")
     lp.add_argument("--experiment", type=Path, required=True)
     lp.add_argument("--engine-args", help="flags merged over the experiment's (JSON), as in validate")
@@ -1392,6 +1415,7 @@ def main(argv: list[str] | None = None) -> None:
             json.loads(a.search) if a.search else None,
             json.loads(a.repeats) if a.repeats else None,
             a.lora_kind,
+            json.loads(a.replicas) if a.replicas else None,
         )
         if levels[-1] <= 0:
             sys.exit("predicted U is 0: nothing to validate")

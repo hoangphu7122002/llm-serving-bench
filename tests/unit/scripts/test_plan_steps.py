@@ -993,3 +993,60 @@ def test_final_plans_declare_the_engines_edges_with_three_seeds():
         2.3,
     )
     assert sg["deadline_guard"] and vl["deadline_guard"] and sg["params"]["VALIDATION_MEASURE_S"] == 600
+
+
+# ---- 2xL4 layouts (plans two-l4-*, G3, note 16) -----------------------------------------------------------
+
+TWO_L4_LEVELS = {"levels": [400, 520, 640, 800, 1100], "seeds": [1, 2, 3]}
+
+
+def test_replicas_go_into_the_experiment_checked_and_filled():
+    cap = {"tiers": [{"tier": "standard", "users_mean_z": 498.0}]}
+    exp, levels = steps.build_validation(
+        {"name": "b", "engine_args": {"kv-cache-dtype": "fp8_e4m3"}},
+        cap,
+        engine_args={"chunked-prefill-size": 256},
+        repeats=TWO_L4_LEVELS,
+        replicas={"n": 2, "policy": "length_aware"},
+    )
+    assert levels == [400, 520, 640, 800, 1100] and exp["search"]["repeat_seeds"] == [1, 2, 3]
+    want = {"n": 2, "gpus": [0, 1], "policy": "length_aware", "long_threshold_tokens": 3000}
+    assert exp["replicas"] == {**want, "long_replicas": 1, "chars_per_token": 3.8}
+    assert exp["engine_args"] == {"kv-cache-dtype": "fp8_e4m3", "chunked-prefill-size": 256}
+    assert "replicas" not in steps.build_validation({"name": "b"}, cap, users=[300])[0]
+    with pytest.raises(ValueError, match="VALIDATE_REPLICAS"):
+        steps.build_validation({"name": "b"}, cap, users=[300], replicas={"n": 2, "policy": "fastest"})
+
+
+def test_two_l4_plans_compare_three_layouts_at_the_same_levels_and_engine_config():
+    import json
+
+    plans = {name: steps.load_plan(name) for name in ("two-l4-replicas", "two-l4-tp2", "two-l4-length")}
+    assert [p["session_no"] for p in plans.values()] == ["15a", "15b", "15c"]
+    for name, plan in plans.items():
+        p = plan["params"]
+        assert plan["steps"] == ["record", "validate", "report", "push"], name
+        assert plan["dry_skip"] == ["record"] and plan["final_steps"] == ["report", "push"]
+        assert plan["deadline_guard"] and plan["time_cap_h"] <= 3.6
+        assert p["VALIDATE_FROM"] == "results/runs/20261009-1254_session4_quant-cache"  # the 1xL4 best config
+        assert json.loads(p["VALIDATE_REPEATS"]) == TWO_L4_LEVELS and p["VALIDATION_MEASURE_S"] == 600
+        assert json.loads(p["VALIDATE_ENGINE_ARGS"])["chunked-prefill-size"] == 256
+        assert "VALIDATE_USERS" not in p and "VALIDATE_SEARCH" not in p and "VALIDATE_ENGINE" not in p
+    rr, tp, la = (plans[n]["params"] for n in ("two-l4-replicas", "two-l4-tp2", "two-l4-length"))
+    assert steps.replica_settings(json.loads(rr["VALIDATE_REPLICAS"]))["policy"] == "round_robin"
+    assert "VALIDATE_REPLICAS" not in tp  # one engine over both GPUs
+    tp_args = json.loads(tp["VALIDATE_ENGINE_ARGS"])
+    assert tp_args == {"chunked-prefill-size": 256, "tp-size": 2, "enable-p2p-check": True}
+    s = steps.replica_settings(json.loads(la["VALIDATE_REPLICAS"]))
+    assert (s["policy"], s["long_threshold_tokens"], s["long_replicas"]) == ("length_aware", 3000, 1)
+
+
+def test_two_l4_engine_flags_exist_in_the_recorded_sglang_help():
+    """tp-size / enable-p2p-check are real flags of the SGLang version the runs use (session #4's --help)."""
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).parents[3]
+    help_text = (root / "results/runs/20261009-1254_session4_quant-cache/sglang-help.txt").read_text()
+    flags = json.loads(steps.load_plan("two-l4-tp2")["params"]["VALIDATE_ENGINE_ARGS"])
+    assert steps.missing_flags(help_text, list(flags)) == []

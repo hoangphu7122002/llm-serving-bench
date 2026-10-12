@@ -1,0 +1,123 @@
+# 16 — Two L4: three layouts to compare (G3 design)
+
+*2026-10-12 · **Status: plan, not run.** Plans `two-l4-replicas` (15a) / `two-l4-tp2` (15b) / `two-l4-length` (15c), code in
+`src/gateway/` (replica router), `src/measure/adapters/replicas.py` (launcher), `cli/route.py`. Every expected result below is a
+HYPOTHESIS until measured.*
+
+## 1. Question and baseline
+
+How many users do **two L4** serve at the SLO (standard / relaxed >= 0.90), and which layout is best? Model and engine stay the best
+1xL4 config: Qwen3-4B-Instruct-2507 FP8 weights + FP8 KV, SGLang 0.5.20, chunked-prefill-size 256 (#4's winner + #4e, `VALIDATE_FROM`).
+
+Baseline, one L4, 3 seeds (note 15): standard **fails at U 260** (0.886 +- 0.021, so the edge is a bit below 260); relaxed **holds at
+260, fails at 560** (edge somewhere in between). Strict fails everywhere. "2x one L4" therefore means standard < 520 and relaxed
+between 520 and 1120.
+
+Hardware facts used (config/hardware.yaml): L4 = 24 GB, 300 GB/s, 242 TFLOPS FP8 peak; the two GPUs talk over **PCIe 4.0 x16, ~25 GB/s,
+no NVLink**. Measured on L4 (note 12): prefill 0.197 ms/token at chunk 256 (17 % of FP8 peak); decode +7.8 ms fixed per step. Note 11:
+on one L4 the standard misses are TTFT, mostly short requests stuck behind a 4-8k prompt prefill (~1-1.4 s): head-of-line.
+
+## 2. The three layouts
+
+```
+ E2 replicas                 E3 tensor parallel 2            E4 length-aware replicas
+ client ─► router (RR|LL)    client ─► SGLang --tp-size 2    client ─► router (length_aware)
+            ├─► SGLang GPU0             GPU0 ◄─PCIe─► GPU1             ├─ >= 3000 tok ─► SGLang GPU0 ("long")
+            └─► SGLang GPU1             (all-reduce x2 / layer)        └─ <  3000 tok ─► SGLang GPU1 ("short")
+```
+
+| | E2 replicas | E3 TP=2 | E4 length-aware |
+|---|---|---|---|
+| launched | 2 x `sglang.launch_server`, `CUDA_VISIBLE_DEVICES=0` / `=1`, own port each, + `python -m cli.route --policy round_robin` (plan param `VALIDATE_REPLICAS`) | 1 x `sglang.launch_server --tp-size 2 --enable-p2p-check` (`VALIDATE_ENGINE_ARGS`) | as E2 with `--policy length_aware --long-threshold-tokens 3000 --long-replicas 1` |
+| measures | attainment per tier / class at U 400 / 520 / 640 / 800 / 1100, 3 seeds; router log (balance, router delay) | same levels; record step keeps `nvidia-smi topo -m` (PCIe / P2P) | same levels; router log shows the long / short split and each side's load |
+| what it isolates | pure scale-out, no communication | one scheduler, double KV pool, halved prefill / weight reads, paid with PCIe all-reduces | head-of-line removal (note 11) at the cost of an uneven split |
+
+The load generator is unchanged: it streams to the router URL (or the TP server) as it streams to one engine. Same plan mechanics as
+`final-l4-*`: `VALIDATE_REPEATS` (levels ascending, 3 seeds each, 10-min windows, real think time), `deadline_guard`, report with
+mean +- sd and the edge rule mean - sd >= 0.90.
+
+## 3. Expectations by roofline (hypotheses)
+
+**E2 replicas.** Round robin over a closed loop gives each replica ~U/2 users, so the first guess is exactly 2 x one L4: standard edge
+just below 520, relaxed edge between 520 and 1120. Two effects move it:
+- *lower*: round robin sends the next turn of a conversation to the other replica half the time; that replica has no cached prefix for
+  it and prefills the whole history. Chat is 77 % of requests and multi-turn, so this costs real prefill (the policy `prefix_hash`
+  keeps a conversation on one replica; available via `--env VALIDATE_REPLICAS=...`, not in the default plan).
+- *higher*: least-loaded routing pools the two queues (one shared queue beats two separate ones in queueing theory); it should smooth
+  the bursts note 11 found behind misses. Hypothesis: least_loaded >= round_robin; neither shortens any single prefill.
+
+**E3 TP=2.** Per GPU, a decode step reads half the weights (4.0 GB FP8 → 2.0 GB per GPU: 13.4 → 6.7 ms at 300 GB/s) and half the KV,
+and a prefill chunk does half the FLOPs. Paid with 2 all-reduces per layer per step (36 layers x 2 = 72; bf16 activations, tokens x
+hidden 2560). Paper model (`predict/domain/capacity.py all_reduce_s`, 25 GB/s + an ASSUMED 15 us per call, `hardware.py`): 4.9 ms per
+256-token prefill chunk, 1.3 ms per decode step at batch 16 (mostly the assumed per-call latency; the real PCIe latency on this host is
+not known). Against that: a 256-token chunk costs ~50 ms on one L4 at the measured 0.197 ms/token, ~25 ms per GPU with TP 2. So TP 2
+should cut the long-prompt TTFT that sets the standard edge on one L4 (note 11), by somewhat less than 2x. Paper model (`make predict ARGS="--model qwen3-4b-fp8 --kv-dtype fp8 --tp 2 --in-tok 2004 --out-tok 96
+--think-s 351.5 --prefill-eff 0.169 --decode-overhead-ms 7.8"`): users TP 2 / one L4 = 3.3x strict, 2.3x standard, 2.2x relaxed.
+That model is ~15x optimistic in absolute terms (no queueing, note 12); only the ratio is a hint. Hypothesis: E3 >= E2 on standard and
+strict (shorter TTFT tail), E2 >= E3 on relaxed only if the all-reduce latency is much larger than assumed. Risk: without PCIe P2P in the
+container, NCCL goes through host memory (slower, still correct); `--enable-p2p-check` makes SGLang test P2P instead of assuming it.
+
+**E4 length-aware.** Long prefills never sit in front of short requests on the short replica, which is the main miss cause on one L4
+(note 11 §A: 16-58 % misses with a long prefill pending vs ~2-3 % without). The split is uneven. Sampled from `assistant-mix`
+(50k sessions, `sample_session`, history included):
+
+```
+ threshold (prompt tok)   share of requests   share of prompt tokens
+ >= 2000                  46 %                78 %
+ >= 3000                  29 %                60 %
+ >= 4000                  18 %                43 %
+```
+
+At 3000 the long replica gets 29 % of requests but ~60 % of the prefill work, so it may saturate first; at 4000 the prefill split is closer
+to even (the short side also carries most decode). Hypothesis: E4 beats E2 round robin on standard (short requests' TTFT), possibly above
+2x one L4 (U 640 is the level that would show it); its long side (rag / code TTFT limit 2.0 s, long chat 1.0 s) is the risk. A
+conversation that grows past the threshold moves once to the long replica and stays there, so E4 keeps most prefix-cache locality.
+Token estimate: characters / 3.8 (corpus with the Qwen3 tokenizer: rag 3.65, chat 3.85, code 4.2 chars per token), no tokenizer in the
+request path.
+
+## 4. Router: what it is and what it costs
+
+`src/gateway/domain.py` (pure): `Router` with policies `round_robin`, `least_loaded` (fewest in flight, ties rotate), `length_aware`
+(threshold, long group = replicas 0..k-1, least loaded inside a group), `prefix_hash` (crc32 of the first message). `adapters.py`: stdlib
+asyncio HTTP/1.1 server + httpx upstream (both already deps): forwards bytes as they arrive (chunked), counts in-flight around every
+request (finally), 502 on an unreachable replica, `GET /health`, `GET /router/stats`, JSONL request log (`requests.router.jsonl`:
+replica, estimated tokens, in-flight at pick, time to first upstream byte). Laptop check with the fake engine
+(`tests/integration/gateway`): TTFT +1.8 ms median vs direct, TPOT unchanged; under U ~1000 on 8 CPU cores it is untested (risk below).
+
+Alternatives not built: SGLang's own `--dp-size 2 --load-balance-method total_tokens|total_requests` (one server, internal DP; a cheap
+extra comparison, engine args only) and `sgl-router` (Rust, cache-aware; not in the pinned venv).
+
+## 5. Running it (needs the owner's go; nothing has been run)
+
+```
+ python scripts/vendors/modal/cli.py session --plan two-l4-replicas --session 15a --gpu L4:2 --hours 3.6
+ python scripts/vendors/modal/cli.py session --plan two-l4-tp2      --session 15b --gpu L4:2 --hours 3.6
+ python scripts/vendors/modal/cli.py session --plan two-l4-length   --session 15c --gpu L4:2 --hours 3.6
+ cheaper screening pass (1 seed):  add --env 'VALIDATE_REPEATS={"levels": [400, 520, 640, 800, 1100], "seeds": [1]}'
+```
+
+```
+ per plan            level-runs   GPU time   Modal cost (estimate, unverified: L4 ~$0.80/h per GPU, CPU $0.047/core/h, RAM $0.008/GB/h)
+ 3 seeds (default)   15           ~3.4 h     2 x L4 + 8 CPU + 32 GB = ~$2.2/h  →  ~$7.6
+ 1 seed (screen)      5           ~1.2 h     ~$2.7
+ all three layouts                           ~$23 (3 seeds) · ~$8 (screen) · suggested: screen all 3 (~$8), then 3 seeds on the best (~$7.6)
+```
+
+Modal side: `--gpu L4:2` passes through `cli.py` → `app.py` (`gpu_run.with_options(gpu="L4:2", cpu=8, memory=32 GB)`, CPU / RAM scale
+with the GPU count), `BENCH_GPU_COUNT=2` lands in `metadata.json`. The router runs in the bench venv (stdlib + httpx): **no image change**.
+Before the first run: `make ci` + `make dry PLAN=two-l4-replicas SESSION_NO=15a` (done for this PR, all three plans), then optionally a
+~1 min `python scripts/vendors/modal/cli.py check --gpu L4:2` (GPU, a few cents; shows `nvidia-smi topo -m`).
+
+## 6. Risks
+
+- Two SGLang servers + router + load generator on 8 cores: the report flags client lag p99 > 50 ms; the router log's `first_s` vs the
+  client TTFT shows router delay.
+- Both replicas load and JIT at once from one cache Volume (first start slower; ready timeout 15 min).
+- TP 2: start-up slower (NCCL init, graphs on 2 GPUs); no P2P → slower all-reduce; a wrong answer under load shows in the canary.
+- E4 threshold 3000 is a guess (user's value, note 11's "4k+"); it can be changed per run without code (`--env VALIDATE_REPLICAS=...`).
+- Levels are placed from 1xL4 x 2; if a layout scales much better (E3 / E4), 1100 may still hold and the edge is not bracketed.
+
+## 7. Later (not in these plans)
+
+E5 prefill / decode disaggregation over PCIe (KV transfer at ~25 GB/s), E6 MoE spike (Qwen3-30B-A3B FP8, TP 2 / EP 2; roadmap G3),
+E7 bigger dense models (8B / 14B) on 2 L4. Each needs its own design once E2-E4 are read.

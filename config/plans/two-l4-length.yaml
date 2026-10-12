@@ -1,0 +1,34 @@
+# Plan two-l4-length — G3 layout E4: two SGLang replicas behind a LENGTH-AWARE router: long prompts -> replica 0, short -> replica 1.
+# Run (Modal, 2 x L4 in ONE container; DO NOT start before the owner says so; ~3.4 h, see cost below):
+#   python scripts/vendors/modal/cli.py session --plan two-l4-length --session 15c --gpu L4:2 --hours 3.6
+#   cheaper first pass (1 seed, ~1.2 h): add  --env 'VALIDATE_REPEATS={"levels": [400, 520, 640, 800, 1100], "seeds": [1]}'
+#   other threshold:  --env 'VALIDATE_REPLICAS={"n": 2, "policy": "length_aware", "long_threshold_tokens": 4000}'
+# Why: note 11 §A: on one L4 the standard misses are TTFT, and short requests miss mostly when a 4-8k prompt prefill (~1-1.4 s) is in front of them
+#   (head-of-line: 16-58 % misses with a long prefill pending vs ~2-3 % without). Splitting by length keeps long prefills off the short replica.
+#   Hypotheses and the work balance: docs/notes/16.
+# Rule (src/gateway/domain.py, policy length_aware): estimated prompt tokens = characters of all messages / 3.8 (corpus: rag 3.65, chat 3.85,
+#   code 4.2 chars per Qwen3 token) >= 3000 -> replica 0 ("long"), else replica 1 ("short"). On the assistant-mix spec (50k sampled sessions,
+#   note 16) ~29 % of requests are >= 3000 tokens and carry ~60 % of the prompt tokens: the long replica gets fewer requests but more prefill.
+#   A conversation that grows past 3000 moves once to the long replica and stays there (its prefix is cached on the short one only until then).
+# Levels: same as two-l4-replicas (400 / 520 / 640 / 800 / 1100, 3 seeds, 10 min each); 640 is the level where E4 could beat 2 x 1xL4.
+# Deadline: deadline_guard + deadline_stop (ok-partial, the highest level loses its repeats first).
+# Reused (not measured again): #4's winner config + env (VALIDATE_FROM); the 1xL4 baselines of note 15.
+# Cost (estimate, unverified prices): ~$2.2/h -> ~3.4 h ~ $7.6; the 1-seed pass ~$2.7.
+# Risks: the split is unbalanced by design (the long replica may saturate first: read requests.router.jsonl and per-class attainment); the
+#   threshold is a guess from note 11 (4k+ prompts) and the user's 3000; char/4-style estimates are off by ~5-10 % per class.
+name: two-l4-length
+session_no: 15c
+question: Does a length-aware router (>= 3000 prompt tokens -> replica 0, else replica 1) over two SGLang replicas serve more users at the SLO than round robin?
+time_cap_h: 3.6
+steps: [record, validate, report, push]
+final_steps: [report, push]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256}'
+  VALIDATE_REPLICAS: '{"n": 2, "policy": "length_aware", "long_threshold_tokens": 3000, "long_replicas": 1}'
+  VALIDATE_REPEATS: '{"levels": [400, 520, 640, 800, 1100], "seeds": [1, 2, 3]}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""

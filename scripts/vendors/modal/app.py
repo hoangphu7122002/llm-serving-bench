@@ -2,7 +2,7 @@
 
 Internals behind `python scripts/vendors/modal/cli.py <verb>` (README.md); direct use:
     modal run scripts/vendors/modal/app.py::setup --models qwen3-4b,qwen3-4b-fp8        # CPU: models → Volume
-    modal run scripts/vendors/modal/app.py::check [--gpu L40S] [--engine vllm|all]    # ~1 min
+    modal run scripts/vendors/modal/app.py::check [--gpu L40S|L4:2] [--engine vllm|all]  # ~1 min
     modal run scripts/vendors/modal/app.py::bench --args "probe config/experiments/modal-parity.yaml"
     modal run scripts/vendors/modal/app.py::session --plan quant-cache --session-no 4 \\
         --session-id 20261010-0900 [--gpu L4:2] [--hours 3]
@@ -23,6 +23,8 @@ Mapping from the Studio (docs/ops/runbook-gpu-session-modal.md):
 Heavy outputs from session #4 on: HF runs repo (scripts/data_hub.py push-run / pull-run); `score` pulls a
 session from there, scores it on CPU and pushes the reports back.
 Cost (2026-10): L4 $0.80/h + CPU $0.047/core/h + RAM $0.008/GiB/h, per second; $30/month credit.
+Several GPUs (`--gpu L4:2`, plans two-l4-*): CPU / RAM scale with the count (_remote), BENCH_GPU_COUNT is set;
+the replica router (src/gateway, cli.route) runs in the bench venv (stdlib + httpx): no image change.
 """
 
 from __future__ import annotations
@@ -59,6 +61,7 @@ HEAVY_RUN_FILES = [
     "**/quality/raw",
     "**/quality/raw/**",
     "**/.dry-*",
+    "**/*.router.jsonl",  # replica router request log (plans two-l4-*)
 ]
 
 IMAGE_ENV = {
@@ -141,6 +144,12 @@ def _gpu_name(gpu: str) -> str:
     return gpu.split(":")[0]
 
 
+def _gpu_count(gpu: str) -> int:
+    """"L4:2" → 2, "L4" → 1 (Modal's GPU string: kind[:count])."""
+    _, _, n = gpu.partition(":")
+    return int(n or 1)
+
+
 @app.function(volumes=VOLUMES, secrets=[hf_secret], cpu=2.0, memory=4096, timeout=3600)
 def setup_models(keys: list[str]) -> None:
     """Download the models (config/models.yaml keys) into the models Volume; idempotent. CPU only."""
@@ -185,7 +194,7 @@ def _run(cmd: str, env: dict[str, str]) -> int:
 )
 def gpu_run(cmd: str, gpu: str, hours: float, env: dict[str, str]) -> int:
     """Run one shell command in the repo on the GPU; `timeout` ends it after `hours` (billing stops)."""
-    env = {"BENCH_GPU": _gpu_name(gpu), **env}
+    env = {"BENCH_GPU": _gpu_name(gpu), "BENCH_GPU_COUNT": str(_gpu_count(gpu)), **env}
     return _run(f"timeout --signal=INT {int(hours * 3600)} bash -c {_quote(cmd)}", env)
 
 
@@ -194,7 +203,10 @@ def _quote(s: str) -> str:
 
 
 def _remote(gpu: str):
-    return gpu_run.with_options(gpu=gpu)
+    """gpu_run on `gpu`; CPU and RAM scale with the GPU count ("L4:2" → 8 cores, 32 GB): each replica runs
+    its own engine processes (tokenizer, scheduler, detokenizer) next to the router and the load generator."""
+    n = _gpu_count(gpu)
+    return gpu_run.with_options(gpu=gpu, cpu=CPU * n, memory=MEMORY_MB * n)
 
 
 def _git_env() -> dict[str, str]:
@@ -227,6 +239,7 @@ def check(gpu: str = "L4", engine: str = "sglang") -> None:
 def _check_cmd(engine: str) -> str:
     sglang_cmd = (
         "nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader && "
+        "{ nvidia-smi topo -m || true; } && "  # several GPUs: PCIe / NVLink between them (tensor parallel)
         f'{SGLANG_PY} -c \'import sglang, torch, flashinfer; print("sglang", sglang.__version__, "torch",'
         ' torch.__version__, torch.version.cuda, "flashinfer", flashinfer.__version__)\' && '
         f"{BENCH_PY} -c 'import polars, httpx; print(\"bench venv ok\")' && "

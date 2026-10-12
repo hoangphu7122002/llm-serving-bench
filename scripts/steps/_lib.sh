@@ -10,7 +10,7 @@
 #   begin STEP         skip the step if .done/STEP exists (FORCE=1 redoes)
 #   validate_source    VALIDATE_FROM → SRC + BEST   lora_verdict_file  this session's LoRA preflight verdict
 #   finish_step        mark the step done        load_env          source the winner's env (configs/best.env), if any
-#   cleanup_engines    kill any SGLang / vLLM server a killed step left behind (not in a dry run)
+#   cleanup_engines    kill any SGLang / vLLM server or replica router a killed step left behind (not in a dry run)
 # Env: PLAN (name of config/plans/<name>.yaml; required, run_plan.sh sets it) · SESSION_ID (default timestamp) ·
 #   SESSION_NO (GPU-session number, default = the plan's) · SESSION_DIR (default results/runs/${SESSION_ID}_session${SESSION_NO}_$PLAN) ·
 #   DRY=1 (fake engine, no push) · SESSION_DEADLINE (epoch s; steps that no longer fit are skipped, not marked done) ·
@@ -87,4 +87,5 @@ cleanup_engines() {  # a step killed by its time bound leaves its engine (own pr
   pkill -f "sglang.launch_server" 2>/dev/null && log "killed a leftover SGLang server" || true
   # vLLM: the API server, and its EngineCore worker (renamed "VLLM::EngineCore" by setproctitle)
   pkill -f "vllm.entrypoints|VLLM::" 2>/dev/null && log "killed a leftover vLLM server" || true
+  pkill -f "cli.route" 2>/dev/null && log "killed a leftover replica router" || true
 }

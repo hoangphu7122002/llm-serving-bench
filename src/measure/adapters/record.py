@@ -39,7 +39,7 @@ def _safe_env(env: Mapping[str, str]) -> dict[str, str]:
 def write_run_files(
     run_dir: Path,
     command: Sequence[str],
-    engine_cmd: Sequence[str],
+    engine_cmd: Sequence[str] | Sequence[Sequence[str]],
     config: Mapping,
     extra: Mapping,
     repo: Path,
@@ -50,7 +50,9 @@ def write_run_files(
     run_dir = Path(run_dir)
     run_dir.mkdir(parents=True, exist_ok=True)
     (run_dir / "command.txt").write_text(shlex.join(command) + "\n")
-    (run_dir / "engine_cmd.txt").write_text(shlex.join(engine_cmd) + "\n")
+    # one engine → one line; several processes (replicas + router, a list of commands) → one line each
+    cmds = [engine_cmd] if not engine_cmd or isinstance(engine_cmd[0], str) else engine_cmd
+    (run_dir / "engine_cmd.txt").write_text("".join(shlex.join(c) + "\n" for c in cmds))
     (run_dir / "config.resolved.yaml").write_text(yaml.safe_dump(dict(config), sort_keys=False))
     diff = _git(repo, "diff", "HEAD", "--", ".", ":(exclude)results")  # run outputs are not "code changes"
     if diff:

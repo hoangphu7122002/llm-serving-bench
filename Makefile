@@ -55,6 +55,9 @@ corpus:  ## rebuild data/corpus from the public datasets (usually use data-pull 
 traces:  ## F3 step 0: download request traces (~2 GB once) → data/traces/requests.parquet, ARGS="--sources burstgpt"
 	PYTHONPATH=src uv run python -m cli.traces $(ARGS)
 
+route:  ## replica router in front of running engines: ARGS="--upstream URL --upstream URL --policy least_loaded --port 8000"
+	PYTHONPATH=src uv run python -m cli.route $(ARGS)
+
 report:  ## one-page report of a GPU session: SESSION=results/runs/<id>_session<N>_<plan>
 	PYTHONPATH=src uv run python -m cli.report $(SESSION)
 

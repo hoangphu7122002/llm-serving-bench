@@ -58,6 +58,7 @@ HEAVY = [  # = the heavy-output patterns of .gitignore: they live in the HF runs
     "levels/*.parquet",
     "gpu_U=*.parquet",
     "quality/raw/",
+    "*.router.jsonl",
 ]
 
 

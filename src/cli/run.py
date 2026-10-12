@@ -6,7 +6,10 @@ Steps: write command / config / metadata / env → start the engine → capacity
 simulate U users, summarize, save levels/U=<n>.parquet) → summary.parquet + one row in results/runs.csv.
 Re-running with --run-dir reuses every level already on disk (Studio restarts, interrupted runs).
 Experiment keys: name, model | model_path, engine (preset name or inline), engine_args, workload,
-prompts (corpus | words), slo_tiers | config/slo.yaml, pass_ratio, sampling, search, seed, results_dir.
+prompts (corpus | words), slo_tiers | config/slo.yaml, pass_ratio, sampling, search, seed, results_dir,
+replicas (optional, G3: {n, gpus, policy, long_threshold_tokens, long_replicas, chars_per_token}: n copies of
+the engine, one per GPU, behind the replica router — measure/adapters/replicas.py; logs replica<i>.server.log,
+router.server.log, requests.router.jsonl).
 Optional `search` keys of a find-the-maximum run (plan param VALIDATE_SEARCH, scripts/plan_steps.py):
   tiers          search only these SLO tiers (every tier is still recorded per level)
   known          {U: {tier: attainment}} of an EARLIER run: reused, never run again (metadata reused_levels)
@@ -41,6 +44,7 @@ from measure.adapters.engine import Engine
 from measure.adapters.gpu import GpuSampler
 from measure.adapters.lag import lag_summary, sample_loop_lag
 from measure.adapters.record import append_run_index, write_run_files
+from measure.adapters.replicas import ReplicaSet
 from measure.domain.metrics import prefix_hit_share, summarize
 from measure.domain.repeats import rep_stem, repeat_jobs, summary_rows
 from measure.domain.search import CapacitySearch, SearchStop, level_estimate_s, stop_before_deadline
@@ -129,14 +133,24 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
     prompts = _prompts(exp, model_entry)
     python = os.environ.get("ENGINE_PYTHON", sys.executable)
 
-    engine = Engine(
-        preset,
-        python=python,
-        model_path=model_path,
-        port=0,
-        log_path=run_dir / "server.log",
-        overrides=exp.get("engine_args"),
-    )
+    if exp.get("replicas"):  # G3: N engines, one per GPU, behind the replica router (client → router URL)
+        engine = ReplicaSet(
+            preset,
+            python=python,
+            model_path=model_path,
+            log_dir=run_dir,
+            spec=exp["replicas"],
+            overrides=exp.get("engine_args"),
+        )
+    else:
+        engine = Engine(
+            preset,
+            python=python,
+            model_path=model_path,
+            port=0,
+            log_path=run_dir / "server.log",
+            overrides=exp.get("engine_args"),
+        )
     meta = write_run_files(
         run_dir,
         command=argv,
@@ -145,6 +159,7 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
         extra={
             "experiment": exp["name"],
             "gpu": os.environ.get("BENCH_GPU", "unknown"),
+            "gpu_count": int(os.environ.get("BENCH_GPU_COUNT", "1")),
             "platform": os.environ.get("BENCH_PLATFORM", "unknown"),
             "plan": os.environ.get("BENCH_PLAN", "unknown"),
             "data_version": os.environ.get("BENCH_DATA_VERSION", "unknown"),

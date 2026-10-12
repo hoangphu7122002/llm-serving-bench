@@ -52,3 +52,20 @@ def test_earlier_runs_are_mounted_without_their_heavy_files(app):
     for pattern in ("*.answers.parquet", "*.canary.jsonl", "*.server.log", "levels/*.parquet", "quality/raw"):
         assert pattern in gitignore and any(pattern in h for h in app.HEAVY_RUN_FILES)
     assert not any("capacity" in h or h.endswith(".json") or h.endswith(".yaml") for h in app.HEAVY_RUN_FILES)
+
+
+def test_several_gpus_scale_cpu_and_ram_and_set_the_gpu_count(app):
+    assert (app._gpu_count("L4"), app._gpu_count("L4:2"), app._gpu_name("L4:2")) == (1, 2, "L4")
+    app._remote("L4:2")
+    app.gpu_run.with_options.assert_called_with(gpu="L4:2", cpu=app.CPU * 2, memory=app.MEMORY_MB * 2)
+    app._remote("L40S")
+    app.gpu_run.with_options.assert_called_with(gpu="L40S", cpu=app.CPU, memory=app.MEMORY_MB)
+
+
+def test_check_shows_how_the_gpus_are_linked(app):
+    assert "nvidia-smi topo -m" in app._check_cmd("sglang")
+
+
+def test_router_log_is_a_heavy_file(app):
+    gitignore = (HERE.parents[2] / ".gitignore").read_text()
+    assert "*.router.jsonl" in gitignore and any("router.jsonl" in h for h in app.HEAVY_RUN_FILES)
