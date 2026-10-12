@@ -1,14 +1,18 @@
-"""Replica router policies (src/gateway/domain.py): round robin, least loaded, length aware, prefix hash."""
+"""Replica router policies (src/gateway/domain.py): round robin, least loaded, length aware, prefix hash,
+pd."""
 
 import pytest
 
 from gateway.domain import (
     RequestInfo,
     Router,
+    bootstrap_ports,
     estimate_tokens,
     prefix_key,
     replica_spec,
+    role_engine_args,
     router_args,
+    with_bootstrap,
 )
 
 
@@ -138,3 +142,90 @@ def test_router_args_are_the_cli_route_flags():
     args = router_args(replica_spec({"n": 2, "policy": "length_aware", "long_threshold_tokens": 4000}))
     assert args == ["--policy", "length_aware", "--long-threshold-tokens", "4000", "--long-replicas", "1",
                     "--chars-per-token", "3.8"]  # fmt: skip
+
+
+# ---- policy pd: prefill / decode disaggregation (note 17) ------------------------------------------------
+
+PD = {"n": 2, "policy": "pd", "transfer_backend": "mooncake_tcp"}
+
+
+def test_pd_picks_one_prefill_and_one_decode_least_loaded_in_each_role():
+    r = Router(4, "pd", roles=["prefill", "decode", "prefill", "decode"])
+    assert r.group("prefill") == [0, 2] and r.group("decode") == [1, 3]
+    r.started(0)
+    r.started(3)
+    assert r.pick_pd() == (2, 1)  # the idle one of each role
+    assert r.pick() in (1, 3)  # a request that is not PD-able goes to a decode replica
+    assert r.stats()["roles"] == ["prefill", "decode", "prefill", "decode"]
+
+
+def test_pd_needs_roles_and_both_roles():
+    for roles in (None, ["prefill"], ["prefill", "prefill"], ["decode", "decode"], ["prefill", "x"]):
+        with pytest.raises(ValueError):
+            Router(2, "pd", roles=roles)
+    with pytest.raises(ValueError):
+        Router(2, "round_robin", roles=["prefill", "decode"])  # roles only with pd
+    with pytest.raises(ValueError):
+        Router(2, "round_robin").pick_pd()
+
+
+def test_with_bootstrap_adds_the_three_fields_sglang_pd_reads_and_keeps_the_body():
+    body = {"messages": [{"role": "user", "content": "hi"}], "stream": True, "max_tokens": 4}
+    out = with_bootstrap(body, "127.0.0.1", 8998, 2**63 - 1)
+    assert out == {**body, "bootstrap_host": "127.0.0.1", "bootstrap_port": 8998, "bootstrap_room": 2**63 - 1}
+    assert "bootstrap_room" not in body  # the caller's body is not changed
+    with pytest.raises(ValueError):
+        with_bootstrap(body, "h", 1, 2**63)
+
+
+def test_pd_spec_defaults_roles_flags_and_router_args():
+    s = replica_spec(PD)
+    assert s["roles"] == ["prefill", "decode"] and s["bootstrap_port"] == 8998 and s["ib_device"] is None
+    assert s["role_args"] == {"prefill": {}, "decode": {}} and s["engine_env"] == {}
+    assert role_engine_args(s, 0) == {
+        "disaggregation-mode": "prefill",
+        "disaggregation-transfer-backend": "mooncake_tcp",
+        "disaggregation-bootstrap-port": 8998,
+    }
+    assert role_engine_args(s, 1) == {
+        "disaggregation-mode": "decode",
+        "disaggregation-transfer-backend": "mooncake_tcp",
+    }
+    assert router_args(s)[-4:] == ["--roles", "prefill,decode", "--bootstrap-ports", "8998"]
+    assert role_engine_args(replica_spec({"n": 2}), 0) == {}  # other policies add no flag
+    assert "--roles" not in router_args(replica_spec({"n": 2}))
+
+
+def test_pd_later_layouts_get_one_bootstrap_port_per_prefill_and_role_args():
+    s = replica_spec({**PD, "n": 4, "roles": ["prefill", "prefill", "decode", "decode"],
+                      "bootstrap_port": 9000, "role_args": {"prefill": {"chunked-prefill-size": 2048}},
+                      "ib_device": "mlx5_0",
+                      "engine_env": {"MC_TCP_ENABLE_CONNECTION_POOL": True}})  # fmt: skip
+    assert bootstrap_ports(s) == [9000, 9001, None, None]
+    assert role_engine_args(s, 1)["disaggregation-bootstrap-port"] == 9001
+    assert role_engine_args(s, 1)[
+        "chunked-prefill-size"
+    ] == 2048 and "chunked-prefill-size" not in role_engine_args(s, 2)
+    assert role_engine_args(s, 2)["disaggregation-ib-device"] == "mlx5_0"
+    assert s["engine_env"] == {"MC_TCP_ENABLE_CONNECTION_POOL": "True"}
+    assert router_args(s)[-4:] == [
+        "--roles",
+        "prefill,prefill,decode,decode",
+        "--bootstrap-ports",
+        "9000,9001",
+    ]
+
+
+def test_bad_pd_specs_fail_on_the_laptop():
+    for bad in (
+        {"n": 2, "roles": ["prefill", "decode"]},  # pd keys without policy pd
+        {**PD, "roles": ["decode", "decode"]},
+        {**PD, "transfer_backend": "rdma"},
+        {**PD, "bootstrap_port": 80},
+        {**PD, "role_args": {"router": {}}},
+        {**PD, "role_args": {"prefill": {"disaggregation-mode": "decode"}}},  # the launcher owns these
+        {**PD, "engine_env": {"CUDA_VISIBLE_DEVICES": "0"}},
+        {**PD, "engine_env": ["MC_FORCE_TCP"]},
+    ):
+        with pytest.raises(ValueError):
+            replica_spec(bad)

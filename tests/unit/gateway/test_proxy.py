@@ -1,9 +1,11 @@
 """Replica router HTTP side (src/gateway/adapters.py) on in-process fake engines: streaming passes through,
-in-flight accounting, length rule on real request bodies, errors. No sockets, no processes."""
+in-flight accounting, length rule on real request bodies, errors, the pd (prefill / decode) flow. No sockets,
+no processes."""
 
 import asyncio
 import io
 import json
+import random
 import time
 
 import httpx
@@ -190,3 +192,113 @@ def test_upstream_count_must_match_the_router():
 
     with pytest.raises(ValueError, match="upstreams"):
         Proxy(Router(2), ["http://only-one"])
+
+
+# ---- policy pd: prefill / decode disaggregation (note 17) ------------------------------------------------
+
+
+def make_pd(prefill=None, decode=None, log=None):
+    prefill = prefill or FakeLLM(prefill_s=0.02, decode_s=0.0)
+    decode = decode or FakeLLM(prefill_s=0.03, decode_s=0.005)
+    router = Router(2, "pd", roles=["prefill", "decode"])
+    proxy = Proxy(
+        router,
+        ["http://127.0.0.1:30001", "http://127.0.0.1:30002"],
+        [prefill.transport(), decode.transport()],
+        log,
+        bootstrap_ports=[8998, None],
+        rng=random.Random(7),
+    )
+    return proxy, prefill, decode
+
+
+def test_pd_sends_the_same_body_with_bootstrap_fields_to_prefill_and_decode():
+    proxy, prefill, decode = make_pd()
+    sink = post(proxy, body("hello", max_tokens=4))
+    assert sink.status == 200 and sink.ended
+    assert ("x-router-replica", "1") in sink.headers and ("x-router-prefill", "0") in sink.headers
+    assert len(prefill.requests) == 1 and prefill.requests == decode.requests  # one room pairs both sides
+    sent = decode.requests[0]
+    assert sent["bootstrap_host"] == "127.0.0.1" and sent["bootstrap_port"] == 8998
+    assert sent["bootstrap_room"] == random.Random(7).getrandbits(63)
+    assert sent["messages"][0]["content"] == "hello" and sent["stream"] is True  # the rest unchanged
+    events = [x for x in sink.body().split(b"\n\n") if x.startswith(b"data: {")]
+    assert sum(1 for e in events if json.loads(e[6:])["choices"]) == 4  # the DECODE stream is the answer
+    assert proxy.router.in_flight == [0, 0] and proxy.router.served == [1, 1]
+
+
+def test_pd_rooms_differ_between_requests():
+    proxy, prefill, _ = make_pd()
+    post(proxy, body("a"))
+    post(proxy, body("b"))
+    assert prefill.requests[0]["bootstrap_room"] != prefill.requests[1]["bootstrap_room"]
+
+
+def test_pd_a_failing_prefill_ends_the_request_with_502_before_decode_waits_for_kv():
+    proxy, _, decode = make_pd(prefill=FakeLLM(fail_with=503), decode=FakeLLM(prefill_s=2.0))
+    t0 = time.perf_counter()
+    sink = post(proxy, body("hi"))
+    assert sink.status == 502 and "prefill replica 0 answered 503" in json.loads(sink.body())["error"]
+    assert time.perf_counter() - t0 < 1.0  # did not wait for the decode side
+    assert proxy.router.in_flight == [0, 0]
+
+
+def test_pd_an_unreachable_decode_is_a_502_and_releases_both_slots():
+    def refuse(request):
+        raise httpx.ConnectError("connection refused")
+
+    router = Router(2, "pd", roles=["prefill", "decode"])
+    slow_prefill = FakeLLM(prefill_s=0.5)
+    proxy = Proxy(router, ["http://p", "http://d"], [slow_prefill.transport(), httpx.MockTransport(refuse)],
+                  bootstrap_ports=[8998, None])  # fmt: skip
+    sink = post(proxy, body("hi"))
+    assert sink.status == 502 and "decode replica 1 unreachable" in json.loads(sink.body())["error"]
+    assert router.in_flight == [0, 0]
+
+
+def test_pd_a_client_that_leaves_mid_stream_releases_both_slots():
+    proxy, _, _ = make_pd(prefill=FakeLLM(prefill_s=0.0), decode=FakeLLM(prefill_s=0.0, decode_s=0.01))
+    try:
+        post(proxy, body("hi", max_tokens=20), Recorder(fail_after=2))
+    except ConnectionResetError:
+        pass
+    assert proxy.router.in_flight == [0, 0]
+
+
+def test_pd_requests_without_a_json_object_go_to_a_decode_replica_unchanged():
+    seen = []
+
+    async def one_chunk():
+        yield b'{"data": []}'
+
+    def record(request):
+        seen.append((request.method, request.url.path, request.content))
+        return httpx.Response(200, content=one_chunk())  # streamed, as a real engine's body
+
+    router = Router(2, "pd", roles=["prefill", "decode"])
+    proxy = Proxy(
+        router, ["http://p", "http://d"], [httpx.MockTransport(record)] * 2, bootstrap_ports=[8998, None]
+    )
+    sink = Recorder()
+    asyncio.run(proxy.handle("GET", "/v1/models", [], b"", sink))
+    post(proxy, b"not json")
+    assert ("x-router-replica", "1") in sink.headers and seen[1][2] == b"not json"
+    assert router.served == [0, 2]
+
+
+def test_pd_log_has_the_prefill_side_and_its_time():
+    log = io.StringIO()
+    proxy, _, _ = make_pd(log=log)
+    post(proxy, body("hi", max_tokens=3))
+    (row,) = [json.loads(x) for x in log.getvalue().splitlines()]
+    assert (row["replica"], row["prefill"], row["status"], row["prefill_status"]) == (1, 0, 200, 200)
+    assert row["prefill_s"] >= 0.02 * 0.8 and row["first_s"] is not None and row["room"] >= 0
+
+
+def test_pd_needs_one_bootstrap_port_per_prefill():
+    import pytest
+
+    router = Router(2, "pd", roles=["prefill", "decode"])
+    for ports in (None, [8998], [None, 8998], [8998, 8999]):
+        with pytest.raises(ValueError, match="bootstrap ports"):
+            Proxy(router, ["http://p", "http://d"], bootstrap_ports=ports)

@@ -902,3 +902,36 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
   TTFT +1.8 ms median on the laptop), dry runs of the three plans (artifacts removed).
 - Risks: router + 2 engines + load generator share 8 cores at U ~1000 (untested; client lag and router `first_s` are recorded); TP 2
   over PCIe without P2P; the threshold 3000 and the levels are guesses from 1xL4 x 2. Needs the owner's go (and budget) before running.
+
+## Step 61 — Prefill / decode disaggregation on 2 x L4 prepared (G3 E5): router policy pd, launcher roles, plan two-l4-pd (16a) · note 17 (2026-10-12)
+
+**Plan, not run.** Code + plan + design note only; nothing ran on a GPU and the image was not built.
+
+```
+ layout E5   GPU0 SGLang --disaggregation-mode prefill ─ KV over TCP (mooncake_tcp) ─► GPU1 SGLang --disaggregation-mode decode
+             router (src/gateway, policy pd): same body + bootstrap_host / port / room to both, the decode stream is the answer
+ plan        two-l4-pd (16a): FP8 + FP8 KV + chunk 256 on both, U 400 / 520 / 800 / 1100 x 1 seed, cap 1.6 h
+ cost        ~1 h of 2 x L4 ~ $2.2 (at most ~$3.5; prices unverified) + needs the image change below
+```
+
+- Why: the 15a-c screens put length-aware routing first (standard 0.951 at 520, relaxed 0.977 at 800). Notes 10 / 11 / 13 say the
+  standard misses are head-of-line TTFT; PD removes prefill-decode interference but not the prefill queue, and adds one KV transfer per
+  request (72 KiB per token in FP8). This run tests whether PD helps anyway or makes TTFT worse.
+- Verified from SGLang 0.5.20 (recorded `--help`, source at the tag): role / transfer / bootstrap flags and defaults, the `mooncake_tcp`
+  backend (`MC_FORCE_TCP`, no RDMA needed in principle), Mooncake is a separate pip package, prefill and decode must share KV dtype and
+  page size, each side warms up alone, the router protocol (mini_lb / Rust PD router). Unverified: the PyPI Mooncake wheel's TCP + CUDA
+  support next to CUDA 13, transfer speed on L4, FP8 KV over PD on sm89. Note 17 lists both.
+- Code: `gateway.domain` policy `pd` (roles, least loaded per role, `with_bootstrap`, spec keys roles / transfer_backend /
+  bootstrap_port / ib_device / role_args / engine_env, role flags per replica), `gateway.adapters` PD flow (prefill read to the end and
+  dropped, prefill failure → 502 before decode waits 300 s, log `prefill_s` / `first_s` / room), `cli.route --roles --bootstrap-ports`,
+  launcher roles + one smoke request through the router once ready (fails a broken KV path in ~1 min), fake engine PD mode,
+  `cleanup_engines` also kills `sglang::` workers, Modal `check` shows whether Mooncake imports.
+- Image: `mooncake-transfer-engine==0.3.13.post1` appended to `scripts/vendors/modal/sglang-requirements.txt`. **Not built**: an
+  image build check (CPU, small cost) needs the owner's go, then the GPU run.
+- 4 x L4 (1P+3D / 2P+2D / 3P+1D) designed in note 17 §8 (same spec, other roles); no plans yet. By the roofline our prefill-heavy
+  workload wants about 3P+1D.
+- Fix (separate commit): a repeats run stopped by the deadline at the first repeat of a level divided by zero when it computed the users
+  per tier (`measure.domain.repeats.repeat_users` now skips empty levels; unit test).
+- Tests: unit (pd policy, spec checks, bootstrap fields, proxy flow incl. failures and disconnects, launcher roles + smoke, cli.route
+  flags, plan contract incl. flags in the recorded `--help`), integration (prefill + decode fake processes behind the real router), dry
+  run of the plan (artifacts removed).

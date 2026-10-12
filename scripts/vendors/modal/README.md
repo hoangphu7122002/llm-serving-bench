@@ -21,4 +21,5 @@ python scripts/vendors/modal/cli.py <verb>          (or make session|score VENDO
 Plans with `VALIDATE_ENGINE=vllm-default` run in `/opt/vllm` (`engine_python` in `scripts/steps/_lib.sh` reads
 `ENGINE_PYTHON_<KIND>`); the Volume `bench-cache` keeps FlashInfer / Triton / torch.compile caches. Runbook: `docs/ops/runbook-gpu-session-modal.md`.
 `--gpu L4:2` (plans `two-l4-*`, note 16): CPU / RAM scale with the GPU count (8 cores, 32 GB), `BENCH_GPU_COUNT` is set; the
-replica router runs in the bench venv (stdlib + httpx), so the image is unchanged.
+replica router runs in the bench venv (stdlib + httpx), so the image is unchanged. PD disaggregation (`two-l4-pd`, note 17)
+adds `mooncake-transfer-engine` to the SGLang venv (end of `sglang-requirements.txt`): the image is rebuilt once.

@@ -3,8 +3,11 @@
     PYTHONPATH=src python -m cli.route --upstream http://127.0.0.1:30001 --upstream http://127.0.0.1:30002 \\
         --port 8000 --policy least_loaded [--long-threshold-tokens 3000 --long-replicas 1] [--log r.jsonl]
 
-Policies: round_robin · least_loaded · length_aware · prefix_hash (src/gateway/domain.py). The load generator
-points at http://<host>:<port> unchanged; streaming passes through. In a capacity run the launcher
+    prefill / decode disaggregation (note 17): --policy pd --roles prefill,decode --bootstrap-ports 8998
+    (one upstream per role entry, in order; one bootstrap port per prefill upstream)
+
+Policies: round_robin · least_loaded · length_aware · prefix_hash · pd (src/gateway/domain.py). The load
+generator points at http://<host>:<port> unchanged; streaming passes through. In a capacity run the launcher
 (measure/adapters/replicas.py, experiment key `replicas:`) starts this itself.
 Outputs: none besides the optional --log (JSONL, one line per request) and GET /router/stats.
 Stops on SIGTERM / SIGINT (closes upstream connections, flushes the log).
@@ -33,14 +36,31 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--long-replicas", type=int, default=1, help="length_aware: replicas 0..k-1 take long ones"
     )
     ap.add_argument("--chars-per-token", type=float, default=DEFAULT_CHARS_PER_TOKEN)
+    ap.add_argument("--roles", help="pd: comma list, one role (prefill|decode) per --upstream, in order")
+    ap.add_argument("--bootstrap-ports", help="pd: comma list, the bootstrap port of each prefill upstream")
     ap.add_argument("--log", type=Path, help="request log, JSONL (one line per request)")
     return ap.parse_args(argv)
 
 
+def pd_layout(a: argparse.Namespace) -> tuple[list[str] | None, list[int | None] | None]:
+    """--roles / --bootstrap-ports → (roles, bootstrap port per upstream: None for a decode upstream)."""
+    if not a.roles:
+        return None, None
+    roles = a.roles.split(",")
+    ports = iter(int(x) for x in (a.bootstrap_ports or "").split(",") if x)
+    per = [next(ports, None) if r == "prefill" else None for r in roles]
+    if any(p is None for p, r in zip(per, roles, strict=True) if r == "prefill") or next(ports, None):
+        raise SystemExit(f"--bootstrap-ports {a.bootstrap_ports!r}: need exactly one per prefill in {roles}")
+    return roles, per
+
+
 async def run(a: argparse.Namespace) -> None:
-    router = Router(len(a.upstream), a.policy, a.long_threshold_tokens, a.long_replicas, a.chars_per_token)
+    roles, ports = pd_layout(a)
+    router = Router(
+        len(a.upstream), a.policy, a.long_threshold_tokens, a.long_replicas, a.chars_per_token, roles
+    )
     log = a.log.open("a", buffering=1 << 16) if a.log else None
-    proxy = Proxy(router, a.upstream, log=log)
+    proxy = Proxy(router, a.upstream, log=log, bootstrap_ports=ports)
     server = await serve(proxy, a.host, a.port)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
