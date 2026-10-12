@@ -944,3 +944,12 @@ Found by the first `modal check --gpu L4:2` after the image build (about $0.05):
 - Then `libnuma.so.1`, `libibverbs.so.1`, `libmlx5.so.1`, `libcurl.so.4` missing: apt `libnuma1 libibverbs1 ibverbs-providers libcurl4`.
 - Checked on a throwaway CPU container (no repo code): with the libs above the remaining unresolved ones are only `libcuda.so.1` (driver, present on a GPU container) and `libtorch*` (provided by the venv's torch). Not yet verified: the import on the real image on a GPU, KV transfer itself. Next: image build, `check --gpu L4:2` must print `mooncake ok`, then run 16a.
 - Lesson: an image/dependency change is only verified by `check` on the real image; list "check shows mooncake ok" as the gate before a plan that needs it.
+
+## Step 63 — Modal sessions run detached (2026-10-12)
+
+`cli.py session` ran `modal run` without `--detach`, so the app lived only as long as the laptop's connection. 16a (`two-l4-pd`) was queued on 2 x L4 from 17:10 and never got a container (Modal dashboard: gpu_run call, Startup 0 ms, no start); at 17:36 the laptop's heartbeat failed, the log said `Stopping app - local client disconnected`, and the call ended `Cancelled`. Cost $0.
+
+- `modal_run(..., detach=True)` for the `session` verb only (setup / check / score stay attached: short, and `check` / `score` print their result). The L40S runs of 2026-10-11 already used `--detach` by hand; runbook-gpu-session-modal.md already says the laptop may sleep only with it.
+- Unit test asserts `modal run --detach` for a session.
+- Not explained: why no 2 x L4 container was scheduled for 26 min (Modal side; earlier today it took ~1 min). The earlier 0-task waits at 16:00 / 16:25 / 16:39 may also have been disconnects: unproven.
+- A detached app is stopped with `modal app stop --yes <app id>`; `--hours` stays the cost ceiling.
