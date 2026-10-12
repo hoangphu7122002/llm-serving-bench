@@ -1,0 +1,1 @@
+python -m cli.run results/runs/20261012-1058_session13d_lora-tune-slots/configs/validation.yaml --run-dir results/runs/20261012-1058_session13d_lora-tune-slots/validate

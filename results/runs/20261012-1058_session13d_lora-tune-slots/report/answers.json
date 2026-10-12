@@ -1,0 +1,61 @@
+{
+  "reference": "fp8",
+  "rows": [
+    {
+      "config": "validate",
+      "level": "U=225",
+      "klass": "all",
+      "n": 386,
+      "valid_pct": 99.22279792746114,
+      "repetitive_pct": 0.0,
+      "agree_pct": null,
+      "divergence": null,
+      "pairs": 0,
+      "is_reference": false,
+      "canary_pct": 75.0,
+      "canary_n": 20
+    },
+    {
+      "config": "validate",
+      "level": "U=225",
+      "klass": "chat",
+      "n": 225,
+      "valid_pct": 98.66666666666667,
+      "repetitive_pct": 0.0,
+      "agree_pct": null,
+      "divergence": null,
+      "pairs": 0,
+      "is_reference": false,
+      "canary_pct": null,
+      "canary_n": 0
+    },
+    {
+      "config": "validate",
+      "level": "U=225",
+      "klass": "code",
+      "n": 70,
+      "valid_pct": 100.0,
+      "repetitive_pct": 0.0,
+      "agree_pct": null,
+      "divergence": null,
+      "pairs": 0,
+      "is_reference": false,
+      "canary_pct": null,
+      "canary_n": 0
+    },
+    {
+      "config": "validate",
+      "level": "U=225",
+      "klass": "rag",
+      "n": 91,
+      "valid_pct": 100.0,
+      "repetitive_pct": 0.0,
+      "agree_pct": null,
+      "divergence": null,
+      "pairs": 0,
+      "is_reference": false,
+      "canary_pct": null,
+      "canary_n": 0
+    }
+  ]
+}

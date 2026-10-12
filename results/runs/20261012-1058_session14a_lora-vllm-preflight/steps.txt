@@ -1,0 +1,4 @@
+loras ok 50 s
+lora-preflight ok 244 s
+validate ok 1 s
+report ok 2 s

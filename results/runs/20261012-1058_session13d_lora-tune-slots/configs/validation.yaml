@@ -1,0 +1,100 @@
+name: g4-capacity-best-validate
+model: qwen3-4b-fp8
+engine: sglang-default
+engine_args:
+  attention-backend: flashinfer
+  sampling-backend: flashinfer
+  enable-mixed-chunk: true
+  kv-cache-dtype: fp8_e4m3
+  chunked-prefill-size: 256
+  enable-lora: true
+  lora-paths:
+  - a0=/teamspace/studios/this_studio/loras/r16/a0
+  - a1=/teamspace/studios/this_studio/loras/r16/a1
+  - a2=/teamspace/studios/this_studio/loras/r16/a2
+  - a3=/teamspace/studios/this_studio/loras/r16/a3
+  - a4=/teamspace/studios/this_studio/loras/r16/a4
+  - a5=/teamspace/studios/this_studio/loras/r16/a5
+  - a6=/teamspace/studios/this_studio/loras/r16/a6
+  - a7=/teamspace/studios/this_studio/loras/r16/a7
+  - a8=/teamspace/studios/this_studio/loras/r16/a8
+  - a9=/teamspace/studios/this_studio/loras/r16/a9
+  - a10=/teamspace/studios/this_studio/loras/r16/a10
+  - a11=/teamspace/studios/this_studio/loras/r16/a11
+  - a12=/teamspace/studios/this_studio/loras/r16/a12
+  - a13=/teamspace/studios/this_studio/loras/r16/a13
+  - a14=/teamspace/studios/this_studio/loras/r16/a14
+  - a15=/teamspace/studios/this_studio/loras/r16/a15
+  - a16=/teamspace/studios/this_studio/loras/r16/a16
+  - a17=/teamspace/studios/this_studio/loras/r16/a17
+  - a18=/teamspace/studios/this_studio/loras/r16/a18
+  - a19=/teamspace/studios/this_studio/loras/r16/a19
+  - a20=/teamspace/studios/this_studio/loras/r16/a20
+  - a21=/teamspace/studios/this_studio/loras/r16/a21
+  - a22=/teamspace/studios/this_studio/loras/r16/a22
+  - a23=/teamspace/studios/this_studio/loras/r16/a23
+  - a24=/teamspace/studios/this_studio/loras/r16/a24
+  - a25=/teamspace/studios/this_studio/loras/r16/a25
+  - a26=/teamspace/studios/this_studio/loras/r16/a26
+  - a27=/teamspace/studios/this_studio/loras/r16/a27
+  - a28=/teamspace/studios/this_studio/loras/r16/a28
+  - a29=/teamspace/studios/this_studio/loras/r16/a29
+  - a30=/teamspace/studios/this_studio/loras/r16/a30
+  - a31=/teamspace/studios/this_studio/loras/r16/a31
+  - a32=/teamspace/studios/this_studio/loras/r16/a32
+  - a33=/teamspace/studios/this_studio/loras/r16/a33
+  - a34=/teamspace/studios/this_studio/loras/r16/a34
+  - a35=/teamspace/studios/this_studio/loras/r16/a35
+  - a36=/teamspace/studios/this_studio/loras/r16/a36
+  - a37=/teamspace/studios/this_studio/loras/r16/a37
+  - a38=/teamspace/studios/this_studio/loras/r16/a38
+  - a39=/teamspace/studios/this_studio/loras/r16/a39
+  - a40=/teamspace/studios/this_studio/loras/r16/a40
+  - a41=/teamspace/studios/this_studio/loras/r16/a41
+  - a42=/teamspace/studios/this_studio/loras/r16/a42
+  - a43=/teamspace/studios/this_studio/loras/r16/a43
+  - a44=/teamspace/studios/this_studio/loras/r16/a44
+  - a45=/teamspace/studios/this_studio/loras/r16/a45
+  - a46=/teamspace/studios/this_studio/loras/r16/a46
+  - a47=/teamspace/studios/this_studio/loras/r16/a47
+  - a48=/teamspace/studios/this_studio/loras/r16/a48
+  - a49=/teamspace/studios/this_studio/loras/r16/a49
+  - a50=/teamspace/studios/this_studio/loras/r16/a50
+  - a51=/teamspace/studios/this_studio/loras/r16/a51
+  - a52=/teamspace/studios/this_studio/loras/r16/a52
+  - a53=/teamspace/studios/this_studio/loras/r16/a53
+  - a54=/teamspace/studios/this_studio/loras/r16/a54
+  - a55=/teamspace/studios/this_studio/loras/r16/a55
+  - a56=/teamspace/studios/this_studio/loras/r16/a56
+  - a57=/teamspace/studios/this_studio/loras/r16/a57
+  - a58=/teamspace/studios/this_studio/loras/r16/a58
+  - a59=/teamspace/studios/this_studio/loras/r16/a59
+  - a60=/teamspace/studios/this_studio/loras/r16/a60
+  - a61=/teamspace/studios/this_studio/loras/r16/a61
+  - a62=/teamspace/studios/this_studio/loras/r16/a62
+  - a63=/teamspace/studios/this_studio/loras/r16/a63
+  max-lora-rank: 16
+  max-loras-per-batch: 16
+workload: workloads/specs/assistant-mix.yaml
+prompts: corpus
+sampling:
+  temperature: 0
+canary:
+  every_s: 30
+search:
+  start: 225
+  max_users: 225
+  warmup_s: 30
+  measure_s: 600.0
+  max_measure_s: 900.0
+  rel_tol: 0
+  fixed: true
+  levels:
+  - 225
+  stationary_start: true
+seed: 0
+winner: fp8
+lora:
+  n: 64
+  dist: uniform
+  s: 1.0

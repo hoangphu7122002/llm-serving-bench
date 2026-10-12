@@ -1,0 +1,20 @@
+{
+  "git_commit": "bbe441cd903fb3888a05734b79603bf5e7388bcb",
+  "git_dirty": false,
+  "host": "cs-01m4q461m05q2jsaj3zgpjp6fn",
+  "python": "3.12.13",
+  "started_at": "2026-10-12T05:00:10+0000",
+  "experiment": "g4-capacity-best-validate",
+  "gpu": "L4",
+  "gpu_count": 1,
+  "platform": "lightning-gcp",
+  "plan": "lora-cap-c",
+  "data_version": "unknown",
+  "status": "ok",
+  "finished_at": "2026-10-12T05:22:48+0000",
+  "users": {
+    "strict": 0,
+    "standard": 0,
+    "relaxed": 225
+  }
+}
