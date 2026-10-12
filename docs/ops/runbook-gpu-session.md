@@ -94,7 +94,7 @@ make score VENDOR=modal SESSION_NO=4 PLAN=quant-cache ID=<id>                   
 - Plans and what each step answers: [plans/backends.md](plans/backends.md) (was GPU session #3, run 2026-10-08),
   [plans/quant-cache.md](plans/quant-cache.md) (GPU session #4), [plans/int4.md](plans/int4.md) (GPU session #4c), [plans/validate-u.md](plans/validate-u.md) (GPU sessions #4d, #4e = plan validate-chunk; #7a = plan validate-vllm, another engine, own venv: §5), multi-LoRA `lora-preflight` + `lora-r*-n*-*` (GPU session #6a–#6f:
   the preflight writes `lora-base.json`, FP8 or a bf16 fallback, that the later LoRA plans of the same ID read; see
-  the plan headers; vLLM: `lora-vllm-preflight` + `lora-cap-vllm` (#14a / #14b), adapters by model name, note 08 §5). Time budget: the driver checks
+  the plan headers; vLLM: `lora-vllm-preflight` + `lora-cap-vllm` (#14a / #14b), adapters by model name, note 08 §6). Time budget: the driver checks
   `SESSION_DEADLINE` before long steps and skips one that no longer fits.
 - **Final configuration, 1×L4 (plans `final-l4-sglang` 12a + `final-l4-vllm` 12b):** each engine's best config at its own two capacity
   edges (SGLang U 260 / 560, vLLM U 320 / 615), every level run 3 times with other request streams (`VALIDATE_REPEATS`

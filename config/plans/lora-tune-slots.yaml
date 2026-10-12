@@ -1,0 +1,31 @@
+# Plan lora-tune-slots — as lora-cap-c at U = 225 with 16 GPU slots (--max-loras-per-batch 16) — does more slots cut the churn cost?
+# Run (one GPU start, the 4 capacity-cost plans in a chain; DO NOT repeat the preflight, see below):
+#   make session VENDOR=lightning PLAN=lora-cap-a,lora-cap-b,lora-cap-c,lora-tune-slots SESSION_NO=13a,13b,13c,13d
+# Why: the default 8 slots miss ~90 % of uniform requests over 64 adapters; 16 slots halve the miss rate and let a batch hold more distinct adapters (fewer waits). One knob, one level, compared with lora-cap-c at the same U.
+# Base: the #4 FP8 winner as is (FP8 weights + FP8 KV, flashinfer, mixed chunk, chunk 256). The FP8 + LoRA preflight
+# (#6a, note 08 §1) already said OK on this stack, so these plans leave LORA_BASE_FROM out: validate.sh then keeps the
+# config's own FP8 base (no preflight step, no bf16 fallback). Adapters: random weights (scripts/make_random_lora.py,
+# loras step), each user session keeps one adapter (Zipf / uniform pick). Slots: 16 (max_per_batch in VALIDATE_LORA; default min(8, n + 1) = 8). Memory: the slot pool = slots x rank x 1.5 MB (Qwen3-4B q/k/v/o, 36 layers) = 16 x 16 x 1.5 = 0.38 GB (r16; 0.19 GB at 8 slots) next to ~4.5 GB FP8 weights and the FP8 KV pool on 24 GB: ~1 % of the card, fine.
+# Reused (not measured again): #4's winner config and env (VALIDATE_FROM); the NO-LoRA reference at the same engine
+# config (FP8, chunk 256, real think time, 10 min per level): 8a standard 0.898 @ U 150 / 0.956 @ U 225, 12a (3 seeds)
+# @ U 260, 4e 0.86 @ U 300 / 0.84 @ U 450. A merged-LoRA model per department has no LoRA overhead = those numbers, so
+# "no-LoRA capacity minus this plan's capacity" is the cost of multi-LoRA vs dedicated merged models.
+# Comparison: standard at U 225 vs lora-cap-c at U 225 (8 slots) and no-LoRA 0.956; same adapters, same load, only the slots differ.
+# Expected GPU time: engine start ~3 min + 1 level ~12.5 min + report ~ 20 min.
+# Risks: single seed, so a gap under ~3 pt is noise; --enable-lora-overlap-loading was dropped (note 08 §5): its --max-loaded-loras <= 2 x slots rule is incompatible with 64 adapters.
+name: lora-tune-slots
+session_no: 13d
+question: At U = 225 with 64 uniform r16 adapters, does 16 GPU slots instead of 8 raise standard attainment?
+time_cap_h: 0.5            # engine start with LoRA + levels x ~12.5 min + report / push + margin
+steps: [loras, validate, report, push]
+final_steps: [report, push]
+dry_skip: []
+deadline_guard: true
+margin_s: 300
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_USERS: "225"
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: fp8
+  VALIDATE_LORA: '{"rank": 16, "n": 64, "dist": "uniform", "s": 1.0, "max_per_batch": 16}'

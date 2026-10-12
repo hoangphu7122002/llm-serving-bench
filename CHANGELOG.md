@@ -807,6 +807,28 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
   credits (Lightning ~10, Modal ~$22), PD-vs-TTFT hypothesis under technique 12, length-aware routing added to G3.
 - Docs only: generator and specs unchanged.
 
+## Step 57 — LoRA capacity at the knee: plans lora-cap-a / lora-cap-b / lora-cap-c / lora-tune-slots (#13a-d) (2026-10-12)
+
+(Number may need renumbering: 58+ may be taken by other PRs.)
+
+```
+ plan             adapters                    U             no-LoRA reference (reused, not re-measured)
+ lora-cap-a  13a  r16 x 16 Zipf               150 225 300   8a 0.898 / 0.956, 4e 0.86
+ lora-cap-b  13b  r64 x 16 Zipf               150 225       12a @ 260 (3 seeds), 4e 0.84 @ 450
+ lora-cap-c  13c  r16 x 64 uniform (churn)    150 225
+ lora-tune-slots 13d  as c, 16 slots          225           lora-cap-c @ 225
+ run: make session VENDOR=lightning PLAN=lora-cap-a,lora-cap-b,lora-cap-c,lora-tune-slots SESSION_NO=13a,13b,13c,13d   (~1.9 h ~ 1.5 credits, ONE start)
+```
+
+- Why: note 08 measured the LoRA cost only at U = 450 (above capacity). "How many users does multi-LoRA cost" needs the knee. A merged-LoRA model per
+  department has no overhead = the no-LoRA numbers, so no-LoRA capacity vs multi-LoRA capacity is multi-LoRA vs dedicated models.
+- Built from existing machinery only (`VALIDATE_LORA`, `VALIDATE_USERS`, loras step; `max_per_batch` for the slots): plans only, no code. FP8 + LoRA is known OK
+  (note 08 §1), so no `LORA_BASE_FROM` and no preflight (validate.sh keeps the config's own FP8). Single seed, rough by design.
+- `--enable-lora-overlap-loading` plan dropped after reading v0.5.20: it needs `--max-loaded-loras <= 2 x --max-loras-per-batch` and all `--lora-paths` within it,
+  so 64 adapters cannot start with it (note 08 §5). Slots 16 cost 0.38 GB (r16), fine on the L4.
+- Tests: unit (plan contract: levels, specs, slots, no preflight); dry runs of the four plans and of the chain. Read the result: note 08 §5.
+- Risks: levels are coarse (answer = bracket); r64 may fail even U 150; gap under ~3 pt is noise.
+
 ## Step 58 — Multi-LoRA on vLLM 0.30.0: request path, engine-aware flags, plans lora-vllm-preflight / lora-cap-vllm (#14a / #14b) (2026-10-12)
 
 (Number may need renumbering: 57 = the SGLang LoRA capacity plans PR; this PR is built on step 56.)
@@ -821,7 +843,7 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
 
 - Why: the engine comparison (#8b / #7b) is without LoRA; the multi-LoRA study (#6) is SGLang only. Same load and adapters on vLLM at the capacity
   operating point give the cost of LoRA per engine.
-- What vLLM does differently (read in the v0.30.0 source, note 08 §5): adapters are served models (`--lora-modules`, request `model`), `--max-loras`
+- What vLLM does differently (read in the v0.30.0 source, note 08 §6): adapters are served models (`--lora-modules`, request `model`), `--max-loras`
   counts adapters per batch (the base takes no slot), `--max-cpu-loras` must be >= n or adapters are reloaded from disk, `--max-lora-rank` takes a
   fixed set (16 and 64 are in it). FP8 weights + LoRA is expected to work (the LoRA wrapper calls the FP8 layer's own kernel and adds a bf16 delta);
   untested upstream for block-FP8, so the preflight is the gate and falls back to bf16 like #6a.

@@ -1,0 +1,31 @@
+# Plan lora-cap-c — r16 x 64 adapters, UNIFORM: adapter churn (64 adapters, 8 GPU slots) — users at U = 150 / 225.
+# Run (one GPU start, the 4 capacity-cost plans in a chain; DO NOT repeat the preflight, see below):
+#   make session VENDOR=lightning PLAN=lora-cap-a,lora-cap-b,lora-cap-c,lora-tune-slots SESSION_NO=13a,13b,13c,13d
+# Why: the worst case for adapter swapping: 64 equally popular adapters over 7-8 GPU slots, ~90 % of requests miss the slots (load from CPU, or wait for a slot). At U 450 it cost 0.64 -> 0.56 vs Zipf; here we see what it costs in users.
+# Base: the #4 FP8 winner as is (FP8 weights + FP8 KV, flashinfer, mixed chunk, chunk 256). The FP8 + LoRA preflight
+# (#6a, note 08 §1) already said OK on this stack, so these plans leave LORA_BASE_FROM out: validate.sh then keeps the
+# config's own FP8 base (no preflight step, no bf16 fallback). Adapters: random weights (scripts/make_random_lora.py,
+# loras step), each user session keeps one adapter (Zipf / uniform pick). Slots: min(8, n + 1) = 8 (default); the baseline of lora-tune-slots.
+# Reused (not measured again): #4's winner config and env (VALIDATE_FROM); the NO-LoRA reference at the same engine
+# config (FP8, chunk 256, real think time, 10 min per level): 8a standard 0.898 @ U 150 / 0.956 @ U 225, 12a (3 seeds)
+# @ U 260, 4e 0.86 @ U 300 / 0.84 @ U 450. A merged-LoRA model per department has no LoRA overhead = those numbers, so
+# "no-LoRA capacity minus this plan's capacity" is the cost of multi-LoRA vs dedicated merged models.
+# Comparison: standard at U 150 / 225 vs lora-cap-a (Zipf, 16 adapters) and no-LoRA 0.898 / 0.956; U 225 is also the baseline of lora-tune-slots.
+# Expected GPU time: engine start ~3 min + 2 levels x ~12.5 min + report ~ 30 min.
+# Risks: 64 adapters x 24 MB = 1.5 GB CPU memory, fine; single seed.
+name: lora-cap-c
+session_no: 13c
+question: At U = 150 / 225, how much standard attainment does uniform pick over 64 rank-16 adapters (8 slots) cost?
+time_cap_h: 0.7            # engine start with LoRA + levels x ~12.5 min + report / push + margin
+steps: [loras, validate, report, push]
+final_steps: [report, push]
+dry_skip: []
+deadline_guard: true
+margin_s: 300
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_USERS: "150,225"
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: fp8
+  VALIDATE_LORA: '{"rank": 16, "n": 64, "dist": "uniform", "s": 1.0}'

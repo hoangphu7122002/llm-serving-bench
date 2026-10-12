@@ -55,7 +55,38 @@ No failed request in any run. Zipf, n = 64: 61 adapters used, the top 8 take 58 
   vs csgmv; `--enable-lora-overlap-loading` for the uniform case.
 - One-GPU prefill / decode separation: `--enable-pdmux` (SM partition via green contexts) — to check on L4.
 
-## 5. The same study on vLLM 0.30.0 (plans `lora-vllm-preflight` #14a, `lora-cap-vllm` #14b)
+## 5. LoRA capacity at the knee (session 13, plans written, not yet run)
+
+Why: §2 was measured only at U = 450, already above capacity. The company question is **how many users multi-LoRA
+costs**. Merging a LoRA into the weights (one dedicated model per department) has no LoRA overhead, so
+**no-LoRA capacity vs multi-LoRA capacity = the price of multi-LoRA vs dedicated merged models**.
+
+```
+ plan             adapters                     U              compare with (no LoRA, same engine: FP8, chunk 256)
+ lora-cap-a  13a  r16 x 16, Zipf (realistic)   150 225 300    8a std 0.898 / 0.956 @ 150 / 225, 4e 0.86 @ 300
+ lora-cap-b  13b  r64 x 16, Zipf               150 225        (+ 12a @ 260, 3 seeds; 4e 0.84 @ 450)
+ lora-cap-c  13c  r16 x 64, uniform (churn)    150 225
+ lora-tune-slots 13d  as c, 16 GPU slots       225            lora-cap-c @ 225 (8 slots)
+ run: make session VENDOR=lightning PLAN=lora-cap-a,lora-cap-b,lora-cap-c,lora-tune-slots SESSION_NO=13a,13b,13c,13d
+      8 level-runs x ~12.5 min + 4 engine starts ~3 min ≈ 1.9 h ≈ 1.5 credits (plan caps sum 2.9 h)
+```
+
+How to read it: per plan take the **largest U with standard >= 0.90**; "users lost" = no-LoRA value minus that one
+(no-LoRA: standard 0.898 @ 150, 0.956 @ 225, 0.86 @ 300, so its edge is U ~150-260; see note 10-11). Single seed, no
+noise control (~±2 pt): a gap under ~3 pt is not a result. Levels are coarse (150 / 225 / 300): the answer is a
+bracket, e.g. "r16 Zipf holds 150 but not 225". Expect cap-b and cap-c below cap-a (rank and churn, §2).
+FP8 + LoRA is already known to work (§1), so these plans skip the preflight (no `LORA_BASE_FROM`).
+
+Tuning knobs checked against SGLang v0.5.20 source:
+- `--max-loras-per-batch 16` (lora-tune-slots): slot pool = slots x rank x 1.5 MB = 0.38 GB at r16 (0.19 GB at 8),
+  ~1 % of the 24 GB card next to FP8 weights and KV: fine. 16 slots also fit 16 distinct adapters in one batch.
+- `--enable-lora-overlap-loading` (13d as first planned) **dropped, cannot work with 64 adapters**: it exists at 0.5.20
+  (`arg_groups/fields/lora.py`) but `arg_groups/lora_hook.py` asserts that `--max-loaded-loras` is set and
+  `<= 2 x --max-loras-per-batch` (16 at 8 slots), and `len(lora_paths) <= max_loaded_loras`; 64 adapters registered at
+  start break both. Only 16 adapters (8 slots) or 32 (16 slots, with `--max-loaded-loras 32`) could use it, which is
+  another experiment than lora-cap-c.
+
+## 6. The same study on vLLM 0.30.0 (plans `lora-vllm-preflight` #14a, `lora-cap-vllm` #14b)
 
 Read in the vLLM v0.30.0 source (GitHub tag, 2026-10-12); nothing here is measured yet.
 
