@@ -48,7 +48,7 @@ def test_modal_verbs_map_to_app_entrypoints():
     s = cmd(
         "session", "--plan", "quant-cache", "--session", "4", "--id", "i1", "--gpu", "L4:2", "--hours", "2"
     )
-    assert s[:3] == ["modal", "run", "--detach"] and s[3].endswith("app.py::session")  # survives a laptop disconnect
+    assert s[:3] == ["modal", "run", "--detach"] and s[3].endswith("app.py::session")  # detached
     assert s[4:] == [
         "--plan",
         "quant-cache",
