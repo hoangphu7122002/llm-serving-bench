@@ -828,3 +828,20 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
   so 64 adapters cannot start with it (note 08 §5). Slots 16 cost 0.38 GB (r16), fine on the L4.
 - Tests: unit (plan contract: levels, specs, slots, no preflight); dry runs of the four plans and of the chain. Read the result: note 08 §5.
 - Risks: levels are coarse (answer = bracket); r64 may fail even U 150; gap under ~3 pt is noise.
+
+## Step 59 — Final 1xL4 capacity with error bars (#12a / #12b) and vLLM quality (#11a) · note 15 (2026-10-12)
+
+(Number may need renumbering: 57 and 58 are open PRs, 56 is the last on main.)
+
+```
+ 3 seeds, 10-min levels, FP8 + chunk 256     strict            standard          relaxed          edge (mean - sd >= 0.90)
+ SGLang  U 260                               0.599 +- 0.009    0.886 +- 0.021    0.973 +- 0.020   relaxed holds
+ SGLang  U 560                               0.186 +- 0.056    0.506 +- 0.149    0.804 +- 0.125   all fail
+ vLLM    U 320                               0.535 +- 0.069    0.861 +- 0.045    0.961 +- 0.039   relaxed holds
+ vLLM    U 615                               0.169 +- 0.085    0.565 +- 0.144    0.802 +- 0.101   all fail
+```
+
+- Standard fails already at 260 / 320: the rough single-run edges were slightly optimistic; the true standard capacity is lower (inference, not measured).
+  Relaxed holds at 260 / 320, not at 560 / 615. Strict fails at every level and was not searched downward (user decision; L4 prefill ~0.2 ms/token, TPOT margin 5-9 ms).
+- #11a quality, vLLM FP8 vs bf16: gate PASS (chat acc +0.1 pt, rag acc -0.2 pt, code acc -0.3 pt, rag quote -8.0 pt vs tolerance 8.5 pt).
+- Limits: 3 seeds, 2 levels per engine, no intermediate levels. Light files of the three runs under `results/runs/`; `docs/notes/15-final-1xl4-capacity.md`.

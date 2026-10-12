@@ -1,0 +1,16 @@
+{
+  "quality": {
+    "bf16": {
+      "from": "results/runs/20261009-1555_session4c_int4",
+      "why": "same label, n, seed; earlier config not saved (flags unverified)"
+    },
+    "fp8": {
+      "from": "results/runs/20261009-1555_session4c_int4",
+      "why": "same label, n, seed; earlier config not saved (flags unverified)"
+    },
+    "bf16-noise": {
+      "from": "results/runs/20261009-1254_session4_quant-cache",
+      "why": "same label, n, seed; earlier config not saved (flags unverified)"
+    }
+  }
+}
