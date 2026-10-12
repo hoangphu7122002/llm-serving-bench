@@ -3,7 +3,7 @@
 # studio-* targets use LIGHTNING_PROJECT_KEY (docs/ADR/0001-project-key-for-automation.md).
 
 .DEFAULT_GOAL := help
-.PHONY: help setup fmt lint test test-all ci predict run capacity probe winner answers quality corpus traces analysis report data-pull data-push runs-push runs-pull \
+.PHONY: help setup fmt lint test test-all ci predict run capacity probe winner answers quality corpus traces analysis kv-reuse report data-pull data-push runs-push runs-pull \
         studio-status studio-start studio-switch studio-stop session dry score pd-debug
 
 help:  ## list the commands
@@ -70,6 +70,9 @@ report:  ## one-page report of a GPU session: SESSION=results/runs/<id>_session<
 STEP ?= lengths
 analysis:  ## trace analysis step → results/traces/, e.g. STEP=lengths
 	PYTHONPATH=src uv run python -m cli.analysis $(STEP) $(ARGS)
+
+kv-reuse:  ## KV-reuse simulation (CPU, note 20): offload / shared pool / PD → results/analysis/kv_reuse/, ARGS="check|grid"
+	PYTHONPATH=src uv run python -m cli.kv_reuse $(ARGS)
 
 DATA_TAG ?= v2
 data-pull:  ## fetch the published data snapshot (DATA_TAG=v2: corpus + traces), no token needed
