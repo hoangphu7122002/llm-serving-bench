@@ -41,3 +41,6 @@ deleted; on GCP removed uv cache (9.2 GB), venv dir (8.7 GB, archive kept and ve
 | 2026-10-11 | Lightning GCP | L4 | ~0.1 | ~0.1 (est.) | #11a quality-vllm: only vllm-fp8 measured (244 s + vLLM start), gate PASS (note 15) |
 | 2026-10-12 | Lightning GCP | L4 | ~2.25 | ~1.8 (est.) | ONE start: #12a SGLang (4038 s) + #12b vLLM (3988 s) final configuration, 2 levels x 3 seeds each (note 15) |
 | 2026-10-12 | Lightning GCP | L4 | ~3.2 | ~2.8 (est.) | ONE start, 6 plans: #13a-d SGLang LoRA capacity (validate 2014 / 1335 / 1360 / 704 s) + #14a vLLM LoRA preflight (244 s) + #14b vLLM LoRA capacity (2659 s); 1 seed, note 08 §7. Hours and credits are estimates (steps.txt validate time sums to 2.3 h plus engine starts) |
+| 2026-10-12 | Modal | L4 ×2 | ~0.73 | ~$1.6 (est.) | #15a two-l4-replicas (round robin): validate cut at 1451 s (exit 1, no U=1100; summary crash fixed by #94); U 400/520/800 (note 16 section 8); container ~$2.2/h estimate |
+| 2026-10-12 | Modal | L4 ×2 | ~0.8 | ~$1.8 (est.) | #15b two-l4-tp2: validate 2791 s + record 22 s, 4 levels incl. U=1100 collapse (note 16 section 8); ~$2.2/h estimate |
+| 2026-10-12 | Modal | L4 ×2 | ~0.8 | ~$1.7 (est.) | #15c two-l4-length: validate 2746 s + record 28 s, 4 levels (note 16 section 8); ~$2.2/h estimate |

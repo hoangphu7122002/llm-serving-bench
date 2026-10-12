@@ -1,0 +1,8 @@
+commit bbe441cd903fb3888a05734b79603bf5e7388bcb
+Merge: a0c6ab5 11303e3
+Author: Nguyễn Đắc Hoàng Phú <74962711+hoangphu7122002@users.noreply.github.com>
+Date:   Mon Oct 12 10:50:40 2026 +0700
+
+    Merge pull request #93 from hoangphu7122002/feat/modal-2gpu
+    
+    feat: 2xL4 layouts prepared (G3): replica router, launcher, plans two-l4-* (15a-c)

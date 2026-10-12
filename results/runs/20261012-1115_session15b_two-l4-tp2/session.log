@@ -1,0 +1,86 @@
+Using CPython 3.12.1 interpreter at: /usr/local/bin/python3.12
+Creating virtual environment at: .venv
+Downloading kiwisolver (1.4MiB)
+Downloading pygments (1.2MiB)
+Downloading pydantic-core (2.0MiB)
+Downloading hf-xet (4.3MiB)
+Downloading pillow (6.6MiB)
+Downloading ruff (9.9MiB)
+Downloading matplotlib (9.4MiB)
+Downloading polars-runtime-32 (47.6MiB)
+Downloading numpy (15.9MiB)
+Downloading fonttools (5.1MiB)
+Downloading tokenizers (3.2MiB)
+Downloading lightning-sdk (3.1MiB)
+ Downloaded pygments
+ Downloaded kiwisolver
+ Downloaded pydantic-core
+ Downloaded lightning-sdk
+ Downloaded tokenizers
+ Downloaded hf-xet
+ Downloaded fonttools
+ Downloaded pillow
+ Downloaded ruff
+ Downloaded matplotlib
+ Downloaded numpy
+ Downloaded polars-runtime-32
+Installed 58 packages in 215ms
+
+[two-l4-tp2 04:16:03] start record
+commit bbe441cd903fb3888a05734b79603bf5e7388bcb
+Merge: a0c6ab5 11303e3
+Author: Nguyễn Đắc Hoàng Phú <74962711+hoangphu7122002@users.noreply.github.com>
+Date:   Mon Oct 12 10:50:40 2026 +0700
+
+    Merge pull request #93 from hoangphu7122002/feat/modal-2gpu
+    
+    feat: 2xL4 layouts prepared (G3): replica router, launcher, plans two-l4-* (15a-c)
+Mon Oct 12 04:16:03 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.95.05              Driver Version: 580.95.05      CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA L4                      On  |   00000000:00:04.0 Off |                    0 |
+| N/A   73C    P8             16W /   72W |       4MiB /  23034MiB |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+|   1  NVIDIA L4                      On  |   00000000:80:02.0 Off |                    0 |
+| N/A   72C    P8             15W /   72W |       5MiB /  23034MiB |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+	[4mGPU0	GPU1	CPU Affinity	NUMA Affinity	GPU NUMA ID[0m
+Failed to run topology matrix
+
+
+[two-l4-tp2 04:16:23] done record
+
+[two-l4-tp2 04:16:23] start validate
+400,520,800,1100
+{
+  "run_dir": "/results/runs/20261012-1115_session15b_two-l4-tp2/validate",
+  "users": {
+    "strict": 0,
+    "standard": 0,
+    "relaxed": 520
+  },
+  "measured_now": []
+}
+
+[two-l4-tp2 05:02:54] done validate
+
+[two-l4-tp2 05:03:00] start report
+
+[two-l4-tp2 05:03:03] done report
+
+[two-l4-tp2 05:03:04] start push

@@ -1,0 +1,4 @@
+record ok 33 s
+record ok 2 s
+validate failed (exit 1) 1451 s
+report ok 9 s

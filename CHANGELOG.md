@@ -1035,3 +1035,20 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Limits: 1 seed (noise 2-5 pt; gaps under ~3 pt are noise), 2-4 levels per config, baselines from 8a / 8b. `lora-tune-overlap` dropped (overlap loading needs max-loaded-loras <= 2 x slots, incompatible with 64 adapters).
 - Light files of the six runs under `results/runs/20261012-1058_session13a-d`, `14a-b`; `docs/notes/08-gpu-session-6-multi-lora.md` §7.
 
+## Step 67 — First 2 x L4 screen (G3): round robin, TP=2, length-aware router; 1 seed, U 400-1100 · note 16 section 8 (2026-10-12)
+
+```
+ U (1 seed)       400     520     800     1100      standard / relaxed attainment
+ 15a 2 replicas   .895/.942 .921/.981 .828/.971 (none)     round robin; no 1100 (--hours 1.1 too tight, summary crash fixed by #94)
+ 15b TP=2         .880/.929 .872/.984 .641/.881 0/0        collapse at 1100 (n 1581, 0 failed, total_tps 237)
+ 15c length-aware .916/.946 .951/.994 .882/.977 .709/.844  >= 3000 tokens -> replica 0, short -> replica 1
+ 1xL4 (note 15)   U 260: std 0.886 +- 0.021 (fails), relaxed 0.973 (holds) · U 560: std 0.506, relaxed 0.804 (fails)
+```
+
+- Did: three Modal sessions on 2 x L4 (SGLang 0.5.20, FP8 + FP8 KV, chunk 256, 1 seed, 10 min per level). Light files in `results/runs/20261012-*_session15{a,b,c}_*`.
+- Result: length-aware is the best layout: standard holds at 520 (more than 2x the 1xL4 edge, which is a bit below 260), relaxed holds at 800 and fails
+  at 1100. Round robin is in between (same brackets at 520 / 800). TP=2 is the worst (standard fails at 400 / 520, all tiers 0 at 1100), in line with the
+  PCIe all-reduce hypothesis (not measured directly). Strict is not reached by any layout (best 0.724).
+- Not shown: 1 seed (gaps under ~3-5 points are noise; 15c over 15a is within that at 400 / 520), no intermediate levels (15c standard edge in 520-800,
+  relaxed in 800-1100), threshold 3000 not compared with 4000, client lag p99 up to 59 ms on the shared 8 cores.
+- Next (proposal): 3 seeds around the edge for 15c, threshold 4000. PD on 2 x L4 failed earlier (16a, note 18).
