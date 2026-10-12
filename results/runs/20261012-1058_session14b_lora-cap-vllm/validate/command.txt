@@ -1,0 +1,1 @@
+python -m cli.run results/runs/20261012-1058_session14b_lora-cap-vllm/configs/validation.yaml --run-dir results/runs/20261012-1058_session14b_lora-cap-vllm/validate

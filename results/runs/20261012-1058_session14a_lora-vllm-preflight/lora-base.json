@@ -1,0 +1,24 @@
+{
+  "base": "fp8",
+  "fallback": false,
+  "overrides": {},
+  "tried": {
+    "fp8": {
+      "ok": true,
+      "model": "qwen3-4b-fp8",
+      "ready_s": 241.2,
+      "answers": {
+        "base": "Hi there! \ud83d\ude0a",
+        "a0": "Hi there! \ud83d\ude0a",
+        "a1": "Hi there! \ud83d\ude0a",
+        "a2": "Hi there! \ud83d\ude0a",
+        "a3": "Hi there! \ud83d\ude0a"
+      },
+      "adapter_differs": false
+    }
+  },
+  "lora": {
+    "rank": 16,
+    "n": 16
+  }
+}

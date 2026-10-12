@@ -55,7 +55,7 @@ No failed request in any run. Zipf, n = 64: 61 adapters used, the top 8 take 58 
   vs csgmv; `--enable-lora-overlap-loading` for the uniform case.
 - One-GPU prefill / decode separation: `--enable-pdmux` (SM partition via green contexts) — to check on L4.
 
-## 5. LoRA capacity at the knee (session 13, plans written, not yet run)
+## 5. LoRA capacity at the knee (session 13; plans, results in §7)
 
 Why: §2 was measured only at U = 450, already above capacity. The company question is **how many users multi-LoRA
 costs**. Merging a LoRA into the weights (one dedicated model per department) has no LoRA overhead, so
@@ -88,7 +88,7 @@ Tuning knobs checked against SGLang v0.5.20 source:
 
 ## 6. The same study on vLLM 0.30.0 (plans `lora-vllm-preflight` #14a, `lora-cap-vllm` #14b)
 
-Read in the vLLM v0.30.0 source (GitHub tag, 2026-10-12); nothing here is measured yet.
+Read in the vLLM v0.30.0 source (GitHub tag, 2026-10-12); the runs are in §7.
 
 ```
                     SGLang (#6)                          vLLM 0.30.0
@@ -121,3 +121,70 @@ Read in the vLLM v0.30.0 source (GitHub tag, 2026-10-12); nothing here is measur
 - Run: `make session VENDOR=lightning PLAN=lora-vllm-preflight,lora-cap-vllm SESSION_NO=14a,14b` (~1.3 h ~ 1.0 credit, ONE vLLM start for the
   capacity plan): r16 × 16 adapters Zipf at U = 225 / 300 / 375 / 450, 10 min each; compare with vLLM without LoRA (standard 0.953 / 0.912 /
   0.825 at 225 / 300 / 450; U = 375 has no reference) and with SGLang's LoRA cost (−14 pt at U = 450, §2).
+
+## 7. Results (sessions 13a-d, 14a-b, 1xL4, 1 seed)
+
+One Lightning L4, FP8 weights + FP8 KV, chunk 256 (SGLang) / the equivalent vLLM preset with `--linear-backend triton`,
+10-min levels, **1 seed each (rough)**. Light files: `results/runs/20261012-1058_session13a_lora-cap-a` ... `14b_lora-cap-vllm`.
+Source of every number: `validate/levels/U=*.json`. No-LoRA baseline = same engine and U from session 8a (SGLang,
+`20261011-1753_session8a_validate-u-chunk256`) or 8b (vLLM, `20261011-1753_session8b_*`); "-" = no matching baseline level
+(8a has no U = 300; 8b has no U = 375 / 450). Delta = LoRA minus baseline, in points of attainment.
+
+SGLang (attainment per tier; baseline 8a at U 150: 0.752 / 0.898 / 0.952, at U 225: 0.717 / 0.956 / 1.000):
+
+```
+ config                        U    strict  standard  relaxed | d std   d strict
+ 13a r16 x 16, Zipf           150   0.674   0.870     0.950   | -2.8    -7.8
+                              225   0.665   0.925     1.000   | -3.1    -5.2
+                              300   0.483   0.795     0.974   | -       -
+ 13b r64 x 16, Zipf           150   0.620   0.847     0.933   | -5.1    -13.2
+                              225   0.584   0.882     0.997   | -7.4    -13.3
+ 13c r16 x 64, uniform        150   0.660   0.879     0.951   | -1.9    -9.2
+                              225   0.597   0.876     0.984   | -8.0    -12.0
+ 13d as 13c, 16 slots         225   0.548   0.817     0.919   | -13.9   -16.9   (vs 13c: -5.9 standard)
+```
+
+vLLM 0.30.0 (14b, r16 x 16, Zipf; baseline 8b):
+
+```
+ U     strict  standard  relaxed | no-LoRA 8b (str / std / rel) | d std   d strict
+ 225   0.464   0.860     0.939   | 0.665 / 0.953 / 1.000        | -9.3    -20.1
+ 300   0.318   0.750     0.964   | 0.575 / 0.912 / 0.988        | -16.2   -25.7
+ 375   0.249   0.739     0.912   | -                            | -       -
+ 450   0.189   0.669     0.937   | -                            | -       -
+```
+
+Same U = 225, standard: SGLang no LoRA 0.956, LoRA r16 x 16 0.925; vLLM no LoRA 0.953, LoRA 0.860. No failed request
+except one in 13c at U = 150. The run reports list only the three tiers, no per-class pattern, so no per-class tables.
+
+**vLLM caveat, read first.** The preflight (14a, `lora-base.json`) says `adapter_differs: false`: base and adapters a0..a3
+gave the identical answer ("Hi there!") to a trivial prompt. So that vLLM picks the adapter from the request `model`
+field is **not proven**; the run only warned and went on. If vLLM ran the base model for every request, the 14b cost is
+the overhead of the LoRA machinery, not proof that adapters were applied. Fix before quoting 14b: a prompt whose answer an
+adapter must change, or a logprob compare.
+
+Interpretation (SGLang, 1 seed, coarse levels):
+- Realistic case, r16 x 16 Zipf (13a): about 3 points of standard at U 150-225 (0.870 vs 0.898, 0.925 vs 0.956), at the
+  edge of one-seed noise (2-5 pt), so "small, ~3 pt". Strict loses 5-8 points, relaxed 0-0.2.
+- High rank (13b r64) or many uniform adapters (13c, 64 adapters over 8 slots, churn): 7-8 points at U 225 (0.882, 0.876).
+  At U 150 the gaps are 5.1 / 1.9: near or below noise.
+- More slots (13d, `--max-loras-per-batch 16`) made it worse: 0.817 vs 0.876 at U 225, relaxed 0.919 vs 0.984. One seed, but
+  larger than the noise; **not explained**. Not checked: whether a bigger slot pool / bigger LoRA batches slow the
+  prefill-heavy step, or whether it is noise.
+- vLLM: costs more, about 9 points at U 225 (0.860 vs 0.953), and degrades faster with U (-16 at U 300; standard 0.669 at
+  U 450). Relaxed stays 0.91-0.96 up to U 450. Subject to the `adapter_differs` caveat.
+
+What it means for capacity (inference, not measured): SGLang LoRA r16 x 16 Zipf has its standard edge about where no LoRA
+has it, roughly U 225-260 (13a: 0.925 at 225, 0.795 at 300). Rank 64 or 64 uniform adapters put it a bit below 225 (0.88).
+U = 150 is not informative: no LoRA is 0.898 there already (below 0.90). So the price of multi-LoRA vs one merged model per
+department is about 3 points at the realistic setting.
+
+Limits:
+- **1 seed**: noise 2-5 points; gaps under ~3 points are noise (13a, 13c at U 150).
+- 2-4 levels per config, no intermediate U: the edge is a bracket, not a number. No error bars.
+- Baselines come from earlier sessions (8a / 8b), not re-measured with the LoRA runs.
+- Random LoRA weights: this measures serving cost, not the quality of real adapters.
+- 14a `adapter_differs: false`: vLLM adapter selection not proven (above).
+- **Dropped** `lora-tune-overlap`: `--enable-lora-overlap-loading` needs `--max-loaded-loras <= 2 x slots`, incompatible with
+  64 adapters (§5). The n = 16 uniform with / without overlap experiment was not run.
+- Durations (steps.txt): 13a validate 2014 s, 13b 1335 s, 13c 1360 s, 13d 704 s, 14a preflight 244 s, 14b validate 2659 s.

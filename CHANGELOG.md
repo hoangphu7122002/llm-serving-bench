@@ -1021,6 +1021,20 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
   driver isolation + probe, plan contracts, Modal check), integration (fake vLLM PD pair behind the real router, NIXL + Mooncake; matrix
   CLI dry), `make dry` of both plans (artifacts removed).
 
+## Step 66 — Results 2026-10-12: multi-LoRA costs ~3 points on SGLang (r16 x 16 Zipf), 7-8 for rank 64 / 64 uniform adapters; vLLM ~9 · note 08 §7 (2026-10-12)
+
+```
+ 1xL4, FP8 + chunk 256, 1 seed, standard attainment at U 225 (no-LoRA baseline: 8a SGLang 0.956, 8b vLLM 0.953)
+ SGLang 13a r16 x 16 Zipf      0.925  (-3.1)      13b r64 x 16 Zipf      0.882  (-7.4)
+ SGLang 13c r16 x 64 uniform   0.876  (-8.0)      13d as 13c, 16 slots   0.817  (-13.9; worse than 13c, not explained)
+ vLLM   14b r16 x 16 Zipf      0.860  (-9.3)      at U 300 0.750 (-16.2), U 375 0.739, U 450 0.669
+```
+
+- Capacity (inference, not measured): SGLang r16 x 16 Zipf keeps the standard edge near no LoRA (about U 225-260); rank 64 or 64 uniform adapters sit a bit below 225.
+- vLLM: preflight 14a says `adapter_differs: false` (base and adapters gave the same answer to a trivial prompt), so adapter selection by the `model` field is not proven; read 14b with that warning.
+- Limits: 1 seed (noise 2-5 pt; gaps under ~3 pt are noise), 2-4 levels per config, baselines from 8a / 8b. `lora-tune-overlap` dropped (overlap loading needs max-loaded-loras <= 2 x slots, incompatible with 64 adapters).
+- Light files of the six runs under `results/runs/20261012-1058_session13a-d`, `14a-b`; `docs/notes/08-gpu-session-6-multi-lora.md` §7.
+
 ## Step 67 — First 2 x L4 screen (G3): round robin, TP=2, length-aware router; 1 seed, U 400-1100 · note 16 section 8 (2026-10-12)
 
 ```
