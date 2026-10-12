@@ -66,8 +66,15 @@ HEAVY_RUN_FILES = [
 ]
 
 IMAGE_ENV = {
-    # Mooncake wheel links libcudart.so.12 (image is CUDA 13): the pip runtime sits in the SGLang venv; keep the driver dirs
-    "LD_LIBRARY_PATH": f"{SGLANG_PY.rsplit('/bin/', 1)[0]}/lib/python3.12/site-packages/nvidia/cuda_runtime/lib:/usr/local/nvidia/lib:/usr/local/nvidia/lib64",
+    # Mooncake wheel links libcudart.so.12 (image is CUDA 13): the pip runtime is in the SGLang venv;
+    # the driver dirs stay
+    "LD_LIBRARY_PATH": ":".join(
+        [
+            "/opt/sglang/lib/python3.12/site-packages/nvidia/cuda_runtime/lib",
+            "/usr/local/nvidia/lib",
+            "/usr/local/nvidia/lib64",
+        ]
+    ),
     "ENGINE_PYTHON": SGLANG_PY,  # default (steps that name no engine kind) = SGLang, as before
     **{f"ENGINE_PYTHON_{k.upper()}": py for k, py in ENGINE_PYTHONS.items()},
     "PYTHON_CMD": BENCH_PY,
@@ -84,7 +91,8 @@ IMAGE_ENV = {
 image = (
     # CUDA 13.0 devel (nvcc for FlashInfer JIT), like the Studio (/usr/local/cuda-13.0, driver 580)
     modal.Image.from_registry("nvidia/cuda:13.0.1-devel-ubuntu24.04", add_python="3.12")
-    .apt_install("git", "curl", "procps", "libnuma1", "libibverbs1", "ibverbs-providers", "libcurl4")  # last 4: Mooncake (PD)
+    .apt_install("git", "curl", "procps")
+    .apt_install("libnuma1", "libibverbs1", "ibverbs-providers", "libcurl4")  # Mooncake (PD)
     .run_commands("git config --global --add safe.directory '*'")  # mounted checkout is owned by another uid
     .pip_install("uv", "pyyaml")  # pyyaml: setup_models reads config/models.yaml in the runtime python
     .add_local_file(HERE / "sglang-requirements.txt", "/tmp/sglang-requirements.txt", copy=True)
