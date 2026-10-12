@@ -1,0 +1,45 @@
+# Plan pd-debug-vllm — the vLLM PD DEBUG MATRIX on 2 x L4 in ONE container: which KV transfer variant of vLLM 0.30.0 works between
+#   the two GPUs, and how fast. Same idea as SGLang's PD matrix (note 18), for vLLM's connectors. Note 19 has the hypotheses.
+# Run (Modal; DO NOT start before the owner says so; needs the image with nixl + mooncake (note 19 §6: image build, then
+#   `cli.py check --engine vllm` must print "vllm nixl ok" and "vllm mooncake ok"); ~35-40 min, cap 0.85 h ~ $1.9):
+#   python scripts/vendors/modal/cli.py session --plan pd-debug-vllm --session 17b --gpu L4:2 --hours 0.85
+#   fewer variants:  --env 'PD_MATRIX_VARIANTS={"push": {}, "pull": {"kv_connector": "NixlConnector"}}'
+# What runs (scripts/steps/pd-vllm-matrix.sh → cli.pd_vllm_matrix): 1) GPU link probe (nvidia-smi topo -m / -p2p r / -p2p w, torch
+#   can_device_access_peer, GPU0->GPU1 and host copy GB/s, CUDA IPC across processes) → pd-matrix/probe.json; 2) per variant, in the
+#   order below (most important first, the deadline drops the tail): start prefill (GPU0) + decode (GPU1) + router, one smoke request,
+#   then stages seq (3 one at a time) → concurrency 4 (8 req) → 16 (32) → 64 (64) → ~4 req/s for 45 s; prompts 512 / 2048 / 6000 tokens
+#   (KV 36 / 144 / 422 MiB), 32 output tokens. A stage below 50 % ok ends the variant. Recorded: started?, smoke, ok/n per stage, TTFT,
+#   KV GB/s (vllm:nixl_bytes_transferred / nixl_xfer_time_seconds), expired leases, failed transfers, first error + the 5 log lines
+#   before it. verdict.md / verdict.json rewritten after every variant; each variant's engines are killed (process groups + pkill) and
+#   the GPUs must be free before the next one.
+# Variants (what each proves, note 19 §4):
+#   push            NixlPushConnector, default UCX: the primary candidate (vllm#52607: WRITE uses cuda_ipc at full speed)
+#   pull            NixlConnector (= pull, READ): reproduces #52607 on L4 (expect ~100x lower KV GB/s than push if cuda_ipc exists)
+#   push-no-ipc     push with UCX_TLS=^cuda_ipc: KV over host memory / TCP; if this works but push does not -> P2P/IPC is the problem
+#   push-ipc-only   push with UCX_TLS=cuda_ipc,cuda_copy,tcp: works only if CUDA IPC works in Modal's sandbox
+#   mooncake-tcp    MooncakeConnector, mooncake_protocol tcp (VLLM_HOST_IP=127.0.0.1): the SGLang #16a transport, on vLLM's connector
+#   push-host-buf   push with kv_buffer_device cpu: vLLM stages KV in host memory itself (no GPU-GPU path needed)
+#   pull-get-zcopy  pull with UCX_CUDA_IPC_ENABLE_GET_ZCOPY=y (suggested in vllm#52607 comments; unverified UCX knob)
+#   push-recompute  push with kv_load_failure_policy recompute: failed KV loads are recomputed on decode instead of erroring
+#   push-lease120   push with kv_lease_duration 120 s: do expired leases cause the failures under load?
+# Engine flags: the vLLM 1xL4 config (FP8 KV, Triton FP8 GEMM, budget 256) + enforce-eager: no torch.compile / CUDA graphs, so each of the
+#   ~9 starts takes ~1-2 min instead of ~3-4. It changes step times, not the KV path (17a runs without it).
+# Reused (not measured again): #4's winner model (VALIDATE_FROM); nothing else — no PD result exists for vLLM yet.
+# Cost (estimate, unverified prices): ~$2.2/h -> ~40 min ~ $1.5; cap 0.85 h ~ $1.9. The deadline guard drops the last variants first.
+name: pd-debug-vllm
+session_no: 17b
+question: Which vLLM 0.30.0 KV transfer variant (NIXL push / pull, UCX transports, host staging, Mooncake TCP, failure policy, lease) moves KV between two L4 in one Modal container without errors under load, and at how many GB/s?
+time_cap_h: 0.85
+steps: [record, pd-vllm-matrix, report, push]
+final_steps: [report, push]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 300
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE: vllm-default
+  VALIDATE_ENGINE_ARGS: '{"max-num-batched-tokens": 256, "linear-backend": "triton", "enforce-eager": true}'
+  VALIDATE_REPLICAS: '{"n": 2, "policy": "pd", "pd_protocol": "vllm", "roles": ["prefill", "decode"], "kv_connector": "NixlPushConnector", "kv_load_failure_policy": "fail", "engine_env": {"UCX_NET_DEVICES": "all"}}'
+  PD_MATRIX_VARIANTS: '{"push": {}, "pull": {"kv_connector": "NixlConnector"}, "push-no-ipc": {"engine_env": {"UCX_TLS": "^cuda_ipc"}}, "push-ipc-only": {"engine_env": {"UCX_TLS": "cuda_ipc,cuda_copy,tcp"}}, "mooncake-tcp": {"kv_connector": "MooncakeConnector", "kv_extra": {"mooncake_protocol": "tcp"}}, "push-host-buf": {"kv_buffer_device": "cpu"}, "pull-get-zcopy": {"kv_connector": "NixlConnector", "engine_env": {"UCX_CUDA_IPC_ENABLE_GET_ZCOPY": "y"}}, "push-recompute": {"kv_load_failure_policy": "recompute"}, "push-lease120": {"kv_extra": {"kv_lease_duration": 120}}}'
+  PD_MATRIX_READY_S: 600
+  ANSWERS_REFERENCE: ""

@@ -986,3 +986,37 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
   in-memory HTTP; ReplicaSet restart / smoke=False; plan contracts incl. flags in the recorded `--help`; Modal NIXL layer + check),
   integration (the step on fake engines with a broken variant), `make dry PLAN=pd-debug SESSION_NO=16b` (11 / 11 OK on the fake engine;
   artifacts removed).
+
+## Step 65 — vLLM prefill / decode disaggregation prepared: router `--pd-protocol vllm`, launcher roles, debug matrix pd-debug-vllm (17b) + capacity plan two-l4-pd-vllm (17a) · note 19 (2026-10-12)
+
+**Plan, not run.** Code + plans + note only; nothing ran on a GPU and the image was not built.
+
+```
+ layout E5 (vLLM)  GPU0 vLLM kv_producer ─ KV (NixlPushConnector: GPU0 WRITEs) ─► GPU1 vLLM kv_consumer
+                   router (policy pd, --pd-protocol vllm): prefill request (stream false, max_tokens 1) → its kv_transfer_params
+                   → decode request (original body + params), whose stream is the answer
+ 17b pd-debug-vllm  GPU link probe + 9 variants (push, pull, UCX_TLS ^cuda_ipc / cuda_ipc only, Mooncake TCP, host buffer, pull get-zcopy,
+                    recompute, lease 120 s) x stages seq / c4 / c16 / c64 / ~4 req/s; verdict table; ~40 min, cap 0.85 h (~$1.9)
+ 17a two-l4-pd-vllm U 400 / 520 / 800 / 1100 x 1 seed on the vLLM 1xL4 config; ONLY if 17b says push works; ~1 h, cap 1.6 h (~$3.5)
+```
+
+- Why: SGLang PD with Mooncake TCP failed on Modal 2 x L4 (16a, note 18). vllm#52607: on a same-node PCIe box without RDMA, vLLM's
+  default `NixlConnector` (= pull, READ) moved KV at 0.5 GB/s, `NixlPushConnector` (WRITE) at 49 GB/s. So push is the primary variant.
+- Verified from the vLLM v0.30.0 source (factory, kv_transfer config, nixl push/pull schedulers, toy proxy, Mooncake proxy, envs,
+  kv_connectors requirements): connector names, `--kv-transfer-config` fields, side-channel / bootstrap env, both proxy protocols,
+  NIXL Prometheus metrics, pins (`nixl == 1.4.1`; Mooncake = `mooncake-transfer-engine-cuda13` on CUDA 13). `P2pNcclConnector` is not
+  registered in 0.30.0. Unverified: CUDA IPC / PCIe P2P inside Modal's sandbox, nixl-cu13 + UCX on sm89, push + FP8 KV + FlashInfer,
+  KV GB/s on L4. Note 19 ranks the hypotheses and says what each variant proves and what to do per outcome.
+- Honest expectation (notes 10 / 13 / 17): PD does not reorder the prefill queue; length-aware routing (15c: standard 0.951 @ 520,
+  relaxed 0.977 @ 800) may still win.
+- Code: `gateway/vllm_pd.py` (pure: spec, flags, env, bodies) + `gateway/vllm_pd_proxy.py` (flows `vllm` and `vllm-mooncake`; 502 when
+  the prefill fails; log prefill_s / first_s / decode_first_s / kv); small hooks in `gateway/domain.py`, `gateway/adapters.py`,
+  `cli.route --pd-protocol`, `replicas.py` (per-replica env: side-channel port + i, `VLLM_HOST_IP=127.0.0.1`, Mooncake bootstrap port;
+  the pd protocol must match the engine kind). SGLang's PD flow is unchanged. Matrix: `measure/{domain,adapters}/pd_vllm_matrix.py`,
+  `cli/pd_vllm_matrix.py` (`make pd-vllm-matrix`), step `pd-vllm-matrix` (verdict files after every variant, per-variant isolation,
+  deadline). Fake engine plays vLLM PD (kv_transfer_params checks, bootstrap `/query`, `/metrics`).
+- Image: `nixl==1.4.1` + `nixl-cu12/cu13==1.4.1` in `vllm-requirements.txt`; Mooncake for the vLLM venv in a separate commit.
+  `check --engine vllm` prints `vllm nixl ok` / `vllm mooncake ok`. **Not built**: gate = image build + `check --gpu L4:2 --engine vllm`.
+- Tests: unit (spec, flags, env, bodies, proxy flows incl. failures / disconnects / Mooncake bootstrap, launcher roles, matrix domain +
+  driver isolation + probe, plan contracts, Modal check), integration (fake vLLM PD pair behind the real router, NIXL + Mooncake; matrix
+  CLI dry), `make dry` of both plans (artifacts removed).

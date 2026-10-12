@@ -24,7 +24,7 @@ llm-serving-bench/
 │
 ├── src/                        # ── ALL FIRST-PARTY CODE (PYTHONPATH=src) — map: src/README.md ──
 │   ├── cli/                    #   START HERE: one entrypoint per make command (predict · traces · corpus ·
-│   │                           #   analysis · run · probe · winner · answers · quality · route · pd_debug); the only place that
+│   │                           #   analysis · run · probe · winner · answers · quality · route · pd_debug · pd_vllm_matrix); the only place that
 │   │                           #   wires the parts
 │   ├── workload/               #   ① what simulated users send
 │   │   ├── traces/             #     domain.py (schema, sources, validity) · adapters.py (download, polars)
@@ -37,6 +37,7 @@ llm-serving-bench/
 │   │                           #     adapters/{client,engine,replicas,gpu,record,closed_loop,pd_debug}.py (replicas: N engines,
 │   │                           #     one per GPU, behind the replica router — G3; pd: prefill / decode roles, note 17;
 │   │                           #     pd_debug: the PD debug matrix, one fresh prefill + decode pair per variant, note 18)
+│   │                           #     + {domain,adapters}/pd_vllm_matrix.py (vLLM PD debug matrix, note 19)
 │   ├── quality/                #   ④ guardrail: domain/{compare,gsm8k,tasks,score,load_checks}.py ·
 │   │                           #     adapters/{logprobs,gsm8k_data,pack}.py — quality pack: docs/ops/quality-pack.md
 │   ├── report/                 #   ⑤ one page per GPU session: domain.py (tables, verdicts) · adapters.py (figure, md)
@@ -44,6 +45,8 @@ llm-serving-bench/
 │   └── gateway/                #   replica router (G3, note 16): domain.py (policies round_robin · least_loaded ·
 │                               #     length_aware · prefix_hash · pd = prefill/decode disaggregation, note 17) ·
 │                               #     adapters.py (asyncio HTTP proxy, streams SSE; pd: SGLang bootstrap protocol);
+│                               #     vllm_pd.py (PURE: vLLM PD spec, --kv-transfer-config, bodies) · vllm_pd_proxy.py
+│                               #     (vLLM's PD flows: NIXL prefill-then-decode, Mooncake concurrent; note 19);
 │                               #     later (F21c) routing by model / LoRA / session + admission
 │
 ├── tests/
@@ -70,7 +73,7 @@ llm-serving-bench/
 │   ├── run_plan.sh             #   run_plan.sh <plan>: runs config/plans/<plan>.yaml — steps in order, deadline margin,
 │   │                           #   a failed step is logged in steps.txt and the next runs, DONE / FAILED markers
 │   ├── steps/                  #   one file per step, shared by every plan: record · preflight · quality · probe · winner ·
-│   │                           #   capacity · validate · cache · loras · lora-preflight · pd-debug · report · push (+ _lib.sh); each runs
+│   │                           #   capacity · validate · cache · loras · lora-preflight · pd-debug · pd-vllm-matrix · report · push (+ _lib.sh); each runs
 │   │                           #   alone, resumable, DRY=1
 │   ├── plan_steps.py           #   python helpers of the steps (configs from winner.json, quality f7 / pack + gate, preflight,
 │   │                           #   cache configs, LoRA flags + FP8/bf16 LoRA preflight, time guards, dry-run configs)

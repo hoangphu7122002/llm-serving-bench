@@ -5,6 +5,9 @@
 
     prefill / decode disaggregation (note 17): --policy pd --roles prefill,decode --bootstrap-ports 8998
     (one upstream per role entry, in order; one bootstrap port per prefill upstream)
+    vLLM engines (note 19): add --pd-protocol vllm (NIXL connectors; --bootstrap-ports optional) or
+    --pd-protocol vllm-mooncake (MooncakeConnector; --bootstrap-ports = each prefill's
+    VLLM_MOONCAKE_BOOTSTRAP_PORT)
 
 Policies: round_robin · least_loaded · length_aware · prefix_hash · pd (src/gateway/domain.py). The load
 generator points at http://<host>:<port> unchanged; streaming passes through. In a capacity run the launcher
@@ -21,7 +24,7 @@ import contextlib
 import signal
 from pathlib import Path
 
-from gateway.adapters import Proxy, serve
+from gateway.adapters import PD_PROTOCOLS, Proxy, serve
 from gateway.domain import DEFAULT_CHARS_PER_TOKEN, DEFAULT_THRESHOLD, POLICIES, Router
 
 
@@ -38,6 +41,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--chars-per-token", type=float, default=DEFAULT_CHARS_PER_TOKEN)
     ap.add_argument("--roles", help="pd: comma list, one role (prefill|decode) per --upstream, in order")
     ap.add_argument("--bootstrap-ports", help="pd: comma list, the bootstrap port of each prefill upstream")
+    ap.add_argument(
+        "--pd-protocol", choices=PD_PROTOCOLS, default="sglang", help="pd: whose request flow (note 17 / 19)"
+    )
     ap.add_argument("--log", type=Path, help="request log, JSONL (one line per request)")
     return ap.parse_args(argv)
 
@@ -49,6 +55,9 @@ def pd_layout(a: argparse.Namespace) -> tuple[list[str] | None, list[int | None]
     roles = a.roles.split(",")
     ports = iter(int(x) for x in (a.bootstrap_ports or "").split(",") if x)
     per = [next(ports, None) if r == "prefill" else None for r in roles]
+    nixl = getattr(a, "pd_protocol", "sglang") == "vllm"
+    if nixl and not a.bootstrap_ports:  # vLLM's NIXL connectors need no bootstrap server
+        return roles, per
     if any(p is None for p, r in zip(per, roles, strict=True) if r == "prefill") or next(ports, None):
         raise SystemExit(f"--bootstrap-ports {a.bootstrap_ports!r}: need exactly one per prefill in {roles}")
     return roles, per
@@ -60,7 +69,7 @@ async def run(a: argparse.Namespace) -> None:
         len(a.upstream), a.policy, a.long_threshold_tokens, a.long_replicas, a.chars_per_token, roles
     )
     log = a.log.open("a", buffering=1 << 16) if a.log else None
-    proxy = Proxy(router, a.upstream, log=log, bootstrap_ports=ports)
+    proxy = Proxy(router, a.upstream, log=log, bootstrap_ports=ports, pd_protocol=a.pd_protocol)
     server = await serve(proxy, a.host, a.port)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()

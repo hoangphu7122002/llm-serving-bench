@@ -19,6 +19,10 @@ the spec's role_args) and the spec's engine_env; logs replica<i>-<role>.server.l
 size) stay identical on both sides, as SGLang requires. Once all is healthy, wait_ready sends ONE short
 request through the router: a broken KV transfer (no TCP transport in the Mooncake wheel, …) then fails the
 run in about a minute with both engines' log tails, instead of a 10-minute level of failed requests.
+vLLM engines (`"pd_protocol": "vllm"`, note 19): the role flag is --kv-transfer-config (kv_producer on a
+prefill, kv_consumer on a decode replica) and each replica also gets its own env
+(gateway.domain.role_engine_env: NIXL side channel port + i, VLLM_HOST_IP, Mooncake bootstrap port); the
+protocol must match the preset's engine kind.
 """
 
 from __future__ import annotations
@@ -31,7 +35,7 @@ from pathlib import Path
 
 import httpx
 
-from gateway.domain import replica_spec, role_engine_args, router_args
+from gateway.domain import replica_spec, role_engine_args, role_engine_env, router_args
 from measure.adapters.engine import Engine, EngineError
 
 SRC = Path(__file__).resolve().parents[2]
@@ -72,10 +76,16 @@ class ReplicaSet:
                 raise EngineError(f"replicas on GPUs {self.spec['gpus']} but only {have} visible")
         self.engines: list[Engine] = []
         pd = self.spec["policy"] == "pd"
+        kind, protocol = preset.get("kind"), self.spec.get("pd_protocol", "sglang")
+        if pd and kind in ("sglang", "vllm") and kind != protocol:
+            raise EngineError(
+                f"pd_protocol {protocol} with a {kind} engine: set replicas.pd_protocol: {kind}"
+            )
         for i, gpu in enumerate(self.spec["gpus"]):
             name = f"replica{i}-{self.spec['roles'][i]}" if pd else f"replica{i}"
             args = {**(overrides or {}), **role_engine_args(self.spec, i)}
-            env = {"CUDA_VISIBLE_DEVICES": str(gpu), **self.spec.get("engine_env", {})}
+            env = {"CUDA_VISIBLE_DEVICES": str(gpu), **self.spec.get("engine_env", {}),
+                   **role_engine_env(self.spec, i)}  # fmt: skip
             eng = Engine(preset, python, model_path, 0, log_dir / f"{name}.server.log", args, env)
             while eng.port in {e.port for e in self.engines}:  # two free-port draws can collide
                 eng = Engine(preset, python, model_path, 0, eng.log_path, args, env)
@@ -118,9 +128,10 @@ class ReplicaSet:
         """One command per process (one line each in engine_cmd.txt): replicas with their GPU, then router."""
         gpus, extra = self.spec["gpus"], [f"{k}={v}" for k, v in self.spec.get("engine_env", {}).items()]
         out = [
-            ["env", f"CUDA_VISIBLE_DEVICES={g}", *extra, *e.command]
-            for g, e in zip(gpus, self.engines, strict=True)
-        ]
+            ["env", f"CUDA_VISIBLE_DEVICES={g}", *extra,
+             *(f"{k}={v}" for k, v in role_engine_env(self.spec, i).items()), *e.command]
+            for i, (g, e) in enumerate(zip(gpus, self.engines, strict=True))
+        ]  # fmt: skip
         return out + [self.router.command]
 
     def __enter__(self) -> ReplicaSet:
