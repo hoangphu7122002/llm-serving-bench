@@ -178,7 +178,7 @@ Requests per level-run: 759-760 (U 400), 885-889 (520), 1311-1318 (800), 1581 (1
   the request mix per level was not analysed here.
 - **Client load.** The load generator ran on the same 8 cores as two engines and a router. Client lag p99: 16-59 ms (15c 43.6 ms at 800 and 58.8 ms at 1100, 15b 47.8 ms
   at 1100): near the CPU limit, so the 1100 levels may be pessimistic. Client lag max ~18-20 s at U=400 in all three runs (19.8 / 18.3 / 17.9 s) and 17.4 s at
-  U=520 in 15a: one stall early in the session (levels after the first start), then 0.4-0.6 s elsewhere.
+  U=520 in 15a: one stall early in each session, 0.4-0.6 s at the other levels.
 - Router delay (router log `first_s` vs client TTFT) was not read out here.
 
 ### Proposal (not decided)
