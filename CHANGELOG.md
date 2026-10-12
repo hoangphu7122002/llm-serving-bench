@@ -935,3 +935,12 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
 - Tests: unit (pd policy, spec checks, bootstrap fields, proxy flow incl. failures and disconnects, launcher roles + smoke, cli.route
   flags, plan contract incl. flags in the recorded `--help`), integration (prefill + decode fake processes behind the real router), dry
   run of the plan (artifacts removed).
+
+## Step 62 — Modal image: libraries the Mooncake wheel needs (PD) (2026-10-12)
+
+Found by the first `modal check --gpu L4:2` after the image build (about $0.05): `from mooncake.engine import TransferEngine` failed in the SGLang venv, so plan two-l4-pd (16a) would have failed at engine start. The run was NOT started.
+
+- `ImportError: libcudart.so.12`: the wheel is built against CUDA 12, the image is CUDA 13.0. Fix: `nvidia-cuda-runtime-cu12==12.9.79` in the SGLang venv (sglang-requirements.txt) and its lib dir first in `LD_LIBRARY_PATH` (IMAGE_ENV, keeps /usr/local/nvidia/lib*).
+- Then `libnuma.so.1`, `libibverbs.so.1`, `libmlx5.so.1`, `libcurl.so.4` missing: apt `libnuma1 libibverbs1 ibverbs-providers libcurl4`.
+- Checked on a throwaway CPU container (no repo code): with the libs above the remaining unresolved ones are only `libcuda.so.1` (driver, present on a GPU container) and `libtorch*` (provided by the venv's torch). Not yet verified: the import on the real image on a GPU, KV transfer itself. Next: image build, `check --gpu L4:2` must print `mooncake ok`, then run 16a.
+- Lesson: an image/dependency change is only verified by `check` on the real image; list "check shows mooncake ok" as the gate before a plan that needs it.

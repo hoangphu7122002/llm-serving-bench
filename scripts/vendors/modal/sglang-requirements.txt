@@ -209,3 +209,5 @@ zstandard==0.25.0
 # mooncake / mooncake_tcp KV transfer backends; not a dependency of sglang itself. Latest on PyPI at writing; whether
 # the wheel is built with TCP + CUDA support (USE_TCP / USE_CUDA) is UNVERIFIED: image build check + the plan's smoke.
 mooncake-transfer-engine==0.3.13.post1
+# libcudart.so.12 for the Mooncake wheel (built against CUDA 12; the image is CUDA 13). Found via LD_LIBRARY_PATH in app.py.
+nvidia-cuda-runtime-cu12==12.9.79
