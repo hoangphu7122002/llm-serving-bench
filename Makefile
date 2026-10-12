@@ -4,7 +4,7 @@
 
 .DEFAULT_GOAL := help
 .PHONY: help setup fmt lint test test-all ci predict run capacity probe winner answers quality corpus traces analysis report data-pull data-push runs-push runs-pull \
-        studio-status studio-start studio-switch studio-stop session dry score
+        studio-status studio-start studio-switch studio-stop session dry score pd-debug
 
 help:  ## list the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -54,6 +54,9 @@ corpus:  ## rebuild data/corpus from the public datasets (usually use data-pull 
 
 traces:  ## F3 step 0: download request traces (~2 GB once) → data/traces/requests.parquet, ARGS="--sources burstgpt"
 	PYTHONPATH=src uv run python -m cli.traces $(ARGS)
+
+pd-debug:  ## PD debug matrix against a validated config (GPU, note 18): ARGS="--experiment … --spec '{…}' --out …"
+	PYTHONPATH=src uv run python -m cli.pd_debug $(ARGS)
 
 route:  ## replica router in front of running engines: ARGS="--upstream URL --upstream URL --policy least_loaded --port 8000"
 	PYTHONPATH=src uv run python -m cli.route $(ARGS)

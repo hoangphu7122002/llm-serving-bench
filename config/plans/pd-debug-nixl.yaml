@@ -1,0 +1,35 @@
+# Plan pd-debug-nixl — the PD debug matrix (note 18) with NIXL (UCX) as the KV transfer backend instead of Mooncake TCP.
+# NIXL is the only workaround the community reported for our exact error (sglang #23272: "--disaggregation-transfer-backend
+#   nixl fixed it"). Needs the nixl wheels in the SGLang venv (image change, scripts/vendors/modal/app.py: a late,
+#   non-failing layer `uv pip install --no-deps nixl==1.5.0 nixl-cu12==1.5.0 nixl-cu13==1.5.0`).
+# GATE (owner approves each): 1) image rebuild = the next `modal run` of anything (that layer only, CPU, ~1-2 min);
+#   2) python scripts/vendors/modal/cli.py check --gpu L4:2  must print "nixl ok" (~$0.05); only then:
+#   python scripts/vendors/modal/cli.py session --plan pd-debug-nixl --session 16c --gpu L4:2 --hours 0.4
+#   (a variant whose `nixl._api` does not import is SKIPPED with the import error, it never crashes the run)
+# Same probes, same engine config and same "not the measured config" caveats as pd-debug (16b): --disable-cuda-graph,
+#   max-running-requests 128. UCX inside the Modal gVisor sandbox: shared-memory / CUDA-IPC transports may be refused, so
+#   one variant forces UCX to TCP + CUDA copies (UCX_TLS). Unverified: the cu13 wheel on sm89 / CUDA 13.0 / driver 610.
+# Cost (estimate, unverified prices): 3 variants ~15 min ~ $0.6, cap 0.4 h ~ $0.9.
+name: pd-debug-nixl
+session_no: 16c
+question: Does NIXL (UCX) carry the KV cache from prefill (GPU0) to decode (GPU1) on Modal 2 x L4 under sequential and 4 / 16 / 64 concurrent requests, where Mooncake TCP failed?
+time_cap_h: 0.4
+steps: [record, pd-debug, push]
+final_steps: [push]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 240
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256}'
+  PD_DEBUG: >-
+    {"replicas": {"n": 2, "policy": "pd", "roles": ["prefill", "decode"], "transfer_backend": "nixl", "bootstrap_port": 8998},
+     "engine_args": {"disable-cuda-graph": true, "max-running-requests": 128},
+     "variants": [
+      {"name": "nixl-ucx", "needs_module": "nixl._api", "restart_decode": true,
+       "why": "NIXL with UCX defaults (UCX picks its transports: cuda_ipc / cuda_copy / tcp / shm)"},
+      {"name": "nixl-ucx-tcp", "needs_module": "nixl._api", "env": {"UCX_TLS": "tcp,cuda_copy,self"},
+       "why": "UCX forced to TCP + CUDA staging copies: works even if gVisor refuses shared memory / CUDA IPC"},
+      {"name": "nixl-ucx-page16", "needs_module": "nixl._api", "engine_args": {"page-size": 16},
+       "why": "NIXL with page 16 (fewer, bigger descriptors), the same page as pd-debug's tcp-fix"}
+     ]}

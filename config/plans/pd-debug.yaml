@@ -1,0 +1,59 @@
+# Plan pd-debug — WHY did the prefill → decode KV transfer of 16a (two-l4-pd) fail on 2 x L4, and which setting works?
+# Run (Modal, 2 x L4 in ONE container; DO NOT start before the owner says so; ~45 min, cap 0.9 h ~ $2):
+#   python scripts/vendors/modal/cli.py session --plan pd-debug --session 16b --gpu L4:2 --hours 0.9
+# Why (docs/notes/18): 16a served 257 requests through PD, then at 11:05:05 the prefill's Mooncake TCP transport logged
+#   "TCP lane queue-full rejection count: 1 … 512" (5 ms), "Session 172.20.8.79:15047 failed." and from then on every
+#   transfer short-circuited ("Decode instance could be dead … not alive", 448 times): SGLang marks a session failed after
+#   ONE failed batch and never retries it (sglang #13054). Ranked hypotheses + evidence: note 18 §2.
+# What runs: scripts/steps/pd-debug.sh → cli.pd_debug: per variant a fresh prefill (GPU0) + decode (GPU1) pair behind the
+#   router (policy pd), engines ready?, 3 sequential requests (the 3rd ~3.2k tokens), waves of 2 / 4 / 8 / 16 / 64
+#   concurrent requests (25 % ~3.2k-token prompts), 60 s open loop at 4 req/s (sglang #23272 failed at ~4 req/s); then stop
+#   + kill leftovers + wait for free GPU memory. tcp-base only: after a failure, restart the decode alone (re-registration)
+#   and send 3 more. Socket states (TIME_WAIT, …) sampled every 5 s; sysctl widening tried once (gVisor may refuse).
+# NOT the measured config: --disable-cuda-graph (cuts ~2 min of capture per start; the failure is in the transfer, not in
+#   compute) and max-running-requests 128. Everything else = 16a (FP8 + FP8 KV + chunk 256, VALIDATE_FROM).
+# Variants are in priority order: the deadline guard skips the last ones first (they are marked SKIPPED, a rerun with the
+#   same --id resumes). NIXL needs an image change: separate plan pd-debug-nixl (16c).
+# Outputs: pd-debug/summary.md (verdict table + first log error per variant), pd-debug/<variant>/… (logs, requests.jsonl).
+# Cost (estimate, unverified prices): ~$2.2/h → ~45 min ~ $1.7, cap 0.9 h ~ $2.0.
+name: pd-debug
+session_no: 16b
+question: Why does the Mooncake TCP KV transfer between prefill (GPU0) and decode (GPU1) fail under load on Modal 2 x L4, and which transfer setting serves sequential and 4 / 16 / 64 concurrent requests without errors?
+time_cap_h: 0.9
+steps: [record, pd-debug, push]
+final_steps: [push]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 240
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256}'
+  PD_DEBUG: >-
+    {"replicas": {"n": 2, "policy": "pd", "roles": ["prefill", "decode"], "transfer_backend": "mooncake_tcp", "bootstrap_port": 8998},
+     "engine_args": {"disable-cuda-graph": true, "max-running-requests": 128},
+     "sysctl": {"net/ipv4/ip_local_port_range": "1024 65535", "net/ipv4/tcp_tw_reuse": "1"},
+     "variants": [
+      {"name": "fake", "transfer_backend": "fake",
+       "why": "router + PD protocol with no real KV transfer: if this fails, the bug is ours (router / flags), not the transport"},
+      {"name": "tcp-base", "env": {"MC_TCP_ENABLE_CONNECTION_POOL": "true"}, "restart_decode": true,
+       "why": "16a as it ran (page 1, Mooncake defaults: 1024 queued + 1024 pending slices per peer); does it fail, at which load; does a decode restart clear the failed session"},
+      {"name": "tcp-fix", "engine_args": {"page-size": 16},
+       "env": {"MC_TCP_MAX_QUEUED_TRANSFERS_PER_PEER": "65535", "MC_TCP_MAX_PENDING_ADMISSIONS_PER_PEER": "65535", "MC_TCP_ADMISSION_TIMEOUT_MS": "60000", "SGLANG_ENABLE_FAILED_SESSION_PROBE": "1", "SGLANG_FAILED_SESSION_PROBE_INTERVAL_S": "5"},
+       "why": "best guess fix: fewer, bigger slices (page 16) + a deep Mooncake queue + SGLang's failed-session probe; the candidate config for a 16a rerun"},
+      {"name": "tcp-queue", "env": {"MC_TCP_MAX_QUEUED_TRANSFERS_PER_PEER": "65535", "MC_TCP_MAX_PENDING_ADMISSIONS_PER_PEER": "65535", "MC_TCP_ADMISSION_TIMEOUT_MS": "60000", "MC_TCP_LANES_PER_PEER": "8"},
+       "why": "H1 alone: the TCP lane queue (queue-full in 16a) made deep and wide"},
+      {"name": "tcp-page16", "engine_args": {"page-size": 16},
+       "why": "H1 alone: page 16 = up to 16x fewer contiguous blocks, so ~16x fewer 1 KiB slices per 256-token chunk"},
+      {"name": "tcp-batch16", "env": {"SGLANG_MOONCAKE_MAX_TRANSFER_BATCH_INDICES": "16"},
+       "why": "H1 alone: SGLang splits a transfer into batches of <= 16 indices (<= 16 x 72 = 1152 slices, under 2048)"},
+      {"name": "tcp-probe", "env": {"SGLANG_ENABLE_FAILED_SESSION_PROBE": "1", "SGLANG_FAILED_SESSION_PROBE_INTERVAL_S": "5"},
+       "why": "H2 alone: does SGLang un-blacklist the decode session after a failure (later phases clean again)"},
+      {"name": "tcp-loopback", "env": {"SGLANG_HOST_IP": "127.0.0.1"},
+       "why": "H4: Mooncake + ZMQ on 127.0.0.1 instead of the container IP 172.20.8.79 (MC_TCP_BIND_ADDRESS is ignored in P2P handshake mode)"},
+      {"name": "tcp-timeouts", "env": {"MC_TRANSFER_TIMEOUT": "120", "MC_TCP_STATUS_TIMEOUT_SEC": "120", "MC_TCP_PROGRESS_TIMEOUT_SEC": "120", "MC_TCP_ADMISSION_TIMEOUT_MS": "60000", "SGLANG_DISAGGREGATION_HEARTBEAT_INTERVAL": "10", "SGLANG_DISAGGREGATION_HEARTBEAT_MAX_FAILURE": "6", "SGLANG_DISAGGREGATION_WAITING_TIMEOUT": "600", "SGLANG_DISAGGREGATION_BOOTSTRAP_TIMEOUT": "600"},
+       "why": "H5: every transfer / heartbeat timeout loosened (defaults 30 s / 30 s / 30 s / 1 s / 5 s x 2 / 300 s / 300 s)"},
+      {"name": "tcp-pool-off", "env": {"MC_TCP_ENABLE_CONNECTION_POOL": "false"},
+       "why": "H3: one TCP connection per transfer (the pre-0.3.13 path of sglang #23272): TIME_WAIT growth, 'Cannot assign requested address'?"},
+      {"name": "mooncake-auto", "transfer_backend": "mooncake",
+       "why": "no MC_FORCE_TCP: Mooncake auto-discovers (no RDMA NIC on L4 hosts -> expected the same TCP transport; checks the IB-device path)"}
+     ]}
