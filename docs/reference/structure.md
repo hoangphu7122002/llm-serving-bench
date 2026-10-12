@@ -35,13 +35,14 @@ llm-serving-bench/
 │   ├── predict/                #   ② paper model (dense + MoE, tp): domain/{hardware,model_spec,capacity,calibration,engine_sim}.py · adapters.py
 │   ├── measure/                #   ③ measurement: domain/{metrics,search,users,little}.py ·
 │   │                           #     adapters/{client,engine,replicas,gpu,record,closed_loop}.py (replicas: N engines,
-│   │                           #     one per GPU, behind the replica router — G3)
+│   │                           #     one per GPU, behind the replica router — G3; pd: prefill / decode roles, note 17)
 │   ├── quality/                #   ④ guardrail: domain/{compare,gsm8k,tasks,score,load_checks}.py ·
 │   │                           #     adapters/{logprobs,gsm8k_data,pack}.py — quality pack: docs/ops/quality-pack.md
 │   ├── report/                 #   ⑤ one page per GPU session: domain.py (tables, verdicts) · adapters.py (figure, md)
 │   ├── shared/                 #   types.py (PURE: RequestRecord · SLO · …) · config.py · hf.py
 │   └── gateway/                #   replica router (G3, note 16): domain.py (policies round_robin · least_loaded ·
-│                               #     length_aware · prefix_hash) · adapters.py (asyncio HTTP proxy, streams SSE);
+│                               #     length_aware · prefix_hash · pd = prefill/decode disaggregation, note 17) ·
+│                               #     adapters.py (asyncio HTTP proxy, streams SSE; pd: SGLang bootstrap protocol);
 │                               #     later (F21c) routing by model / LoRA / session + admission
 │
 ├── tests/

@@ -8,6 +8,11 @@ and SGLang's POST /generate (prompt logprobs, one "token" per word; raw completi
 chat (needle → the code, quote → the sentence, else a short deterministic answer). --quality-noise p > 0
 spoils about a share p of the answers and top-1 tokens, so a "candidate" engine scores worse than the
 reference.
+
+Prefill / decode disaggregation (note 17), like SGLang 0.5.20: --disaggregation-mode prefill | decode makes
+every POST require bootstrap_host / bootstrap_port / bootstrap_room (400 without, as a PD server cannot serve
+it alone). prefill: --prefill-s, then a one-token answer (the router drops it); decode: --transfer-s (the
+"KV transfer") instead of the prefill, then the normal stream.
 """
 
 import argparse
@@ -25,6 +30,8 @@ ap.add_argument("--prefill-s", type=float, default=0.02)
 ap.add_argument("--decode-s", type=float, default=0.005)
 ap.add_argument("--slowdown-at", type=float, default=4.0)
 ap.add_argument("--quality-noise", type=float, default=0.0, help="share of spoiled answers / top-1 tokens")
+ap.add_argument("--disaggregation-mode", default="null", choices=["null", "prefill", "decode"])
+ap.add_argument("--transfer-s", type=float, default=0.005, help="decode role: KV wait instead of prefill")
 ap.add_argument(
     "--lora-modules", nargs="*", default=None, help="vLLM name=path adapters: only these models answer"
 )
@@ -110,6 +117,13 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if a.disaggregation_mode != "null" and any(
+            k not in body for k in ("bootstrap_host", "bootstrap_port", "bootstrap_room")
+        ):
+            return self._json({"error": {"message": "PD server: request without bootstrap info"}}, 400)
+        if a.disaggregation_mode == "prefill":  # the KV "goes" to decode; the answer here is dropped
+            time.sleep(a.prefill_s)
+            return self._json({"choices": [{"index": 0, "message": {"role": "assistant", "content": "t0"}}]})
         if served is not None and body.get("model", "default") not in served:
             return self._json({"error": {"message": f"The model `{body['model']}` does not exist."}}, 404)
         if self.path == "/generate":  # SGLang native API (quality pack)
@@ -136,7 +150,7 @@ class H(BaseHTTPRequestHandler):
         with lock:
             active[0] += 1
         try:
-            time.sleep(a.prefill_s)
+            time.sleep(a.transfer_s if a.disaggregation_mode == "decode" else a.prefill_s)
             for i in range(body.get("max_tokens", 16)):
                 if i:
                     time.sleep(a.decode_s * (1 + active[0] / a.slowdown_at))

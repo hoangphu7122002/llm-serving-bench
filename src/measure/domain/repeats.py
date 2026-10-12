@@ -31,6 +31,20 @@ def repeat_jobs(levels: list[int], seeds: list[int]) -> list[tuple[int, int]]:
     return [(u, s) for u in sorted(set(levels)) for s in seeds]
 
 
+def repeat_users(
+    rep_atts: dict[int, list[dict[str, float]]], tiers: list[str], pass_ratio: float
+) -> dict[str, int]:
+    """Users per tier of a repeats run: the highest U whose MEAN attainment over its finished repeats passes.
+    A U with no finished repeat (deadline stop at its first seed: empty list) is skipped, not divided by 0."""
+    return {
+        t: max(
+            (u for u, a in rep_atts.items() if a and sum(x[t] for x in a) / len(a) >= pass_ratio),
+            default=0,
+        )
+        for t in tiers
+    }
+
+
 def summary_rows(levels: list[dict], tiers: list[str]) -> list[dict]:
     """summary.parquet rows of a repeats run: one per U, the mean over its repeats (`repeats` = how many).
     levels = levels/rep*_U=*.json contents."""

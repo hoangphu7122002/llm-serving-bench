@@ -46,7 +46,7 @@ from measure.adapters.lag import lag_summary, sample_loop_lag
 from measure.adapters.record import append_run_index, write_run_files
 from measure.adapters.replicas import ReplicaSet
 from measure.domain.metrics import prefix_hit_share, summarize
-from measure.domain.repeats import rep_stem, repeat_jobs, summary_rows
+from measure.domain.repeats import rep_stem, repeat_jobs, repeat_users, summary_rows
 from measure.domain.search import CapacitySearch, SearchStop, level_estimate_s, stop_before_deadline
 from measure.domain.users import in_measure_window, run_users
 from shared.config import CONFIG_DIR, load_slos, read_yaml
@@ -259,17 +259,9 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
                     except SearchStop as stop:  # no time for this repeat: stop cleanly, report what exists
                         stop_reason = str(stop)
                         break
-                users = {  # the mean over the repeats of a U (the report's verdict also uses the spread)
-                    slo.name: max(
-                        (
-                            u
-                            for u, a in rep_atts.items()
-                            if sum(x[slo.name] for x in a) / len(a) >= pass_ratio
-                        ),
-                        default=0,
-                    )
-                    for slo in slos
-                }
+                # the mean over the repeats of a U (the report's verdict also uses the spread); a U cut by
+                # the deadline at its first repeat has no attainment and is skipped
+                users = repeat_users(rep_atts, [slo.name for slo in slos], pass_ratio)
             elif fixed:  # given levels only (validation): no search below a failing U
                 levels = sorted(search_cfg.get("levels") or [search_cfg["start"]])
                 atts = {u: measure(u) for u in levels}  # one engine start for every level

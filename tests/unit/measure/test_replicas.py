@@ -1,5 +1,5 @@
 """Multi-replica launcher (src/measure/adapters/replicas.py) with a fake Engine: GPU pinning, router command,
-start / stop order, health wait, cleanup when a start fails. No processes."""
+start / stop order, health wait, cleanup when a start fails, pd roles + smoke request. No processes."""
 
 import itertools
 
@@ -20,6 +20,7 @@ class FakeEngine:
 
     def __init__(self, preset, python, model_path, port, log_path, overrides=None, env=None):
         self.preset, self.python, self.env, self.log_path = preset, python, env or {}, log_path
+        self.overrides = dict(overrides or {})
         self.port = port or next(self.ports)
         self.name = "router" if preset.get("command", [""])[1:3] == ["-m", "cli.route"] else log_path.stem
         if self.name == "router":
@@ -52,6 +53,9 @@ class FakeEngine:
 
     def __exit__(self, *exc):
         self.events.append(f"stop {self.name}")
+
+    def _tail(self, n=30):
+        return f"last lines of {self.name}"
 
 
 @pytest.fixture(autouse=True)
@@ -136,3 +140,86 @@ def test_command_lists_one_process_per_line_with_its_gpu(tmp_path):
 def test_a_bad_spec_fails_before_any_process(tmp_path):
     with pytest.raises(ValueError):
         make(tmp_path, {"n": 2, "policy": "fastest"})
+
+
+# ---- policy pd: prefill / decode disaggregation (note 17) ------------------------------------------------
+
+PD = {
+    "n": 2,
+    "policy": "pd",
+    "transfer_backend": "mooncake_tcp",
+    "engine_env": {"MC_TCP_ENABLE_CONNECTION_POOL": "true"},
+}
+
+
+class Resp:
+    def __init__(self, status, text=""):
+        self.status_code, self.text = status, text
+
+
+def test_pd_replicas_get_their_role_flags_on_top_of_the_shared_ones(tmp_path):
+    rs = make(tmp_path, PD)
+    pre, dec = rs.engines
+    assert pre.overrides == {
+        "chunked-prefill-size": 256,  # shared (same KV dtype / page size on both sides, SGLang checks it)
+        "disaggregation-mode": "prefill",
+        "disaggregation-transfer-backend": "mooncake_tcp",
+        "disaggregation-bootstrap-port": 8998,
+    }
+    assert dec.overrides == {
+        "chunked-prefill-size": 256,
+        "disaggregation-mode": "decode",
+        "disaggregation-transfer-backend": "mooncake_tcp",
+    }
+    assert [e.log_path.name for e in rs.engines] == [
+        "replica0-prefill.server.log",
+        "replica1-decode.server.log",
+    ]
+    assert all(e.env["MC_TCP_ENABLE_CONNECTION_POOL"] == "true" for e in rs.engines)
+    assert [e.env["CUDA_VISIBLE_DEVICES"] for e in rs.engines] == ["0", "1"]
+    cmd = rs.router.command
+    assert cmd[cmd.index("--policy") + 1] == "pd"
+    assert (
+        cmd[cmd.index("--roles") + 1] == "prefill,decode"
+        and cmd[cmd.index("--bootstrap-ports") + 1] == "8998"
+    )
+    assert rs.command[0][:3] == ["env", "CUDA_VISIBLE_DEVICES=0", "MC_TCP_ENABLE_CONNECTION_POOL=true"]
+
+
+def test_pd_role_args_reach_only_their_role(tmp_path):
+    rs = make(tmp_path, {**PD, "role_args": {"prefill": {"chunked-prefill-size": 2048}}})
+    assert rs.engines[0].overrides["chunked-prefill-size"] == 2048
+    assert rs.engines[1].overrides["chunked-prefill-size"] == 256
+
+
+def test_pd_ready_means_one_request_went_through_the_router(tmp_path, monkeypatch):
+    calls = []
+
+    def post(url, json, timeout):
+        calls.append((url, json["max_tokens"], json["stream"]))
+        return Resp(200)
+
+    monkeypatch.setattr(rep.httpx, "post", post)
+    with make(tmp_path, PD) as rs:
+        rs.wait_ready(60)
+    assert calls == [(rs.base_url + "/v1/chat/completions", 4, False)]
+    with make(tmp_path, {"n": 2}) as rs:  # other policies: no smoke request
+        rs.wait_ready(60)
+    assert len(calls) == 1
+
+
+def test_pd_a_broken_kv_path_fails_fast_with_both_log_tails_and_stops_everything(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        rep.httpx, "post", lambda url, json, timeout: Resp(502, '{"error": "prefill answered 500"}')
+    )
+    with pytest.raises(EngineError, match="pd smoke request") as err:
+        with make(tmp_path, PD) as rs:
+            rs.wait_ready(60)
+    assert "replica0-prefill.server.log" in str(err.value) and "last lines of replica1-decode.server" in str(
+        err.value
+    )
+    assert FakeEngine.events[-3:] == [
+        "stop router",
+        "stop replica1-decode.server",
+        "stop replica0-prefill.server",
+    ]

@@ -71,3 +71,37 @@ def test_the_router_adds_little_delay(tmp_path):
     d_tpot = statistics.median(map(tpot, via)) - statistics.median(map(tpot, direct))
     print(f"router delay: TTFT {d_ttft * 1e3:+.2f} ms, TPOT {d_tpot * 1e3:+.3f} ms")
     assert d_ttft < 0.010 and d_tpot < 0.002, (d_ttft, d_tpot)  # SLO scale: TTFT 1 s, TPOT 50 ms
+
+
+def test_pd_prefill_and_decode_processes_behind_the_router(tmp_path):
+    """Policy pd over two real fake-engine processes started with SGLang's role flags: the launcher's smoke
+    request passes, every request reaches BOTH sides (a PD fake answers 400 without bootstrap fields), the
+    decode side streams the answer, and every process stops."""
+    spec = {
+        "n": 2,
+        "policy": "pd",
+        "transfer_backend": "mooncake_tcp",
+        "engine_env": {"MC_TCP_ENABLE_CONNECTION_POOL": "true"},
+    }
+    with ReplicaSet(PRESET, sys.executable, "-", tmp_path, spec) as rs:
+        rs.wait_ready(30)  # includes the smoke request through the router
+        out = _stream_many(rs.base_url, n=6, concurrency=3)
+        stats = httpx.get(rs.base_url + "/router/stats").json()
+        direct = httpx.post(
+            rs.engines[1].base_url + "/v1/chat/completions", json={"messages": MSG}
+        ).status_code
+        procs = [e.process for e in rs.engines] + [rs.router.process]
+    assert all(r.status == "ok" and len(r.token_times) == 8 for r, _ in out)
+    assert (
+        stats["served"] == [7, 7] and stats["in_flight"] == [0, 0] and stats["roles"] == ["prefill", "decode"]
+    )
+    assert direct == 400  # the decode fake really runs in PD mode: alone it cannot serve
+    assert all(p.poll() is not None for p in procs)
+    rows = [json.loads(x) for x in (tmp_path / "requests.router.jsonl").read_text().splitlines()]
+    assert len(rows) == 7 and {(r["prefill"], r["replica"], r["prefill_status"]) for r in rows} == {
+        (0, 1, 200)
+    }
+    assert len({r["room"] for r in rows}) == 7
+    assert (tmp_path / "replica0-prefill.server.log").exists() and (
+        tmp_path / "replica1-decode.server.log"
+    ).exists()

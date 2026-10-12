@@ -204,3 +204,8 @@ xxhash==4.0.1
 yarl==1.25.1
 z3-solver==4.15.4.0
 zstandard==0.25.0
+# --- added after the Studio freeze (not in the Studio venv) ---
+# PD disaggregation (plan two-l4-pd, docs/notes/17): sglang 0.5.20 imports `mooncake.engine.TransferEngine` for the
+# mooncake / mooncake_tcp KV transfer backends; not a dependency of sglang itself. Latest on PyPI at writing; whether
+# the wheel is built with TCP + CUDA support (USE_TCP / USE_CUDA) is UNVERIFIED: image build check + the plan's smoke.
+mooncake-transfer-engine==0.3.13.post1

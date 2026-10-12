@@ -25,6 +25,7 @@ session from there, scores it on CPU and pushes the reports back.
 Cost (2026-10): L4 $0.80/h + CPU $0.047/core/h + RAM $0.008/GiB/h, per second; $30/month credit.
 Several GPUs (`--gpu L4:2`, plans two-l4-*): CPU / RAM scale with the count (_remote), BENCH_GPU_COUNT is set;
 the replica router (src/gateway, cli.route) runs in the bench venv (stdlib + httpx): no image change.
+PD (two-l4-pd, note 17) needs mooncake-transfer-engine in the SGLang venv: end of sglang-requirements.txt.
 """
 
 from __future__ import annotations
@@ -243,10 +244,13 @@ def _check_cmd(engine: str) -> str:
         f'{SGLANG_PY} -c \'import sglang, torch, flashinfer; print("sglang", sglang.__version__, "torch",'
         ' torch.__version__, torch.version.cuda, "flashinfer", flashinfer.__version__)\' && '
         f"{BENCH_PY} -c 'import polars, httpx; print(\"bench venv ok\")' && "
+        # PD disaggregation (plan two-l4-pd, note 17): the KV transfer engine imports, and sglang finds it
+        f"{{ {SGLANG_PY} -c 'from mooncake.engine import TransferEngine; print(\"mooncake ok\")'"
+        ' || echo "mooncake MISSING (plan two-l4-pd will fail)"; } && '
         "ls /models && echo commit $BENCH_GIT_COMMIT dirty=$BENCH_GIT_DIRTY && "
         f"{SGLANG_PY} -m sglang.launch_server --help > /tmp/help.txt 2>&1; "
         "for f in attention-backend sampling-backend kv-cache-dtype mem-fraction-static "
-        "chunked-prefill-size; do "
+        "chunked-prefill-size disaggregation-mode disaggregation-transfer-backend; do "
         'grep -q -- "--$f" /tmp/help.txt && echo "flag --$f ok" || echo "flag --$f MISSING"; done'
     )
     if engine == "sglang":

@@ -2,7 +2,7 @@
 
 import pytest
 
-from measure.domain.repeats import parse_rep_stem, rep_stem, repeat_jobs, summary_rows
+from measure.domain.repeats import parse_rep_stem, rep_stem, repeat_jobs, repeat_users, summary_rows
 
 
 def test_stem_round_trip_and_base_levels_are_not_repeats():
@@ -36,3 +36,18 @@ def test_summary_is_the_mean_per_level():
     rows = summary_rows([lv(560, 1, 0.8, 10), lv(260, 1, 0.9, 10), lv(260, 2, 0.94, 20)], ["standard"])
     assert [r["users"] for r in rows] == [260, 560] and rows[0]["repeats"] == 2 and rows[1]["repeats"] == 1
     assert rows[0]["attainment_standard"] == pytest.approx(0.92) and rows[0]["n"] == 15
+
+
+def test_repeat_users_is_the_highest_level_whose_mean_passes():
+    atts = {
+        400: [{"standard": 0.95, "relaxed": 0.99}, {"standard": 0.91, "relaxed": 0.98}],
+        520: [{"standard": 0.85, "relaxed": 0.97}, {"standard": 0.90, "relaxed": 0.95}],
+    }
+    assert repeat_users(atts, ["standard", "relaxed"], 0.90) == {"standard": 400, "relaxed": 520}
+
+
+def test_repeat_users_skips_a_level_cut_at_its_first_repeat():
+    # SearchStop at the first seed of U 800: rep_atts[800] exists but is empty (was ZeroDivisionError)
+    atts = {520: [{"standard": 0.95}], 800: []}
+    assert repeat_users(atts, ["standard"], 0.90) == {"standard": 520}
+    assert repeat_users({800: []}, ["standard"], 0.90) == {"standard": 0}

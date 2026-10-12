@@ -66,6 +66,14 @@ def test_check_shows_how_the_gpus_are_linked(app):
     assert "nvidia-smi topo -m" in app._check_cmd("sglang")
 
 
+def test_check_shows_whether_pd_disaggregation_can_run(app):
+    """Plan two-l4-pd (note 17): Mooncake imports in the SGLang venv and the PD flags exist."""
+    cmd = app._check_cmd("sglang")
+    assert "from mooncake.engine import TransferEngine" in cmd and "disaggregation-transfer-backend" in cmd
+    req = (HERE / "sglang-requirements.txt").read_text().splitlines()
+    assert "sglang==0.5.20" in req and any(r.startswith("mooncake-transfer-engine==") for r in req)
+
+
 def test_router_log_is_a_heavy_file(app):
     gitignore = (HERE.parents[2] / ".gitignore").read_text()
     assert "*.router.jsonl" in gitignore and any("router.jsonl" in h for h in app.HEAVY_RUN_FILES)

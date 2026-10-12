@@ -605,6 +605,7 @@ def test_lora_capacity_plans_run_fixed_levels_on_fp8_without_the_preflight():
         assert flags["max-loras-per-batch"] == (slots or min(8, n + 1))
         assert "enable-lora-overlap-loading" not in flags
 
+
 def test_vllm_lora_plans_share_the_engine_and_the_verdict_and_cover_the_four_levels():
     import json
 
@@ -1050,3 +1051,50 @@ def test_two_l4_engine_flags_exist_in_the_recorded_sglang_help():
     help_text = (root / "results/runs/20261009-1254_session4_quant-cache/sglang-help.txt").read_text()
     flags = json.loads(steps.load_plan("two-l4-tp2")["params"]["VALIDATE_ENGINE_ARGS"])
     assert steps.missing_flags(help_text, list(flags)) == []
+
+
+# ---- 2xL4 prefill / decode disaggregation (plan two-l4-pd, note 17) --------------------------------------
+
+
+def test_two_l4_pd_plan_runs_prefill_on_gpu0_decode_on_gpu1_with_the_same_engine_config():
+    import json
+
+    plan = steps.load_plan("two-l4-pd")
+    p = plan["params"]
+    assert plan["session_no"] == "16a" and plan["steps"] == ["record", "validate", "report", "push"]
+    assert (
+        plan["dry_skip"] == ["record"]
+        and plan["final_steps"] == ["report", "push"]
+        and plan["deadline_guard"]
+    )
+    assert (
+        plan["time_cap_h"] >= 1.5
+    )  # 4 levels took 46 min in 15c; 1.1 h left the last one to the deadline guard
+    assert (
+        p["VALIDATE_FROM"] == steps.load_plan("two-l4-length")["params"]["VALIDATE_FROM"]
+    )  # same 1xL4 best config
+    assert p["VALIDATE_ENGINE_ARGS"] == steps.load_plan("two-l4-length")["params"]["VALIDATE_ENGINE_ARGS"]
+    assert json.loads(p["VALIDATE_REPEATS"]) == {
+        "levels": [400, 520, 800, 1100],
+        "seeds": [1],
+    }  # 1-seed screen
+    assert "VALIDATE_USERS" not in p and "VALIDATE_SEARCH" not in p and "VALIDATE_ENGINE" not in p
+    s = steps.replica_settings(json.loads(p["VALIDATE_REPLICAS"]))
+    assert (s["policy"], s["roles"], s["gpus"]) == ("pd", ["prefill", "decode"], [0, 1])
+    assert s["transfer_backend"] == "mooncake_tcp" and s["ib_device"] is None  # L4 hosts: no RDMA NIC
+    assert s["engine_env"] == {"MC_TCP_ENABLE_CONNECTION_POOL": "true"}
+
+
+def test_two_l4_pd_engine_flags_exist_in_the_recorded_sglang_help():
+    """The role flags the launcher adds are real flags (and choices) of SGLang 0.5.20 (session #4 --help)."""
+    import json
+    from pathlib import Path
+
+    from gateway.domain import TRANSFER_BACKENDS, role_engine_args
+
+    root = Path(__file__).parents[3]
+    help_text = (root / "results/runs/20261009-1254_session4_quant-cache/sglang-help.txt").read_text()
+    s = steps.replica_settings(json.loads(steps.load_plan("two-l4-pd")["params"]["VALIDATE_REPLICAS"]))
+    flags = {k for i in range(s["n"]) for k in role_engine_args(s, i)} | {"disaggregation-ib-device"}
+    assert steps.missing_flags(help_text, sorted(flags)) == []
+    assert f"--disaggregation-transfer-backend {{{','.join(TRANSFER_BACKENDS)}}}" in help_text

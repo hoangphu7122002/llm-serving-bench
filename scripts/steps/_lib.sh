@@ -85,6 +85,9 @@ load_env() { [ -f "$SESSION_DIR/configs/best.env" ] && source "$SESSION_DIR/conf
 cleanup_engines() {  # a step killed by its time bound leaves its engine (own process group) on the GPU
   [ "$DRY" = "1" ] && return 0
   pkill -f "sglang.launch_server" 2>/dev/null && log "killed a leftover SGLang server" || true
+  # its scheduler / detokenizer children are renamed "sglang::…" (setproctitle): a SIGKILLed parent leaves them on the
+  # GPU (two engines per container in the PD / replica plans: both must go before the next step loads)
+  pkill -f "sglang::" 2>/dev/null && log "killed leftover SGLang workers" || true
   # vLLM: the API server, and its EngineCore worker (renamed "VLLM::EngineCore" by setproctitle)
   pkill -f "vllm.entrypoints|VLLM::" 2>/dev/null && log "killed a leftover vLLM server" || true
   pkill -f "cli.route" 2>/dev/null && log "killed a leftover replica router" || true
