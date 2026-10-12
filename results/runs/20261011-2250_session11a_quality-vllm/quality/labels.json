@@ -1,0 +1,7 @@
+{
+  "vllm-fp8": {
+    "status": "ok",
+    "errors": 0,
+    "s": 175
+  }
+}
