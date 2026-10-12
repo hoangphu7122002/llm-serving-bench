@@ -872,3 +872,33 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
   Relaxed holds at 260 / 320, not at 560 / 615. Strict fails at every level and was not searched downward (user decision; L4 prefill ~0.2 ms/token, TPOT margin 5-9 ms).
 - #11a quality, vLLM FP8 vs bf16: gate PASS (chat acc +0.1 pt, rag acc -0.2 pt, code acc -0.3 pt, rag quote -8.0 pt vs tolerance 8.5 pt).
 - Limits: 3 seeds, 2 levels per engine, no intermediate levels. Light files of the three runs under `results/runs/`; `docs/notes/15-final-1xl4-capacity.md`.
+
+## Step 60 — Two L4, three layouts prepared (G3): replica router, multi-replica launcher, plans 15a-c · note 16 (2026-10-12)
+
+**Plan, not run.** Code + plans only; nothing ran on a GPU.
+
+```
+ layout                    how                                                     plan (session)          Modal
+ E2 replicas, round robin  2 x SGLang (CUDA_VISIBLE_DEVICES 0 / 1) + router           two-l4-replicas (15a)   --gpu L4:2
+ E3 tensor parallel 2      1 x SGLang --tp-size 2 --enable-p2p-check                 two-l4-tp2      (15b)   --gpu L4:2
+ E4 length-aware           2 x SGLang + router: >= 3000 prompt tok -> GPU0, else GPU1  two-l4-length   (15c)   --gpu L4:2
+ all: FP8 + FP8 KV + chunk 256 (#4 winner), U 400 / 520 / 640 / 800 / 1100 x 3 seeds, 10-min levels, deadline guard
+ cost (estimate, L4 ~$0.80/h per GPU unverified): ~3.4 h ~ $7.6 per plan; 1-seed screening pass ~1.2 h ~ $2.7
+```
+
+- Why: the 1xL4 numbers are final (note 15: standard fails at 260, relaxed holds at 260 / fails at 560). The company has 2-4 L4; the
+  next question is how many users two L4 serve and with which layout. Note 16 gives the roofline hypotheses: replicas ~2x (minus lost
+  prefix-cache locality under round robin), TP 2 shortens the long-prompt TTFT that sets the standard edge but pays 72 all-reduces per
+  step over PCIe (no NVLink), length-aware removes head-of-line blocking (note 11) with an uneven split (29 % of requests, ~60 % of
+  prompt tokens are >= 3000 tokens on assistant-mix).
+- Code: `src/gateway/` replica router (domain: policies round_robin / least_loaded / length_aware / prefix_hash + in-flight
+  accounting; adapters: stdlib asyncio HTTP proxy + httpx upstream, streams SSE through, JSONL request log), `cli/route.py`
+  (`make route`), `measure/adapters/replicas.py` (N Engines pinned to GPUs + the router, same interface as Engine), experiment key
+  `replicas:` in `cli/run.py`, plan param `VALIDATE_REPLICAS` (`plan_steps.py replica_settings`, `validate.sh`); Modal: `--gpu L4:2`
+  scales CPU / RAM with the GPU count, `BENCH_GPU_COUNT`, `check` and the record step show `nvidia-smi topo -m`. No new dependency,
+  no image change.
+- Tests: unit (policies, in-flight, length rule, streaming passthrough and disconnects on in-process fakes, launcher with a fake
+  Engine, plan contracts, Modal options), integration (two fake-engine processes + the real router: balance, length rule, router delay
+  TTFT +1.8 ms median on the laptop), dry runs of the three plans (artifacts removed).
+- Risks: router + 2 engines + load generator share 8 cores at U ~1000 (untested; client lag and router `first_s` are recorded); TP 2
+  over PCIe without P2P; the threshold 3000 and the levels are guesses from 1xL4 x 2. Needs the owner's go (and budget) before running.

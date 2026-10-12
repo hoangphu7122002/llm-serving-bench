@@ -80,6 +80,9 @@ the **Roofline** model: prefill is compute-bound, decode is memory-bandwidth-bou
 ## Parallelism and models
 
 - **Replica** — an independent copy of the model on its own GPU(s); requests are spread across replicas.
+- **Replica router** — the one URL in front of several replicas that picks a replica per request (`src/gateway`,
+  `make route`): round robin, least loaded (fewest in flight), length aware (long prompts to their own replica),
+  prefix hash (a conversation stays on one replica). Streams answers through unchanged.
 - **Tensor parallel (TP)** — one model split across GPUs; every request uses all of them.
 - **MoE (mixture of experts)** — only some expert sub-networks run per token (Qwen3-30B-A3B: 3.3B of 30.5B active),
   so decode is cheap but all weights must fit in memory.

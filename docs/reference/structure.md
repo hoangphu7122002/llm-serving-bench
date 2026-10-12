@@ -24,7 +24,7 @@ llm-serving-bench/
 │
 ├── src/                        # ── ALL FIRST-PARTY CODE (PYTHONPATH=src) — map: src/README.md ──
 │   ├── cli/                    #   START HERE: one entrypoint per make command (predict · traces · corpus ·
-│   │                           #   analysis · run · probe · winner · answers · quality); the only place that
+│   │                           #   analysis · run · probe · winner · answers · quality · route); the only place that
 │   │                           #   wires the parts
 │   ├── workload/               #   ① what simulated users send
 │   │   ├── traces/             #     domain.py (schema, sources, validity) · adapters.py (download, polars)
@@ -34,12 +34,15 @@ llm-serving-bench/
 │   │   └── README.md           #     data sources, versions, licenses
 │   ├── predict/                #   ② paper model (dense + MoE, tp): domain/{hardware,model_spec,capacity,calibration,engine_sim}.py · adapters.py
 │   ├── measure/                #   ③ measurement: domain/{metrics,search,users,little}.py ·
-│   │                           #     adapters/{client,engine,gpu,record,closed_loop}.py
+│   │                           #     adapters/{client,engine,replicas,gpu,record,closed_loop}.py (replicas: N engines,
+│   │                           #     one per GPU, behind the replica router — G3)
 │   ├── quality/                #   ④ guardrail: domain/{compare,gsm8k,tasks,score,load_checks}.py ·
 │   │                           #     adapters/{logprobs,gsm8k_data,pack}.py — quality pack: docs/ops/quality-pack.md
 │   ├── report/                 #   ⑤ one page per GPU session: domain.py (tables, verdicts) · adapters.py (figure, md)
 │   ├── shared/                 #   types.py (PURE: RequestRecord · SLO · …) · config.py · hf.py
-│   └── gateway/                #   (planned, F21c) routing by model / LoRA / session + admission
+│   └── gateway/                #   replica router (G3, note 16): domain.py (policies round_robin · least_loaded ·
+│                               #     length_aware · prefix_hash) · adapters.py (asyncio HTTP proxy, streams SSE);
+│                               #     later (F21c) routing by model / LoRA / session + admission
 │
 ├── tests/
 │   ├── unit/<area>/            # pure and fast (no processes, no network) — `make test`
@@ -54,7 +57,7 @@ llm-serving-bench/
 │   ├── slo.yaml                #   strict · standard · relaxed + pass_ratio 0.90
 │   ├── engines/                #   sglang-default.yaml · vllm-default.yaml (+ trtllm.yaml later)
 │   ├── experiments/            #   g1-dev-qwen3-0.6b · g2-baseline-qwen3-4b · g3-probe-backends (probe)
-│   └── plans/                  #   backends.yaml · quant-cache.yaml: steps, per-step params, time cap, the question
+│   └── plans/                  #   backends.yaml · quant-cache.yaml · … · two-l4-*.yaml (2xL4 layouts): steps, params, time cap, the question
 │
 ├── workloads/specs/            # synthetic-1000x250.yaml (matches make predict) · assistant-mix.yaml (placeholder)
 │
@@ -102,7 +105,8 @@ llm-serving-bench/
     ├── ADR/                    # decisions: 0001 project key · 0002 work mode · 0003 capacity planning first · 0004 optimization order
     ├── reference/              # structure.md (this) · architecture.md (diagrams) · project-brief.md (course context)
     ├── ops/                    # runbook-gpu-session.md · plans/<plan>.md · compute-log.md
-    ├── notes/                  # learning journal: 01 env · 02 verl · 03 spike · 04 baseline · 05 techniques · 06 GPU #3 · 07 GPU #4/#4c (+ img/)
+    ├── notes/                  # learning journal: 01 env · 02 verl · 03 spike · 04 baseline · 05 techniques · 06 GPU #3 · 07 GPU #4/#4c ·
+    │                           #   … · 15 final 1xL4 · 16 two-L4 design (+ img/)
     └── course/                 # (planned) report ↔ course-criteria mapping, slides
 ```
 

@@ -1,0 +1,31 @@
+# Plan two-l4-tp2 — G3 layout E3: ONE SGLang server with tensor parallel 2 over both L4 (PCIe, no NVLink).
+# Run (Modal, 2 x L4 in ONE container; DO NOT start before the owner says so; ~3.4 h, see cost below):
+#   python scripts/vendors/modal/cli.py session --plan two-l4-tp2 --session 15b --gpu L4:2 --hours 3.6
+#   cheaper first pass (1 seed, ~1.2 h): add  --env 'VALIDATE_REPEATS={"levels": [400, 520, 640, 800, 1100], "seeds": [1]}'
+# Why: roadmap G3 technique 11 (TP vs replicas). Design + hypotheses: docs/notes/16. TP halves the weights and KV each GPU reads per decode step
+#   (2 x 300 GB/s) and doubles the KV pool of one scheduler, but adds 2 all-reduces per layer over PCIe 4.0 (~25 GB/s, config/hardware.yaml) — for a
+#   4B model at small batches that cost may eat the gain (hypothesis, measured here). Same engine config as the best 1xL4 config otherwise.
+# Layout: `sglang.launch_server --tp-size 2 --enable-p2p-check` (one scheduler, both GPUs visible). --enable-p2p-check (in sglang 0.5.20 --help,
+#   results/runs/20261009-1254_session4_quant-cache/sglang-help.txt): test GPU peer access instead of assuming it, so a host without PCIe P2P
+#   does not hang / corrupt in the custom all-reduce. The canary (fixed greedy prompt every 30 s) shows any wrong answers under load.
+# Levels: same as two-l4-replicas (400 / 520 / 640 / 800 / 1100, 3 seeds, 10 min each) so the layouts compare at equal U; see that plan for why.
+# Deadline: deadline_guard + deadline_stop (ok-partial, the highest level loses its repeats first).
+# Reused (not measured again): #4's winner config + env (VALIDATE_FROM); the 1xL4 baselines of note 15.
+# Cost (estimate, unverified prices): ~$2.2/h (2 x L4 ~$0.80/h + 8 CPU + 32 GB) -> ~3.4 h ~ $7.6; the 1-seed pass ~$2.7.
+# Risks: TP start is slower (NCCL init, graphs on both GPUs; ready timeout 15 min); no P2P on the host -> NCCL goes through host memory (slower
+#   all-reduce, still correct); a TP crash at start ends validate in minutes (the report says so, the plan goes on to report / push).
+name: two-l4-tp2
+session_no: 15b
+question: How many users do two L4 serve at standard / relaxed >= 0.90 as ONE SGLang server with tensor parallel 2 (FP8 + chunk 256, PCIe)?
+time_cap_h: 3.6
+steps: [record, validate, report, push]
+final_steps: [report, push]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256, "tp-size": 2, "enable-p2p-check": true}'
+  VALIDATE_REPEATS: '{"levels": [400, 520, 640, 800, 1100], "seeds": [1, 2, 3]}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""

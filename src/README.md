@@ -4,7 +4,7 @@ Folders follow the study, in order. Start in `cli/`: one file per `make` command
 
 ```
 src/
-├── cli/          START HERE — make predict · traces · corpus · analysis · run · probe · quality
+├── cli/          START HERE — make predict · traces · corpus · analysis · run · probe · quality · route
 ├── workload/     ① what users send
 │   ├── traces/       download + normalize real request traces        (make traces)
 │   ├── analysis/     s1_lengths/ s2_… — one folder per analysis step  (make analysis STEP=…)
@@ -14,6 +14,7 @@ src/
 ├── measure/      ③ real measurement: simulated users, capacity search, engine, GPU, records (make run / probe)
 ├── quality/      ④ do FP8 / LoRA change the answers?                 (make quality)
 ├── report/       ⑤ one page per GPU session: tables, figure, verdicts (make report)
+├── gateway/      replica router in front of N engines (G3, 2xL4): policies + streaming proxy (make route)
 └── shared/       types (pure) · config loading · HF config fetch
 ```
 
