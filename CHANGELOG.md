@@ -953,3 +953,36 @@ Found by the first `modal check --gpu L4:2` after the image build (about $0.05):
 - Unit test asserts `modal run --detach` for a session.
 - Not explained: why no 2 x L4 container was scheduled for 26 min (Modal side; earlier today it took ~1 min). The earlier 0-task waits at 16:00 / 16:25 / 16:39 may also have been disconnects: unproven.
 - A detached app is stopped with `modal app stop --yes <app id>`; `--hours` stays the cost ceiling.
+
+## Step 64 — 16a (two-l4-pd) failed in the KV transfer; PD debug matrix pd-debug (16b) + NIXL plan pd-debug-nixl (16c) prepared · note 18 (2026-10-12)
+
+**Plan, not run.** 16a ran on Modal 2 x L4: engines, router and Mooncake started, 257 requests went through PD, then at 11:05:05 the prefill
+logged `TCP lane queue-full rejection count: 1 … 512` (5 ms), `Session 172.20.8.79:15047 failed.` and from then on 447 x "Decode instance
+could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill instance"). No result to report from 16a.
+
+```
+ cause (ranked, note 18 §3)   H1 Mooncake TCP per-peer queue (1024 + 1024 slices) overflows: page 1 + a fragmented pool = thousands of
+                              1 KiB slices per 256-token chunk  ·  H2 SGLang blacklists the decode session after ONE failure (by design)
+ matrix 16b                   fake · tcp-base (+ decode restart) · tcp-fix · tcp-queue · tcp-page16 · tcp-batch16 · tcp-probe ·
+                              tcp-loopback · tcp-timeouts · tcp-pool-off · mooncake-auto; each: ready?, 3 sequential, 2/4/8/16/64
+                              concurrent, 60 s at 4 req/s; ~45 min, cap 0.9 h ~ $2.0 (prices unverified)
+ 16c (gated)                  NIXL x 3 (UCX default / UCX_TLS tcp / page 16) after the image layer + `check` says "nixl ok"
+```
+
+- Read in the source of the exact versions (Mooncake v0.3.13.post1, SGLang v0.5.20): the TCP queue / admission limits and their env vars,
+  one slice per transfer entry, `failed_sessions` + the opt-in `SGLANG_ENABLE_FAILED_SESSION_PROBE`, `SGLANG_MOONCAKE_MAX_TRANSFER_BATCH_INDICES`,
+  `SGLANG_HOST_IP` (Mooncake's host; `MC_TCP_BIND_ADDRESS` is ignored in P2P handshake mode), every transfer / heartbeat timeout. Prior art:
+  sglang #23272 (same errors, NIXL the only workaround), #13054 (blacklist by design), Mooncake #602 / #519, sglang #37022.
+- Found on the way: `MC_TCP_ENABLE_CONNECTION_POOL=true` in plan two-l4-pd is a no-op (pool on by default in 0.3.13.post1); the first
+  request of 16a waited 109.6 s for its bootstrap, the second 10.8 s; the router log (and the bench client) show aborted PD requests as
+  200 / `ok` with no tokens (attainment counts them as misses, error counts stay 0): to fix before the next PD capacity run.
+- Code: `measure/domain/pd_debug.py` (variants, stream check, log scan, verdicts, table, socket states), `measure/adapters/pd_debug.py`
+  (runner: one fresh pair per variant, failure isolation, deadline skip, resume, cleanup + GPU memory wait, sysctl attempt, socket sampler),
+  `cli/pd_debug.py` (`make pd-debug`), step `scripts/steps/pd-debug.sh`, `ReplicaSet.wait_ready(smoke=False)` + `ReplicaSet.restart(i)`.
+  Not the measured config: `--disable-cuda-graph`, `--max-running-requests 128` (cheap starts; TTFT not comparable with 15a-c).
+- Image (own commit): late, non-failing layer `uv pip install --no-deps nixl==1.5.0 nixl-cu12==1.5.0 nixl-cu13==1.5.0`; `check` prints
+  `nixl ok | MISSING`. Rebuilds only that layer (CPU) at the next `modal run`. Needs the owner's go, like the GPU runs.
+- Tests: unit (domain, runner with fakes: order, failure isolation, deadline, module gate, resume, cleanup, restart only after a failure,
+  in-memory HTTP; ReplicaSet restart / smoke=False; plan contracts incl. flags in the recorded `--help`; Modal NIXL layer + check),
+  integration (the step on fake engines with a broken variant), `make dry PLAN=pd-debug SESSION_NO=16b` (11 / 11 OK on the fake engine;
+  artifacts removed).
