@@ -4,7 +4,7 @@
 Code: `src/gateway/vllm_pd.py` (pure), `src/gateway/vllm_pd_proxy.py` (router flows), small hooks in `gateway/domain.py`,
 `gateway/adapters.py`, `cli/route.py` (`--pd-protocol`), `measure/adapters/replicas.py` (per-replica env, kind check); the matrix:
 `measure/{domain,adapters}/pd_vllm_matrix.py`, `cli/pd_vllm_matrix.py`, `scripts/steps/pd-vllm-matrix.sh`. Image: `nixl` (and, separate
-commit, `mooncake-transfer-engine-cuda13`) appended to `scripts/vendors/modal/vllm-requirements.txt` — **not built**. Every expected
+commit, `mooncake-transfer-engine-cuda13==0.3.13.post1`) appended to `scripts/vendors/modal/vllm-requirements.txt` — **not built**. Every expected
 result below is a HYPOTHESIS until measured.*
 
 ## 1. Question

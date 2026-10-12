@@ -26,6 +26,7 @@ def test_vllm_check_import_tests_nixl_and_greps_the_pd_flags(app):
     cmd = app._check_cmd("vllm")
     assert "from nixl._api import nixl_agent" in cmd and "vllm nixl ok" in cmd and "vllm nixl MISSING" in cmd
     assert "kv-transfer-config" in cmd and "enforce-eager" in cmd
+    assert "from mooncake.engine import TransferEngine" in cmd and "vllm mooncake ok" in cmd
     assert "nixl" not in app._check_cmd("sglang")  # the SGLang check is unchanged
 
 
@@ -34,3 +35,10 @@ def test_nixl_is_pinned_in_the_vllm_venv_like_vllm_0_30_0_pins_it():
         x for x in (HERE / "vllm-requirements.txt").read_text().splitlines() if x and not x.startswith("#")
     ]
     assert {"nixl==1.4.1", "nixl-cu12==1.4.1", "nixl-cu13==1.4.1"} <= set(req) and "vllm==0.30.0" in req
+
+
+def test_mooncake_is_in_the_vllm_venv_as_the_cuda13_build_and_checked():
+    text = (HERE / "vllm-requirements.txt").read_text()
+    req = [x for x in text.splitlines() if x and not x.startswith("#")]
+    assert "mooncake-transfer-engine-cuda13==0.3.13.post1" in req
+    assert not any(r.startswith("mooncake-transfer-engine==") for r in req)  # CUDA 12 build: libcudart.so.12
