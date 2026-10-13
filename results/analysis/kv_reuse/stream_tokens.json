@@ -1,0 +1,9 @@
+{
+ "stream_tokens": {
+  "chat": 141189,
+  "rag": 2997940,
+  "code": 3961626
+ },
+ "n_instructions": 1815,
+ "source": "tokenizer Qwen/Qwen3-4B-Instruct-2507, corpus part=load"
+}

@@ -1,0 +1,45 @@
+# KV-reuse simulation (note 20): `make kv-reuse`. CPU only, deterministic (seeded). Every number has its source.
+workload: workloads/specs/assistant-mix.yaml
+seeds: [0, 1, 2]
+kv_bytes_per_token: 73728  # Qwen3-4B FP8 KV: 2 (K, V) x 36 layers x 8 KV heads x 128 dims x 1 byte = 72 KiB
+
+# GPU KV pool per L4, tokens, from real server logs (FP8 weights + FP8 KV, SGLang 0.5.20, mem-fraction 0.684):
+#   199_770  chunked prefill 256 = the final config (logs of 4e / 4h / 4i / 8a validate)        <- default
+#   154_343  chunked prefill 4096 (default) = the note 07 cache / HiCache runs (session 4)
+#   vLLM 0.30.0 FP8: "GPU KV cache size" 198_112 / 211_392 (8b, 14b). The pool also holds running requests.
+gpu_tok: 199770
+pages: [16, 1]  # vLLM / SGLang page_size 16; SGLang default radix page 1 (the measured runs)
+
+host_gb: [0, 16, 32, 64, 128]  # host RAM for offloaded KV, GB (1e9 B) -> tokens = GB * 1e9 / kv_bytes_per_token
+
+# costs (L4): prefill 0.2 ms / token (note 12 calibration, SGLang FP8 chunk 256; L40S 0.06-0.07);
+# reload host -> GPU 3 us / token = 72 KiB over ~25 GB/s PCIe 4 x16 (ESTIMATE, not measured) x 1 / 3 / 10
+prefill_s_per_tok: 0.0002
+reload_s_per_tok: 0.000003
+reload_factors: [1, 3, 10]
+tpot_s: 0.030  # only spaces a user's requests (response time = prefill + decode, no queue)
+
+# time: users start mid-think (stationary_delays, as `stationary_start: true` runs); counted window after a warm-up
+steady: {warmup_s: 3600, window_s: 3600}  # a long window: the cache sees sessions' full histories
+bench: {warmup_s: 300, window_s: 600}  # what a measured level does (note 07: 5 min warm-up, 600 s window)
+
+users:
+  1: [150, 225, 260, 520]
+  2: [260, 520, 800, 1100]
+  4: [260, 520, 800, 1100]
+  pd: [260, 520, 800, 1100]
+
+routes: [round_robin, prefix_hash, random, length_aware]  # random stands in for least_loaded (load not modelled)
+long_threshold: 3000  # length_aware, as 15c
+pd_layouts: [[1, 1], [1, 3], [2, 2], [3, 1]]  # [prefill GPUs, decode GPUs]
+pd_routes: [random, prefix_hash]  # our pd router: least loaded inside the prefill group (~random)
+
+# the measured check (note 07 §4): U 498, seed 0, page 1, pool 154_343, bench window; HiCache --hicache-size 8 GB
+check: {users: 498, seed: 0, gpu_tok: 154343, page: 1, hicache_gb: 8}
+# vLLM 0.30.0 FP8 (page 16, pool 211_392 from the 8b log; warm-up 30 s, 600 s window, seed 0): 7a = U 450 alone;
+# 8b = levels 150 -> 900 one after the other on ONE engine, measured prefix_hit per level (levels/U=*.json)
+check_vllm: {gpu_tok: 211392, warmup_s: 30, window_s: 600, levels: [150, 225, 300, 600, 750, 900],
+             measured_8b: [0.201, 0.146, 0.172, 0.119, 0.085, 0.083]}
+# what a measured 600 s level would show after a 5 / 20 / 60 min warm-up: [users, GPUs, route]
+warmup_sweep: {cases: [[260, 1, round_robin], [520, 1, round_robin], [520, 2, round_robin], [520, 2, prefix_hash],
+                       [800, 2, prefix_hash]], warmup_s: [300, 1200, 3600]}

@@ -1052,3 +1052,31 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Not shown: 1 seed (gaps under ~3-5 points are noise; 15c over 15a is within that at 400 / 520), no intermediate levels (15c standard edge in 520-800,
   relaxed in 800-1100), threshold 3000 not compared with 4000, client lag p99 up to 59 ms on the shared 8 cores.
 - Next (proposal): 3 seeds around the edge for 15c, threshold 4000. PD on 2 x L4 failed earlier (16a, note 18).
+
+## Step 68 — KV offload / shared KV pool / PD: CPU simulation of prefix reuse says build nothing in the KV layer · note 20 (2026-10-12)
+
+```
+ steady state, page 16, 3 seeds          hit share   prefill busy / cache GPU
+ 1xL4 U 520  GPU pool only               21.6 %      0.531      (no cache 0.677)
+             + 16 GB host (write-through) 22.7 %      0.523      = the HiCache "no gain" (note 07)
+             + 64 GB / 128 GB host       40.5 / 47.3 0.405 / 0.360   (-24 / -32 %)
+ 2xL4 U 520  round robin / sticky        17.9 / 30.6 0.278 / 0.235   (-15 %)
+             + 64 GB shared host         40.5 / 40.5 0.203 / 0.202   (shared = private once sticky)
+ 4xL4 U 520  round robin / sticky        14.1 / 39.4 0.145 / 0.103   (-29 %)
+ checks      note 07 radix 14.9 % measured vs 14.9 % simulated; HiCache 8 GB: host hits 0; vLLM 8b six levels within 0.3-1.9 pt
+```
+
+- Did: `predict/domain/kv_stream.py` (the load generator's own stream: same rngs, stationary start, sessions, prompt draws;
+  prompts as segments with prefix identity), `predict/domain/kv_reuse.py` (LRU GPU / host pools, write-through / write-back,
+  private / shared host, round_robin / prefix_hash / random / length_aware, PD), `cli/kv_reuse.py` + `make kv-reuse`,
+  `config/kv_reuse.yaml` (pool 199 770 tokens from the SGLang logs), unit tests. CPU only.
+- Found: ~53 % of prompt tokens are re-sent history of the same session, < 1 % is shared with other sessions (the generator
+  shares only template heads). The GPU pool holds 1-4 min of traffic, users think 2-6 min, so most histories are evicted;
+  a host pool helps only when it is several times the GPU pool. Long first-turn prompts (45 % of the >= 3000-token
+  requests) are uncacheable, so no cache fixes head-of-line blocking. A 10-min level after 5 min warm-up shows ~half the
+  steady-state effect.
+- Decision proposal: no Mooncake / LMCache / shared pool. Keep sessions sticky (4 x L4: length_aware + prefix_hash inside a
+  group; PD with >= 2 prefill GPUs: sticky prefill). Optional: one 1xL4 HiCache 64 GB run with >= 20 min warm-up, only if
+  the host has the RAM.
+- Limits: synthetic reuse structure (no shared system prompt / RAG documents), whole-segment LRU, no queueing feedback,
+  reload 3 us / token estimated, PCIe contention and PD KV transfer not modelled.

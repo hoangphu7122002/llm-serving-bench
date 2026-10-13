@@ -24,7 +24,7 @@ llm-serving-bench/
 │
 ├── src/                        # ── ALL FIRST-PARTY CODE (PYTHONPATH=src) — map: src/README.md ──
 │   ├── cli/                    #   START HERE: one entrypoint per make command (predict · traces · corpus ·
-│   │                           #   analysis · run · probe · winner · answers · quality · route · pd_debug · pd_vllm_matrix); the only place that
+│   │                           #   analysis · run · probe · winner · answers · quality · route · pd_debug · pd_vllm_matrix · kv_reuse); the only place that
 │   │                           #   wires the parts
 │   ├── workload/               #   ① what simulated users send
 │   │   ├── traces/             #     domain.py (schema, sources, validity) · adapters.py (download, polars)
@@ -33,6 +33,7 @@ llm-serving-bench/
 │   │   ├── spec/               #     domain/{spec,sampler,prompts}.py · adapters.py (HF tokenizer)
 │   │   └── README.md           #     data sources, versions, licenses
 │   ├── predict/                #   ② paper model (dense + MoE, tp): domain/{hardware,model_spec,capacity,calibration,engine_sim}.py · adapters.py
+│   │                           #     + domain/{kv_stream,kv_reuse}.py: KV-reuse simulation (GPU / host pools, routing, PD; note 20)
 │   ├── measure/                #   ③ measurement: domain/{metrics,search,users,little,pd_debug}.py ·
 │   │                           #     adapters/{client,engine,replicas,gpu,record,closed_loop,pd_debug}.py (replicas: N engines,
 │   │                           #     one per GPU, behind the replica router — G3; pd: prefill / decode roles, note 17;
@@ -60,6 +61,7 @@ llm-serving-bench/
 │   ├── hardware.yaml           #   L4 · L40S · A100 · H100 datasheet numbers
 │   ├── models.yaml             #   qwen3-0.6b · qwen3-4b · qwen3-4b-fp8 (+ extension models as comments)
 │   ├── slo.yaml                #   strict · standard · relaxed + pass_ratio 0.90
+│   ├── kv_reuse.yaml           #   KV-reuse simulation: pool sizes (from server logs), costs, users, topologies (note 20)
 │   ├── engines/                #   sglang-default.yaml · vllm-default.yaml (+ trtllm.yaml later)
 │   ├── experiments/            #   g1-dev-qwen3-0.6b · g2-baseline-qwen3-4b · g3-probe-backends (probe)
 │   └── plans/                  #   backends.yaml · quant-cache.yaml · … · two-l4-*.yaml (2xL4 layouts) · pd-debug*.yaml (PD debug
@@ -97,6 +99,7 @@ llm-serving-bench/
 ├── results/
 │   ├── runs.csv                # run index: one row per run
 │   ├── traces/                 # trace-analysis tables + figures (make analysis)
+│   ├── analysis/               # CPU analyses: predict/ (note 12) · kv_reuse/ (make kv-reuse, note 20)
 │   ├── explore/…               # quick trial runs
 │   ├── <experiment>/<run_id>/  # one capacity run (see §4)
 │   └── runs/<id>_session<N>_<plan>/ # one run of a plan as GPU session N (PLAN.txt names the plan): light files
