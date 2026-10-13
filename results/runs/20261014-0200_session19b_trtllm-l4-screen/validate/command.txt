@@ -1,0 +1,1 @@
+python -m cli.run /results/runs/20261014-0200_session19b_trtllm-l4-screen/configs/validation.yaml --run-dir /results/runs/20261014-0200_session19b_trtllm-l4-screen/validate

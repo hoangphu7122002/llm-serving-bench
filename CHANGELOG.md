@@ -1195,3 +1195,15 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - Why: 16e (2 x L4) showed a bigger prefill chunk helps PD (standard 0.57 -> 0.74 at U=400). `role_engine_args` in VALIDATE_REPLICAS gives only the prefill GPUs chunk 2048. Plan only; not run. The 4 x L4 smoke (18s, backup account) was started the same day.
 
+
+## Step 79 — Results: 2 x L4 length-aware edge with 3 seeds, TRT-LLM screen on 1 x L4 stops · notes 16 §8 / 22 §8 (2026-10-14)
+
+```
+ 15f 2 x L4 length-aware, 3000, 3 seeds   standard U=640: 0.915 / 0.935 / 0.942 (mean 0.931)   U=800: 0.895 / 0.903 / 0.884 (mean 0.894)
+ 19b TRT-LLM FP8, 1 x L4, 1 seed          standard U=260 / 320: 0.667 / 0.672   (vLLM at 320: 0.861)
+```
+
+- Did: light result files of 15f (Modal, 2 x L4, 3947 s) and 19b (Modal, 1 x L4) in `results/runs/20261014-0200_session15f_two-l4-length`, `...19b_trtllm-l4-screen`; note 16 §8 rows and reading, note 22 §8, compute-log rows.
+- Found: rule mean - sd >= 0.90 holds at U=640 (0.917), fails at U=800 (0.884); with 15d (U=520, mean 0.931) the 2 x L4 length-aware standard edge is between 640 and 800 (3 seeds), about 640. 15c's 1-seed 0.882 at 800 fits. Strict never passes (0.55-0.73). TRT-LLM: standard 0.667 / 0.672, strict 0.373 / 0.317, relaxed 0.929 / 0.907, 0 failed, single-stream TPOT 80 ms vs vLLM ~23 ms.
+- Decision: the gate of note 22 §6 is not met, so TRT-LLM on L4 stops (no capacity search). 2 x L4 length-aware edge reads ~640.
+- Limits: 15f has no level between 640 and 800; 19b is 1 seed, 2 levels, FP8 only; costs are estimates. `docs/reports/results-slo-table.md` (PR #112) needs regenerating after both PRs merge.
