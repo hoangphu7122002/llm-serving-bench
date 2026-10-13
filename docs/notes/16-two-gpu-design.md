@@ -263,5 +263,5 @@ A vLLM engine variant of the best layout is a possible later plan (not written);
 - B vs C: a gap of 0.05 or more in standard attainment at the same U decides; a smaller gap -> 3 seeds for both at one level (1 seed spread on 2 x L4 was about +-0.03, 15d).
 - 2 long + 2 short is run only if B shows replica 0 saturated while replicas 1-3 are idle (`requests.router.jsonl`).
 - Load generator stays in the container (same as all earlier runs). Client lag p99 > 50 ms -> stop, build a multi-process generator first.
-- D (PD 2P + 2D only, `four-l4-pd`; 3P + 1D is not run): same coarse search as B / C, last, ~$3-4; the aim is a number for "does PD pay on L4 / PCIe".
+- D (PD 2P + 2D only, `four-l4-pd`; 3P + 1D is not run): same coarse search as B / C, prefill chunk 2048 (decode 256; 16e showed a bigger chunk helps), last, ~$3-4; the aim is a number for "does PD pay on L4 / PCIe".
 - Each step is a separate run, started only when the owner says so; account: backup ($30).
