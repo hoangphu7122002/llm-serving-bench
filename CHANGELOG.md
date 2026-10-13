@@ -1125,3 +1125,15 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
   three plans for Modal L4:4 (levels 800 / 1200 / 1600 / 2000, 1 seed, SGLang chunk 256), design + hypotheses in note 16 §9. Unit tests for 1 + 3 and 2 + 2 groups.
 - Why: 2 x L4 showed length-aware routing is the best layout; note 20 simulation says sticky routing lifts the prefix hit share (4 x L4: 14.1 % -> 39.4 %).
 - Not run: nothing here touched a GPU; hit-share gain is a simulation, not a measurement. Cost ($4.4/h for L4:4, ~$4.8 per plan) is an unverified estimate.
+
+
+## Step 73 — PD on 2 x L4 with prefill chunk 2048 (16e): better than 16d, still far behind length-aware routing · note 16 §8 (2026-10-13)
+
+```
+ 16d PD (chunk 256)  standard 0.569 / 0.243 / 0 / 0   ─►  16e PD (prefill chunk 2048)  0.736 / 0.617 / 0 / 0   vs  15c length-aware 0.916 / 0.951 / 0.882 / 0.709
+```
+
+- Did: ran 16e on Modal L4:2 (SGLang + Mooncake TCP, sticky prefill off, prefill role chunk 2048, decode chunk 256), 4 levels, 1 seed; light result files in `results/runs/20261013-1823_session16e_two-l4-pd`; note 16 §8 table + reading; compute-log row. (Session id 16e, not 16a: the dir name was taken.)
+- Found: failed requests 0-1 per level (16d: 29-57). Chunk 256 on the prefill GPU was part of the PD problem, not the main one: router `prefill_s` still grows to minutes at U >= 800 (one prefill GPU queues).
+- Decision: PD stays dropped for 2 x L4; PD at 4 GPU stays optional (plans D / E).
+- Limits: 1 seed; the cause reading is inferred; the `prefill_s` buckets are rough (600 s windows, not exact levels); cost is an estimate. Number 73 chosen because PR #105 and #106 both claim 72.
