@@ -13,7 +13,7 @@
 #   - prefill_sticky: the prefill replica is picked by the conversation's prefix key (a conversation keeps its prefix cache on one prefill GPU,
 #     note 20: sticky routing is where the hit share comes from); falls back to the least loaded prefill when it has more than
 #     prefill_sticky_margin (4) requests in flight above the least loaded one. Decode stays least loaded. Set false for plain least-loaded.
-#   - role_engine_args (optional, not used here): per-role engine flags, e.g. {"prefill": {"chunked-prefill-size": 2048}} to try a bigger chunk
+#   - role_engine_args (USED here: prefill chunk 2048 after 16e; decode keeps 256): per-role engine flags, e.g. {"prefill": {"chunked-prefill-size": 2048}} to try a bigger chunk
 #     on prefill only (decode never prefills). Add it to VALIDATE_REPLICAS for a variant; default = both roles use VALIDATE_ENGINE_ARGS.
 #   - the router log (requests.router.jsonl) now logs an aborted / empty PD stream as status 502 with an `error` field, and the bench client
 #     counts it as failed (status stream_error / abort / empty): errors are no longer hidden as 200 / ok.
@@ -37,7 +37,7 @@ margin_s: 600
 params:
   VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
   VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256}'
-  VALIDATE_REPLICAS: '{"n": 4, "policy": "pd", "roles": ["prefill", "prefill", "decode", "decode"], "transfer_backend": "mooncake_tcp", "bootstrap_port": 8998, "prefill_sticky": true, "prefill_sticky_margin": 4, "engine_env": {"MC_TCP_ENABLE_CONNECTION_POOL": "true"}}'
+  VALIDATE_REPLICAS: '{"n": 4, "policy": "pd", "roles": ["prefill", "prefill", "decode", "decode"], "role_engine_args": {"prefill": {"chunked-prefill-size": 2048}}, "transfer_backend": "mooncake_tcp", "bootstrap_port": 8998, "prefill_sticky": true, "prefill_sticky_margin": 4, "engine_env": {"MC_TCP_ENABLE_CONNECTION_POOL": "true"}}'
   VALIDATE_SEARCH: '{"start": 800, "max_users": 3200, "rel_tol": 0.25, "tiers": ["standard"]}'
   VALIDATION_MEASURE_S: 600
   ANSWERS_REFERENCE: ""

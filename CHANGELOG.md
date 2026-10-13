@@ -1190,3 +1190,8 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Found: 15c's standard 0.951 at U=520 was at the top of the seed spread (about +-0.03); the real value is about 0.93, still >= 0.90. Threshold 4000 loses at both levels (strict -0.14 at 520). Single stream 43-46 tok/s (below the ~75 tok/s bandwidth ceiling); batching reaches 2570 tok/s on vLLM, far above the public "250 tok/s on L4" claim. SGLang at C = 64 / 128 is anomalous (TPOT ~71 ms, cause unknown).
 - Decision: keep threshold 3000. 15d only finished U=520 (U=640 / 800 lost, client call cancelled); the rerun is 15f.
 - Limits: 15e is 1 seed, 2 levels; best case is an upper bound (short prompts, no think time), not capacity; 15d cost and duration unknown, others are estimates.
+
+## Step 78 — four-l4-pd: prefill chunk 2048, decode 256 · note 16 §9.1 (2026-10-14)
+
+- Why: 16e (2 x L4) showed a bigger prefill chunk helps PD (standard 0.57 -> 0.74 at U=400). `role_engine_args` in VALIDATE_REPLICAS gives only the prefill GPUs chunk 2048. Plan only; not run. The 4 x L4 smoke (18s, backup account) was started the same day.
+
