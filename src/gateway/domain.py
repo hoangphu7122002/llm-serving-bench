@@ -10,6 +10,9 @@ Policies (name → rule):
   length_aware  estimated prompt >= long_threshold_tokens → the "long" group (replicas 0 .. long_replicas-1),
                 else the "short" group (the others); least loaded inside the group. Long prefills then never
                 sit in front of short requests on the short replica (head-of-line, note 11 §A).
+                within_group "prefix_hash" (n >= 3): in a group of >= 2 replicas the replica is chosen by the
+                conversation's prefix key (its prefix cache stays on one replica, note 20); least loaded when
+                it has more than within_group_margin requests in flight above the group's least loaded.
   prefix_hash   the same first message → the same replica (a conversation keeps its prefix cache)
   pd            (with prefill_sticky: the prefill is chosen by the conversation's prefix key, as
                 prefix_hash, unless overloaded by more than prefill_sticky_margin; decode stays least loaded)
@@ -38,6 +41,9 @@ NEEDS_BODY = {"length_aware", "prefix_hash"}  # the others never parse the reque
 DEFAULT_THRESHOLD = 3000
 DEFAULT_CHARS_PER_TOKEN = 3.8
 REPLICA_KEYS = {"n", "gpus", "policy", "long_threshold_tokens", "long_replicas", "chars_per_token"}
+# policy length_aware only (note 16 §9): how a group of >= 2 replicas picks one
+REPLICA_KEYS |= {"within_group", "within_group_margin"}
+WITHIN_GROUP = ("least_loaded", "prefix_hash")
 # policy pd only (note 17): role of each replica, KV transfer backend, first bootstrap port (prefill k gets
 # bootstrap_port + k), RDMA device (none on L4 hosts), extra engine flags per role, extra environment of
 # every engine process (e.g. MC_TCP_ENABLE_CONNECTION_POOL for mooncake_tcp, note 17)
@@ -100,6 +106,8 @@ class Router:
         roles: list[str] | None = None,
         prefill_sticky: bool = False,
         prefill_sticky_margin: int = DEFAULT_STICKY_MARGIN,
+        within_group: str = "least_loaded",
+        within_group_margin: int = DEFAULT_STICKY_MARGIN,
     ):
         if policy not in POLICIES:
             raise ValueError(f"unknown policy {policy!r} (known: {', '.join(POLICIES)})")
@@ -116,6 +124,14 @@ class Router:
                 raise ValueError(f"pd: need {n} roles from {ROLES}, got {roles}")
             if not {"prefill", "decode"} <= set(roles):
                 raise ValueError(f"pd: need at least one prefill and one decode replica, got {roles}")
+        if within_group not in WITHIN_GROUP:
+            raise ValueError(f"within_group must be one of {WITHIN_GROUP}, got {within_group!r}")
+        if within_group_margin < 0:
+            raise ValueError(f"within_group_margin must be >= 0, got {within_group_margin}")
+        if within_group == "prefix_hash" and (policy != "length_aware" or n < 3):
+            raise ValueError("within_group prefix_hash goes with policy length_aware and n >= 3")
+        self.within_group, self.group_margin = within_group, within_group_margin
+        self.group_fallbacks = 0  # within-group sticky picks that went to the least loaded replica instead
         if prefill_sticky and policy != "pd":
             raise ValueError("prefill_sticky goes with policy pd")
         if prefill_sticky_margin < 0:
@@ -161,6 +177,17 @@ class Router:
         order = sorted(group, key=lambda i: (self.in_flight[i], (i - start) % self.n))
         return order[0]
 
+    def _pick_in_group(self, group: range, info: RequestInfo) -> int:
+        """least_loaded, or (within_group prefix_hash, group of >= 2, key known) the conversation's replica
+        unless it is overloaded by more than the margin."""
+        if self.within_group == "prefix_hash" and len(group) > 1 and info.prefix_key is not None:
+            members = list(group)
+            i = members[info.prefix_key % len(members)]
+            if self.in_flight[i] - min(self.in_flight[j] for j in members) <= self.group_margin:
+                return i
+            self.group_fallbacks += 1
+        return self._least_loaded(group)
+
     def group(self, role: str) -> list[int]:
         """Replica indices of one role (policy pd)."""
         return [i for i, r in enumerate(self.roles or []) if r == role]
@@ -191,7 +218,7 @@ class Router:
             long = self.is_long(info)
             self.long_sent += long
             group = range(self.long_replicas) if long else range(self.long_replicas, self.n)
-            return self._least_loaded(group)
+            return self._pick_in_group(group, info)
         # prefix_hash: no key (not a chat request) → round robin
         return self._rotate() if info.prefix_key is None else info.prefix_key % self.n
 
@@ -212,6 +239,7 @@ class Router:
             "long_sent": self.long_sent,
             **({"roles": list(self.roles)} if self.roles else {}),
             **({"sticky_fallbacks": self.sticky_fallbacks} if self.prefill_sticky else {}),
+            **({"group_fallbacks": self.group_fallbacks} if self.within_group == "prefix_hash" else {}),
         }
 
 
@@ -313,6 +341,14 @@ def replica_spec(spec: dict) -> dict:
         "long_replicas": int(spec.get("long_replicas", 1)),
         "chars_per_token": float(spec.get("chars_per_token", DEFAULT_CHARS_PER_TOKEN)),
     }
+    margin = spec.get("within_group_margin", DEFAULT_STICKY_MARGIN)
+    if not isinstance(margin, int) or isinstance(margin, bool):
+        raise ValueError(f"replicas: within_group_margin must be an integer, got {margin!r}")
+    if spec.get("within_group", "least_loaded") != "least_loaded" or "within_group_margin" in spec:
+        out |= {
+            "within_group": spec.get("within_group", "least_loaded"),
+            "within_group_margin": margin,
+        }  # only when set
     pd = out["policy"] == "pd"
     if not pd and set(spec) & PD_KEYS:
         raise ValueError(f"replicas: {sorted(set(spec) & PD_KEYS)} only go with policy pd")
@@ -328,6 +364,8 @@ def replica_spec(spec: dict) -> dict:
         out.get("roles"),
         out.get("prefill_sticky", False),
         out.get("prefill_sticky_margin", DEFAULT_STICKY_MARGIN),
+        out.get("within_group", "least_loaded"),
+        out.get("within_group_margin", DEFAULT_STICKY_MARGIN),
     )
     return out
 
@@ -443,6 +481,13 @@ def router_args(spec: dict) -> list[str]:
             pd += ["--pd-protocol", vllm_pd.router_protocol(spec)]
         if spec.get("prefill_sticky"):
             pd += ["--prefill-sticky", "--prefill-sticky-margin", str(spec["prefill_sticky_margin"])]
+    if spec.get("within_group", "least_loaded") != "least_loaded":
+        pd += [
+            "--within-group",
+            spec["within_group"],
+            "--within-group-margin",
+            str(spec["within_group_margin"]),
+        ]
     return [
         "--policy",
         spec["policy"],

@@ -198,3 +198,37 @@ Requests per level-run: 759-760 (U 400), 885-889 (520), 1311-1318 (800), 1581 (1
 
 3 seeds on the best layout (15c) at the edge brackets (e.g. U 520 / 640 / 800 for standard, 800 / 950 / 1100 for relaxed), a run with threshold 4000, and a
 15a rerun with enough `--hours` for U=1100. Cost estimate in the compute log (Modal rates are estimates, unverified).
+
+
+## 9. Four L4: layouts A-E (design, nothing run, 2026-10-13)
+
+Why: on 2 x L4 length-aware routing is the best layout (§8), PD is bad (single prefill queue, notes 18 / 19), and the KV-reuse simulation (note 20) says
+sticky routing by `prefix_hash` raises prefix-cache hits (4 x L4: round robin 14.1 % vs sticky 39.4 %). Modal `L4:4` = 4 GPUs in one container.
+Same engine config as the 2 x L4 plans (SGLang, FP8 weights + FP8 KV, chunk 256, #4's winner), levels 800 / 1200 / 1600 / 2000, 1 seed, 10 min each.
+
+```
+ A four-l4-replicas        B four-l4-length                C four-l4-length-sticky           D / E four-l4-pd (optional)
+ router (round_robin)      router (length_aware)           router (length_aware +            router (pd, prefill_sticky)
+  ├─► GPU0                  ├─ >= 3000 tok ─► GPU0 (long)    within_group prefix_hash)        ├─ prefill GPU0, GPU1 ─┐ D = 2P + 2D
+  ├─► GPU1                  └─ <  3000 tok ─► GPU1..3        ├─ >= 3000 ─► GPU0 (long)        └─ decode  GPU2, GPU3 ◄┘ E = 3P + 1D
+  ├─► GPU2                       (least loaded)             └─ <  3000 ─► GPU1..3 by
+  └─► GPU3                                                       conversation key (margin 4)
+```
+
+| Layout | Plan (session) | What it measures | Hypothesis |
+|---|---|---|---|
+| A replicas, round robin | `four-l4-replicas` (18a) | scaling of 4 plain replicas; the baseline | ~2x the 2 x L4 edge; low prefix reuse (3 of 4 turns land on a replica without the prefix) |
+| B length-aware 1 + 3 | `four-l4-length` (18b) | the length split with a 3-replica short group | beats A on short-request TTFT (no head-of-line behind long prefills); the single long replica (1 GPU, ~60 % of prompt tokens) may saturate first |
+| C B + sticky in the group | `four-l4-length-sticky` (18c) | B vs C isolates stickiness (prefix hits, TTFT, users at SLO) | prefix hits well above B (simulation: 14 % -> 39 % for the short group); gain only if hit share turns into saved prefill; hot-key imbalance is bounded by the margin |
+| D PD 2P + 2D, E PD 3P + 1D | `four-l4-pd` (17) | does PD pay when the prefill side has several GPUs + sticky prefill | optional: 2 x L4 PD failed on the single prefill queue (not on KV transfer, ~0.03 s); expect it behind B / C unless the prefill queue is the only fix needed |
+
+Router change (PR `feat/four-l4-layouts`): policy `length_aware` takes `within_group: "least_loaded"` (default, unchanged) or `"prefix_hash"` (needs n >= 3;
+`within_group_margin`, default 4). Inside a group of >= 2 replicas the replica is `prefix_key % group size`, least loaded when it has more than the margin
+in-flight requests above the least loaded of the group. `long_replicas: k` sets the group sizes (default 1; `2` = 2 long + 2 short, not planned yet).
+The router stats / log report `group_fallbacks`. Unit tests: 1 + 3 and 2 + 2 groups, fallback, spec checks.
+
+Read for the report: standard / relaxed attainment per level (A vs B vs C), per-replica load from `requests.router.jsonl`, `group_fallbacks`, prefix-cache hit
+share per replica (engine logs), client lag (8 CPU cores serve 4 engines + router + load generator: p99 > 50 ms means the high levels are pessimistic).
+
+Cost (estimate, Modal L4:4 ~ $4.4/h is a guess, UNVERIFIED): each of A / B / C ~1.1 h ~ $4.8 (cap 1.8 h ~ $7.9); the three ~ $14.5; D / E ~ $5.3 each (1.2 h).
+A vLLM engine variant of the best layout is a possible later plan (not written); PD on vLLM is not run (owner decision, note 19).

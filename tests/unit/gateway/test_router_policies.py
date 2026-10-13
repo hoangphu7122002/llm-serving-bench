@@ -341,3 +341,67 @@ def test_stream_watch_judges_a_forwarded_answer():
     assert run(ok.replace(done, b"")) == "stream ended without [DONE]"
     assert run(b'{"choices": [{"message": {"content": "x"}, "finish_reason": "stop"}]}') is None
     assert run(b'{"error": {"message": "bad"}}') is not None and run(b"<html>") is not None
+
+
+# ---- length_aware + within_group prefix_hash (4 x L4 layouts, note 16 §9) ----
+
+
+def _la(n=4, long_replicas=1, **kw):
+    return Router(n, "length_aware", long_threshold_tokens=100, long_replicas=long_replicas,
+                  chars_per_token=1.0, within_group="prefix_hash", **kw)  # fmt: skip
+
+
+def test_within_group_default_is_unchanged_least_loaded():
+    r = Router(4, "length_aware", long_threshold_tokens=10, chars_per_token=1.0)
+    assert r.within_group == "least_loaded" and "group_fallbacks" not in r.stats()
+    r.started(1)
+    assert r.pick(r.info(chat("s"))) in (2, 3)  # least loaded, not by key
+
+
+def test_within_group_1_long_plus_3_short_sticks_short_conversations():
+    r = _la()
+    for i in range(30):
+        first = chat(f"user {i} opens")
+        later = chat(f"user {i} opens", "answer", "more")
+        a, b = r.pick(r.info(first)), r.pick(r.info(later))
+        assert a == b and a in (1, 2, 3)  # short group, same replica every turn
+    assert {r.pick(r.info(chat(f"u{i} x"))) for i in range(60)} == {1, 2, 3}  # spread over the 3
+    assert r.pick(r.info(chat("z" * 500))) == 0  # the only long replica
+    assert r.stats()["group_fallbacks"] == 0
+
+
+def test_within_group_2_long_plus_2_short_sticks_both_groups():
+    r = _la(long_replicas=2)
+    longs = {r.pick(r.info(chat("L" * 500 + f"{i}"))) for i in range(40)}
+    shorts = {r.pick(r.info(chat(f"s{i}"))) for i in range(40)}
+    assert longs == {0, 1} and shorts == {2, 3}
+    c = chat("L" * 500 + "7")
+    assert len({r.pick(r.info(c)) for _ in range(5)}) == 1
+
+
+def test_within_group_falls_back_to_least_loaded_beyond_the_margin():
+    r = _la(within_group_margin=2)
+    c = chat("fixed conversation")
+    home = r.pick(r.info(c))
+    for _ in range(2):
+        r.started(home)
+    assert r.pick(r.info(c)) == home  # 2 above the least loaded: within the margin
+    r.started(home)
+    assert r.pick(r.info(c)) != home and r.stats()["group_fallbacks"] == 1
+    assert r.pick(RequestInfo(prompt_tokens=1)) in (1, 2, 3)  # no key: least loaded
+
+
+def test_within_group_rules_and_spec():
+    for bad in (dict(n=2), dict(policy="round_robin"), dict(within_group_margin=-1)):
+        kw = {"n": 4, "policy": "length_aware", "within_group": "prefix_hash", **bad}
+        with pytest.raises(ValueError):
+            Router(kw.pop("n"), kw.pop("policy"), **kw)
+    with pytest.raises(ValueError, match="within_group"):
+        Router(4, "length_aware", within_group="random")
+    s = replica_spec({"n": 4, "policy": "length_aware", "within_group": "prefix_hash"})
+    assert s["within_group"] == "prefix_hash" and s["within_group_margin"] == 4
+    assert router_args(s)[-4:] == ["--within-group", "prefix_hash", "--within-group-margin", "4"]
+    for bad in ({"within_group": "prefix_hash", "n": 2}, {"within_group_margin": 1.5},
+                {"within_group": "x"}):  # fmt: skip
+        with pytest.raises(ValueError):
+            replica_spec({"n": 4, "policy": "length_aware", **bad})
