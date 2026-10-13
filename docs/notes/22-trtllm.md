@@ -163,3 +163,10 @@ Continue (capacity search + 3 seeds, maybe a ModelOpt per-tensor FP8 checkpoint)
   when U 320 clearly passes where vLLM is at its edge).
 
 Otherwise stop: write the result (including "did not start" / "bf16 only"), no more GPU time on TRT-LLM.
+
+## 7. First Modal attempt (19a, 2026-10-13) and the MPI fix
+
+- 19a failed in FP8 and bf16: `MPI_ERR_OTHER` at `MPI_Isend` when TRT-LLM spawns MPI workers. First log line: `UCX ERROR scandir(/sys/class/net)` (gVisor has no `/sys/class/net`).
+- Probe (`modal run scripts/vendors/modal/app.py::probe`, a few cents): `OMPI_MCA_pml=ob1` + `OMPI_MCA_btl=self,vader,tcp` spawns fine. `btl=self,vader` alone fails; `UCX_TLS=lo` fails.
+- `TRTLLM_ENV` now sets both. Smoke (qwen3-4b-fp8, 1 stream): ready 221 s, TTFT 0.12 s, TPOT 80 ms (vLLM ~23 ms; unexplained, warm-up or settings). The driver concern (image 615.65 vs Modal 610.57) did not show.
+- Next: rerun 19a, then apply the gate in section 6.
