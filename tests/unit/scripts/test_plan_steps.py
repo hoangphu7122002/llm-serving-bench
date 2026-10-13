@@ -1141,7 +1141,9 @@ def test_pd_debug_plan_runs_the_matrix_on_the_16a_engine_config_within_about_two
     assert by["mooncake-auto"]["replicas"]["transfer_backend"] == "mooncake"
     assert all(by[n]["replicas"]["transfer_backend"] == "mooncake_tcp" for n in names if n.startswith("tcp-"))
     assert by["tcp-base"]["replicas"]["engine_env"] == pd_env() and by["tcp-base"]["restart_decode"]
-    assert all(v["engine_args"]["disable-cuda-graph"] is True for v in vs)  # cheap starts (note 18 says so)
+    # cheap starts (note 18); the old --disable-cuda-graph is deprecated in SGLang 0.5.20
+    assert all(v["engine_args"]["disable-decode-cuda-graph"] is True for v in vs)
+    assert all(v["engine_args"]["disable-prefill-cuda-graph"] is True for v in vs)
     assert not any(
         v["replicas"]["transfer_backend"] == "nixl" for v in vs
     )  # NIXL needs the image change: 16c
@@ -1176,9 +1178,35 @@ def test_pd_debug_engine_flags_exist_in_the_recorded_sglang_help():
         for v in vs:
             flags |= set(v["engine_args"])
             flags |= {k for i in range(2) for k in role_engine_args(v["replicas"], i)}
-    assert {"page-size", "disable-cuda-graph", "max-running-requests"} <= flags
+    assert {"page-size", "disable-decode-cuda-graph", "disable-prefill-cuda-graph"} <= flags
+    assert "max-running-requests" in flags
     assert steps.missing_flags(help_text, sorted(flags)) == []
 
 
 def test_time_left_knows_the_pd_debug_step():
     assert "pd-debug" in steps.QUANT_STEP_MIN
+
+
+def test_four_l4_pd_plan_is_a_draft_with_2p2d_sticky_prefill_and_a_valid_3p1d_variant():
+    import json
+    from pathlib import Path
+
+    plan = steps.load_plan("four-l4-pd")
+    p = plan["params"]
+    two = steps.load_plan("two-l4-pd")["params"]
+    assert (
+        p["VALIDATE_ENGINE_ARGS"] == two["VALIDATE_ENGINE_ARGS"]
+        and p["VALIDATE_FROM"] == two["VALIDATE_FROM"]
+    )
+    s = steps.replica_settings(json.loads(p["VALIDATE_REPLICAS"]))
+    assert (s["policy"], s["roles"], s["gpus"]) == (
+        "pd",
+        ["prefill", "prefill", "decode", "decode"],
+        [0, 1, 2, 3],
+    )
+    assert s["prefill_sticky"] is True and s["prefill_sticky_margin"] == 4
+    text = (Path(__file__).parents[3] / "config/plans/four-l4-pd.yaml").read_text()
+    assert "MUST WAIT FOR THE OWNER" in text.splitlines()[0]
+    variant = text.split("'{", 1)[1].split("}}'", 1)[0]  # the 3P+1D line in the header comment
+    three = steps.replica_settings(json.loads("{" + variant.replace("\n#", "").replace("  ", " ") + "}}"))
+    assert three["roles"] == ["prefill", "prefill", "prefill", "decode"]

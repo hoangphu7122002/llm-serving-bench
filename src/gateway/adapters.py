@@ -34,7 +34,7 @@ from typing import IO, Protocol
 
 import httpx
 
-from gateway.domain import Router, with_bootstrap
+from gateway.domain import Router, StreamWatch, with_bootstrap
 from gateway.vllm_pd_proxy import handle_vllm_pd
 
 PD_PROTOCOLS = ("sglang", "vllm", "vllm-mooncake")  # whose PD request flow (vllm*: gateway/vllm_pd_proxy.py)
@@ -183,7 +183,7 @@ class Proxy:
     async def _handle_pd(self, method: str, target: str, headers, obj: dict, out: Sink):
         """One request over a prefill and a decode replica (SGLang PD bootstrap protocol, note 17)."""
         path = target.split("?", 1)[0]
-        p, d = self.router.pick_pd()
+        p, d = self.router.pick_pd(self.router.info(obj))
         in_flight = list(self.router.in_flight)
         room = self.rng.getrandbits(63)
         host = httpx.URL(self.upstreams[p]).host
@@ -191,6 +191,7 @@ class Proxy:
         fwd = [(k, v) for k, v in headers if k.lower() not in HOP]
         t0 = time.perf_counter()
         status, t_first, pre_result = 0, None, None
+        watch, error = StreamWatch(), None
         self.router.started(p)
         self.router.started(d)
         pre = asyncio.ensure_future(
@@ -205,9 +206,8 @@ class Proxy:
                 )
             except httpx.HTTPError as e:
                 status = 502
-                return await _send_json(
-                    out, 502, {"error": f"decode replica {d} unreachable: {type(e).__name__}"}
-                )
+                error = f"decode replica {d} unreachable: {type(e).__name__}"
+                return await _send_json(out, 502, {"error": error})
             try:
                 chunks = resp.aiter_raw().__aiter__()
                 first = asyncio.ensure_future(_next(chunks))
@@ -215,8 +215,8 @@ class Proxy:
                 if not first.done() and pre.result()[0] != 200:  # no KV will come: fail now
                     first.cancel()
                     status = 502
-                    msg = f"prefill replica {p} answered {pre.result()[0]}"
-                    return await _send_json(out, 502, {"error": msg})
+                    error = f"prefill replica {p} answered {pre.result()[0]}"
+                    return await _send_json(out, 502, {"error": error})
                 chunk = await first
                 status = resp.status_code
                 head = [(k, v) for k, v in resp.headers.multi_items() if k.lower() not in HOP]
@@ -225,8 +225,10 @@ class Proxy:
                     if t_first is None:
                         t_first = time.perf_counter()
                     await out.write(chunk)
+                    watch.feed(chunk)
                     chunk = await _next(chunks)
                 await out.end()
+                error = watch.result() if status == 200 else f"decode replica {d} answered {status}"
             finally:
                 await resp.aclose()
             pre_result = await pre  # normally done long before the last decode token
@@ -238,6 +240,11 @@ class Proxy:
                     await pre
             elif pre_result is None and not pre.cancelled():
                 pre_result = pre.result()
+            if error is None and pre_result is not None and pre_result[0] != 200:
+                error = f"prefill replica {p} answered {pre_result[0]}"
+            http_status = status
+            if error and status == 200:  # the stream failed after its 200 went out: log the real outcome
+                status = 502
             if self.log:
                 self.log.write(
                     json.dumps(
@@ -249,6 +256,9 @@ class Proxy:
                             "room": room,
                             "in_flight": in_flight,
                             "status": status,
+                            "http_status": http_status,
+                            "error": error,
+                            "tokens": watch.tokens,
                             "prefill_status": None if pre_result is None else pre_result[0],
                             "prefill_s": None if pre_result is None else round(pre_result[1], 4),
                             "first_s": None if t_first is None else round(t_first - t0, 4),

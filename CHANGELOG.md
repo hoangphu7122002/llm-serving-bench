@@ -1080,3 +1080,18 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
   the host has the RAM.
 - Limits: synthetic reuse structure (no shared system prompt / RAG documents), whole-segment LRU, no queueing feedback,
   reload 3 us / token estimated, PCIe contention and PD KV transfer not modelled.
+
+## Step 69 — PD router fixes for 4 x L4: real failures in the log, sticky prefill, per-role engine flags, four-l4-pd draft · notes 18, 19, 20 (2026-10-13)
+
+- Did (code + unit tests, nothing run on a GPU):
+  - Router (policy pd, SGLang protocol) reads the decode stream it forwards (`gateway.domain.StreamWatch`): an `error` chunk, a finish_reason
+    abort, an empty answer or no `[DONE]` is logged as `status 502` + `error` + `tokens` (`http_status` keeps the 200 that already went out); a
+    prefill that answered non-200 is logged too. The bench client now records such a request as failed (`stream_error` / `abort` / `empty`),
+    so error counts are no longer 0 when attainment drops (note 18 §6 follow-up).
+  - `replicas` keys for policy pd: `prefill_sticky` (prefill replica by the conversation's prefix key, least loaded when more than
+    `prefill_sticky_margin` (4) requests above the least loaded prefill; decode stays least loaded; default off) and `role_engine_args`
+    (per-role engine flags over the shared ones, e.g. a bigger chunk on prefill only; both PD protocols; default none).
+  - `pd-debug` plans: deprecated `--disable-cuda-graph` replaced by `--disable-decode-cuda-graph` + `--disable-prefill-cuda-graph` (both in the
+    recorded SGLang 0.5.20 help). The `resolve_once` error of the `fake` variant is NOT fixed: its log is not in the repo (see PR).
+  - `config/plans/four-l4-pd.yaml`: draft for 2P+2D (3P+1D in the header), not run, waits for the owner.
+- Next: owner decides when to run four-l4-pd; `fake` variant needs its server log to diagnose.

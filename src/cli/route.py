@@ -25,7 +25,13 @@ import signal
 from pathlib import Path
 
 from gateway.adapters import PD_PROTOCOLS, Proxy, serve
-from gateway.domain import DEFAULT_CHARS_PER_TOKEN, DEFAULT_THRESHOLD, POLICIES, Router
+from gateway.domain import (
+    DEFAULT_CHARS_PER_TOKEN,
+    DEFAULT_STICKY_MARGIN,
+    DEFAULT_THRESHOLD,
+    POLICIES,
+    Router,
+)
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -44,6 +50,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument(
         "--pd-protocol", choices=PD_PROTOCOLS, default="sglang", help="pd: whose request flow (note 17 / 19)"
     )
+    ap.add_argument("--prefill-sticky", action="store_true", help="pd: prefill replica by conversation key")
+    ap.add_argument("--prefill-sticky-margin", type=int, default=DEFAULT_STICKY_MARGIN, help="pd: see above")
     ap.add_argument("--log", type=Path, help="request log, JSONL (one line per request)")
     return ap.parse_args(argv)
 
@@ -66,7 +74,14 @@ def pd_layout(a: argparse.Namespace) -> tuple[list[str] | None, list[int | None]
 async def run(a: argparse.Namespace) -> None:
     roles, ports = pd_layout(a)
     router = Router(
-        len(a.upstream), a.policy, a.long_threshold_tokens, a.long_replicas, a.chars_per_token, roles
+        len(a.upstream),
+        a.policy,
+        a.long_threshold_tokens,
+        a.long_replicas,
+        a.chars_per_token,
+        roles,
+        a.prefill_sticky,
+        a.prefill_sticky_margin,
     )
     log = a.log.open("a", buffering=1 << 16) if a.log else None
     proxy = Proxy(router, a.upstream, log=log, bootstrap_ports=ports, pd_protocol=a.pd_protocol)
