@@ -44,3 +44,7 @@ deleted; on GCP removed uv cache (9.2 GB), venv dir (8.7 GB, archive kept and ve
 | 2026-10-12 | Modal | L4 ×2 | ~0.73 | ~$1.6 (est.) | #15a two-l4-replicas (round robin): validate cut at 1451 s (exit 1, no U=1100; summary crash fixed by #94); U 400/520/800 (note 16 section 8); container ~$2.2/h estimate |
 | 2026-10-12 | Modal | L4 ×2 | ~0.8 | ~$1.8 (est.) | #15b two-l4-tp2: validate 2791 s + record 22 s, 4 levels incl. U=1100 collapse (note 16 section 8); ~$2.2/h estimate |
 | 2026-10-12 | Modal | L4 ×2 | ~0.8 | ~$1.7 (est.) | #15c two-l4-length: validate 2746 s + record 28 s, 4 levels (note 16 section 8); ~$2.2/h estimate |
+| 2026-10-12 | Modal | L4 ×2 | ~0.6 | ~$1.3 (est.) | #16b pd-debug (SGLang PD matrix, 11 variants): matrix 1783 s + record; 9 OK, fake no start, tcp-pool-off fails (note 18 section 7); cost not read from Modal, ~$2.2/h estimate |
+| 2026-10-12 | Modal | L4 ×2 | ~1.0 | ~$2.2 (est.) | #16d two-l4-pd (SGLang PD rerun, tcp-fix settings): validate 3289 s + record 57 s, 4 levels, standard 0.569 / 0.243 / 0 / 0 (notes 16 section 8, 18 section 7); ~$2.2/h estimate |
+| 2026-10-12 | Modal | L4 ×2 | ~0 | ~$0 (est.) | #17b pd-debug-vllm: both steps skipped by the deadline guard (0 s of work, container start only); duration unknown |
+| 2026-10-13 | Modal | L4 ×2 | ~0.3 | ~$0.7 (est.) | #17c pd-debug-vllm: matrix 1052 s + record 29 s; 8 NIXL variants no start (UCX), mooncake-tcp degrades (note 19 section 10); ~$2.2/h estimate |

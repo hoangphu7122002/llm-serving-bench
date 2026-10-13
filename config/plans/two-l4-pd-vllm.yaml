@@ -1,3 +1,4 @@
+# NOT RUN: blocked, see note 19 (NIXL does not start on Modal L4: UCX scandir(/sys/class/net); owner decision 2026-10-13: vLLM PD is not run).
 # Plan two-l4-pd-vllm — G3 layout E5 on vLLM: prefill / decode DISAGGREGATION with vLLM 0.30.0 over 2 x L4: GPU0 = prefill engine
 #   (kv_producer), GPU1 = decode engine (kv_consumer), KV cache sent GPU0 -> GPU1 per request by NixlPushConnector (WRITE), our router
 #   (policy pd, pd_protocol vllm) in front.

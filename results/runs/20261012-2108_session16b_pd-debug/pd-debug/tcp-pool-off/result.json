@@ -1,0 +1,235 @@
+{
+  "name": "tcp-pool-off",
+  "why": "H3: one TCP connection per transfer (the pre-0.3.13 path of sglang #23272): TIME_WAIT growth, 'Cannot assign requested address'?",
+  "replicas": {
+    "n": 2,
+    "gpus": [
+      0,
+      1
+    ],
+    "policy": "pd",
+    "long_threshold_tokens": 3000,
+    "long_replicas": 1,
+    "chars_per_token": 3.8,
+    "roles": [
+      "prefill",
+      "decode"
+    ],
+    "transfer_backend": "mooncake_tcp",
+    "bootstrap_port": 8998,
+    "ib_device": null,
+    "role_args": {
+      "prefill": {},
+      "decode": {}
+    },
+    "engine_env": {
+      "MC_TCP_ENABLE_CONNECTION_POOL": "false"
+    }
+  },
+  "engine_args": {
+    "disable-cuda-graph": true,
+    "max-running-requests": 128
+  },
+  "ready": true,
+  "phases": {
+    "sequential": {
+      "n": 3,
+      "ok": 3,
+      "errors": 0,
+      "ttft_p50_s": 0.2,
+      "ttft_max_s": 0.908,
+      "total_p50_s": 2.354,
+      "first_error": null,
+      "long_ok": 1,
+      "long_n": 1
+    },
+    "c2": {
+      "n": 4,
+      "ok": 4,
+      "errors": 0,
+      "ttft_p50_s": 0.251,
+      "ttft_max_s": 0.287,
+      "total_p50_s": 2.518,
+      "first_error": null,
+      "long_ok": 0,
+      "long_n": 0
+    },
+    "c4": {
+      "n": 8,
+      "ok": 8,
+      "errors": 0,
+      "ttft_p50_s": 0.385,
+      "ttft_max_s": 1.084,
+      "total_p50_s": 2.753,
+      "first_error": null,
+      "long_ok": 2,
+      "long_n": 2
+    },
+    "c8": {
+      "n": 16,
+      "ok": 16,
+      "errors": 0,
+      "ttft_p50_s": 1.698,
+      "ttft_max_s": 2.247,
+      "total_p50_s": 4.026,
+      "first_error": null,
+      "long_ok": 4,
+      "long_n": 4
+    },
+    "c16": {
+      "n": 32,
+      "ok": 32,
+      "errors": 0,
+      "ttft_p50_s": 2.905,
+      "ttft_max_s": 4.225,
+      "total_p50_s": 5.265,
+      "first_error": null,
+      "long_ok": 8,
+      "long_n": 8
+    },
+    "c64": {
+      "n": 192,
+      "ok": 112,
+      "errors": 80,
+      "ttft_p50_s": 5.862,
+      "ttft_max_s": 14.832,
+      "total_p50_s": 8.459,
+      "first_error": "Decode transfer failed for request rank=0 decode_req.req.rid='18a1db17be4c4fd3902c99138b411344' decode_req.req.bootstrap_room=3352700082195309816 with exception KVTransferError(bootstrap_room=3352700082195309816): Failed to get kvcache from prefill instance, it might be dead",
+      "long_ok": 26,
+      "long_n": 48
+    },
+    "rate": {
+      "n": 240,
+      "ok": 0,
+      "errors": 240,
+      "ttft_p50_s": null,
+      "ttft_max_s": null,
+      "total_p50_s": null,
+      "first_error": "Decode transfer failed for request rank=0 decode_req.req.rid='2824f92f09284530a8888d9490721615' decode_req.req.bootstrap_room=5884501174738321429 with exception KVTransferError(bootstrap_room=5884501174738321429): Failed to get kvcache from prefill instance, it might be dead",
+      "long_ok": 0,
+      "long_n": 60
+    }
+  },
+  "engine_cmd": [
+    "env CUDA_VISIBLE_DEVICES=0 MC_TCP_ENABLE_CONNECTION_POOL=false /opt/sglang/bin/python -m sglang.launch_server --model-path /models/qwen3-4b-instruct-2507-fp8 --host 127.0.0.1 --port 17472 --attention-backend flashinfer --sampling-backend flashinfer --enable-mixed-chunk --kv-cache-dtype fp8_e4m3 --chunked-prefill-size 256 --disable-cuda-graph --max-running-requests 128 --disaggregation-mode prefill --disaggregation-transfer-backend mooncake_tcp --disaggregation-bootstrap-port 8998",
+    "env CUDA_VISIBLE_DEVICES=1 MC_TCP_ENABLE_CONNECTION_POOL=false /opt/sglang/bin/python -m sglang.launch_server --model-path /models/qwen3-4b-instruct-2507-fp8 --host 127.0.0.1 --port 61488 --attention-backend flashinfer --sampling-backend flashinfer --enable-mixed-chunk --kv-cache-dtype fp8_e4m3 --chunked-prefill-size 256 --disable-cuda-graph --max-running-requests 128 --disaggregation-mode decode --disaggregation-transfer-backend mooncake_tcp",
+    "/root/bench/.venv/bin/python -m cli.route --port 17217 --upstream http://127.0.0.1:17472 --upstream http://127.0.0.1:61488 --policy pd --long-threshold-tokens 3000 --long-replicas 1 --chars-per-token 3.8 --roles prefill,decode --bootstrap-ports 8998 --log /results/runs/20261012-2108_session16b_pd-debug/pd-debug/tcp-pool-off/requests.router.jsonl"
+  ],
+  "ready_s": 64.3,
+  "net_before": {
+    "tcp": {
+      "established": 4,
+      "time_wait": 0,
+      "close_wait": 0,
+      "listen": 20,
+      "syn_sent": 0,
+      "total": 24
+    },
+    "ip_local_port_range": "1024 65535",
+    "tcp_tw_reuse": null,
+    "tcp_fin_timeout": null
+  },
+  "net_max": {
+    "established": 396,
+    "time_wait": 0,
+    "close_wait": 3,
+    "listen": 20,
+    "syn_sent": 1,
+    "total": 417
+  },
+  "net_after": {
+    "tcp": {
+      "established": 20,
+      "time_wait": 0,
+      "close_wait": 1,
+      "listen": 20,
+      "syn_sent": 0,
+      "total": 41
+    },
+    "ip_local_port_range": "1024 65535",
+    "tcp_tw_reuse": null,
+    "tcp_fin_timeout": null
+  },
+  "logs": {
+    "replica0-prefill.server.log": {
+      "counts": {
+        "queue_full": 0,
+        "session_failed": 1,
+        "send_failed": 1,
+        "decode_dead": 319,
+        "prefill_dead": 0,
+        "addr_in_use": 11,
+        "asio": 0,
+        "bad_address": 0,
+        "probe_recovered": 0,
+        "timeout": 1,
+        "traceback": 0
+      },
+      "first_error": "E1012 15:08:19.097640  2168 tcp_transport.cpp:666] TcpTransport::getConnection failed to create connection to 172.20.1.192:15069. Error: connect: Cannot assign requested address",
+      "before_first_error": [
+        "[2026-10-12 15:08:18] Prefill batch, #new-seq: 1, #new-token: 256, #cached-token: 0, token usage: 0.06, #running-req: 0, #queue-req: 2, #pending-token: 1117, #bootstrap-req: 0, #inflight-req: 13, #optimistic-req: 0, cuda graph: False, input throughput (token/s): 3140.36",
+        "[2026-10-12 15:08:18] Prefill batch, #new-seq: 1, #new-token: 256, #cached-token: 0, token usage: 0.07, #running-req: 0, #queue-req: 2, #pending-token: 861, #bootstrap-req: 0, #inflight-req: 13, #optimistic-req: 0, cuda graph: False, input throughput (token/s): 3149.07",
+        "[2026-10-12 15:08:18] Prefill batch, #new-seq: 1, #new-token: 256, #cached-token: 0, token usage: 0.07, #running-req: 0, #queue-req: 2, #pending-token: 605, #bootstrap-req: 0, #inflight-req: 13, #optimistic-req: 0, cuda graph: False, input throughput (token/s): 3123.30",
+        "[2026-10-12 15:08:18] Prefill batch, #new-seq: 1, #new-token: 256, #cached-token: 0, token usage: 0.07, #running-req: 0, #queue-req: 1, #pending-token: 349, #bootstrap-req: 0, #inflight-req: 13, #optimistic-req: 0, cuda graph: False, input throughput (token/s): 3128.63",
+        "[2026-10-12 15:08:18] Prefill batch, #new-seq: 2, #new-token: 256, #cached-token: 7, token usage: 0.07, #running-req: 0, #queue-req: 0, #pending-token: 86, #bootstrap-req: 0, #inflight-req: 14, #optimistic-req: 0, cuda graph: False, input throughput (token/s): 2975.69",
+        "[2026-10-12 15:08:18] Prefill batch, #new-seq: 2, #new-token: 79, #cached-token: 7, token usage: 0.07, #running-req: 0, #queue-req: 0, #pending-token: 0, #bootstrap-req: 0, #inflight-req: 16, #optimistic-req: 0, cuda graph: False, input throughput (token/s): 21575.12"
+      ]
+    },
+    "replica1-decode.server.log": {
+      "counts": {
+        "queue_full": 0,
+        "session_failed": 0,
+        "send_failed": 0,
+        "decode_dead": 0,
+        "prefill_dead": 320,
+        "addr_in_use": 0,
+        "asio": 0,
+        "bad_address": 0,
+        "probe_recovered": 0,
+        "timeout": 1,
+        "traceback": 0
+      },
+      "first_error": "[2026-10-12 15:08:19] Decode transfer failed for request rank=0 decode_req.req.rid='d0d8ff068b8c45f88058591b5f3e5fed' decode_req.req.bootstrap_room=6787260995167898078 with exception KVTransferError(bootstrap_room=6787260995167898078): Failed to get kvcache from prefill instance, it might be dead",
+      "before_first_error": [
+        "[2026-10-12 15:08:14] INFO:     127.0.0.1:41469 - \"POST /v1/chat/completions HTTP/1.1\" 200 OK",
+        "[2026-10-12 15:08:14] INFO:     127.0.0.1:56180 - \"POST /v1/chat/completions HTTP/1.1\" 200 OK",
+        "[2026-10-12 15:08:16] Decode batch, #running-req: 3, #token: 18821, token usage: 0.09, pre-allocated usage: 0.08, #prealloc-req: 0, #transfer-req: 18, #retracted-req: 0, cuda graph: False, gen throughput (token/s): 92.21, #queue-req: 0",
+        "[2026-10-12 15:08:16] INFO:     127.0.0.1:10081 - \"POST /v1/chat/completions HTTP/1.1\" 200 OK",
+        "[2026-10-12 15:08:17] INFO:     127.0.0.1:16187 - \"POST /v1/chat/completions HTTP/1.1\" 200 OK",
+        "[2026-10-12 15:08:19] Decode batch, #running-req: 1, #token: 14157, token usage: 0.07, pre-allocated usage: 0.07, #prealloc-req: 0, #transfer-req: 16, #retracted-req: 0, cuda graph: False, gen throughput (token/s): 28.33, #queue-req: 0"
+      ]
+    },
+    "router.server.log": {
+      "counts": {
+        "queue_full": 0,
+        "session_failed": 0,
+        "send_failed": 0,
+        "decode_dead": 0,
+        "prefill_dead": 0,
+        "addr_in_use": 0,
+        "asio": 0,
+        "bad_address": 0,
+        "probe_recovered": 0,
+        "timeout": 0,
+        "traceback": 1
+      },
+      "first_error": "Traceback (most recent call last):",
+      "before_first_error": [
+        "router pd on http://127.0.0.1:17217 \u2192 http://127.0.0.1:17472, http://127.0.0.1:61488",
+        "router stopped: {'policy': 'pd', 'in_flight': [0, 0], 'served': [495, 495], 'long_sent': 0, 'roles': ['prefill', 'decode']}",
+        "Exception in callback StreamReaderProtocol.connection_made.<locals>.callback(<Task cancell...pters.py:313>>) at /usr/local/lib/python3.12/asyncio/streams.py:248",
+        "handle: <Handle StreamReaderProtocol.connection_made.<locals>.callback(<Task cancell...pters.py:313>>) at /usr/local/lib/python3.12/asyncio/streams.py:248>"
+      ]
+    }
+  },
+  "wall_s": 221.7,
+  "verdict": "FAILS at c64",
+  "cleanup": {
+    "killed": [],
+    "left": [],
+    "gpu_mem_gb": [
+      0.47,
+      0.47
+    ]
+  }
+}

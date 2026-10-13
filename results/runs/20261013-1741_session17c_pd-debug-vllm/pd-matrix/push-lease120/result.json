@@ -1,0 +1,65 @@
+{
+  "name": "push-lease120",
+  "spec": {
+    "n": 2,
+    "gpus": [
+      0,
+      1
+    ],
+    "policy": "pd",
+    "long_threshold_tokens": 3000,
+    "long_replicas": 1,
+    "chars_per_token": 3.8,
+    "pd_protocol": "vllm",
+    "roles": [
+      "prefill",
+      "decode"
+    ],
+    "kv_connector": "NixlPushConnector",
+    "kv_extra": {
+      "kv_lease_duration": 120
+    },
+    "kv_load_failure_policy": "fail",
+    "kv_buffer_device": null,
+    "side_channel_port": 5680,
+    "host_ip": "127.0.0.1",
+    "bootstrap_port": 9078,
+    "role_args": {
+      "prefill": {},
+      "decode": {}
+    },
+    "engine_env": {
+      "UCX_NET_DEVICES": "all"
+    }
+  },
+  "engine_args": {
+    "max-num-batched-tokens": 256,
+    "linear-backend": "triton",
+    "enforce-eager": true
+  },
+  "started": false,
+  "smoke_ok": false,
+  "stages": [],
+  "error": "in from_vllm_config\n(APIServer pid=3253)     return cls(\n(APIServer pid=3253)            ^^^^\n(APIServer pid=3253)   File \"/opt/vllm/lib/python3.12/site-packages/vllm/v1/engine/async_llm.py\", line 169, in __init__\n(APIServer pid=3253)     self.engine_core = EngineCoreClient.make_async_mp_client(\n(APIServer pid=3253)                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n(APIServer pid=3253)   File \"/opt/vllm/lib/python3.12/site-packages/vllm/tracing/otel.py\", line 178, in sync_wrapper\n(APIServer pid=3253)     return func(*args, **kwargs)\n(APIServer pid=3253)            ^^^^^^^^^^^^^^^^^^^^^\n(APIServer pid=3253)   File \"/opt/vllm/lib/python3.12/site-packages/vllm/v1/engine/core_client.py\", line 163, in make_async_mp_client\n(APIServer pid=3253)     return AsyncMPClient(\n(APIServer pid=3253)            ^^^^^^^^^^^^^^\n(APIServer pid=3253)   File \"/opt/vllm/lib/python3.12/site-packages/vllm/tracing/otel.py\", line 178, in sync_wrapper\n(APIServer pid=3253)     return func(*args, **kwargs)\n(APIServer pid=3253)            ^^^^^^^^^^^^^^^^^^^^^\n(APIServer pid=3253)   File \"/opt/vllm/lib/python3.12/site-packages/vllm/v1/engine/core_client.py\", line 1060, in __init__\n(APIServer pid=3253)     super().__init__(\n(APIServer pid=3253)   File \"/opt/vllm/lib/python3.12/site-packages/vllm/v1/engine/core_client.py\", line 656, in __init__\n(APIServer pid=3253)     with launch_core_engines(\n(APIServer pid=3253)   File \"/usr/local/lib/python3.12/contextlib.py\", line 144, in __exit__\n(APIServer pid=3253)     next(self.gen)\n(APIServer pid=3253)   File \"/opt/vllm/lib/python3.12/site-packages/vllm/v1/engine/utils.py\", line 1240, in launch_core_engines\n(APIServer pid=3253)     wait_for_engine_startup(\n(APIServer pid=3253)   File \"/opt/vllm/lib/python3.12/site-packages/vllm/v1/engine/utils.py\", line 1320, in wait_for_engine_startup\n(APIServer pid=3253)     raise RuntimeError(\n(APIServer pid=3253) RuntimeError: Engine core initialization failed. See root cause above. Failed core proc(s): {}",
+  "command": [
+    "env CUDA_VISIBLE_DEVICES=0 UCX_NET_DEVICES=all VLLM_HOST_IP=127.0.0.1 VLLM_NIXL_SIDE_CHANNEL_HOST=127.0.0.1 VLLM_NIXL_SIDE_CHANNEL_PORT=5680 /opt/vllm/bin/python -m vllm.entrypoints.openai.api_server --model /models/qwen3-4b-instruct-2507-fp8 --host 127.0.0.1 --port 44513 --served-model-name default --kv-cache-dtype fp8_e4m3 --gpu-memory-utilization 0.9 --max-model-len 32768 --enable-prefix-caching --enable-prompt-tokens-details --max-num-batched-tokens 256 --linear-backend triton --enforce-eager --kv-transfer-config {\"kv_connector\":\"NixlPushConnector\",\"kv_role\":\"kv_producer\",\"kv_load_failure_policy\":\"fail\",\"kv_connector_extra_config\":{\"kv_lease_duration\":120}}",
+    "env CUDA_VISIBLE_DEVICES=1 UCX_NET_DEVICES=all VLLM_HOST_IP=127.0.0.1 VLLM_NIXL_SIDE_CHANNEL_HOST=127.0.0.1 VLLM_NIXL_SIDE_CHANNEL_PORT=5681 /opt/vllm/bin/python -m vllm.entrypoints.openai.api_server --model /models/qwen3-4b-instruct-2507-fp8 --host 127.0.0.1 --port 54752 --served-model-name default --kv-cache-dtype fp8_e4m3 --gpu-memory-utilization 0.9 --max-model-len 32768 --enable-prefix-caching --enable-prompt-tokens-details --max-num-batched-tokens 256 --linear-backend triton --enforce-eager --kv-transfer-config {\"kv_connector\":\"NixlPushConnector\",\"kv_role\":\"kv_consumer\",\"kv_load_failure_policy\":\"fail\",\"kv_connector_extra_config\":{\"kv_lease_duration\":120}}",
+    "/root/bench/.venv/bin/python -m cli.route --port 32291 --upstream http://127.0.0.1:44513 --upstream http://127.0.0.1:54752 --policy pd --long-threshold-tokens 3000 --long-replicas 1 --chars-per-token 3.8 --roles prefill,decode --bootstrap-ports 9078 --pd-protocol vllm --log /results/runs/20261013-1741_session17c_pd-debug-vllm/pd-matrix/push-lease120/requests.router.jsonl"
+  ],
+  "wall_s": 79.0,
+  "kv": null,
+  "router": {
+    "requests": 0,
+    "kv_params_missing": 0,
+    "prefill_s_p50": null,
+    "decode_first_s_p50": null,
+    "non_200": 0
+  },
+  "log_errors": {
+    "replica0-prefill.server.log": "(EngineCore pid=3348) INFO 10-13 11:00:04 [factory.py:62] Creating v1 connector with name: NixlPushConnector and engine_id: 78b3e17c-2fdc-4632-9869-cfea05fd89f7\n(EngineCore pid=3348) WARNING 10-13 11:00:04 [base.py:217] Initializing KVConnectorBase_V1. This API is experimental and subject to change in the future as we iterate the design.\n(EngineCore pid=3348) INFO 10-13 11:00:04 [base_worker.py:405] Initializing NIXL wrapper\n(EngineCore pid=3348) INFO 10-13 11:00:04 [base_worker.py:406] Initializing NIXL worker 78b3e17c-2fdc-4632-9869-cfea05fd89f7\nW1013 11:00:04.620466    3348 telemetry.cpp:114] telemetry: no invariant CPU counter available; per-transfer timing falls back to steady_clock (higher overhead)\nW1013 11:00:04.641476    3348 hw_info.cpp:85] Failed to scan PCI devices directory: No such file or directory",
+    "replica1-decode.server.log": "(EngineCore pid=3355) INFO 10-13 11:00:04 [factory.py:62] Creating v1 connector with name: NixlPushConnector and engine_id: a6052087-dce7-4f08-9aa1-d9f1b236905b\n(EngineCore pid=3355) WARNING 10-13 11:00:04 [base.py:217] Initializing KVConnectorBase_V1. This API is experimental and subject to change in the future as we iterate the design.\n(EngineCore pid=3355) INFO 10-13 11:00:04 [base_worker.py:405] Initializing NIXL wrapper\n(EngineCore pid=3355) INFO 10-13 11:00:04 [base_worker.py:406] Initializing NIXL worker a6052087-dce7-4f08-9aa1-d9f1b236905b\nW1013 11:00:04.262726    3355 telemetry.cpp:114] telemetry: no invariant CPU counter available; per-transfer timing falls back to steady_clock (higher overhead)\nW1013 11:00:04.290740    3355 hw_info.cpp:85] Failed to scan PCI devices directory: No such file or directory",
+    "router.server.log": null
+  },
+  "log_kv_mbps": [],
+  "verdict": "no start"
+}

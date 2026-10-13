@@ -1,9 +1,9 @@
 # 18 — Why the PD KV transfer failed on 2 x L4 (16a), and the debug matrix that finds a working setting
 
-*2026-10-12 · **Status: plan, not run.** Plans `pd-debug` (16b, Mooncake TCP + fake, main matrix) and `pd-debug-nixl` (16c, NIXL,
+*2026-10-12 · **Status: 16b and 16d run, results in section 7 (16c NIXL not run).** Sections 1-6 are the plan and its hypotheses as written before the runs. Plans `pd-debug` (16b, Mooncake TCP + fake, main matrix) and `pd-debug-nixl` (16c, NIXL,
 needs an image change). Code: `measure/domain/pd_debug.py` (variants, stream check, log scan, verdicts, table), `measure/adapters/pd_debug.py`
 (runner), `cli/pd_debug.py`, `scripts/steps/pd-debug.sh`; `ReplicaSet.wait_ready(smoke=False)` and `ReplicaSet.restart(i)`. Every cause
-below is a HYPOTHESIS until 16b runs; the facts are quoted from the 16a logs and from the source of the exact versions we run.*
+below was a HYPOTHESIS until 16b ran (verdicts in section 7); the facts are quoted from the 16a logs and from the source of the exact versions we run.*
 
 ## 1. Question
 
@@ -171,3 +171,60 @@ before it, socket maxima, and (Container) whether sysctl writes worked. Raw: `<v
 - The router log shows an aborted PD request as a 200, the bench client as status `ok` with zero tokens (§2): attainment counts it as a
   miss, but "errors" stay 0. Follow-up before the next PD capacity run: mark in-stream errors (`error` chunk / finish_reason abort) as
   failures in the client (`classify_stream` is the reference).
+
+## 7. Results (2026-10-12: 16b debug matrix, 16d capacity rerun)
+
+*Light files: `results/runs/20261012-2108_session16b_pd-debug` (`pd-debug/summary.md`, one `result.json` per variant) and
+`results/runs/20261012-2244_session16d_two-l4-pd`. Logs and per-request files are on HF (`push.log`).*
+
+### 7.1 16b: the debug matrix (measured; matrix 1783 s on 2 x L4)
+
+```
+ variant        verdict                      ready s   c64 ok     rate 4 rps (60 s)   note
+ fake           NO START                     -         -          -                   SGLang arg-resolution traceback at launch; cause not analysed
+ tcp-base       OK (the 16a settings)        133       192/192    240/240             16a failure NOT reproduced
+ tcp-fix        OK (page 16 + queue + probe) 69        192/192    240/240
+ tcp-queue, tcp-page16, tcp-batch16, tcp-probe, tcp-timeouts, mooncake-auto
+                OK                           64-131    192/192    240/240
+ tcp-loopback   FAILS at c64 (recovers)      68        191/192    240/240             1 x HTTP 502 "decode replica 1 unreachable: ReadError"
+ tcp-pool-off   FAILS at c64                 64        112/192    0/240               prefill "connect: Cannot assign requested address"; decode "Failed to get kvcache"
+```
+
+- Measured: 9 of 11 variants pass every phase (sequential, c2-c64, 60 s at 4 req/s) with 0 `queue-full` and 0 `Session failed` lines, including `tcp-base`
+  = the 16a settings. The 16a collapse (after ~260 requests, queue-full burst) did not reproduce in this short probe. The probe is lighter than the real
+  load (<= 64 in flight, 60 s), so H1 is neither confirmed nor refuted.
+- Measured: with the connection pool OFF, the one-connection-per-transfer path fails with `Cannot assign requested address` at c64 (H3 is real for that path; the
+  default has the pool ON). `tcp-loopback` lost one request (router 502).
+- Not measured: `fake` never started, so the router and PD protocol were not isolated; 16c (NIXL) was not run.
+
+### 7.2 16d: PD capacity rerun with the `tcp-fix` settings (measured)
+
+Plan `two-l4-pd`, session 16d: SGLang 0.5.20, prefill GPU0 / decode GPU1, `mooncake_tcp`, `--page-size 16`, queue / pending 65535, admission 60 s, failed-session probe
+every 5 s, router policy `pd`; U 400 / 520 / 800 / 1100, 1 seed. Validate 3289 s.
+
+```
+ attainment        U=400   U=520   U=800   U=1100        requests n
+ strict            0.321   0.117   0.000   0.000         757 / 875 / 995 / 1077
+ standard          0.569   0.243   0.000   0.000
+ relaxed           0.779   0.393   0.000   0.000
+```
+
+From the replica logs and `requests.router.jsonl` (measured, 1 seed):
+
+- **The KV transfer is not the cause.** Router `first_s - prefill_s` ~ 0.03 s: once a request is prefilled the first token follows almost at once.
+- **The single prefill GPU queues.** `prefill_s` p50: 0.9-4 s at U 400-520, 85-315 s at U >= 800, with 150-420 requests waiting. Prefill speed peaks at ~5.5k tok/s while the
+  mean load is 1.5-3.2k tok/s, so bursts and long prompts (head of line) build a queue that one GPU drains slowly.
+- **First 5 min:** 40 requests at once, `prefill_s` p50 8 s.
+- **Prefix-cache hit 4.8 %** (non-PD layouts ~15 %): policy `pd` is least-loaded, so a session's turns do not return to the same prefill GPU. Sticky prefill is the fix
+  proposed in note 20 (PR #102); not tested here.
+- **Decode side:** KV pool 0.79 full with 72-77 `transfer-req` waiting near the end; from minute 45, 29-57 requests failed.
+- 16d is much worse than 15a-c (standard 0.895-0.951 at U 400 / 520).
+
+Inferred, not tested: the main loss is prefill capacity (one GPU does all prompt work, plus lost prefix reuse); the late failures come from a decode pool that stays
+full once the prefill queue has built up. A 2P+2D layout or sticky prefill would test it. Owner decision (note 19 section 10): any further PD test uses SGLang +
+Mooncake with sticky prefill on 4 GPUs, not vLLM.
+
+### 7.3 Side findings
+
+- Client bug still open: in-stream errors are counted as `ok` with zero tokens (section 6); 16d's failed requests show in the logs, not in the `errors` count.
+- 16c (NIXL for SGLang) was not run.
