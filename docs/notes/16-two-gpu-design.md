@@ -241,3 +241,13 @@ share per replica (engine logs), client lag (8 CPU cores serve 4 engines + route
 
 Cost (estimate, Modal L4:4 ~ $4.4/h is a guess, UNVERIFIED): each of A / B / C ~1.1 h ~ $4.8 (cap 1.8 h ~ $7.9); the three ~ $14.5; D / E ~ $5.3 each (1.2 h).
 A vLLM engine variant of the best layout is a possible later plan (not written); PD on vLLM is not run (owner decision, note 19).
+
+### 9.1 Decisions for the 4 x L4 runs (grilled with the owner, 2026-10-14)
+
+- B (`four-l4-length`, 18b) and C (`four-l4-length-sticky`, 18c): capacity search, coarse steps (`start` 800, `rel_tol` 0.25, standard tier only), not fixed levels. Cap 1.2 h each.
+- A (replicas) is dropped; at most one level later, at the winner's edge (~$1), for a same-U comparison.
+- B vs C: a gap of 0.05 or more in standard attainment at the same U decides; a smaller gap -> 3 seeds for both at one level (1 seed spread on 2 x L4 was about +-0.03, 15d).
+- 2 long + 2 short is run only if B shows replica 0 saturated while replicas 1-3 are idle (`requests.router.jsonl`).
+- Load generator stays in the container (same as all earlier runs). Client lag p99 > 50 ms -> stop, build a multi-process generator first.
+- D (PD 2P + 2D only, `four-l4-pd`; 3P + 1D is not run): same coarse search as B / C, last, ~$3-4; the aim is a number for "does PD pay on L4 / PCIe".
+- Each step is a separate run, started only when the owner says so; account: backup ($30).

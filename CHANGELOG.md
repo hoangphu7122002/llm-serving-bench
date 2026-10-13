@@ -1171,3 +1171,8 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Why: 19a failed with `MPI_ERR_OTHER` (UCX under gVisor has no `/sys/class/net`).
 - Fix: `OMPI_MCA_pml=ob1`, `OMPI_MCA_btl=self,vader,tcp` in `TRTLLM_ENV`. New `app.py::probe` runs one shell command in the engine container for cheap checks.
 - Result: FP8 smoke ok (ready 221 s, TTFT 0.12 s, TPOT 80 ms single stream, slower than vLLM). 19a not rerun yet.
+
+
+## Step 76 — 4 x L4 plan settled: capacity search for B / C, A dropped, PD search · note 16 §9.1 (2026-10-14)
+
+- Decisions grilled with the owner (rules for picking a winner, coarse search, lag gate, step-by-step runs). Plans four-l4-length / -sticky use `VALIDATE_SEARCH`; four-l4-pd (2P + 2D only) the same search, last. Not run.

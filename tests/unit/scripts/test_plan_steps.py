@@ -1229,7 +1229,15 @@ def test_four_l4_plans_share_engine_config_and_levels_and_differ_only_in_the_rou
             p["VALIDATE_FROM"] == two["VALIDATE_FROM"]
             and p["VALIDATE_ENGINE_ARGS"] == two["VALIDATE_ENGINE_ARGS"]
         )
-        assert json.loads(p["VALIDATE_REPEATS"]) == {"levels": [800, 1200, 1600, 2000], "seeds": [1]}
+        if n == "four-l4-replicas":
+            assert json.loads(p["VALIDATE_REPEATS"]) == {"levels": [800, 1200, 1600, 2000], "seeds": [1]}
+        else:  # B / C: coarse capacity search (note 16 9.1)
+            assert json.loads(p["VALIDATE_SEARCH"]) == {
+                "start": 800,
+                "max_users": 3200,
+                "rel_tol": 0.25,
+                "tiers": ["standard"],
+            }
         text = (Path(__file__).parents[3] / f"config/plans/{n}.yaml").read_text()
         assert (
             "DO NOT run before the owner says so" in text.splitlines()[0]
