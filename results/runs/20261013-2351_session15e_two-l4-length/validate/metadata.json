@@ -1,0 +1,34 @@
+{
+  "git_commit": "a69791d0a7b815eec6df3bcc716f136db7bd1cbe",
+  "git_dirty": false,
+  "host": "modal",
+  "python": "3.12.1",
+  "started_at": "2026-10-13T16:52:52+0000",
+  "experiment": "g4-capacity-best-validate",
+  "gpu": "L4",
+  "gpu_count": 2,
+  "platform": "modal",
+  "plan": "two-l4-length",
+  "data_version": "unknown",
+  "status": "ok",
+  "finished_at": "2026-10-13T17:16:46+0000",
+  "users": {
+    "strict": 0,
+    "standard": 520,
+    "relaxed": 800
+  },
+  "repeats": {
+    "seeds": [
+      1
+    ],
+    "levels": [
+      520,
+      800
+    ],
+    "done": [
+      "rep1_U=520",
+      "rep1_U=800"
+    ]
+  },
+  "stop_reason": null
+}

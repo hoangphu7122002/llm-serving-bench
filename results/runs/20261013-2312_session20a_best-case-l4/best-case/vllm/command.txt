@@ -1,0 +1,4 @@
+python -m cli.best_case --experiment results/runs/20261009-1254_session4_quant-cache/configs/capacity-best.yaml --spec '{"concurrency": [1, 4, 16, 32, 64, 128], "prompt_tokens": [100, 200], "max_tokens": 256, "warmup_s": 15, "measure_s": 60,
+ "engines": [
+  {"name": "vllm", "engine": "vllm-default", "engine_args": {"max-num-batched-tokens": 256, "linear-backend": "triton"}},
+  {"name": "sglang", "engine": "sglang-default", "engine_args": {"chunked-prefill-size": 256}}]}' --out results/runs/20261013-2312_session20a_best-case-l4/best-case --engine-name vllm --margin-s 600

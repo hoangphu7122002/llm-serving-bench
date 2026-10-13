@@ -1,0 +1,2 @@
+best-case ok 1274 s
+report ok 5 s
