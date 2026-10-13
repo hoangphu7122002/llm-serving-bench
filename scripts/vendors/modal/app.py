@@ -168,6 +168,10 @@ TRTLLM_ENV = {
     "MODEL_DIR": "/models",
     "BENCH_PLATFORM": "modal",
     "BENCH_TRTLLM": "1",  # the container defines gpu_run_trtllm too (TRTLLM_ON)
+    # OpenMPI (TRT-LLM spawns MPI workers even on 1 GPU): gVisor has no /sys/class/net, so the UCX transport fails
+    # (`UCX ERROR scandir(/sys/class/net)`, then MPI_ERR_OTHER at spawn). ob1 + vader/tcp spawns fine (note 22).
+    "OMPI_MCA_pml": "ob1",
+    "OMPI_MCA_btl": "self,vader,tcp",
     "HF_HOME": "/models/.hf",
     "PYTHONUNBUFFERED": "1",
     "TRITON_CACHE_DIR": f"{CACHE_DIR}/triton",
@@ -339,6 +343,14 @@ def check(gpu: str = "L4", engine: str = "sglang") -> None:
         raise SystemExit(f"--engine {engine}: sglang | vllm | all | trtllm")
     cmd = _check_cmd(engine)
     rc = _remote(gpu, "trtllm" if engine == "trtllm" else "").remote(cmd, gpu, 0.25, _git_env())
+    raise SystemExit(rc)
+
+
+@app.local_entrypoint()
+def probe(cmd: str, gpu: str = "L4", minutes: float = 10, engine: str = "trtllm") -> None:
+    """Run one shell command in the engine's container (a few minutes of GPU): quick environment checks,
+    e.g. does MPI spawn work here (note 22). --engine trtllm needs BENCH_TRTLLM=1 (cli.py sets it)."""
+    rc = _remote(gpu, "trtllm" if engine == "trtllm" else "").remote(cmd, gpu, minutes / 60, _git_env())
     raise SystemExit(rc)
 
 

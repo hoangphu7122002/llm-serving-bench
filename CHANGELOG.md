@@ -1165,3 +1165,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Gate: continue only if standard attainment >= +10 % over vLLM seed 1 at the same U (or +10 % users). Setup check before any GPU plan.
 - Not run: no GPU, no image build. Biggest risk: the HF FP8 checkpoint is block-scaled, the TRT-LLM matrix lists no FP8 block scaling on sm89
   (release notes disagree) → bf16 fallback. Cost ~1.0-1.2 h (~0.9 credits / ~$1.2) is an unverified estimate.
+
+## Step 75 — TensorRT-LLM starts on Modal: MPI fix (OpenMPI ob1 + tcp) and a `probe` entrypoint · note 22 §7 (2026-10-14)
+
+- Why: 19a failed with `MPI_ERR_OTHER` (UCX under gVisor has no `/sys/class/net`).
+- Fix: `OMPI_MCA_pml=ob1`, `OMPI_MCA_btl=self,vader,tcp` in `TRTLLM_ENV`. New `app.py::probe` runs one shell command in the engine container for cheap checks.
+- Result: FP8 smoke ok (ready 221 s, TTFT 0.12 s, TPOT 80 ms single stream, slower than vLLM). 19a not rerun yet.
