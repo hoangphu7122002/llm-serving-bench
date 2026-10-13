@@ -6,7 +6,7 @@
 #   2) python scripts/vendors/modal/cli.py check --gpu L4:2  must print "nixl ok" (~$0.05); only then:
 #   python scripts/vendors/modal/cli.py session --plan pd-debug-nixl --session 16c --gpu L4:2 --hours 0.4
 #   (a variant whose `nixl._api` does not import is SKIPPED with the import error, it never crashes the run)
-# Same probes, same engine config and same "not the measured config" caveats as pd-debug (16b): --disable-cuda-graph,
+# Same probes, same engine config and same "not the measured config" caveats as pd-debug (16b): --disable-decode-cuda-graph --disable-prefill-cuda-graph,
 #   max-running-requests 128. UCX inside the Modal gVisor sandbox: shared-memory / CUDA-IPC transports may be refused, so
 #   one variant forces UCX to TCP + CUDA copies (UCX_TLS). Unverified: the cu13 wheel on sm89 / CUDA 13.0 / driver 610.
 # Cost (estimate, unverified prices): 3 variants ~15 min ~ $0.6, cap 0.4 h ~ $0.9.
@@ -24,7 +24,7 @@ params:
   VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256}'
   PD_DEBUG: >-
     {"replicas": {"n": 2, "policy": "pd", "roles": ["prefill", "decode"], "transfer_backend": "nixl", "bootstrap_port": 8998},
-     "engine_args": {"disable-cuda-graph": true, "max-running-requests": 128},
+     "engine_args": {"disable-decode-cuda-graph": true, "disable-prefill-cuda-graph": true, "max-running-requests": 128},
      "variants": [
       {"name": "nixl-ucx", "needs_module": "nixl._api", "restart_decode": true,
        "why": "NIXL with UCX defaults (UCX picks its transports: cuda_ipc / cuda_copy / tcp / shm)"},

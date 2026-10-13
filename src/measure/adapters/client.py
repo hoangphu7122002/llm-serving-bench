@@ -30,6 +30,19 @@ def with_adapter(
     raise ValueError(f"unknown lora style {style!r} (sampling | model)")
 
 
+def _stream_failure(chunk) -> str:
+    """ "stream_error" / "abort" for an error object / finish_reason abort chunk, else ""."""
+    if not isinstance(chunk, dict):
+        return ""
+    if "error" in chunk:
+        return "stream_error"
+    for choice in chunk.get("choices") or []:
+        fin = choice.get("finish_reason")
+        if fin == "abort" or (isinstance(fin, dict) and fin.get("type") == "abort"):
+            return "abort"
+    return ""
+
+
 async def stream_chat(
     http: httpx.AsyncClient,
     model: str,
@@ -57,6 +70,7 @@ async def stream_chat(
     token_times: list[float] = []
     parts: list[str] = []
     cached = -1
+    failure = ""  # an in-stream error / abort: the HTTP status is 200 anyway (SGLang PD, note 18)
     t_send = time.perf_counter()
     try:
         async with http.stream("POST", "/v1/chat/completions", json=body, timeout=timeout_s) as resp:
@@ -68,6 +82,7 @@ async def stream_chat(
                     continue
                 now = time.perf_counter()
                 chunk = json.loads(line[6:])
+                failure = failure or _stream_failure(chunk)
                 details = (chunk.get("usage") or {}).get("prompt_tokens_details") or {}
                 # SGLang --enable-cache-report · vLLM --enable-prompt-tokens-details
                 if details.get("cached_tokens") is not None:
@@ -81,4 +96,7 @@ async def stream_chat(
                         parts.append(content)
     except (httpx.HTTPError, TimeoutError) as e:
         return RequestRecord(t_send, tuple(token_times), in_tok=0, status=type(e).__name__), "".join(parts)
-    return RequestRecord(t_send, tuple(token_times), in_tok=0, cached_tok=cached), "".join(parts)
+    status = failure or ("ok" if token_times else "empty")  # a 200 with no token at all is a failure too
+    return RequestRecord(t_send, tuple(token_times), in_tok=0, status=status, cached_tok=cached), "".join(
+        parts
+    )

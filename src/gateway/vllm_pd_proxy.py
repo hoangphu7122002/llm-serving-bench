@@ -99,7 +99,7 @@ async def _stream(resp: httpx.Response, chunks, first, out, rec: dict, d: int, p
 
 async def _nixl(proxy, method: str, target: str, headers, obj: dict, out) -> None:
     router = proxy.router
-    p, d = router.pick_pd()
+    p, d = router.pick_pd(router.info(obj))
     rid = uuid.uuid4().hex
     rec = _record(proxy, target, p, d, rid)
     fwd = [(k, v) for k, v in headers if k.lower() not in HOP] + [("X-Request-Id", rid)]
@@ -162,7 +162,7 @@ async def _engine_id(proxy, p: int) -> str:
 
 async def _mooncake(proxy, method: str, target: str, headers, obj: dict, out) -> None:
     router = proxy.router
-    p, d = router.pick_pd()
+    p, d = router.pick_pd(router.info(obj))
     rid = uuid.uuid4().hex
     rec = _record(proxy, target, p, d, rid)
     fwd = [(k, v) for k, v in headers if k.lower() not in HOP] + [("X-Request-Id", rid)]

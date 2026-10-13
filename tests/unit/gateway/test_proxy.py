@@ -302,3 +302,44 @@ def test_pd_needs_one_bootstrap_port_per_prefill():
     for ports in (None, [8998], [None, 8998], [8998, 8999]):
         with pytest.raises(ValueError, match="bootstrap ports"):
             Proxy(router, ["http://p", "http://d"], bootstrap_ports=ports)
+
+
+def _rows(log):
+    return [json.loads(x) for x in log.getvalue().splitlines()]
+
+
+def test_pd_a_stream_that_fails_after_its_200_is_logged_as_the_real_failure():
+    cases = (("error", "KV transfer failed"), ("abort", "abort: kv failed"), ("empty", "empty answer"))
+    for how, text in cases:
+        log = io.StringIO()
+        proxy, _, _ = make_pd(decode=FakeLLM(prefill_s=0.0, abort_with=how), log=log)
+        out = post(proxy, body("hi", max_tokens=3))
+        (row,) = _rows(log)
+        assert out.status == 200 and row["http_status"] == 200  # the 200 already went to the client
+        assert row["status"] == 502 and text in row["error"] and row["tokens"] == 0
+
+
+def test_pd_a_good_answer_logs_status_200_no_error_and_its_token_count():
+    log = io.StringIO()
+    proxy, _, _ = make_pd(log=log)
+    post(proxy, body("hi", max_tokens=3))
+    (row,) = _rows(log)
+    assert (row["status"], row["error"], row["tokens"]) == (200, None, 3)
+
+
+def test_pd_a_prefill_that_failed_while_decode_answered_is_logged_as_failed():
+    log = io.StringIO()
+    proxy, _, _ = make_pd(prefill=FakeLLM(fail_with=500), decode=FakeLLM(prefill_s=0.05), log=log)
+    post(proxy, body("hi", max_tokens=3))
+    (row,) = _rows(log)
+    assert row["status"] == 502 and "prefill replica 0 answered 500" in row["error"]
+
+
+def test_pd_sticky_prefill_keeps_a_conversation_on_one_prefill_through_the_proxy():
+    fakes = [FakeLLM(prefill_s=0.0, decode_s=0.0) for _ in range(4)]
+    router = Router(4, "pd", roles=["prefill", "prefill", "decode", "decode"], prefill_sticky=True)
+    proxy = Proxy(router, [f"http://r{i}" for i in range(4)], [f.transport() for f in fakes],
+                  bootstrap_ports=[8998, 8999, None, None], rng=random.Random(1))  # fmt: skip
+    for _ in range(3):
+        post(proxy, body("same conversation first message", max_tokens=2))
+    assert sorted(len(f.requests) for f in fakes[:2]) == [0, 3]

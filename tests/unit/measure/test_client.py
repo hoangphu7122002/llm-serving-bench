@@ -104,3 +104,12 @@ def test_unknown_lora_style_is_rejected():
     with pytest.raises(ValueError):
         with_adapter("default", None, "a0", "header")
     assert with_adapter("default", {"t": 1}, None, "model") == ("default", {"t": 1})
+
+
+@pytest.mark.parametrize(
+    ("how", "status"), [("error", "stream_error"), ("abort", "abort"), ("empty", "empty")]
+)
+def test_a_200_whose_stream_failed_or_has_no_token_is_a_failed_request(how, status):
+    # SGLang PD reports a failed KV transfer inside the stream; HTTP stays 200 (note 18)
+    record, _ = run(FakeLLM(prefill_s=0.0, abort_with=how), max_tokens=3)
+    assert record.status == status and record.token_times == ()
