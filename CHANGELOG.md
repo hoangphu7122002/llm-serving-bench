@@ -1126,6 +1126,18 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Why: 2 x L4 showed length-aware routing is the best layout; note 20 simulation says sticky routing lifts the prefix hit share (4 x L4: 14.1 % -> 39.4 %).
 - Not run: nothing here touched a GPU; hit-share gain is a simulation, not a measurement. Cost ($4.4/h for L4:4, ~$4.8 per plan) is an unverified estimate.
 
+## Step 72 — Best-case throughput mode: short prompts, no think time, concurrency sweep; plan best-case-l4 (not run) · note 21 (2026-10-13)
+
+```
+ C = 1 ─► 4 ─► 16 ─► 32 ─► 64 ─► 128    closed loop, prompts 100-200 tok, 256 output tok, no think time    vllm, then sglang, one L4 start
+```
+
+- Did: `cli.best_case` + `measure/{domain,adapters}/best_case.py` + step `best-case` + plan `best-case-l4` (session 20a (was 18a; renamed, clashed with four-l4-replicas), both engines as entries of `BEST_CASE.engines`,
+  FP8; vLLM `--linear-backend triton` + budget 256, SGLang chunk 256). Report per engine: aggregate and per-stream tok/s, TTFT / TPOT p50 / p90, ok / failed, plus the
+  bandwidth-ceiling line (4 GB / 300 GB/s = ~75 tok/s single stream). A new engine (TensorRT-LLM) is a new entry, the mode does not change.
+- Why: compare with a public claim of ~250 tok/s on one L4; our capacity runs use long prompts and think time, this is the upper-bound corner.
+- Not run: no GPU; the ~0.7 h per engine cost is an unverified estimate; the plan waits for the owner. Tests: unit (settings, statistics, closed loop on a fake sender, plan), integration (fake engine process, dry run of the plan).
+
 
 ## Step 73 — PD on 2 x L4 with prefill chunk 2048 (16e): better than 16d, still far behind length-aware routing · note 16 §8 (2026-10-13)
 

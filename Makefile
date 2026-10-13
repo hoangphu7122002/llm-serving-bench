@@ -4,7 +4,7 @@
 
 .DEFAULT_GOAL := help
 .PHONY: help setup fmt lint test test-all ci predict run capacity probe winner answers quality corpus traces analysis kv-reuse report data-pull data-push runs-push runs-pull \
-        studio-status studio-start studio-switch studio-stop session dry score pd-debug
+        studio-status studio-start studio-switch studio-stop session dry score pd-debug best-case
 
 help:  ## list the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -57,6 +57,9 @@ traces:  ## F3 step 0: download request traces (~2 GB once) → data/traces/requ
 
 pd-debug:  ## PD debug matrix against a validated config (GPU, note 18): ARGS="--experiment … --spec '{…}' --out …"
 	PYTHONPATH=src uv run python -m cli.pd_debug $(ARGS)
+
+best-case:  ## best-case throughput, short prompts + no think time, C sweep (GPU, note 21); usually via PLAN=best-case-l4: ARGS="--experiment … --spec '{…}' --out …"
+	PYTHONPATH=src uv run python -m cli.best_case $(ARGS)
 
 route:  ## replica router in front of running engines: ARGS="--upstream URL --upstream URL --policy least_loaded --port 8000"
 	PYTHONPATH=src uv run python -m cli.route $(ARGS)
