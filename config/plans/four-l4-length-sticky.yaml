@@ -1,0 +1,37 @@
+# Plan four-l4-length-sticky — DRAFT, NOT RUN. DO NOT run before the owner says so: do not start, schedule or `make dry` it for a session until then.
+# G3 on 4 x L4, layout C: B + STICKY routing inside the group (within_group prefix_hash): the same conversation always goes to the same short replica.
+# Run (Modal, 4 x L4 in ONE container; ~1.1 h of GPU, cap 1.8 h):
+#   python scripts/vendors/modal/cli.py session --plan four-l4-length-sticky --session 18c --gpu L4:4 --hours 1.8
+# Layouts of the 4-GPU set (design, hypotheses, what each measures: docs/notes/16 §9): A four-l4-replicas (round robin) · B four-l4-length
+#   · C four-l4-length-sticky · D / E four-l4-pd (2P+2D, 3P+1D; OPTIONAL: PD was bad on 2 x L4, note 18). All use the same engine config and levels.
+# Why: KV-reuse simulation (note 20): on 4 x L4 round robin gives a 14.1 % prefix-cache hit share, sticky routing by prefix_hash 39.4 %.
+#   C = B with the replica chosen by the conversation's prefix key inside the short group (3 replicas); least loaded when the home
+#   replica has more than within_group_margin (4) requests in flight above the least loaded of the group. B vs C isolates stickiness.
+# Engine: SGLang, #4's winner config (FP8 weights + FP8 KV) + chunked-prefill-size 256, as two-l4-* plans. A vLLM engine variant (VALIDATE_ENGINE
+#   vllm-default + its flags, as two-l4-pd-vllm) is a possible LATER plan, only after the SGLang set shows which layout is worth repeating.
+# Layout: 4 x `sglang.launch_server` (CUDA_VISIBLE_DEVICES=0..3, one port each) + `python -m cli.route` (src/gateway) in front; the load generator
+#   points at the router URL. Router log requests.router.jsonl shows the balance per replica and the router delay.
+# Levels: 800 / 1200 / 1600 / 2000 (4 GPUs: about twice the 2 x L4 edge: 15c standard 0.951 @ 520, relaxed 0.977 @ 800), 1 seed (screening),
+#   10 min each, real think time. 4 levels x ~12.5 min = ~50 min + 4 engine starts in parallel (~5 min) + record / report / push.
+# Deadline: deadline_guard + deadline_stop (ok-partial, the highest level loses its repeats first).
+# Reused (not measured again): #4's winner config + env (VALIDATE_FROM); 2 x L4 results (notes 16 / 18) and note 15 (1 x L4).
+# Cost (estimate, UNVERIFIED prices): Modal L4:4 ~ $4.4/h (guess: 4 x L4 + CPU + RAM) -> ~1.1 h ~ $4.8, cap 1.8 h ~ $7.9.
+# Risks: hot conversations can load one short replica more than the others (the margin falls back to least loaded: router stats
+#   group_fallbacks count it); a conversation that grows past 3000 tokens moves once to the long replica and leaves its cached prefix;
+#   the hit share is read from each replica's log (SGLang cached-token counters), not assumed from the simulation.
+name: four-l4-length-sticky
+session_no: 18c
+question: Does sticky routing by prefix_hash inside the short group (B + within_group prefix_hash) raise the prefix-cache hit share and the users served at the SLO over plain length-aware routing?
+time_cap_h: 1.8
+steps: [record, validate, report, push]
+final_steps: [report, push]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256}'
+  VALIDATE_REPLICAS: '{"n": 4, "policy": "length_aware", "long_threshold_tokens": 3000, "long_replicas": 1, "within_group": "prefix_hash", "within_group_margin": 4}'
+  VALIDATE_REPEATS: '{"levels": [800, 1200, 1600, 2000], "seeds": [1]}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""

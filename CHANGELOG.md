@@ -1113,3 +1113,15 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
   degrades (c64 3/64). The GPU link itself is fine (peer access, CUDA IPC, 5.83 GB/s).
 - Decision (owner): vLLM PD is not run any more (plan two-l4-pd-vllm marked not run); any 4-GPU PD test uses SGLang + Mooncake with sticky prefill (PR #102, note 20).
 - Limits: 1 seed; the cause of 16d's late failures is inferred, not tested; 16c (NIXL for SGLang) not run; costs are estimates.
+
+
+## Step 71 — Four-L4 layouts designed: sticky routing inside length-aware groups, plans A / B / C (not run) · note 16 §9 (2026-10-13)
+
+```
+ A four-l4-replicas (round robin)  ─►  B four-l4-length (1 long + 3 short)  ─►  C four-l4-length-sticky (B + prefix_hash in group)   [D / E: four-l4-pd, optional]
+```
+
+- Did: router policy `length_aware` gets `within_group` (`least_loaded` default | `prefix_hash`, needs n >= 3) + `within_group_margin` (default 4), group sizes via `long_replicas`;
+  three plans for Modal L4:4 (levels 800 / 1200 / 1600 / 2000, 1 seed, SGLang chunk 256), design + hypotheses in note 16 §9. Unit tests for 1 + 3 and 2 + 2 groups.
+- Why: 2 x L4 showed length-aware routing is the best layout; note 20 simulation says sticky routing lifts the prefix hit share (4 x L4: 14.1 % -> 39.4 %).
+- Not run: nothing here touched a GPU; hit-share gain is a simulation, not a measurement. Cost ($4.4/h for L4:4, ~$4.8 per plan) is an unverified estimate.

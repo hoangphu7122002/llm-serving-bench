@@ -1,0 +1,35 @@
+# Plan four-l4-replicas — DRAFT, NOT RUN. DO NOT run before the owner says so: do not start, schedule or `make dry` it for a session until then.
+# G3 on 4 x L4, layout A: four independent SGLang replicas (one per L4) behind a ROUND-ROBIN router.
+# Run (Modal, 4 x L4 in ONE container; ~1.1 h of GPU, cap 1.8 h):
+#   python scripts/vendors/modal/cli.py session --plan four-l4-replicas --session 18a --gpu L4:4 --hours 1.8
+# Layouts of the 4-GPU set (design, hypotheses, what each measures: docs/notes/16 §9): A four-l4-replicas (round robin) · B four-l4-length
+#   · C four-l4-length-sticky · D / E four-l4-pd (2P+2D, 3P+1D; OPTIONAL: PD was bad on 2 x L4, note 18). All use the same engine config and levels.
+# Why: Baseline of the 4-GPU set: no length split, no stickiness. A conversation's next turn goes to another replica 3 times out of 4
+#   (its prefix is cached on one replica only). Compare with B / C: what does the length split buy, then what does stickiness buy.
+# Engine: SGLang, #4's winner config (FP8 weights + FP8 KV) + chunked-prefill-size 256, as two-l4-* plans. A vLLM engine variant (VALIDATE_ENGINE
+#   vllm-default + its flags, as two-l4-pd-vllm) is a possible LATER plan, only after the SGLang set shows which layout is worth repeating.
+# Layout: 4 x `sglang.launch_server` (CUDA_VISIBLE_DEVICES=0..3, one port each) + `python -m cli.route` (src/gateway) in front; the load generator
+#   points at the router URL. Router log requests.router.jsonl shows the balance per replica and the router delay.
+# Levels: 800 / 1200 / 1600 / 2000 (4 GPUs: about twice the 2 x L4 edge: 15c standard 0.951 @ 520, relaxed 0.977 @ 800), 1 seed (screening),
+#   10 min each, real think time. 4 levels x ~12.5 min = ~50 min + 4 engine starts in parallel (~5 min) + record / report / push.
+# Deadline: deadline_guard + deadline_stop (ok-partial, the highest level loses its repeats first).
+# Reused (not measured again): #4's winner config + env (VALIDATE_FROM); 2 x L4 results (notes 16 / 18) and note 15 (1 x L4).
+# Cost (estimate, UNVERIFIED prices): Modal L4:4 ~ $4.4/h (guess: 4 x L4 + CPU + RAM) -> ~1.1 h ~ $4.8, cap 1.8 h ~ $7.9.
+# Risks: four engines + router + load generator share the 8 CPU cores (client_lag p99 > 50 ms is flagged in the report; the 1100+ levels may be
+#   pessimistic, note 16 §8); four engines JIT / load at once from one cache Volume (first start slower).
+name: four-l4-replicas
+session_no: 18a
+question: How many users do four L4 serve at the SLO as four independent SGLang replicas behind a round-robin router?
+time_cap_h: 1.8
+steps: [record, validate, report, push]
+final_steps: [report, push]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256}'
+  VALIDATE_REPLICAS: '{"n": 4, "policy": "round_robin"}'
+  VALIDATE_REPEATS: '{"levels": [800, 1200, 1600, 2000], "seeds": [1]}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""

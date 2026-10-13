@@ -1210,3 +1210,38 @@ def test_four_l4_pd_plan_is_a_draft_with_2p2d_sticky_prefill_and_a_valid_3p1d_va
     variant = text.split("'{", 1)[1].split("}}'", 1)[0]  # the 3P+1D line in the header comment
     three = steps.replica_settings(json.loads("{" + variant.replace("\n#", "").replace("  ", " ") + "}}"))
     assert three["roles"] == ["prefill", "prefill", "prefill", "decode"]
+
+
+# ---- 4xL4 layouts A / B / C (plans four-l4-replicas / -length / -length-sticky, note 16 §9) ----
+
+
+def test_four_l4_plans_share_engine_config_and_levels_and_differ_only_in_the_router():
+    import json
+    from pathlib import Path
+
+    names = ("four-l4-replicas", "four-l4-length", "four-l4-length-sticky")
+    plans = {n: steps.load_plan(n) for n in names}
+    two = steps.load_plan("two-l4-length")["params"]
+    for n, plan in plans.items():
+        p = plan["params"]
+        assert plan["steps"] == ["record", "validate", "report", "push"] and plan["deadline_guard"], n
+        assert (
+            p["VALIDATE_FROM"] == two["VALIDATE_FROM"]
+            and p["VALIDATE_ENGINE_ARGS"] == two["VALIDATE_ENGINE_ARGS"]
+        )
+        assert json.loads(p["VALIDATE_REPEATS"]) == {"levels": [800, 1200, 1600, 2000], "seeds": [1]}
+        text = (Path(__file__).parents[3] / f"config/plans/{n}.yaml").read_text()
+        assert (
+            "DO NOT run before the owner says so" in text.splitlines()[0]
+            and "L4:4" in text
+            and "UNVERIFIED" in text
+        )
+    a, b, c = (steps.replica_settings(json.loads(plans[n]["params"]["VALIDATE_REPLICAS"])) for n in names)
+    assert (a["n"], a["policy"], a["gpus"]) == (4, "round_robin", [0, 1, 2, 3])
+    assert (b["policy"], b["long_replicas"], b.get("within_group", "least_loaded")) == (
+        "length_aware",
+        1,
+        "least_loaded",
+    )
+    assert (c["policy"], c["long_replicas"], c["within_group"]) == ("length_aware", 1, "prefix_hash")
+    assert [p["session_no"] for p in plans.values()] == ["18a", "18b", "18c"]

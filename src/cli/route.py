@@ -30,6 +30,7 @@ from gateway.domain import (
     DEFAULT_STICKY_MARGIN,
     DEFAULT_THRESHOLD,
     POLICIES,
+    WITHIN_GROUP,
     Router,
 )
 
@@ -44,6 +45,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument(
         "--long-replicas", type=int, default=1, help="length_aware: replicas 0..k-1 take long ones"
     )
+    ap.add_argument(
+        "--within-group", choices=WITHIN_GROUP, default="least_loaded", help="length_aware, n >= 3"
+    )
+    ap.add_argument("--within-group-margin", type=int, default=DEFAULT_STICKY_MARGIN, help="see above")
     ap.add_argument("--chars-per-token", type=float, default=DEFAULT_CHARS_PER_TOKEN)
     ap.add_argument("--roles", help="pd: comma list, one role (prefill|decode) per --upstream, in order")
     ap.add_argument("--bootstrap-ports", help="pd: comma list, the bootstrap port of each prefill upstream")
@@ -82,6 +87,8 @@ async def run(a: argparse.Namespace) -> None:
         roles,
         a.prefill_sticky,
         a.prefill_sticky_margin,
+        a.within_group,
+        a.within_group_margin,
     )
     log = a.log.open("a", buffering=1 << 16) if a.log else None
     proxy = Proxy(router, a.upstream, log=log, bootstrap_ports=ports, pd_protocol=a.pd_protocol)
