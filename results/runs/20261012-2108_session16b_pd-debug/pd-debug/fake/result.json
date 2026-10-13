@@ -1,0 +1,108 @@
+{
+  "name": "fake",
+  "why": "router + PD protocol with no real KV transfer: if this fails, the bug is ours (router / flags), not the transport",
+  "replicas": {
+    "n": 2,
+    "gpus": [
+      0,
+      1
+    ],
+    "policy": "pd",
+    "long_threshold_tokens": 3000,
+    "long_replicas": 1,
+    "chars_per_token": 3.8,
+    "roles": [
+      "prefill",
+      "decode"
+    ],
+    "transfer_backend": "fake",
+    "bootstrap_port": 8998,
+    "ib_device": null,
+    "role_args": {
+      "prefill": {},
+      "decode": {}
+    },
+    "engine_env": {}
+  },
+  "engine_args": {
+    "disable-cuda-graph": true,
+    "max-running-requests": 128
+  },
+  "ready": false,
+  "phases": {},
+  "engine_cmd": [
+    "env CUDA_VISIBLE_DEVICES=0 /opt/sglang/bin/python -m sglang.launch_server --model-path /models/qwen3-4b-instruct-2507-fp8 --host 127.0.0.1 --port 43222 --attention-backend flashinfer --sampling-backend flashinfer --enable-mixed-chunk --kv-cache-dtype fp8_e4m3 --chunked-prefill-size 256 --disable-cuda-graph --max-running-requests 128 --disaggregation-mode prefill --disaggregation-transfer-backend fake --disaggregation-bootstrap-port 8998",
+    "env CUDA_VISIBLE_DEVICES=1 /opt/sglang/bin/python -m sglang.launch_server --model-path /models/qwen3-4b-instruct-2507-fp8 --host 127.0.0.1 --port 45206 --attention-backend flashinfer --sampling-backend flashinfer --enable-mixed-chunk --kv-cache-dtype fp8_e4m3 --chunked-prefill-size 256 --disable-cuda-graph --max-running-requests 128 --disaggregation-mode decode --disaggregation-transfer-backend fake",
+    "/root/bench/.venv/bin/python -m cli.route --port 16955 --upstream http://127.0.0.1:43222 --upstream http://127.0.0.1:45206 --policy pd --long-threshold-tokens 3000 --long-replicas 1 --chars-per-token 3.8 --roles prefill,decode --bootstrap-ports 8998 --log /results/runs/20261012-2108_session16b_pd-debug/pd-debug/fake/requests.router.jsonl"
+  ],
+  "error": "ang/launch_server.py\", line 29, in run_server\n    server_args.resolve_once()\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/server_args.py\", line 281, in resolve_once\n    run_resolution_pipeline(self)\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/arg_groups/pipeline.py\", line 160, in run_resolution_pipeline\n    run_hook(handle_pd_disaggregation, server_args)\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/arg_groups/resolution_hooks.py\", line 198, in run_hook\n    step(server_args)\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/arg_groups/pd_disaggregation_hook.py\", line 132, in handle_pd_disaggregation\n    assert cfg.disaggregation_transfer_backend != \"fake\", (\nAssertionError: Prefill server does not support 'fake' as the transfer backend",
+  "logs": {
+    "replica0-prefill.server.log": {
+      "counts": {
+        "queue_full": 0,
+        "session_failed": 0,
+        "send_failed": 0,
+        "decode_dead": 0,
+        "prefill_dead": 0,
+        "addr_in_use": 0,
+        "asio": 0,
+        "bad_address": 0,
+        "probe_recovered": 0,
+        "timeout": 0,
+        "traceback": 1
+      },
+      "first_error": "Traceback (most recent call last):",
+      "before_first_error": [
+        "/opt/sglang/lib/python3.12/site-packages/sglang/launch_server.py:71: UserWarning: 'python -m sglang.launch_server' is still supported, but 'sglang serve' is the recommended entrypoint.",
+        "Example: sglang serve --model-path <model> [options]",
+        "warnings.warn(",
+        "\u001b[1;33m'--disable-cuda-graph' is deprecated and will be removed in a future release. Use '--cuda-graph-backend-{decode,prefill}=disabled' instead.\u001b[0m",
+        "[2026-10-12 14:14:22] kill_process_tree called: parent_pid=227, include_parent=False, pid=227"
+      ]
+    },
+    "replica1-decode.server.log": {
+      "counts": {
+        "queue_full": 0,
+        "session_failed": 0,
+        "send_failed": 0,
+        "decode_dead": 0,
+        "prefill_dead": 0,
+        "addr_in_use": 0,
+        "asio": 0,
+        "bad_address": 0,
+        "probe_recovered": 0,
+        "timeout": 0,
+        "traceback": 0
+      },
+      "first_error": null,
+      "before_first_error": []
+    },
+    "router.server.log": {
+      "counts": {
+        "queue_full": 0,
+        "session_failed": 0,
+        "send_failed": 0,
+        "decode_dead": 0,
+        "prefill_dead": 0,
+        "addr_in_use": 0,
+        "asio": 0,
+        "bad_address": 0,
+        "probe_recovered": 0,
+        "timeout": 0,
+        "traceback": 0
+      },
+      "first_error": null,
+      "before_first_error": []
+    }
+  },
+  "wall_s": 27.2,
+  "verdict": "NO START",
+  "cleanup": {
+    "killed": [],
+    "left": [],
+    "gpu_mem_gb": [
+      0.5,
+      0.5
+    ]
+  }
+}

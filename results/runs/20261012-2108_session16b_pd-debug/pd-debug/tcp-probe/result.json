@@ -1,0 +1,217 @@
+{
+  "name": "tcp-probe",
+  "why": "H2 alone: does SGLang un-blacklist the decode session after a failure (later phases clean again)",
+  "replicas": {
+    "n": 2,
+    "gpus": [
+      0,
+      1
+    ],
+    "policy": "pd",
+    "long_threshold_tokens": 3000,
+    "long_replicas": 1,
+    "chars_per_token": 3.8,
+    "roles": [
+      "prefill",
+      "decode"
+    ],
+    "transfer_backend": "mooncake_tcp",
+    "bootstrap_port": 8998,
+    "ib_device": null,
+    "role_args": {
+      "prefill": {},
+      "decode": {}
+    },
+    "engine_env": {
+      "SGLANG_ENABLE_FAILED_SESSION_PROBE": "1",
+      "SGLANG_FAILED_SESSION_PROBE_INTERVAL_S": "5"
+    }
+  },
+  "engine_args": {
+    "disable-cuda-graph": true,
+    "max-running-requests": 128
+  },
+  "ready": true,
+  "phases": {
+    "sequential": {
+      "n": 3,
+      "ok": 3,
+      "errors": 0,
+      "ttft_p50_s": 0.2,
+      "ttft_max_s": 0.872,
+      "total_p50_s": 2.454,
+      "first_error": null,
+      "long_ok": 1,
+      "long_n": 1
+    },
+    "c2": {
+      "n": 4,
+      "ok": 4,
+      "errors": 0,
+      "ttft_p50_s": 0.236,
+      "ttft_max_s": 0.271,
+      "total_p50_s": 2.479,
+      "first_error": null,
+      "long_ok": 0,
+      "long_n": 0
+    },
+    "c4": {
+      "n": 8,
+      "ok": 8,
+      "errors": 0,
+      "ttft_p50_s": 0.357,
+      "ttft_max_s": 1.052,
+      "total_p50_s": 2.665,
+      "first_error": null,
+      "long_ok": 2,
+      "long_n": 2
+    },
+    "c8": {
+      "n": 16,
+      "ok": 16,
+      "errors": 0,
+      "ttft_p50_s": 1.54,
+      "ttft_max_s": 2.013,
+      "total_p50_s": 3.98,
+      "first_error": null,
+      "long_ok": 4,
+      "long_n": 4
+    },
+    "c16": {
+      "n": 32,
+      "ok": 32,
+      "errors": 0,
+      "ttft_p50_s": 2.537,
+      "ttft_max_s": 3.869,
+      "total_p50_s": 5.286,
+      "first_error": null,
+      "long_ok": 8,
+      "long_n": 8
+    },
+    "c64": {
+      "n": 192,
+      "ok": 192,
+      "errors": 0,
+      "ttft_p50_s": 8.171,
+      "ttft_max_s": 14.678,
+      "total_p50_s": 10.761,
+      "first_error": null,
+      "long_ok": 48,
+      "long_n": 48
+    },
+    "rate": {
+      "n": 240,
+      "ok": 240,
+      "errors": 0,
+      "ttft_p50_s": 0.786,
+      "ttft_max_s": 1.235,
+      "total_p50_s": 3.278,
+      "first_error": null,
+      "long_ok": 60,
+      "long_n": 60
+    }
+  },
+  "engine_cmd": [
+    "env CUDA_VISIBLE_DEVICES=0 SGLANG_ENABLE_FAILED_SESSION_PROBE=1 SGLANG_FAILED_SESSION_PROBE_INTERVAL_S=5 /opt/sglang/bin/python -m sglang.launch_server --model-path /models/qwen3-4b-instruct-2507-fp8 --host 127.0.0.1 --port 22210 --attention-backend flashinfer --sampling-backend flashinfer --enable-mixed-chunk --kv-cache-dtype fp8_e4m3 --chunked-prefill-size 256 --disable-cuda-graph --max-running-requests 128 --disaggregation-mode prefill --disaggregation-transfer-backend mooncake_tcp --disaggregation-bootstrap-port 8998",
+    "env CUDA_VISIBLE_DEVICES=1 SGLANG_ENABLE_FAILED_SESSION_PROBE=1 SGLANG_FAILED_SESSION_PROBE_INTERVAL_S=5 /opt/sglang/bin/python -m sglang.launch_server --model-path /models/qwen3-4b-instruct-2507-fp8 --host 127.0.0.1 --port 4910 --attention-backend flashinfer --sampling-backend flashinfer --enable-mixed-chunk --kv-cache-dtype fp8_e4m3 --chunked-prefill-size 256 --disable-cuda-graph --max-running-requests 128 --disaggregation-mode decode --disaggregation-transfer-backend mooncake_tcp",
+    "/root/bench/.venv/bin/python -m cli.route --port 17610 --upstream http://127.0.0.1:22210 --upstream http://127.0.0.1:4910 --policy pd --long-threshold-tokens 3000 --long-replicas 1 --chars-per-token 3.8 --roles prefill,decode --bootstrap-ports 8998 --log /results/runs/20261012-2108_session16b_pd-debug/pd-debug/tcp-probe/requests.router.jsonl"
+  ],
+  "ready_s": 65.9,
+  "net_before": {
+    "tcp": {
+      "established": 4,
+      "time_wait": 0,
+      "close_wait": 1,
+      "listen": 20,
+      "syn_sent": 0,
+      "total": 25
+    },
+    "ip_local_port_range": "1024 65535",
+    "tcp_tw_reuse": null,
+    "tcp_fin_timeout": null
+  },
+  "net_max": {
+    "established": 404,
+    "time_wait": 0,
+    "close_wait": 9,
+    "listen": 20,
+    "syn_sent": 0,
+    "total": 424
+  },
+  "net_after": {
+    "tcp": {
+      "established": 60,
+      "time_wait": 0,
+      "close_wait": 0,
+      "listen": 20,
+      "syn_sent": 0,
+      "total": 80
+    },
+    "ip_local_port_range": "1024 65535",
+    "tcp_tw_reuse": null,
+    "tcp_fin_timeout": null
+  },
+  "logs": {
+    "replica0-prefill.server.log": {
+      "counts": {
+        "queue_full": 0,
+        "session_failed": 0,
+        "send_failed": 0,
+        "decode_dead": 0,
+        "prefill_dead": 0,
+        "addr_in_use": 0,
+        "asio": 0,
+        "bad_address": 0,
+        "probe_recovered": 0,
+        "timeout": 1,
+        "traceback": 0
+      },
+      "first_error": null,
+      "before_first_error": []
+    },
+    "replica1-decode.server.log": {
+      "counts": {
+        "queue_full": 0,
+        "session_failed": 0,
+        "send_failed": 0,
+        "decode_dead": 0,
+        "prefill_dead": 0,
+        "addr_in_use": 0,
+        "asio": 0,
+        "bad_address": 0,
+        "probe_recovered": 0,
+        "timeout": 1,
+        "traceback": 0
+      },
+      "first_error": null,
+      "before_first_error": []
+    },
+    "router.server.log": {
+      "counts": {
+        "queue_full": 0,
+        "session_failed": 0,
+        "send_failed": 0,
+        "decode_dead": 0,
+        "prefill_dead": 0,
+        "addr_in_use": 0,
+        "asio": 0,
+        "bad_address": 0,
+        "probe_recovered": 0,
+        "timeout": 0,
+        "traceback": 0
+      },
+      "first_error": null,
+      "before_first_error": []
+    }
+  },
+  "wall_s": 231.2,
+  "verdict": "OK",
+  "cleanup": {
+    "killed": [],
+    "left": [],
+    "gpu_mem_gb": [
+      0.47,
+      0.47
+    ]
+  }
+}

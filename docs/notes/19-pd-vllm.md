@@ -1,6 +1,7 @@
 # 19 — Prefill / decode disaggregation with vLLM 0.30.0 on 2 x L4 (debug matrix + capacity screen)
 
-*2026-10-12 · **Status: plan, not run.** Plans `pd-debug-vllm` (17b, the debug matrix) and `two-l4-pd-vllm` (17a, the capacity screen).
+*2026-10-12 · **Status: matrix run as 17c (2026-10-13): NIXL does not start; DECISION: vLLM PD is not run any more (section 10).** Plans `pd-debug-vllm`
+(17b, the debug matrix; the 17b attempt was skipped by the deadline, rerun as 17c) and `two-l4-pd-vllm` (17a, the capacity screen; never ran). The text below is the plan as written.
 Code: `src/gateway/vllm_pd.py` (pure), `src/gateway/vllm_pd_proxy.py` (router flows), small hooks in `gateway/domain.py`,
 `gateway/adapters.py`, `cli/route.py` (`--pd-protocol`), `measure/adapters/replicas.py` (per-replica env, kind check); the matrix:
 `measure/{domain,adapters}/pd_vllm_matrix.py`, `cli/pd_vllm_matrix.py`, `scripts/steps/pd-vllm-matrix.sh`. Image: `nixl` (and, separate
@@ -166,3 +167,36 @@ vLLM's own docs say PD does not improve throughput.
 - Modal: `check --engine vllm` import-tests nixl (and, separate commit, mooncake in the vLLM venv) and greps `--kv-transfer-config`.
   NIXL pins: vLLM venv `nixl==1.4.1` (what vLLM 0.30.0 pins) via `vllm-requirements.txt` (rebuilds the vLLM venv layer); the SGLang
   venv gets `nixl==1.5.0` in a late non-failing layer on `feat/pd-debug` (note 18). Separate venvs, so the two pins do not meet.
+
+## 10. Results of the matrix (17c, 2026-10-13) and the decision
+
+*Light files: `results/runs/20261013-1741_session17c_pd-debug-vllm` (`pd-matrix/verdict.md`, `probe.json`, one `result.json` per variant). 17b
+(`results/runs/20261012-2244_session17b_pd-debug-vllm`) is an empty run: both steps (`record`, `pd-vllm-matrix`) were skipped by the deadline guard (0 s of work).*
+
+### 10.1 Measured
+
+```
+ variant                                                   verdict    detail
+ push, pull, push-no-ipc, push-ipc-only, push-host-buf,    no start   all 8 NIXL variants: "Engine core initialization failed" (APIServer RuntimeError)
+ pull-get-zcopy, push-recompute, push-lease120
+ mooncake-tcp (vLLM MooncakeConnector over TCP)            degrades   ready 273 s; sequential 3/3, c4 8/8, c16 32/32 (TTFT p50 13.1 s), c64 3/64 ("no tokens")
+```
+
+- Engine logs of every NIXL variant: `UCX ERROR scandir(/sys/class/net) failed` -> `UCX endpoint create failed` -> `NIXL_ERR_BACKEND`. The engine dies at start, before any
+  request, so none of the push / pull / host-buffer / lease / recompute knobs was ever exercised.
+- GPU link (probe): peer access 0 <-> 1 True; GPU0 -> GPU1 copy 5.83 GB/s; GPU -> host 12.7 GB/s; host -> GPU 12.3 GB/s; CUDA IPC across processes True.
+  The hardware path exists; the failure is in UCX / NIXL start-up.
+- vLLM + Mooncake TCP starts but collapses under load: c16 works with a 13 s median TTFT, c64 returns tokens for 3 of 64 requests.
+- Nothing was measured about vLLM PD capacity: 17a (`two-l4-pd-vllm`) never got a machine.
+
+### 10.2 Inferred (not verified)
+
+- The Modal gVisor sandbox has no `/sys/class/net`, which UCX needs to list network interfaces. Fits the error text; not checked inside the sandbox.
+- Research (web only, no experiment): nobody reported the same error; UCX PR #4462 (a `SIOCGIFCONF` fallback) was closed unmerged on 2026-07-19. Untested workarounds:
+  `UCX_TLS=cuda_copy,cuda_ipc,sm,self` with `UCX_NET_DEVICES=lo`; a fake `/sys/class/net`; a UCX build with the patch; asking Modal.
+
+### 10.3 DECISION (owner, 2026-10-13)
+
+**vLLM PD is NOT run any more.** Plan `two-l4-pd-vllm` (17a) was stopped before it got a machine; its header now reads "not run: blocked, see note 19". Reasons: NIXL cannot
+start on Modal L4, and the only vLLM PD path that starts (Mooncake TCP) degrades under load; SGLang PD (note 18 section 7) already gives the PD number, and its limit is the
+prefill queue, which a transport fix would not remove. The 4-GPU PD tests, if any, use SGLang + Mooncake with sticky prefill (PR #102, note 20).

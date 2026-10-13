@@ -1095,3 +1095,21 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
     recorded SGLang 0.5.20 help). The `resolve_once` error of the `fake` variant is NOT fixed: its log is not in the repo (see PR).
   - `config/plans/four-l4-pd.yaml`: draft for 2P+2D (3P+1D in the header), not run, waits for the owner.
 - Next: owner decides when to run four-l4-pd; `fake` variant needs its server log to diagnose.
+
+## Step 70 — Prefill / decode disaggregation measured (2 x L4): SGLang PD is far worse than length-aware routing; vLLM PD blocked, not run · notes 16 / 18 / 19 (2026-10-13)
+
+```
+ standard attainment      U=400   U=520   U=800   U=1100
+ 15c length-aware         0.916   0.951   0.882   0.709
+ 15a round robin          0.895   0.921   0.828   (none)
+ 16d SGLang PD (1P + 1D)  0.569   0.243   0.000   0.000
+```
+
+- Did: 16b (SGLang debug matrix: 9 of 11 variants clean, the 16a failure not reproduced, pool-off fails), 16d (PD capacity rerun with the tcp-fix settings, 1 seed),
+  17b (skipped by the deadline), 17c (vLLM PD matrix). Light files in `results/runs/`.
+- Found (16d, measured from replica + router logs): KV transfer is not the cause (`first_s - prefill_s` ~ 0.03 s); the single prefill GPU queues (`prefill_s` p50 0.9-4 s at
+  U 400-520, 85-315 s at U >= 800); prefix-cache hit 4.8 % (policy pd is least-loaded); decode pool 0.79 with 72-77 waiting; 29-57 failed requests from minute 45.
+- Found (17c): all 8 vLLM NIXL variants fail to start (`UCX ERROR scandir(/sys/class/net)`; the gVisor sandbox is the likely reason, inferred); vLLM + Mooncake TCP starts but
+  degrades (c64 3/64). The GPU link itself is fine (peer access, CUDA IPC, 5.83 GB/s).
+- Decision (owner): vLLM PD is not run any more (plan two-l4-pd-vllm marked not run); any 4-GPU PD test uses SGLang + Mooncake with sticky prefill (PR #102, note 20).
+- Limits: 1 seed; the cause of 16d's late failures is inferred, not tested; 16c (NIXL for SGLang) not run; costs are estimates.

@@ -1,0 +1,156 @@
+{
+  "name": "mooncake-tcp",
+  "spec": {
+    "n": 2,
+    "gpus": [
+      0,
+      1
+    ],
+    "policy": "pd",
+    "long_threshold_tokens": 3000,
+    "long_replicas": 1,
+    "chars_per_token": 3.8,
+    "pd_protocol": "vllm",
+    "roles": [
+      "prefill",
+      "decode"
+    ],
+    "kv_connector": "MooncakeConnector",
+    "kv_extra": {
+      "mooncake_protocol": "tcp"
+    },
+    "kv_load_failure_policy": "fail",
+    "kv_buffer_device": null,
+    "side_channel_port": 5640,
+    "host_ip": "127.0.0.1",
+    "bootstrap_port": 9038,
+    "role_args": {
+      "prefill": {},
+      "decode": {}
+    },
+    "engine_env": {
+      "UCX_NET_DEVICES": "all"
+    }
+  },
+  "engine_args": {
+    "max-num-batched-tokens": 256,
+    "linear-backend": "triton",
+    "enforce-eager": true
+  },
+  "started": true,
+  "smoke_ok": true,
+  "stages": [
+    {
+      "stage": "seq",
+      "n": 3,
+      "ok": 3,
+      "failed": 0,
+      "ok_share": 1.0,
+      "ttft_p50_s": 1.1558,
+      "ttft_p90_s": 2.6062,
+      "ttft_max_s": 2.6062,
+      "total_p50_s": 3.1473,
+      "statuses": {
+        "200": 3
+      },
+      "first_error": null
+    },
+    {
+      "stage": "c4",
+      "n": 8,
+      "ok": 8,
+      "failed": 0,
+      "ok_share": 1.0,
+      "ttft_p50_s": 2.7125,
+      "ttft_p90_s": 3.4771,
+      "ttft_max_s": 4.674,
+      "total_p50_s": 5.0316,
+      "statuses": {
+        "200": 8
+      },
+      "first_error": null
+    },
+    {
+      "stage": "c16",
+      "n": 32,
+      "ok": 32,
+      "failed": 0,
+      "ok_share": 1.0,
+      "ttft_p50_s": 13.0587,
+      "ttft_p90_s": 15.2916,
+      "ttft_max_s": 16.226,
+      "total_p50_s": 15.4351,
+      "statuses": {
+        "200": 32
+      },
+      "first_error": null
+    },
+    {
+      "stage": "c64",
+      "n": 64,
+      "ok": 3,
+      "failed": 61,
+      "ok_share": 0.047,
+      "ttft_p50_s": 3.4813,
+      "ttft_p90_s": 4.3352,
+      "ttft_max_s": 4.3352,
+      "total_p50_s": 5.6668,
+      "statuses": {
+        "200": 63,
+        "502": 1
+      },
+      "first_error": "no tokens"
+    },
+    {
+      "stage": "rate4",
+      "skipped": "earlier stage failed",
+      "n": 0,
+      "ok": 0,
+      "failed": 0
+    }
+  ],
+  "error": "no tokens",
+  "command": [
+    "env CUDA_VISIBLE_DEVICES=0 UCX_NET_DEVICES=all VLLM_HOST_IP=127.0.0.1 VLLM_NIXL_SIDE_CHANNEL_HOST=127.0.0.1 VLLM_NIXL_SIDE_CHANNEL_PORT=5640 VLLM_MOONCAKE_BOOTSTRAP_PORT=9038 /opt/vllm/bin/python -m vllm.entrypoints.openai.api_server --model /models/qwen3-4b-instruct-2507-fp8 --host 127.0.0.1 --port 33127 --served-model-name default --kv-cache-dtype fp8_e4m3 --gpu-memory-utilization 0.9 --max-model-len 32768 --enable-prefix-caching --enable-prompt-tokens-details --max-num-batched-tokens 256 --linear-backend triton --enforce-eager --kv-transfer-config {\"kv_connector\":\"MooncakeConnector\",\"kv_role\":\"kv_producer\",\"kv_load_failure_policy\":\"fail\",\"kv_connector_extra_config\":{\"mooncake_protocol\":\"tcp\"}}",
+    "env CUDA_VISIBLE_DEVICES=1 UCX_NET_DEVICES=all VLLM_HOST_IP=127.0.0.1 VLLM_NIXL_SIDE_CHANNEL_HOST=127.0.0.1 VLLM_NIXL_SIDE_CHANNEL_PORT=5641 /opt/vllm/bin/python -m vllm.entrypoints.openai.api_server --model /models/qwen3-4b-instruct-2507-fp8 --host 127.0.0.1 --port 43689 --served-model-name default --kv-cache-dtype fp8_e4m3 --gpu-memory-utilization 0.9 --max-model-len 32768 --enable-prefix-caching --enable-prompt-tokens-details --max-num-batched-tokens 256 --linear-backend triton --enforce-eager --kv-transfer-config {\"kv_connector\":\"MooncakeConnector\",\"kv_role\":\"kv_consumer\",\"kv_load_failure_policy\":\"fail\",\"kv_connector_extra_config\":{\"mooncake_protocol\":\"tcp\"}}",
+    "/root/bench/.venv/bin/python -m cli.route --port 62407 --upstream http://127.0.0.1:33127 --upstream http://127.0.0.1:43689 --policy pd --long-threshold-tokens 3000 --long-replicas 1 --chars-per-token 3.8 --roles prefill,decode --bootstrap-ports 9038 --pd-protocol vllm-mooncake --log /results/runs/20261013-1741_session17c_pd-debug-vllm/pd-matrix/mooncake-tcp/requests.router.jsonl"
+  ],
+  "ready_s": 272.9,
+  "wall_s": 381.1,
+  "kv": {
+    "transfers": 0,
+    "kv_gb": 0.0,
+    "xfer_s": 0.0,
+    "kv_gbps": null,
+    "failed_transfers": 0,
+    "failed_notifications": 0,
+    "kv_expired_reqs": 0
+  },
+  "router": {
+    "requests": 108,
+    "kv_params_missing": 0,
+    "prefill_s_p50": 12.3397,
+    "decode_first_s_p50": 14.4423,
+    "non_200": 1
+  },
+  "log_errors": {
+    "replica0-prefill.server.log": "I1013 10:49:37.562767  1667 transfer_engine_impl.cpp:1046] Metrics reporting is disabled (set MC_TE_METRIC=1 to enable)\nI1013 10:49:37.563068  1667 transfer_engine_impl.cpp:116] Transfer Engine parseHostNameWithPort. server_name: 127.0.0.1 port: 12001\nI1013 10:49:37.563401  1667 transfer_engine_impl.cpp:183] Transfer Engine RPC using P2P handshake, listening on 127.0.0.1:15866\nI1013 10:49:37.564040  1667 transfer_engine_impl.cpp:259] Auto-discovering topology...\nW1013 10:49:37.564528  1667 topology.cpp:201] No RDMA devices found, check your device installation\nW1013 10:49:37.564764  1667 topology.cpp:460] discoverCpuTopology: open /sys/devices/system/node failed: No such file or directory [2]",
+    "replica1-decode.server.log": "I1013 10:49:37.205018  1668 transfer_engine_impl.cpp:1046] Metrics reporting is disabled (set MC_TE_METRIC=1 to enable)\nI1013 10:49:37.205261  1668 transfer_engine_impl.cpp:116] Transfer Engine parseHostNameWithPort. server_name: 127.0.0.1 port: 12001\nI1013 10:49:37.205598  1668 transfer_engine_impl.cpp:183] Transfer Engine RPC using P2P handshake, listening on 127.0.0.1:15939\nI1013 10:49:37.206370  1668 transfer_engine_impl.cpp:259] Auto-discovering topology...\nW1013 10:49:37.207562  1668 topology.cpp:201] No RDMA devices found, check your device installation\nW1013 10:49:37.207860  1668 topology.cpp:460] discoverCpuTopology: open /sys/devices/system/node failed: No such file or directory [2]",
+    "router.server.log": null
+  },
+  "log_kv_mbps": [
+    467.496,
+    294.904,
+    278.942,
+    240.301,
+    214.621,
+    259.142,
+    340.005,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "verdict": "degrades"
+}

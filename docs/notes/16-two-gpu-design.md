@@ -128,7 +128,8 @@ E7 bigger dense models (8B / 14B) on 2 L4. Each needs its own design once E2-E4 
 1 seed (seed 1), 10 min per level (`--hours 1.1` for 15a, `--hours 3.6` for 15b / 15c). Numbers copied from each run's
 `validate/levels/rep1_U=*.json` (`attainment`) and `report/report.md`; light files in `results/runs/20261012-1058_session15a_two-l4-replicas`,
 `results/runs/20261012-1115_session15b_two-l4-tp2`, `results/runs/20261012-1115_session15c_two-l4-length`. Heavy files are on HF (`push.log`).
-The PD attempt (16a, `two-l4-pd`) failed in the KV transfer: see [note 18](18-pd-debug.md); not repeated here.*
+The PD attempt 16a (`two-l4-pd`) failed in the KV transfer (see [note 18](18-pd-debug.md)); its rerun 16d (SGLang PD, Mooncake TCP with the
+`tcp-fix` settings) is the last row of the table (`results/runs/20261012-2244_session16d_two-l4-pd`).*
 
 Attainment = share of ALL requests inside the tier's SLO (definitions: note 15). With 1 seed there is no sd, so an edge is judged on the single value
 (HOLDS at >= 0.90).
@@ -145,6 +146,10 @@ Attainment = share of ALL requests inside the tier's SLO (definitions: note 15).
    (>= 3000 tok -> replica 0)   standard   0.916   0.951   0.882   0.709
                                 relaxed    0.946   0.994   0.977   0.844
 
+ 16d PD, 1 prefill GPU + 1 decode  strict     0.321   0.117   0.000   0.000
+   (SGLang + Mooncake TCP, policy  standard   0.569   0.243   0.000   0.000
+   pd, page 16)                    relaxed    0.779   0.393   0.000   0.000
+
  1xL4 baseline (note 15, 3 seeds, mean +- sd)       U=260             U=560
                                 strict             0.599 +- 0.009    0.186 +- 0.056
                                 standard           0.886 +- 0.021    0.506 +- 0.149
@@ -152,7 +157,8 @@ Attainment = share of ALL requests inside the tier's SLO (definitions: note 15).
  1xL4 vLLM (U 320 / 615): standard 0.861 / 0.565, relaxed 0.961 / 0.802
 ```
 
-Requests per level-run: 759-760 (U 400), 885-889 (520), 1311-1318 (800), 1581 (15b) / 1826 (15c) at 1100; 0 failed everywhere.
+Requests per level-run: 759-760 (U 400), 885-889 (520), 1311-1318 (800), 1581 (15b) / 1826 (15c) at 1100; 0 failed everywhere (15a-c).
+16d: n = 757 / 875 / 995 / 1077 at U 400 / 520 / 800 / 1100 (fewer than 15a-c at 800 / 1100: requests failed late in the level).
 15b U=1100: n = 1581, 0 failed, total_tps 237, yet attainment 0.000 in every tier: the engine answered but no request met even the relaxed SLO
 (a collapse of latency, not an error).
 
@@ -165,6 +171,13 @@ Requests per level-run: 759-760 (U 400), 885-889 (520), 1311-1318 (800), 1581 (1
   `ZeroDivisionError` in `src/cli/run.py` (fixed by PR #94). 15b / 15c had `--hours 3.6` and finished.
 - **TP=2 (15b) is the worst.** Standard fails at 400 and 520 (0.880, 0.872), relaxed holds only to 520 (0.984) and fails at 800 (0.881), everything is 0 at 1100.
   This fits the hypothesis of a slow PCIe all-reduce (no NVLink; section 6), but the run did not measure the all-reduce time, so the cause is not proven.
+- **PD (16d) is far worse than every other layout** (standard 0.569 / 0.243 at 400 / 520 vs 0.895-0.951 for 15a-c; 0.000 at 800 and 1100). Measured
+  from the replica logs and `requests.router.jsonl` (1 seed): the KV transfer is NOT the cause (router `first_s - prefill_s` ~ 0.03 s); the single
+  prefill GPU queues (`prefill_s` p50 0.9-4 s at U 400-520, 85-315 s at U >= 800, 150-420 requests waiting); its speed peaks at ~5.5k tok/s against a
+  mean load of 1.5-3.2k tok/s; the first 5 min had 40 simultaneous requests (`prefill_s` p50 8 s); the prefix-cache hit is 4.8 % (non-PD ~15 %) because
+  policy `pd` is least-loaded, not sticky; the decode KV pool reached 0.79 with 72-77 `transfer-req` waiting near the end; from minute 45 on, 29-57 requests
+  failed. Reading (inferred, not tested): one prefill GPU is the bottleneck, as note 17 expected; PD needs more prefill GPUs or sticky prefill
+  (note 20) before it can compete. Detail: [note 18 section 7](18-pd-debug.md).
 - **Strict is not reached by any layout** (best 0.724, 15c at 520), the same ceiling as on 1xL4 (note 15: long prompts alone cost >= 0.5 s of prefill on one L4).
 - 400 < 520 in every layout is single-seed noise (2-5 points) plus one early client stall (below), not a real dip.
 
