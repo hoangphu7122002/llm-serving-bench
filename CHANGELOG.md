@@ -1196,7 +1196,7 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Why: 16e (2 x L4) showed a bigger prefill chunk helps PD (standard 0.57 -> 0.74 at U=400). `role_engine_args` in VALIDATE_REPLICAS gives only the prefill GPUs chunk 2048. Plan only; not run. The 4 x L4 smoke (18s, backup account) was started the same day.
 
 
-## Step 79 — Results: 2 x L4 length-aware edge with 3 seeds, TRT-LLM screen on 1 x L4 stops · notes 16 §8 / 22 §8 (2026-10-14)
+## Step 80 — Results: 2 x L4 length-aware edge with 3 seeds, TRT-LLM screen on 1 x L4 stops · notes 16 §8 / 22 §8 (2026-10-14)
 
 ```
  15f 2 x L4 length-aware, 3000, 3 seeds   standard U=640: 0.915 / 0.935 / 0.942 (mean 0.931)   U=800: 0.895 / 0.903 / 0.884 (mean 0.894)
