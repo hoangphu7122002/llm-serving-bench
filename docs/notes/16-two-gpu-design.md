@@ -150,6 +150,10 @@ Attainment = share of ALL requests inside the tier's SLO (definitions: note 15).
    (SGLang + Mooncake TCP, policy  standard   0.569   0.243   0.000   0.000
    pd, page 16)                    relaxed    0.779   0.393   0.000   0.000
 
+ 16e PD, as 16d + prefill chunk 2048  strict     0.460   0.360   0.000   0.000
+   (prefill GPU only; decode chunk   standard   0.736   0.617   0.000   0.000
+   256)                              relaxed    0.891   0.833   0.000   0.000
+
  1xL4 baseline (note 15, 3 seeds, mean +- sd)       U=260             U=560
                                 strict             0.599 +- 0.009    0.186 +- 0.056
                                 standard           0.886 +- 0.021    0.506 +- 0.149
@@ -178,6 +182,11 @@ Requests per level-run: 759-760 (U 400), 885-889 (520), 1311-1318 (800), 1581 (1
   policy `pd` is least-loaded, not sticky; the decode KV pool reached 0.79 with 72-77 `transfer-req` waiting near the end; from minute 45 on, 29-57 requests
   failed. Reading (inferred, not tested): one prefill GPU is the bottleneck, as note 17 expected; PD needs more prefill GPUs or sticky prefill
   (note 20) before it can compete. Detail: [note 18 section 7](18-pd-debug.md).
+- **PD with prefill chunk 2048 (16e) is better than 16d but still far behind 15c.** Standard 0.736 / 0.617 / 0 / 0 (16d: 0.569 / 0.243 / 0 / 0; 15c: 0.916 /
+  0.951 / 0.882 / 0.709). Failed requests dropped from 29-57 to 0-1 per level (n = 759 / 885 / 1153 / 1171). Reading (inferred, 1 seed): chunk 256 on the
+  prefill GPU was part of the problem (it slows prefill and lets the queue grow); it is not the main cause, because the router log `prefill_s` still
+  grows to minutes at U >= 800 (rough buckets of 600 s: p50 ~1 s early, 10 s, 54 s, 187 s late), i.e. one prefill GPU queues. Run: `results/runs/20261013-1823_session16e_two-l4-pd`
+  (session id 16e, not 16a: the dir name was taken). PD stays dropped for 2 x L4.
 - **Strict is not reached by any layout** (best 0.724, 15c at 520), the same ceiling as on 1xL4 (note 15: long prompts alone cost >= 0.5 s of prefill on one L4).
 - 400 < 520 in every layout is single-seed noise (2-5 points) plus one early client stall (below), not a real dip.
 

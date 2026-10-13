@@ -14,6 +14,7 @@ Same helpers, same logic; only the names that collided got a suffix. One command
   dry run      dry-configs --out DIR   fake-engine experiments (every plan's params) as shell exports
   engine       engine-kind PRESET                        → sglang | vllm | trtllm (which venv to stage)
   smoke        smoke --engine P --models a,b --out DIR · smoke-ok FILE   (plan trtllm-l4-screen, note 22)
+  best case    best-case-engines SPEC_JSON               → "<name> <kind>" per entry of BEST_CASE
   both         time-left --step NAME [--plan P]   exit 1 = skip; estimates + margin are per plan, P = $PLAN
 
 Run: PYTHONPATH=src python scripts/plan_steps.py <command> --help
@@ -504,6 +505,7 @@ QUANT_STEP_MIN = {
     "validate": 18,
     "lora-preflight": 10,  # up to 3 engine starts (FP8, then the bf16 fallbacks) + 5 short requests each
     "cache-run": 17,
+    "best-case": 15,  # >= one engine entry (start ~9 min + levels); the CLI skips what no longer fits
     "pd-debug": 6,  # >= one variant (~4 min: engine pair start + probes); the step skips what no longer fits
 }
 QUANT_MARGIN_MIN = 10
@@ -1472,6 +1474,8 @@ def main(argv: list[str] | None = None) -> None:
     sm.add_argument("--ready-timeout-s", type=float, default=1200)
     so = sub.add_parser("smoke-ok", help="exit 0 when smoke.json says an engine answered, else 1")
     so.add_argument("smoke_json", type=Path)
+    be = sub.add_parser("best-case-engines", help="BEST_CASE JSON -> '<name> <kind>' per entry")
+    be.add_argument("spec")
     ru = sub.add_parser("reuse", help="seed quality raw / probe rows from earlier runs (REUSE_FROM)")
     ru.add_argument("what", choices=["quality", "probe"])
     ru.add_argument("--from", dest="sources", required=True, help="comma-separated earlier run dirs")
@@ -1531,6 +1535,11 @@ def main(argv: list[str] | None = None) -> None:
         a.out.write_text(yaml.safe_dump(exp, sort_keys=False))
         print(",".join(map(str, levels)))
 
+    elif a.cmd == "best-case-engines":
+        from measure.domain.best_case import parse_spec
+
+        for e in parse_spec(json.loads(a.spec)).engines:
+            print(e["name"], engine_kind(e["engine"]))
     elif a.cmd == "lora-preflight":
         exp = _read(a.experiment)
         kind = a.lora_kind or lora_engine_kind(exp, a.engine)

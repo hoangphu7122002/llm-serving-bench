@@ -1,0 +1,66 @@
+name: g4-capacity-best-validate
+model: qwen3-4b-fp8
+engine: sglang-default
+engine_args:
+  attention-backend: flashinfer
+  sampling-backend: flashinfer
+  enable-mixed-chunk: true
+  kv-cache-dtype: fp8_e4m3
+  chunked-prefill-size: 256
+  page-size: 16
+workload: workloads/specs/assistant-mix.yaml
+prompts: corpus
+sampling:
+  temperature: 0
+canary:
+  every_s: 30
+search:
+  start: 400
+  max_users: 1100
+  warmup_s: 30
+  measure_s: 600.0
+  max_measure_s: 900.0
+  rel_tol: 0
+  fixed: true
+  levels:
+  - 400
+  - 520
+  - 800
+  - 1100
+  repeat_seeds:
+  - 1
+  deadline_stop: true
+  stationary_start: true
+seed: 0
+winner: fp8
+replicas:
+  n: 2
+  gpus:
+  - 0
+  - 1
+  policy: pd
+  long_threshold_tokens: 3000
+  long_replicas: 1
+  chars_per_token: 3.8
+  roles:
+  - prefill
+  - decode
+  transfer_backend: mooncake_tcp
+  bootstrap_port: 8998
+  ib_device: null
+  role_args:
+    prefill:
+      chunked-prefill-size: 2048
+    decode: {}
+  engine_env:
+    MC_TCP_ENABLE_CONNECTION_POOL: 'true'
+    MC_TCP_MAX_QUEUED_TRANSFERS_PER_PEER: '65535'
+    MC_TCP_MAX_PENDING_ADMISSIONS_PER_PEER: '65535'
+    MC_TCP_ADMISSION_TIMEOUT_MS: '60000'
+    SGLANG_ENABLE_FAILED_SESSION_PROBE: '1'
+    SGLANG_FAILED_SESSION_PROBE_INTERVAL_S: '5'
+  prefill_sticky: false
+  prefill_sticky_margin: 4
+  role_engine_args:
+    prefill: {}
+    decode: {}
