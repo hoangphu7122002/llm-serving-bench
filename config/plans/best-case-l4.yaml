@@ -1,6 +1,6 @@
 # Plan best-case-l4 — BEST-CASE throughput on one L4: all short prompts, 256 output tokens, no think time, concurrency swept 1 .. 128, vLLM and SGLang.
 # DO NOT run before owner says so.
-# Run (ONE Lightning L4 start, both engines inside the one step):  make session VENDOR=lightning PLAN=best-case-l4 SESSION_NO=18a
+# Run (ONE Lightning L4 start, both engines inside the one step):  make session VENDOR=lightning PLAN=best-case-l4 SESSION_NO=20a
 # Why (docs/notes/21): compare with a public claim of ~250 tokens/s on one L4. Our capacity numbers come from a realistic workload (long prompts,
 #   real think time); this is the OPPOSITE corner: the most favourable load an engine can get. If a public number is much above ours here,
 #   the claim is about a different load (batch size, prompt length, quantization), not a faster engine. Read the table, not one number.
@@ -19,7 +19,7 @@
 # Risks: client load at C = 128 is tiny (short streams) but a lagging client would show as flat TPOT; vLLM cold start is the long pole;
 #   a failed engine entry never stops the other one, the report shows what was measured; a rerun with the same SESSION_ID reuses finished levels.
 name: best-case-l4
-session_no: 18a
+session_no: 20a
 question: What is the best-case aggregate output tokens/s of one L4 (Qwen3-4B FP8; short prompts, 256 output tokens, no think time) for vLLM and SGLang, and at which concurrency does it plateau?
 time_cap_h: 1.8             # ceiling for both engines; ~0.7 h each + margin
 steps: [best-case, report, push]

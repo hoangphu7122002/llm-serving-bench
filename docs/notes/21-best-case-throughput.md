@@ -1,6 +1,6 @@
 # 21 — Best-case throughput on one L4 (short prompts, no think time)
 
-*2026-10-13 · code + unit tests only, NOT run on a GPU. Plan `config/plans/best-case-l4.yaml` (session 18a, waits for the owner).
+*2026-10-13 · code + unit tests only, NOT run on a GPU. Plan `config/plans/best-case-l4.yaml` (session 20a, waits for the owner).
 Code: `src/measure/domain/best_case.py`, `src/measure/adapters/best_case.py`, `src/cli/best_case.py`, `scripts/steps/best-case.sh`.*
 
 ## Purpose

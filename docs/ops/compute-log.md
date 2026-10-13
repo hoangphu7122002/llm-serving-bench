@@ -48,3 +48,4 @@ deleted; on GCP removed uv cache (9.2 GB), venv dir (8.7 GB, archive kept and ve
 | 2026-10-12 | Modal | L4 ×2 | ~1.0 | ~$2.2 (est.) | #16d two-l4-pd (SGLang PD rerun, tcp-fix settings): validate 3289 s + record 57 s, 4 levels, standard 0.569 / 0.243 / 0 / 0 (notes 16 section 8, 18 section 7); ~$2.2/h estimate |
 | 2026-10-12 | Modal | L4 ×2 | ~0 | ~$0 (est.) | #17b pd-debug-vllm: both steps skipped by the deadline guard (0 s of work, container start only); duration unknown |
 | 2026-10-13 | Modal | L4 ×2 | ~0.3 | ~$0.7 (est.) | #17c pd-debug-vllm: matrix 1052 s + record 29 s; 8 NIXL variants no start (UCX), mooncake-tcp degrades (note 19 section 10); ~$2.2/h estimate |
+| 2026-10-13 | Modal | L4 ×2 | ~0.9 | ~$2.0 (est.) | #16e two-l4-pd (SGLang PD, prefill chunk 2048): validate 3080 s + record 26 s, 4 levels, standard 0.736 / 0.617 / 0 / 0 (note 16 section 8); ~$2.2/h estimate |

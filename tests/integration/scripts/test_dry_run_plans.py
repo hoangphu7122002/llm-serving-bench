@@ -470,7 +470,7 @@ def test_pd_debug_matrix_runs_every_variant_and_a_broken_one_does_not_stop_it(tm
     assert "| tcp-base | OK |" in (session / "pd-debug" / "summary.md").read_text()
 
 
-# ---- plan best-case-l4 (18a, note 21): closed-loop sweep, every engine entry, on the fake engine ---------
+# ---- plan best-case-l4 (20a, note 21): closed-loop sweep, every engine entry, on the fake engine ---------
 
 
 def test_best_case_dry_run_measures_every_engine_entry_and_writes_the_report(tmp_path):

@@ -173,7 +173,7 @@ def test_closed_loop_sweep_throughput_rises_with_c_and_failures_are_counted():
 def test_plan_runs_both_engines_in_one_step_with_the_final_l4_flags():
     steps = load_script("plan_steps")
     plan = steps.load_plan("best-case-l4")
-    assert plan["session_no"] == "18a" and plan["steps"] == ["best-case", "report", "push"]
+    assert plan["session_no"] == "20a" and plan["steps"] == ["best-case", "report", "push"]
     assert plan["final_steps"] == ["report", "push"] and plan["deadline_guard"]
     assert (ROOT / "scripts" / "steps" / "best-case.sh").exists()
     spec = parse_spec(json.loads(plan["params"]["BEST_CASE"]))
