@@ -4,7 +4,7 @@ Folders follow the study, in order. Start in `cli/`: one file per `make` command
 
 ```
 src/
-├── cli/          START HERE — make predict · traces · corpus · analysis · run · probe · quality · route · pd-debug
+├── cli/          START HERE — make predict · traces · corpus · analysis · run · probe · quality · route · pd-debug · best-case
 ├── workload/     ① what users send
 │   ├── traces/       download + normalize real request traces        (make traces)
 │   ├── analysis/     s1_lengths/ s2_… — one folder per analysis step  (make analysis STEP=…)

@@ -468,3 +468,32 @@ def test_pd_debug_matrix_runs_every_variant_and_a_broken_one_does_not_stop_it(tm
     reqs = [json.loads(x) for x in (base / "requests.jsonl").read_text().splitlines()]
     assert {r["phase"] for r in reqs} == {"sequential", "c2", "c4", "rate"} and all(r["ok"] for r in reqs)
     assert "| tcp-base | OK |" in (session / "pd-debug" / "summary.md").read_text()
+
+
+# ---- plan best-case-l4 (18a, note 21): closed-loop sweep, every engine entry, on the fake engine ---------
+
+
+def test_best_case_dry_run_measures_every_engine_entry_and_writes_the_report(tmp_path):
+    env = qc.write_dry_configs(tmp_path / "cfg")
+    session = tmp_path / "session"
+    p = subprocess.run(
+        ["bash", str(ROOT / "scripts" / "run_plan.sh"), "best-case-l4"],
+        env={
+            **os.environ,
+            **env,
+            "DRY": "1",
+            "SESSION_DIR": str(session),
+            "SESSION_LOG": str(tmp_path / "s.log"),
+            "PYTHON_CMD": sys.executable,
+        },
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert p.returncode == 0, p.stdout[-3000:] + p.stderr[-3000:]
+    assert steps_status(session)["best-case"] == "ok"
+    for name in ("vllm", "sglang"):
+        row = json.loads((session / "best-case" / name / "levels" / "C=4.json").read_text())
+        assert row["ok"] > 0 and row["failed"] == 0
+    md = (session / "best-case" / "report.md").read_text()
+    assert "## vllm" in md and "## sglang" in md and "~75 tok/s" in md
