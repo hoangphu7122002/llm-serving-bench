@@ -168,8 +168,8 @@ TRTLLM_ENV = {
     "MODEL_DIR": "/models",
     "BENCH_PLATFORM": "modal",
     "BENCH_TRTLLM": "1",  # the container defines gpu_run_trtllm too (TRTLLM_ON)
-    # OpenMPI (TRT-LLM spawns MPI workers even on 1 GPU): gVisor has no /sys/class/net, so the UCX transport fails
-    # (`UCX ERROR scandir(/sys/class/net)`, then MPI_ERR_OTHER at spawn). ob1 + vader/tcp spawns fine (note 22).
+    # OpenMPI (TRT-LLM spawns MPI workers even on 1 GPU): gVisor has no /sys/class/net, so UCX fails
+    # (`UCX ERROR scandir(/sys/class/net)`, then MPI_ERR_OTHER at spawn). ob1 + vader/tcp spawns (note 22).
     "OMPI_MCA_pml": "ob1",
     "OMPI_MCA_btl": "self,vader,tcp",
     "HF_HOME": "/models/.hf",
