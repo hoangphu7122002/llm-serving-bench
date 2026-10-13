@@ -12,7 +12,8 @@ Same helpers, same logic; only the names that collided got a suffix. One command
   quality-vllm quality-check · label-kind · reuse --skip · quality --only    (another engine's quality)
   lora-*       lora-preflight · lora-base FILE · lora-spec JSON   (FP8 + LoRA preflight, bf16 fallback)
   dry run      dry-configs --out DIR   fake-engine experiments (every plan's params) as shell exports
-  engine       engine-kind PRESET                        → sglang | vllm (which venv to stage)
+  engine       engine-kind PRESET                        → sglang | vllm | trtllm (which venv to stage)
+  smoke        smoke --engine P --models a,b --out DIR · smoke-ok FILE   (plan trtllm-l4-screen, note 22)
   best case    best-case-engines SPEC_JSON               → "<name> <kind>" per entry of BEST_CASE
   both         time-left --step NAME [--plan P]   exit 1 = skip; estimates + margin are per plan, P = $PLAN
 
@@ -1229,6 +1230,103 @@ def _read(path: Path | None) -> dict | None:
     return json.loads(text) if path.suffix == ".json" else yaml.safe_load(text)
 
 
+# ---- smoke (plan trtllm-l4-screen, note 22): one request + single-stream TPOT before the validation ------
+SMOKE_PROMPT = "Explain in a few paragraphs why decoding a language model is limited by memory bandwidth."
+SMOKE_OUT_TOKENS = 256  # long enough for a stable TPOT, short enough to cost seconds
+
+
+def single_stream_stats(t_send: float, token_times: list[float] | tuple[float, ...]) -> dict:
+    """TTFT and TPOT (mean gap between output tokens, first token excluded) of ONE request alone on the
+    engine: the engine's best-case decode speed, comparable to the SLO tiers' TPOT (config/slo.yaml)."""
+    n = len(token_times)
+    if n == 0:
+        return {"out_tokens": 0, "ttft_s": None, "tpot_s": None}
+    tpot = (token_times[-1] - token_times[0]) / (n - 1) if n > 1 else None
+    return {
+        "out_tokens": n,
+        "ttft_s": round(token_times[0] - t_send, 4),
+        "tpot_s": round(tpot, 5) if tpot is not None else None,
+    }
+
+
+def smoke_verdict(tried: dict[str, dict], models: list[str]) -> dict:
+    """smoke.json: the first model (`models` order) whose engine answered; `overrides` = the validate step's
+    base (`_model` when it is not the first, i.e. the fallback; apply_base). ok False = nothing started."""
+    ok = next((m for m in models if tried.get(m, {}).get("ok")), None)
+    fallback = ok is not None and ok != models[0]
+    return {
+        "ok": ok is not None,
+        "model": ok,
+        "fallback": fallback,
+        "overrides": {"_model": ok} if fallback else {},
+        "tried": tried,
+    }
+
+
+def run_smoke(
+    preset_name: str,
+    engine_args: dict,
+    models: list[str],
+    out_dir: Path,
+    ready_timeout_s: float = 1200,
+    out_tokens: int = SMOKE_OUT_TOKENS,
+) -> dict:
+    """Start the engine on each model in order until one works: health, one chat answer, then one streamed
+    request of exactly `out_tokens` tokens alone (TTFT / TPOT, ignore_eos honoured, usage / cached-token
+    report).
+    Writes smoke.json; never raises (the record of a failure is the result)."""
+    import asyncio
+
+    import httpx
+
+    from cli.run import _model
+    from measure.adapters.client import stream_chat
+    from measure.adapters.engine import Engine
+    from shared.config import CONFIG_DIR, read_yaml
+
+    preset = read_yaml(CONFIG_DIR / "engines" / f"{preset_name}.yaml")
+    tried: dict[str, dict] = {}
+    for model in models:
+        rec: dict = {"ok": False}
+        t0 = time.time()
+        try:
+            path, _ = _model({"model": model})
+            with Engine(
+                preset,
+                python=os.environ.get("ENGINE_PYTHON", sys.executable),
+                model_path=path,
+                port=0,
+                log_path=out_dir / "smoke" / f"{model}.server.log",
+                overrides=engine_args,
+            ) as eng:
+                eng.wait_ready(ready_timeout_s)
+                rec["ready_s"] = round(time.time() - t0, 1)
+                rec["chat"] = check_chat(eng.base_url)[:200]
+
+                async def one() -> tuple:
+                    async with httpx.AsyncClient(base_url=eng.base_url) as http:
+                        msgs = [{"role": "user", "content": SMOKE_PROMPT}]
+                        return await stream_chat(http, "default", msgs, out_tokens, {"temperature": 0})
+
+                r, _text = asyncio.run(one())
+                rec |= {"status": r.status, "cached_tok": r.cached_tok, "asked_tokens": out_tokens}
+                rec |= single_stream_stats(r.t_send, r.token_times)
+                rec["ok"] = r.status == "ok"
+                if (
+                    rec["out_tokens"] != out_tokens
+                ):  # ignore_eos / min_tokens not honoured: lengths would drift
+                    rec["warning"] = f"streamed {rec['out_tokens']} chunks, asked {out_tokens}"
+        except Exception as e:
+            rec["error"] = f"{type(e).__name__}: {e}"[-800:]
+        tried[model] = rec
+        if rec["ok"]:
+            break
+    verdict = smoke_verdict(tried, models)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "smoke.json").write_text(json.dumps(verdict, indent=2) + "\n")
+    return verdict
+
+
 def _session_deadline() -> float | None:
     v = os.environ.get("SESSION_DEADLINE")
     return float(v) if v else None
@@ -1364,8 +1462,18 @@ def main(argv: list[str] | None = None) -> None:
         "plan-env", help="print config/plans/<plan>.yaml as shell (steps, params as env defaults)"
     )
     pe.add_argument("plan")
-    ek = sub.add_parser("engine-kind", help="print the kind (sglang | vllm) of an engine preset")
+    ek = sub.add_parser("engine-kind", help="print the kind (sglang | vllm | trtllm) of an engine preset")
     ek.add_argument("preset")
+    sm = sub.add_parser(
+        "smoke", help="one request + single-stream TPOT per model until one works → smoke.json"
+    )
+    sm.add_argument("--engine", required=True, help="engine preset (config/engines/<name>.yaml)")
+    sm.add_argument("--engine-args", help="flags merged over the preset (JSON)")
+    sm.add_argument("--models", required=True, help="comma-separated config/models.yaml keys, in order")
+    sm.add_argument("--out", type=Path, required=True)
+    sm.add_argument("--ready-timeout-s", type=float, default=1200)
+    so = sub.add_parser("smoke-ok", help="exit 0 when smoke.json says an engine answered, else 1")
+    so.add_argument("smoke_json", type=Path)
     be = sub.add_parser("best-case-engines", help="BEST_CASE JSON -> '<name> <kind>' per entry")
     be.add_argument("spec")
     ru = sub.add_parser("reuse", help="seed quality raw / probe rows from earlier runs (REUSE_FROM)")
@@ -1538,6 +1646,20 @@ def main(argv: list[str] | None = None) -> None:
         print(plan_env(load_plan(a.plan)))
     elif a.cmd == "engine-kind":
         print(engine_kind(a.preset))
+    elif a.cmd == "smoke":
+        engine_kind(a.engine)  # unknown preset → clear error before any engine start
+        v = run_smoke(
+            a.engine,
+            json.loads(a.engine_args) if a.engine_args else {},
+            [m.strip() for m in a.models.split(",") if m.strip()],
+            a.out,
+            a.ready_timeout_s,
+        )
+        print(json.dumps({k: v[k] for k in ("ok", "model", "fallback")}))
+        for m, r in v["tried"].items():
+            print(f"[smoke] {m}: " + json.dumps({k: x for k, x in r.items() if k != "chat"}))
+    elif a.cmd == "smoke-ok":
+        sys.exit(0 if (_read(a.smoke_json) or {}).get("ok") else 1)
     elif a.cmd == "reuse":
         sources = [Path(x) for x in a.sources.split(",") if x.strip()]
         missing = [str(x) for x in sources if not x.is_dir()]

@@ -1149,3 +1149,19 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Found: failed requests 0-1 per level (16d: 29-57). Chunk 256 on the prefill GPU was part of the PD problem, not the main one: router `prefill_s` still grows to minutes at U >= 800 (one prefill GPU queues).
 - Decision: PD stays dropped for 2 x L4; PD at 4 GPU stays optional (plans D / E).
 - Limits: 1 seed; the cause reading is inferred; the `prefill_s` buckets are rough (600 s windows, not exact levels); cost is an estimate. Number 73 chosen because PR #105 and #106 both claim 72.
+
+
+## Step 74 — TensorRT-LLM trial on 1 x L4 prepared: engine kind trtllm, smoke step, plan trtllm-l4-screen #19a (not run) · note 22 (2026-10-13)
+
+```
+ record (import, --help flags) ─► smoke (FP8 ckpt → bf16 fallback; 1 chat + 1 x 256 tok alone) ─► validate U 260 / 320, seed 1 ─► report, push
+```
+
+- Did: web research (cited, unverified marked) in note 22; engine kind `trtllm` (`python -m tensorrt_llm.commands.serve serve <model>`, nested
+  `llm_api_options` → YAML → `--extra_llm_api_options`); preset `trtllm-default` mirroring vLLM (budget 256 + chunked prefill, FP8 KV, block reuse);
+  `smoke` step + `record` / `validate` hooks that only fire for a trtllm engine or a smoke.json; Lightning `ENGINE=trtllm` pip stage (1.3.0rc29,
+  torch 2.10.0 cu130, OpenMPI) and a separate Modal NGC image defined only with `BENCH_TRTLLM=1` (`check --engine trtllm`, `session --image trtllm`).
+- Why: vLLM and SGLang are equal within noise on one L4 (note 15); NVIDIA's own engine is the last single-GPU engine question.
+- Gate: continue only if standard attainment >= +10 % over vLLM seed 1 at the same U (or +10 % users). Setup check before any GPU plan.
+- Not run: no GPU, no image build. Biggest risk: the HF FP8 checkpoint is block-scaled, the TRT-LLM matrix lists no FP8 block scaling on sm89
+  (release notes disagree) → bf16 fallback. Cost ~1.0-1.2 h (~0.9 credits / ~$1.2) is an unverified estimate.

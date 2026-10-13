@@ -1,9 +1,9 @@
 """Modal vendor CLI — the same six verbs as scripts/vendors/lightning/cli.py.
 
     python scripts/vendors/modal/cli.py setup [--models qwen3-4b,qwen3-4b-fp8]   models → Volume (CPU, once)
-    python scripts/vendors/modal/cli.py check [--gpu L4] [--engine sglang|vllm|all]   GPU, versions, flags
+    python scripts/vendors/modal/cli.py check [--gpu L4] [--engine sglang|vllm|all|trtllm]   GPU, versions
     python scripts/vendors/modal/cli.py session --plan P --session N [--id ID] [--gpu L4:2] [--hours H]
-                                             [--env KEY=VALUE …]
+                                             [--env KEY=VALUE …] [--image trtllm]
     python scripts/vendors/modal/cli.py status                                   running Modal apps
     python scripts/vendors/modal/cli.py stop                                     stop the app (ends billing)
     python scripts/vendors/modal/cli.py score --run NAME [--reference base]   CPU scoring
@@ -17,7 +17,9 @@ Outputs: command output; `session` leaves results in Volume bench-results under 
 and prints the `modal volume get` line. `-n` prints the commands instead of running them. `session` runs
 `bash scripts/run_plan.sh <plan>` in the container (function timeout = hard stop of billing).
 The image holds both engine venvs; a plan with VALIDATE_ENGINE=vllm-default uses /opt/vllm
-(scripts/steps/_lib.sh engine_python). --gpu takes any Modal GPU name (L4, L40S, A10G, …; ":N" = N of them).
+(scripts/steps/_lib.sh engine_python). TensorRT-LLM (note 22) has its own NGC image: `check --engine trtllm`
+and `session --image trtllm` run `modal` with BENCH_TRTLLM=1, the only way app.py defines that image.
+--gpu takes any Modal GPU name (L4, L40S, A10G, …; ":N" = N of them).
 GPU runs cost money: ask the human first (docs/ops/runbook-gpu-session-modal.md).
 """
 
@@ -51,12 +53,19 @@ def run_path(a: argparse.Namespace) -> str:
     return f"runs/{a.run or f'{a.id}_session{a.session}_{a.plan}'}"
 
 
+TRTLLM_ENV = [
+    "env",
+    "BENCH_TRTLLM=1",
+]  # app.py defines the TensorRT-LLM image + function only with it (note 22)
+
+
 def commands(a: argparse.Namespace) -> list[list[str]]:
     """The processes a verb runs, in order (pure: the tests read these, nothing is started)."""
     if a.verb == "setup":
         return [modal_run("setup", "--models", a.models)]
     if a.verb == "check":
-        return [modal_run("check", "--gpu", a.gpu, *(["--engine", a.engine] if a.engine != "sglang" else []))]
+        cmd = modal_run("check", "--gpu", a.gpu, *(["--engine", a.engine] if a.engine != "sglang" else []))
+        return [TRTLLM_ENV + cmd if a.engine == "trtllm" else cmd]
     if a.verb == "session":
         args = ["--plan", a.plan, "--session-no", a.session, "--session-id", a.id]
         args += ["--gpu", a.gpu, "--hours", str(a.hours)]
@@ -64,6 +73,9 @@ def commands(a: argparse.Namespace) -> list[list[str]]:
             args += ["--driver", a.driver]
         if a.env:
             args += ["--env-json", json.dumps(dict(kv.split("=", 1) for kv in a.env))]
+        if a.image:
+            args += ["--image", a.image]
+            return [TRTLLM_ENV + modal_run("session", *args, detach=True)]
         return [modal_run("session", *args, detach=True)]  # long: must not depend on the laptop
     if a.verb == "status":
         return [["modal", "app", "list"]]
@@ -86,7 +98,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     s.add_argument("--models", default="qwen3-4b,qwen3-4b-fp8")
     c = sub.add_parser("check", help="GPU, versions, flags")
     c.add_argument("--gpu", default="L4", help="e.g. L4, L40S (default: %(default)s)")
-    c.add_argument("--engine", default="sglang", choices=["sglang", "vllm", "all"], help="venv(s) to report")
+    c.add_argument(
+        "--engine", default="sglang", choices=["sglang", "vllm", "all", "trtllm"], help="venv(s) to report"
+    )
     r = sub.add_parser("session", help="run a plan in a container, billing stops at the timeout")
     r.add_argument("--plan", required=True, help="config/plans/<plan>.yaml")
     r.add_argument("--session", required=True, help="GPU-session number N → session<N>/<id>")
@@ -94,6 +108,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     r.add_argument("--gpu", default="L4", help="e.g. L4, L4:2, L40S (default: %(default)s)")
     r.add_argument("--hours", type=float, default=3.0, help="hard cap (default: %(default)s)")
     r.add_argument("--driver", help="plan driver (default: scripts/run_plan.sh)")
+    r.add_argument(
+        "--image", choices=["trtllm"], help="another image: trtllm = TensorRT-LLM NGC image (note 22)"
+    )
     r.add_argument(
         "--env",
         action="append",

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-from measure.adapters.engine import build_command
+from measure.adapters.engine import Engine, build_command, llm_api_options
 
 ENGINES = Path(__file__).parents[3] / "config" / "engines"
 
@@ -35,3 +35,41 @@ def test_vllm_default_serves_fp8_kv_as_model_default_with_cache_report():
 def test_sglang_default_is_unchanged():
     cmd = build_command(_preset("sglang-default"), python="/v/bin/python", model_path="/m/q", port=1)
     assert cmd[2] == "sglang.launch_server" and "--attention-backend" in cmd and "vllm" not in " ".join(cmd)
+
+
+def test_trtllm_default_mirrors_the_vllm_baseline_and_writes_its_llm_api_options(tmp_path):
+    """Note 22: trtllm-serve takes the model positionally, flags keep underscores, nested settings go to a
+    YAML file (--extra_llm_api_options) next to the server log."""
+    preset = _preset("trtllm-default")
+    cmd = build_command(
+        preset, python="/t/bin/python", model_path="/m/q", port=8000, options_path="/r/o.yaml"
+    )
+    assert cmd[:5] == ["/t/bin/python", "-m", "tensorrt_llm.commands.serve", "serve", "/m/q"]
+    flags = " ".join(cmd[5:])
+    assert "--served_model_name default" in flags and "--max_num_tokens 256" in flags
+    assert "--max_seq_len 32768" in flags and cmd[-2:] == ["--extra_llm_api_options", "/r/o.yaml"]
+    assert "--port 8000" in flags and "--llm_api_options" not in flags  # the dict never becomes a flag
+    opts = llm_api_options(preset)
+    assert opts["kv_cache_config"]["dtype"] == "fp8" and opts["kv_cache_config"]["enable_block_reuse"] is True
+    assert opts["enable_chunked_prefill"] is True
+    eng = Engine(preset, "/t/bin/python", "/m/q", 1234, tmp_path / "validate" / "server.log")
+    assert eng.options_path == tmp_path / "validate" / "server.trtllm-options.yaml"
+    assert str(eng.options_path) in eng.command
+
+
+def test_trtllm_engine_args_override_flags_and_deep_merge_options():
+    preset = _preset("trtllm-default")
+    over = {
+        "max_num_tokens": 512,
+        "llm_api_options": {"kv_cache_config": {"free_gpu_memory_fraction": 0.8, "dtype": None}},
+    }
+    cmd = build_command(preset, python="p", model_path="m", port=1, overrides=over)
+    assert "--max_num_tokens 512" in " ".join(cmd) and "--max_num_tokens 256" not in " ".join(cmd)
+    kv = llm_api_options(preset, over)["kv_cache_config"]
+    assert kv["free_gpu_memory_fraction"] == 0.8 and "dtype" not in kv and kv["enable_block_reuse"] is True
+    assert llm_api_options(_preset("vllm-default"), over) == {}  # other kinds have none
+
+
+def test_trtllm_without_options_passes_no_options_file():
+    cmd = build_command({"kind": "trtllm", "args": {"max_num_tokens": 8}}, "p", "m", 1)
+    assert "--extra_llm_api_options" not in cmd and cmd[-2:] == ["--max_num_tokens", "8"]

@@ -5,7 +5,7 @@
 # Gives every step: strict mode, repo root as cwd, the plan's params as env defaults, and
 #   log MSG            timestamped line          cli NAME ARGS…    PYTHONPATH=src python -m cli.NAME ARGS…
 #   steps ARGS…        scripts/plan_steps.py     engine_python [KIND]  export ENGINE_PYTHON: the staged venv's python
-#                      (KIND sglang by default | vllm; skipped when DRY=1; a missing vllm archive stops the step;
+#                      (KIND sglang by default | vllm | trtllm; skipped when DRY=1; a missing vllm archive stops the step;
 #                      ENGINE_PYTHON_<KIND>, e.g. ENGINE_PYTHON_VLLM, names a ready venv instead of staging — Modal)
 #   begin STEP         skip the step if .done/STEP exists (FORCE=1 redoes)
 #   validate_source    VALIDATE_FROM → SRC + BEST   lora_verdict_file  this session's LoRA preflight verdict
@@ -90,5 +90,7 @@ cleanup_engines() {  # a step killed by its time bound leaves its engine (own pr
   pkill -f "sglang::" 2>/dev/null && log "killed leftover SGLang workers" || true
   # vLLM: the API server, and its EngineCore worker (renamed "VLLM::EngineCore" by setproctitle)
   pkill -f "vllm.entrypoints|VLLM::" 2>/dev/null && log "killed a leftover vLLM server" || true
+  # TensorRT-LLM (note 22): `python -m tensorrt_llm.commands.serve` (or the trtllm-serve script) and its MPI workers
+  pkill -f "tensorrt_llm.commands.serve|trtllm-serve" 2>/dev/null && log "killed a leftover TensorRT-LLM server" || true
   pkill -f "cli.route" 2>/dev/null && log "killed a leftover replica router" || true
 }

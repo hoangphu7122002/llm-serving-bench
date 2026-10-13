@@ -62,7 +62,7 @@ llm-serving-bench/
 │   ├── models.yaml             #   qwen3-0.6b · qwen3-4b · qwen3-4b-fp8 (+ extension models as comments)
 │   ├── slo.yaml                #   strict · standard · relaxed + pass_ratio 0.90
 │   ├── kv_reuse.yaml           #   KV-reuse simulation: pool sizes (from server logs), costs, users, topologies (note 20)
-│   ├── engines/                #   sglang-default.yaml · vllm-default.yaml (+ trtllm.yaml later)
+│   ├── engines/                #   sglang-default.yaml · vllm-default.yaml · trtllm-default.yaml (TensorRT-LLM trial, note 22)
 │   ├── experiments/            #   g1-dev-qwen3-0.6b · g2-baseline-qwen3-4b · g3-probe-backends (probe)
 │   └── plans/                  #   backends.yaml · quant-cache.yaml · … · two-l4-*.yaml (2xL4 layouts) · pd-debug*.yaml (PD debug
 │                               #   matrix, note 18): steps, params, time cap, the question
@@ -75,7 +75,7 @@ llm-serving-bench/
 │   ├── run_plan.sh             #   run_plan.sh <plan>: runs config/plans/<plan>.yaml — steps in order, deadline margin,
 │   │                           #   a failed step is logged in steps.txt and the next runs, DONE / FAILED markers
 │   ├── steps/                  #   one file per step, shared by every plan: record · preflight · quality · probe · winner ·
-│   │                           #   capacity · validate · cache · loras · lora-preflight · pd-debug · best-case · pd-vllm-matrix · report · push (+ _lib.sh); each runs
+│   │                           #   capacity · validate · cache · loras · lora-preflight · pd-debug · best-case · pd-vllm-matrix · smoke · report · push (+ _lib.sh); each runs
 │   │                           #   alone, resumable, DRY=1
 │   ├── plan_steps.py           #   python helpers of the steps (configs from winner.json, quality f7 / pack + gate, preflight,
 │   │                           #   cache configs, LoRA flags + FP8/bf16 LoRA preflight, time guards, dry-run configs)
