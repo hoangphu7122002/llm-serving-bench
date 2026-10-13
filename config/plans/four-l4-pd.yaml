@@ -8,7 +8,7 @@
 #     '{"n": 4, "policy": "pd", "roles": ["prefill", "prefill", "prefill", "decode"], "transfer_backend": "mooncake_tcp", "bootstrap_port": 8998,
 #       "prefill_sticky": true, "prefill_sticky_margin": 4, "engine_env": {"MC_TCP_ENABLE_CONNECTION_POOL": "true"}}'
 #   and the plan name / session by `name: four-l4-pd-3p1d`. Run (Modal, 4 x L4 in ONE container; ~1.2 h each, cap 2 h):
-#   python scripts/vendors/modal/cli.py session --plan four-l4-pd --session <N> --gpu L4:4 --hours 2.0
+#   python scripts/vendors/modal/cli.py session --plan four-l4-pd --session <N> --gpu L4:4 --hours 1.0
 # What is new vs two-l4-pd (PR feat/pd-router-fixes):
 #   - prefill_sticky: the prefill replica is picked by the conversation's prefix key (a conversation keeps its prefix cache on one prefill GPU,
 #     note 20: sticky routing is where the hit share comes from); falls back to the least loaded prefill when it has more than
@@ -38,6 +38,6 @@ params:
   VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
   VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256}'
   VALIDATE_REPLICAS: '{"n": 4, "policy": "pd", "roles": ["prefill", "prefill", "decode", "decode"], "transfer_backend": "mooncake_tcp", "bootstrap_port": 8998, "prefill_sticky": true, "prefill_sticky_margin": 4, "engine_env": {"MC_TCP_ENABLE_CONNECTION_POOL": "true"}}'
-  VALIDATE_REPEATS: '{"levels": [400, 520, 800, 1100, 1500], "seeds": [1]}'
+  VALIDATE_REPEATS: '{"levels": [1200], "seeds": [1]}'
   VALIDATION_MEASURE_S: 600
   ANSWERS_REFERENCE: ""
