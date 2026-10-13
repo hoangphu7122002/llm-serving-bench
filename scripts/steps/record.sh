@@ -3,15 +3,33 @@
 # Run alone:  PLAN=backends SESSION_DIR=results/runs/x_session<N>_<plan> bash scripts/steps/record.sh        (on the Studio)
 # Inputs:   the checkout, the staged venv ($ENGINE_PYTHON, default from stage_env.sh), the GPU.
 # Outputs:  $SESSION_DIR/{git-log.txt, nvidia-smi.txt (+ topo -m), sglang-help.txt}
+#           TensorRT-LLM plans (VALIDATE_ENGINE of kind trtllm, note 22): trtllm-help.txt + trtllm-versions.txt instead
+#           of sglang-help.txt, from that engine's venv. Every other plan records SGLang exactly as before.
 # Read it:  sglang-help.txt = the engine's own flag list for this version. The step fails in seconds if a flag the
 #           run uses is missing (cheaper than discovering it after the probe). Skipped when DRY=1 (plan dry_skip).
 source "$(dirname "$0")/_lib.sh"; begin record
 { git log -1 2>/dev/null || echo "commit ${BENCH_GIT_COMMIT:-unknown} (dirty=${BENCH_GIT_DIRTY:-?}, no .git here)"; } \
   | tee "$SESSION_DIR/git-log.txt"
-engine_python
+KIND=sglang
+if [ -n "${VALIDATE_ENGINE:-}" ] && [ "$(steps engine-kind "$VALIDATE_ENGINE")" = trtllm ]; then KIND=trtllm; fi
+engine_python "$KIND"
 nvidia-smi | tee "$SESSION_DIR/nvidia-smi.txt"
 # several GPUs (plans two-l4-*): how they are linked (PCIe / NVLink, P2P) — what tensor parallel all-reduce gets
 nvidia-smi topo -m 2>&1 | tee -a "$SESSION_DIR/nvidia-smi.txt" || true
+if [ "$KIND" = trtllm ]; then
+  "$ENGINE_PYTHON" -c "import importlib.metadata as m; print('tensorrt_llm', m.version('tensorrt_llm'), 'torch', m.version('torch'))" \
+    | tee "$SESSION_DIR/trtllm-versions.txt" || true
+  # the import itself (MPI libs, CUDA runtime vs driver) is the first thing that breaks on a new machine
+  "$ENGINE_PYTHON" -c "import tensorrt_llm, torch; print('import ok', tensorrt_llm.__version__, torch.version.cuda, torch.cuda.get_device_name(0))" \
+    2>&1 | tail -5 | tee -a "$SESSION_DIR/trtllm-versions.txt"
+  "$ENGINE_PYTHON" -m tensorrt_llm.commands.serve serve --help >"$SESSION_DIR/trtllm-help.txt" 2>&1 || true
+  [ -s "$SESSION_DIR/trtllm-help.txt" ] || { echo "no trtllm-serve --help output"; exit 1; }
+  for flag in max_num_tokens max_batch_size max_seq_len served_model_name extra_llm_api_options; do
+    grep -q -- "--$flag" "$SESSION_DIR/trtllm-help.txt" || { echo "flag --$flag missing in this trtllm-serve"; exit 1; }
+  done
+  finish_step
+  exit 0
+fi
 "$ENGINE_PYTHON" -m sglang.launch_server --help >"$SESSION_DIR/sglang-help.txt" 2>&1 || true
 [ -s "$SESSION_DIR/sglang-help.txt" ] || { echo "no sglang --help output"; exit 1; }
 for flag in attention-backend sampling-backend kv-cache-dtype mem-fraction-static chunked-prefill-size; do

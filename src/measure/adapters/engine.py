@@ -4,8 +4,12 @@
         eng.wait_ready(timeout_s=600)
         ... talk to eng.base_url ...
 
-Presets: {kind: sglang | vllm | custom, health: /health, args: {flag: value}, command: [...] (custom)}.
-Experiment `engine_args` override preset args. The full command is recorded in engine_cmd.txt.
+Presets: {kind: sglang | vllm | trtllm | custom, health: /health, args: {flag: value},
+command: [...] (custom)}. Experiment `engine_args` override preset args. The full command is recorded in
+engine_cmd.txt. trtllm (TensorRT-LLM `trtllm-serve`, note 22): the model is positional, flags keep their
+underscores, and the preset's `llm_api_options` (nested LLM-API settings: KV cache dtype, block reuse, chunked
+prefill, …) are written to a YAML file passed as --extra_llm_api_options; an `llm_api_options` dict in
+`engine_args` is deep-merged over it.
 """
 
 from __future__ import annotations
@@ -19,11 +23,17 @@ from collections.abc import Mapping
 from pathlib import Path
 
 import httpx
+import yaml
 
 ENTRY = {
     "sglang": ["-m", "sglang.launch_server", "--model-path"],
     "vllm": ["-m", "vllm.entrypoints.openai.api_server", "--model"],
+    # `trtllm-serve` = tensorrt_llm.commands.serve:main (setup.py console_scripts), a DefaultGroup whose
+    # `serve` command takes the model as its first argument; the module ends with `if __name__ == "__main__"`
+    # (main branch, 2026-10; rc29 unverified → the record step checks `serve --help`)
+    "trtllm": ["-m", "tensorrt_llm.commands.serve", "serve"],
 }
+OPTIONS_KEY = "llm_api_options"  # trtllm: nested settings → YAML file → --extra_llm_api_options
 
 
 class EngineError(RuntimeError):
@@ -44,12 +54,53 @@ def _flags(args: Mapping) -> list[str]:
     return out
 
 
+def _deep_merge(base: Mapping, over: Mapping) -> dict:
+    out = dict(base)
+    for k, v in over.items():
+        out[k] = _deep_merge(out[k], v) if isinstance(v, Mapping) and isinstance(out.get(k), Mapping) else v
+    return out
+
+
+def llm_api_options(preset: Mapping, overrides: Mapping | None = None) -> dict:
+    """TensorRT-LLM LLM-API options of a trtllm preset: the preset's `llm_api_options`, with an
+    `llm_api_options` dict from `engine_args` deep-merged over it (None values drop a key). Empty for other
+    kinds."""
+    if preset.get("kind") != "trtllm":
+        return {}
+    merged = _deep_merge(preset.get(OPTIONS_KEY) or {}, (overrides or {}).get(OPTIONS_KEY) or {})
+
+    def drop_none(d: Mapping) -> dict:
+        return {k: drop_none(v) if isinstance(v, Mapping) else v for k, v in d.items() if v is not None}
+
+    return drop_none(merged)
+
+
 def build_command(
-    preset: Mapping, python: str, model_path: str, port: int, overrides: Mapping | None = None
+    preset: Mapping,
+    python: str,
+    model_path: str,
+    port: int,
+    overrides: Mapping | None = None,
+    options_path: str | Path = "trtllm-options.yaml",
 ) -> list[str]:
+    """The engine's command line. trtllm: `options_path` is where Engine writes llm_api_options (if any)."""
     args = {**preset.get("args", {}), **(overrides or {})}
     if preset["kind"] == "custom":
         return [part.format(port=port, model_path=model_path) for part in preset["command"]] + _flags(args)
+    if preset["kind"] == "trtllm":
+        args.pop(OPTIONS_KEY, None)
+        extra = ["--extra_llm_api_options", str(options_path)] if llm_api_options(preset, overrides) else []
+        return [
+            python,
+            *ENTRY["trtllm"],
+            model_path,
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+            *_flags(args),
+            *extra,
+        ]
     return [
         python,
         *ENTRY[preset["kind"]],
@@ -81,8 +132,11 @@ class Engine:
     ):
         self.port = port or _free_port()
         self.health = preset.get("health", "/health")
-        self.command = build_command(preset, python, model_path, self.port, overrides)
         self.log_path = Path(log_path)
+        # trtllm: the LLM-API options file sits next to the server log (recorded with the run)
+        self.options = llm_api_options(preset, overrides)
+        self.options_path = self.log_path.with_name(self.log_path.stem + ".trtllm-options.yaml")
+        self.command = build_command(preset, python, model_path, self.port, overrides, self.options_path)
         base = {**os.environ, **(env or {})}
         # the engine's venv bin/ (ninja, nvcc wrappers) must be on PATH: engines JIT-compile kernels by
         # calling these tools, and we start the venv's python directly (docs/notes/01, failure 7)
@@ -96,6 +150,8 @@ class Engine:
 
     def __enter__(self) -> Engine:
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
+        if self.options:
+            self.options_path.write_text(yaml.safe_dump(self.options, sort_keys=False))
         self._log = self.log_path.open("w")
         self.process = subprocess.Popen(
             self.command, stdout=self._log, stderr=subprocess.STDOUT, env=self.env, start_new_session=True

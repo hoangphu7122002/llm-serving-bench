@@ -29,6 +29,10 @@ PD (two-l4-pd, note 17) needs mooncake-transfer-engine in the SGLang venv: end o
 NIXL (pd-debug-nixl, note 18): a late non-failing layer (NIXL_PINS).
 vLLM PD (pd-debug-vllm / two-l4-pd-vllm, note 19): nixl (+ Mooncake) in the vLLM venv, end of
 vllm-requirements.txt.
+TensorRT-LLM (plan trtllm-l4-screen, note 22): a SEPARATE image from NGC
+(nvcr.io/nvidia/tensorrt-llm/release:<TRTLLM_TAG>) with its own function gpu_run_trtllm, defined only when
+BENCH_TRTLLM=1 (set by `cli.py … --image trtllm` / `check --engine trtllm`, and inside that image): other
+`modal run`s never see, pull or build it, so a bad tag or a failed layer cannot break the other plans.
 """
 
 from __future__ import annotations
@@ -54,6 +58,13 @@ BENCH_PY = "/opt/bench/bin/python"
 ENGINE_PYTHONS = {"sglang": SGLANG_PY, "vllm": VLLM_PY}
 # PyPI 2026-09-30; the cu13 wheel bundles UCX (with its CUDA transports), libibverbs and libnuma
 NIXL_PINS = "nixl==1.5.0 nixl-cu12==1.5.0 nixl-cu13==1.5.0"
+# TensorRT-LLM (note 22): the NGC release image = TRT-LLM + its torch / CUDA / OpenMPI; python = the image's
+# system one (Ubuntu 24.04, 3.12; the path is UNVERIFIED until `check --engine trtllm` prints it).
+# 1.3.0rc29 = the tag the container docs name (2026-10-13).
+TRTLLM_TAG = "1.3.0rc29"
+TRTLLM_IMAGE = f"nvcr.io/nvidia/tensorrt-llm/release:{TRTLLM_TAG}"
+TRTLLM_PY = "/usr/bin/python3"
+TRTLLM_ON = os.environ.get("BENCH_TRTLLM") == "1"  # laptop: set by cli.py; container: set in the trtllm image
 CACHE_DIR = "/cache"  # Volume "bench-cache": compile caches that survive between containers
 CPU, MEMORY_MB = 4.0, 16384  # like the Studio's L4 machine (GCP g2-standard-4: 4 vCPU, 16 GB)
 
@@ -93,6 +104,23 @@ IMAGE_ENV = {
     "VLLM_CACHE_ROOT": f"{CACHE_DIR}/vllm",  # vLLM's torch.compile artefacts
 }
 
+# big / private folders stay out of the mounted checkout (both images mount the same repo)
+REPO_IGNORE = [".venv", "**/__pycache__", "data", "results", ".claude", ".env", "**/.DS_Store", "models"]
+
+
+def _with_repo(img):
+    """Mounted (not copied) on every run: edit locally, re-run, no rebuild. data/corpus and the think-time
+    table are the only data the benchmark reads."""
+    return (
+        img.add_local_dir(ROOT, REPO, ignore=REPO_IGNORE)
+        .add_local_dir(ROOT / "data" / "corpus", f"{REPO}/data/corpus")
+        .add_local_dir(ROOT / "results" / "traces", f"{REPO}/results/traces")
+        # earlier runs' light files (capacity.json, configs/*.yaml, best.env): plans validate-* read them
+        # (VALIDATE_FROM, REUSE_FROM). Heavy files are git-ignored locally too (.gitignore) and stay out.
+        .add_local_dir(ROOT / "results" / "runs", f"{REPO}/results/runs", ignore=HEAVY_RUN_FILES)
+    )
+
+
 image = (
     # CUDA 13.0 devel (nvcc for FlashInfer JIT), like the Studio (/usr/local/cuda-13.0, driver 580)
     modal.Image.from_registry("nvidia/cuda:13.0.1-devel-ubuntu24.04", add_python="3.12")
@@ -127,19 +155,46 @@ image = (
     # there); nixl = a shim that picks nixl_cu13 from torch's CUDA version.
     .run_commands(f"uv pip install -q -p {SGLANG_PY} --no-deps {NIXL_PINS} || echo 'nixl install FAILED'")
     .env(IMAGE_ENV)
-    # mounted (not copied) on every run: edit locally, re-run, no rebuild. Big / private folders stay out;
-    # data/corpus and the think-time table are the only data the benchmark reads.
-    .add_local_dir(
-        ROOT,
-        REPO,
-        ignore=[".venv", "**/__pycache__", "data", "results", ".claude", ".env", "**/.DS_Store", "models"],
-    )
-    .add_local_dir(ROOT / "data" / "corpus", f"{REPO}/data/corpus")
-    .add_local_dir(ROOT / "results" / "traces", f"{REPO}/results/traces")
-    # earlier runs' light files (capacity.json, configs/*.yaml, best.env): plans validate-* read them
-    # (VALIDATE_FROM, REUSE_FROM). Heavy files are git-ignored locally too (.gitignore) and stay out.
-    .add_local_dir(ROOT / "results" / "runs", f"{REPO}/results/runs", ignore=HEAVY_RUN_FILES)
 )
+image = _with_repo(image)
+
+# TensorRT-LLM image (note 22): NGC base (TRT-LLM's own torch / CUDA / MPI) + the bench venv; NOT the
+# SGLang / vLLM venvs. No LD_LIBRARY_PATH override (the NGC image sets its own). Layers after the base never
+# fail the build (`|| echo … FAILED`): `check --engine trtllm` then says what is missing.
+TRTLLM_ENV = {
+    "ENGINE_PYTHON": TRTLLM_PY,
+    "ENGINE_PYTHON_TRTLLM": TRTLLM_PY,
+    "PYTHON_CMD": BENCH_PY,
+    "MODEL_DIR": "/models",
+    "BENCH_PLATFORM": "modal",
+    "BENCH_TRTLLM": "1",  # the container defines gpu_run_trtllm too (TRTLLM_ON)
+    "HF_HOME": "/models/.hf",
+    "PYTHONUNBUFFERED": "1",
+    "TRITON_CACHE_DIR": f"{CACHE_DIR}/triton",
+}
+
+
+def trtllm_image():
+    img = (
+        modal.Image.from_registry(TRTLLM_IMAGE)
+        .run_commands(
+            "command -v git >/dev/null || (apt-get update -qq && apt-get install -y -qq git procps)"
+            " || echo 'git install FAILED'",
+            "git config --global --add safe.directory '*' || true",
+            # uv as a standalone binary: nothing is pip-installed into the NGC system python
+            "curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh"
+            " || echo 'uv install FAILED'",
+        )
+        .add_local_file(ROOT / "pyproject.toml", "/opt/bench-src/pyproject.toml", copy=True)
+        .add_local_file(ROOT / "uv.lock", "/opt/bench-src/uv.lock", copy=True)
+        .run_commands(
+            "cd /opt/bench-src && UV_PROJECT_ENVIRONMENT=/opt/bench uv sync -q --frozen --no-default-groups"
+            " --group data --group bench || echo 'bench venv FAILED'"
+        )
+        .env(TRTLLM_ENV)
+    )
+    return _with_repo(img)
+
 
 models_vol = modal.Volume.from_name("bench-models", create_if_missing=True)
 results_vol = modal.Volume.from_name("bench-results", create_if_missing=True)
@@ -224,11 +279,38 @@ def _quote(s: str) -> str:
     return "'" + s.replace("'", "'\"'\"'") + "'"
 
 
-def _remote(gpu: str):
+if TRTLLM_ON:  # only BENCH_TRTLLM=1 (cli.py --image trtllm) defines it: other runs never build the NGC image
+
+    @app.function(
+        image=trtllm_image(),
+        volumes=GPU_VOLUMES,
+        secrets=[hf_secret],
+        gpu="L4",
+        cpu=CPU,
+        memory=MEMORY_MB,
+        timeout=24 * 3600,
+    )
+    def gpu_run_trtllm(cmd: str, gpu: str, hours: float, env: dict[str, str]) -> int:
+        """gpu_run in the TensorRT-LLM image (note 22)."""
+        env = {"BENCH_GPU": _gpu_name(gpu), "BENCH_GPU_COUNT": str(_gpu_count(gpu)), **env}
+        return _run(f"timeout --signal=INT {int(hours * 3600)} bash -c {_quote(cmd)}", env)
+
+
+def _remote(gpu: str, image_name: str = ""):
     """gpu_run on `gpu`; CPU and RAM scale with the GPU count ("L4:2" → 8 cores, 32 GB): each replica runs
-    its own engine processes (tokenizer, scheduler, detokenizer) next to the router and the load generator."""
+    its own engine processes (tokenizer, scheduler, detokenizer) next to the router and the load generator.
+    image_name "trtllm": the TensorRT-LLM function (needs BENCH_TRTLLM=1, which cli.py sets)."""
     n = _gpu_count(gpu)
-    return gpu_run.with_options(gpu=gpu, cpu=CPU * n, memory=MEMORY_MB * n)
+    fn = gpu_run
+    if image_name == "trtllm":
+        if not TRTLLM_ON:
+            raise SystemExit(
+                "--image trtllm needs BENCH_TRTLLM=1 (python scripts/vendors/modal/cli.py sets it)"
+            )
+        fn = globals()["gpu_run_trtllm"]
+    elif image_name:
+        raise SystemExit(f"--image {image_name}: '' (default) | trtllm")
+    return fn.with_options(gpu=gpu, cpu=CPU * n, memory=MEMORY_MB * n)
 
 
 def _git_env() -> dict[str, str]:
@@ -250,15 +332,52 @@ def setup(models: str = "qwen3-4b,qwen3-4b-fp8") -> None:
 def check(gpu: str = "L4", engine: str = "sglang") -> None:
     """Versions, GPU, models and the flags the plans use — the Modal twin of the record step.
 
-    --engine sglang (default, as before) | vllm | all: which engine venv(s) to report (and the vLLM flags)."""
-    if engine not in ("sglang", "vllm", "all"):
-        raise SystemExit(f"--engine {engine}: sglang | vllm | all")
+    --engine sglang (default, as before) | vllm | all: which engine venv(s) to report (and the vLLM flags);
+    trtllm: the TensorRT-LLM image (note 22; BENCH_TRTLLM=1, set by cli.py) = the gate of plan
+    trtllm-l4-screen."""
+    if engine not in ("sglang", "vllm", "all", "trtllm"):
+        raise SystemExit(f"--engine {engine}: sglang | vllm | all | trtllm")
     cmd = _check_cmd(engine)
-    rc = _remote(gpu).remote(cmd, gpu, 0.25, _git_env())
+    rc = _remote(gpu, "trtllm" if engine == "trtllm" else "").remote(cmd, gpu, 0.25, _git_env())
     raise SystemExit(rc)
 
 
+TRTLLM_FLAGS = (
+    "max_num_tokens",
+    "max_batch_size",
+    "max_seq_len",
+    "served_model_name",
+    "extra_llm_api_options",
+)
+
+
+def _trtllm_check_cmd() -> str:
+    """TensorRT-LLM image: GPU, python path + versions, the import (MPI / CUDA vs driver), /dev/shm (MPI under
+    gVisor) and the trtllm-serve flags config/engines/trtllm-default.yaml uses. Says MISSING instead of
+    stopping."""
+    py = (
+        "import importlib.metadata as m, sys, torch; print('python', sys.executable, sys.version.split()[0]);"
+        " print('tensorrt_llm', m.version('tensorrt_llm'), 'torch', torch.__version__, torch.version.cuda)"
+    )
+    imp = "import tensorrt_llm; print('trtllm import ok')"
+    return (
+        "nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader && "
+        f'{{ {TRTLLM_PY} -c "{py}" || echo "tensorrt_llm MISSING ({TRTLLM_PY})"; }} && '
+        f'{{ {TRTLLM_PY} -c "{imp}" 2>&1 | tail -3; }} && '
+        "{ df -h /dev/shm || true; } && "
+        f"{{ {BENCH_PY} -c 'import polars, httpx; print(\"bench venv ok\")'"
+        " || echo 'bench venv MISSING'; } && "
+        "ls /models && echo commit $BENCH_GIT_COMMIT dirty=$BENCH_GIT_DIRTY && "
+        f"{TRTLLM_PY} -m tensorrt_llm.commands.serve serve --help > /tmp/thelp.txt 2>&1; "
+        f"for f in {' '.join(TRTLLM_FLAGS)}; do "
+        'grep -q -- "--$f" /tmp/thelp.txt && echo "trtllm flag --$f ok"'
+        ' || echo "trtllm flag --$f MISSING"; done'
+    )
+
+
 def _check_cmd(engine: str) -> str:
+    if engine == "trtllm":
+        return _trtllm_check_cmd()
     sglang_cmd = (
         "nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader && "
         "{ nvidia-smi topo -m || true; } && "  # several GPUs: PCIe / NVLink between them (tensor parallel)
@@ -321,10 +440,12 @@ def session(
     hours: float = 3.0,
     driver: str = "",
     env_json: str = "",
+    image: str = "",
 ) -> None:
     """`bash scripts/run_plan.sh <plan>` (same driver as on the Studio) into /results/runs/<run name>.
 
-    --env-json '{"VALIDATE_USERS": "300,450"}': plan params for this run (env beats the plan's default)."""
+    --env-json '{"VALIDATE_USERS": "300,450"}': plan params for this run (env beats the plan's default).
+    --image trtllm: in the TensorRT-LLM image (plan trtllm-l4-screen, note 22; needs BENCH_TRTLLM=1)."""
     name = f"{session_id}_session{session_no}_{plan}"
     d = f"/results/runs/{name}"
     env = {
@@ -335,7 +456,7 @@ def session(
         "SESSION_DEADLINE": str(int(time.time() + hours * 3600)),
     }
     cmd = f"mkdir -p $SESSION_DIR && bash {driver or 'scripts/run_plan.sh'} {_quote(plan)}"
-    rc = _remote(gpu).remote(cmd, gpu, hours, {**_git_env(), **json.loads(env_json or "{}"), **env})
+    rc = _remote(gpu, image).remote(cmd, gpu, hours, {**_git_env(), **json.loads(env_json or "{}"), **env})
     print(f"results: modal volume get bench-results runs/{name} results/runs/")
     raise SystemExit(rc)
 

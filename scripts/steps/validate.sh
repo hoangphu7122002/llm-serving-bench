@@ -54,6 +54,12 @@ if [ -n "${LORA_BASE_FROM:-}" ]; then
     log "WARNING: no LoRA preflight verdict (plan $LORA_BASE_FROM, id $SESSION_ID): LoRA base = the config's own (FP8)"
   fi
 fi
+# a smoke step ran first (plan trtllm-l4-screen, note 22): nothing started → skip; FP8 failed → its bf16 fallback base
+if [ -z "$BASE_FILE" ] && [ -f "$SESSION_DIR/smoke.json" ]; then
+  if ! steps smoke-ok "$SESSION_DIR/smoke.json"; then log "smoke failed (smoke.json): validation skipped"; exit 0; fi
+  BASE_FILE="$SESSION_DIR/smoke.json"
+  log "smoke base: $(cat "$BASE_FILE" | tr -d '\n' | cut -c1-200)"
+fi
 load_env
 ENGINE_KIND=sglang
 [ -n "${VALIDATE_ENGINE:-}" ] && ENGINE_KIND="$(steps engine-kind "$VALIDATE_ENGINE")"

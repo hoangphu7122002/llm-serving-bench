@@ -11,7 +11,7 @@
 # Output: /tmp/venvs/<engine> (local, lost on machine switch — that's fine, re-stage next time)
 set -euo pipefail
 
-ENGINE="${ENGINE:-sglang}"   # sglang | vllm
+ENGINE="${ENGINE:-sglang}"   # sglang | vllm | trtllm (archive from `ENGINE=trtllm setup_studio.sh`, note 22)
 ARCHIVE="${ARCHIVE:-$HOME/cache/$ENGINE-venv.tar.zst}"
 LOCAL_ROOT="${LOCAL_ROOT:-/tmp/venvs}"
 LOCAL_VENV="$LOCAL_ROOT/$ENGINE"
