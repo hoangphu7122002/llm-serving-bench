@@ -49,3 +49,6 @@ deleted; on GCP removed uv cache (9.2 GB), venv dir (8.7 GB, archive kept and ve
 | 2026-10-12 | Modal | L4 ×2 | ~0 | ~$0 (est.) | #17b pd-debug-vllm: both steps skipped by the deadline guard (0 s of work, container start only); duration unknown |
 | 2026-10-13 | Modal | L4 ×2 | ~0.3 | ~$0.7 (est.) | #17c pd-debug-vllm: matrix 1052 s + record 29 s; 8 NIXL variants no start (UCX), mooncake-tcp degrades (note 19 section 10); ~$2.2/h estimate |
 | 2026-10-13 | Modal | L4 ×2 | ~0.9 | ~$2.0 (est.) | #16e two-l4-pd (SGLang PD, prefill chunk 2048): validate 3080 s + record 26 s, 4 levels, standard 0.736 / 0.617 / 0 / 0 (note 16 section 8); ~$2.2/h estimate |
+| 2026-10-13 | Modal | L4 ×2 | unknown | unknown | #15d two-l4-length (threshold 3000, 3 seeds): validate lost (client call cancelled) after U=520 finished (3 seeds); only record 21 s logged; duration unknown, rerun is 15f (note 16 section 8) |
+| 2026-10-13 | Modal | L4 ×2 | ~0.4 | ~$0.9 (est.) | #15e two-l4-length (threshold 4000, seed 1): validate 1438 s + record 22 s + report 9 s, U=520 / 800, standard 0.930 / 0.824, worse than 3000 (note 16 section 8); ~$2.2/h estimate |
+| 2026-10-13 | Lightning GCP | L4 | ~0.4 | ~0.3 (est.) | #20a best-case-l4: best-case 1274 s (vLLM + SGLang, C 1-128, 60 s per level) + report 5 s; hours from steps.txt plus engine starts, credits from the earlier ~0.8 credit/h; note 21 |

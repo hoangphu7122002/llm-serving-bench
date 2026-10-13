@@ -1,0 +1,11 @@
+{
+  "git_commit": "a69791d0a7b815eec6df3bcc716f136db7bd1cbe",
+  "git_dirty": false,
+  "host": "cs-01m4v0jb2vx7zamqa6vh1arsrp",
+  "python": "3.12.13",
+  "started_at": "2026-10-13T16:28:12+0000",
+  "experiment": "best-case-sglang",
+  "gpu": "L4",
+  "platform": "lightning-gcp",
+  "plan": "best-case-l4"
+}

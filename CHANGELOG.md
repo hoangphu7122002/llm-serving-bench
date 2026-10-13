@@ -1176,3 +1176,17 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 ## Step 76 — 4 x L4 plan settled: capacity search for B / C, A dropped, PD search · note 16 §9.1 (2026-10-14)
 
 - Decisions grilled with the owner (rules for picking a winner, coarse search, lag gate, step-by-step runs). Plans four-l4-length / -sticky use `VALIDATE_SEARCH`; four-l4-pd (2P + 2D only) the same search, last. Not run.
+
+
+## Step 77 — Results: threshold 4000 is worse than 3000, seed spread at U=520, best-case throughput on 1 x L4 · notes 16 §8 / 21 (2026-10-14)
+
+```
+ 15c length-aware, 3000   standard U=520: 0.951 (seed 1)   15d seeds 1/2/3: 0.902 / 0.935 / 0.956 (mean 0.931)
+ 15e threshold 4000       standard U=520 / 800: 0.930 / 0.824   vs 3000: 0.951 / 0.882   -> keep 3000
+ 20a best case 1 x L4     vLLM agg tok/s C=1 ... 128: 43 / 169 / 616 / 1103 / 1811 / 2570
+```
+
+- Did: light result files of 15d, 15e (Modal, 2 x L4) and 20a (Lightning, 1 x L4) in `results/runs/20261013-2351_session15d_two-l4-length`, `...15e_two-l4-length`, `20261013-2312_session20a_best-case-l4`; note 16 §8 rows and reading, note 21 results, compute-log rows.
+- Found: 15c's standard 0.951 at U=520 was at the top of the seed spread (about +-0.03); the real value is about 0.93, still >= 0.90. Threshold 4000 loses at both levels (strict -0.14 at 520). Single stream 43-46 tok/s (below the ~75 tok/s bandwidth ceiling); batching reaches 2570 tok/s on vLLM, far above the public "250 tok/s on L4" claim. SGLang at C = 64 / 128 is anomalous (TPOT ~71 ms, cause unknown).
+- Decision: keep threshold 3000. 15d only finished U=520 (U=640 / 800 lost, client call cancelled); the rerun is 15f.
+- Limits: 15e is 1 seed, 2 levels; best case is an upper bound (short prompts, no think time), not capacity; 15d cost and duration unknown, others are estimates.

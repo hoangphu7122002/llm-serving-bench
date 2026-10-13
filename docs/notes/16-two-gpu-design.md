@@ -146,6 +146,13 @@ Attainment = share of ALL requests inside the tier's SLO (definitions: note 15).
    (>= 3000 tok -> replica 0)   standard   0.916   0.951   0.882   0.709
                                 relaxed    0.946   0.994   0.977   0.844
 
+ 15d 15c again, seeds 1 / 2 / 3  strict     (only U=520 finished)  0.701 / 0.651 / 0.725
+   (threshold 3000)             standard                          0.902 / 0.935 / 0.956  (mean 0.931)
+                                relaxed                           0.956 / 0.988 / 0.999
+ 15e 15c with threshold 4000    strict     (not run)  0.587   0.345   (not run)
+   (seed 1)                     standard              0.930   0.824
+                                relaxed               0.985   0.973
+
  16d PD, 1 prefill GPU + 1 decode  strict     0.321   0.117   0.000   0.000
    (SGLang + Mooncake TCP, policy  standard   0.569   0.243   0.000   0.000
    pd, page 16)                    relaxed    0.779   0.393   0.000   0.000
@@ -187,6 +194,13 @@ Requests per level-run: 759-760 (U 400), 885-889 (520), 1311-1318 (800), 1581 (1
   prefill GPU was part of the problem (it slows prefill and lets the queue grow); it is not the main cause, because the router log `prefill_s` still
   grows to minutes at U >= 800 (rough buckets of 600 s: p50 ~1 s early, 10 s, 54 s, 187 s late), i.e. one prefill GPU queues. Run: `results/runs/20261013-1823_session16e_two-l4-pd`
   (session id 16e, not 16a: the dir name was taken). PD stays dropped for 2 x L4.
+- **Seed spread at U=520 is about +-0.03 (15d).** Standard 0.902 / 0.935 / 0.956 for seeds 1 / 2 / 3 (mean 0.931); strict 0.701 / 0.651 / 0.725. 15c's 0.951 was at the
+  top of that spread; the real value is about 0.93, still >= 0.90, so the 15c edge reading holds. Seed 1 here (0.902) differs from 15c seed 1 (0.951) with the same
+  settings: run-to-run noise, not only seed. Only U=520 finished: U=640 / 800 were lost (client call cancelled); the rerun is 15f. Requests n = 917 / 912 / 797,
+  0 failed, client lag p99 14-26 ms. Run: `results/runs/20261013-2351_session15d_two-l4-length`.
+- **Threshold 4000 (15e) is worse than 3000 (15c).** Standard 0.930 / 0.824 at U=520 / 800 (15c: 0.951 / 0.882), strict 0.587 / 0.345 (15c: 0.724 / 0.502). At 520 the standard
+  gap (0.021) is inside the seed spread; strict (-0.14) and U=800 (-0.06, -0.16) are larger than it. Keep 3000. Reading (inferred): requests of 3000-4000 tokens
+  stay on the short replica and lengthen its prefill stalls. 0 failed, lag p99 25 / 29 ms. Run: `results/runs/20261013-2351_session15e_two-l4-length`.
 - **Strict is not reached by any layout** (best 0.724, 15c at 520), the same ceiling as on 1xL4 (note 15: long prompts alone cost >= 0.5 s of prefill on one L4).
 - 400 < 520 in every layout is single-seed noise (2-5 points) plus one early client stall (below), not a real dip.
 
@@ -196,7 +210,7 @@ Requests per level-run: 759-760 (U 400), 885-889 (520), 1311-1318 (800), 1581 (1
   800 (0.882 vs 0.828) and the missing 1100 separate them, and even that is one stream each. 15c over 15b is larger (0.951 vs 0.872 at 520, 0.882 vs 0.641 at 800).
 - **No intermediate levels.** Edges are brackets: for 15c standard between 520 and 800, relaxed between 800 and 1100. 15a standard: 520-800; relaxed: > 800, unknown.
 - 15a has no U=1100.
-- The length threshold 3000 tokens was not compared with 4000; no `dp`-size comparison (SGLang's own data-parallel) was run; the long / short split of
+- Threshold 4000 was compared with 3000 (15e, 1 seed, 2 levels); no other thresholds. No `dp`-size comparison (SGLang's own data-parallel) was run; the long / short split of
   the request mix per level was not analysed here.
 - **Client load.** The load generator ran on the same 8 cores as two engines and a router. Client lag p99: 16-59 ms (15c 43.6 ms at 800 and 58.8 ms at 1100, 15b 47.8 ms
   at 1100): near the CPU limit, so the 1100 levels may be pessimistic. Client lag max ~18-20 s at U=400 in all three runs (19.8 / 18.3 / 17.9 s) and 17.4 s at
