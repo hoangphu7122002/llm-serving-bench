@@ -38,6 +38,6 @@ params:
   VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
   VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256}'
   VALIDATE_REPLICAS: '{"n": 4, "policy": "pd", "roles": ["prefill", "prefill", "decode", "decode"], "transfer_backend": "mooncake_tcp", "bootstrap_port": 8998, "prefill_sticky": true, "prefill_sticky_margin": 4, "engine_env": {"MC_TCP_ENABLE_CONNECTION_POOL": "true"}}'
-  VALIDATE_REPEATS: '{"levels": [1200], "seeds": [1]}'
+  VALIDATE_SEARCH: '{"start": 800, "max_users": 3200, "rel_tol": 0.25, "tiers": ["standard"]}'
   VALIDATION_MEASURE_S: 600
   ANSWERS_REFERENCE: ""

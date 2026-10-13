@@ -1173,6 +1173,6 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Result: FP8 smoke ok (ready 221 s, TTFT 0.12 s, TPOT 80 ms single stream, slower than vLLM). 19a not rerun yet.
 
 
-## Step 76 — 4 x L4 plan settled: capacity search for B / C, A dropped, PD one level · note 16 §9.1 (2026-10-14)
+## Step 76 — 4 x L4 plan settled: capacity search for B / C, A dropped, PD search · note 16 §9.1 (2026-10-14)
 
-- Decisions grilled with the owner (rules for picking a winner, coarse search, lag gate, step-by-step runs). Plans four-l4-length / -sticky use `VALIDATE_SEARCH`; four-l4-pd one level. Not run.
+- Decisions grilled with the owner (rules for picking a winner, coarse search, lag gate, step-by-step runs). Plans four-l4-length / -sticky use `VALIDATE_SEARCH`; four-l4-pd (2P + 2D only) the same search, last. Not run.
