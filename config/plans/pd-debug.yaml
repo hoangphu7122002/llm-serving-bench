@@ -10,7 +10,7 @@
 #   concurrent requests (25 % ~3.2k-token prompts), 60 s open loop at 4 req/s (sglang #23272 failed at ~4 req/s); then stop
 #   + kill leftovers + wait for free GPU memory. tcp-base only: after a failure, restart the decode alone (re-registration)
 #   and send 3 more. Socket states (TIME_WAIT, …) sampled every 5 s; sysctl widening tried once (gVisor may refuse).
-# NOT the measured config: --disable-cuda-graph (cuts ~2 min of capture per start; the failure is in the transfer, not in
+# NOT the measured config: --disable-decode-cuda-graph --disable-prefill-cuda-graph (the old --disable-cuda-graph is deprecated in SGLang 0.5.20) (cuts ~2 min of capture per start; the failure is in the transfer, not in
 #   compute) and max-running-requests 128. Everything else = 16a (FP8 + FP8 KV + chunk 256, VALIDATE_FROM).
 # Variants are in priority order: the deadline guard skips the last ones first (they are marked SKIPPED, a rerun with the
 #   same --id resumes). NIXL needs an image change: separate plan pd-debug-nixl (16c).
@@ -30,7 +30,7 @@ params:
   VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256}'
   PD_DEBUG: >-
     {"replicas": {"n": 2, "policy": "pd", "roles": ["prefill", "decode"], "transfer_backend": "mooncake_tcp", "bootstrap_port": 8998},
-     "engine_args": {"disable-cuda-graph": true, "max-running-requests": 128},
+     "engine_args": {"disable-decode-cuda-graph": true, "disable-prefill-cuda-graph": true, "max-running-requests": 128},
      "sysctl": {"net/ipv4/ip_local_port_range": "1024 65535", "net/ipv4/tcp_tw_reuse": "1"},
      "variants": [
       {"name": "fake", "transfer_backend": "fake",

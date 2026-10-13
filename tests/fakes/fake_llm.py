@@ -19,7 +19,10 @@ class FakeLLM:
         decode_s: float = 0.01,
         fail_with: int | None = None,
         cached_tokens: int | None = None,
+        abort_with: str | None = None,
     ):
+        # "error" | "abort" | "empty": a 200 whose stream fails (SGLang PD, note 18)
+        self.abort_with = abort_with
         self.prefill_s, self.decode_s, self.fail_with = prefill_s, decode_s, fail_with
         self.cached_tokens = cached_tokens  # reported like SGLang's --enable-cache-report when set
         self.requests: list[dict] = []
@@ -41,6 +44,16 @@ class FakeLLM:
         self.max_active = max(self.max_active, self.active)
         try:
             await asyncio.sleep(self.prefill_s)
+            if self.abort_with == "error":
+                yield b'data: {"error": {"message": "KV transfer failed", "code": 500}}\n\n'
+                yield b"data: [DONE]\n\n"
+                return
+            if self.abort_with in ("abort", "empty"):
+                fin = {"type": "abort", "message": "kv failed"} if self.abort_with == "abort" else "stop"
+                chunk = {"choices": [{"index": 0, "delta": {}, "finish_reason": fin}]}
+                yield f"data: {json.dumps(chunk)}\n\n".encode()
+                yield b"data: [DONE]\n\n"
+                return
             n = body.get("max_tokens", 16)
             for i in range(n):
                 if i:

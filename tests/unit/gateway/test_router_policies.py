@@ -229,3 +229,115 @@ def test_bad_pd_specs_fail_on_the_laptop():
     ):
         with pytest.raises(ValueError):
             replica_spec(bad)
+
+
+# ---- policy pd: sticky prefill, per-role engine flags ----------------------------------------------------
+
+
+def _pd(roles, **kw):
+    return Router(len(roles), "pd", roles=roles, **kw)
+
+
+def test_pd_sticky_is_off_by_default_and_least_loaded_as_before():
+    r = _pd(["prefill", "prefill", "decode", "decode"])
+    assert not r.needs_body and not r.prefill_sticky
+    r.started(0)
+    assert r.pick_pd(RequestInfo(prefix_key=0))[0] == 1  # key says prefill 0, load says 1
+
+
+def test_pd_sticky_2p_2d_same_key_same_prefill_decode_least_loaded():
+    r = _pd(["prefill", "prefill", "decode", "decode"], prefill_sticky=True)
+    assert r.needs_body
+    assert r.info(chat("conv A")).prefix_key is not None
+    for key in range(8):
+        picks = {r.pick_pd(RequestInfo(prefix_key=key))[0] for _ in range(5)}
+        assert picks == {key % 2}  # prefill replicas are 0 and 1
+    r.started(2)
+    assert r.pick_pd(RequestInfo(prefix_key=3))[1] == 3  # decode: least loaded, not sticky
+    assert {r.pick_pd(RequestInfo(prefix_key=k))[0] for k in range(40)} == {0, 1}  # both prefills used
+
+
+def test_pd_sticky_3p_1d_spreads_keys_over_the_three_prefills():
+    r = _pd(["prefill", "prefill", "prefill", "decode"], prefill_sticky=True)
+    assert [r.pick_pd(RequestInfo(prefix_key=k)) for k in range(6)] == [(k % 3, 3) for k in range(6)]
+
+
+def test_pd_sticky_falls_back_to_least_loaded_beyond_the_margin():
+    r = _pd(["prefill", "prefill", "decode"], prefill_sticky=True, prefill_sticky_margin=2)
+    for _ in range(2):
+        r.started(0)
+    assert r.pick_pd(RequestInfo(prefix_key=0))[0] == 0  # 2 above the least loaded: within the margin
+    r.started(0)
+    assert r.pick_pd(RequestInfo(prefix_key=0))[0] == 1  # 3 above: overloaded, go to the least loaded
+    assert r.stats()["sticky_fallbacks"] == 1
+
+
+def test_pd_sticky_without_a_key_or_with_one_prefill_is_least_loaded():
+    r = _pd(["prefill", "prefill", "decode"], prefill_sticky=True)
+    r.started(0)
+    assert r.pick_pd(RequestInfo())[0] == 1 and r.pick_pd(None)[0] == 1
+    one = _pd(["prefill", "decode", "decode"], prefill_sticky=True)
+    assert one.pick_pd(RequestInfo(prefix_key=5))[0] == 0
+
+
+def test_prefill_sticky_only_with_pd_and_a_sane_margin():
+    with pytest.raises(ValueError, match="policy pd"):
+        Router(2, "least_loaded", prefill_sticky=True)
+    with pytest.raises(ValueError, match="margin"):
+        _pd(["prefill", "decode"], prefill_sticky_margin=-1)
+
+
+def test_replica_spec_sticky_default_off_and_cli_flags_when_on():
+    four = {"n": 4, "roles": ["prefill", "prefill", "decode", "decode"]}
+    off = replica_spec({**PD, **four})
+    assert off["prefill_sticky"] is False and "--prefill-sticky" not in router_args(off)
+    on = replica_spec({**PD, **four, "prefill_sticky": True, "prefill_sticky_margin": 3})
+    assert router_args(on)[-3:] == ["--prefill-sticky", "--prefill-sticky-margin", "3"]
+    for bad in ({"prefill_sticky": "yes"}, {"prefill_sticky_margin": -1}, {"prefill_sticky_margin": 1.5}):
+        with pytest.raises(ValueError):
+            replica_spec({**PD, **bad})
+    with pytest.raises(ValueError, match="only go with policy pd"):
+        replica_spec({"n": 2, "prefill_sticky": True})
+
+
+def test_role_engine_args_override_the_shared_flags_per_role_and_default_to_nothing():
+    roles = {"n": 4, "roles": ["prefill", "prefill", "decode", "decode"]}
+    s = replica_spec({**PD, **roles, "role_engine_args": {"prefill": {"chunked-prefill-size": 2048}}})
+    assert role_engine_args(s, 0)["chunked-prefill-size"] == 2048
+    assert role_engine_args(s, 1)["chunked-prefill-size"] == 2048
+    assert "chunked-prefill-size" not in role_engine_args(s, 2)  # decode keeps the shared value
+    plain = replica_spec({**PD, **roles})
+    assert "chunked-prefill-size" not in role_engine_args(plain, 0)
+    v = replica_spec(
+        {
+            "n": 4,
+            "policy": "pd",
+            "roles": roles["roles"],
+            "pd_protocol": "vllm",
+            "role_engine_args": {"decode": {"max-num-seqs": 8}},
+        }
+    )
+    assert role_engine_args(v, 2)["max-num-seqs"] == 8 and "max-num-seqs" not in role_engine_args(v, 0)
+    for bad in ({"router": {}}, {"prefill": {"disaggregation-mode": "decode"}}, {"prefill": 3}, [1]):
+        with pytest.raises(ValueError):
+            replica_spec({**PD, **roles, "role_engine_args": bad})
+
+
+def test_stream_watch_judges_a_forwarded_answer():
+    from gateway.domain import StreamWatch
+
+    def run(*pieces):
+        w = StreamWatch()
+        for p in pieces:
+            w.feed(p)
+        return w.result()
+
+    done = b"data: [DONE]\n\n"
+    ok = b'data: {"choices": [{"delta": {"content": "hi"}}]}\n\n' + done
+    assert run(ok) is None and run(ok[:20], ok[20:]) is None  # chunk borders anywhere
+    assert "boom" in run(b'data: {"error": {"message": "boom"}}\n\n' + done)
+    assert "abort" in run(b'data: {"choices": [{"finish_reason": {"type": "abort"}}]}\n\n' + done)
+    assert run(done) == "empty answer"
+    assert run(ok.replace(done, b"")) == "stream ended without [DONE]"
+    assert run(b'{"choices": [{"message": {"content": "x"}, "finish_reason": "stop"}]}') is None
+    assert run(b'{"error": {"message": "bad"}}') is not None and run(b"<html>") is not None

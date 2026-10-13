@@ -11,7 +11,9 @@ Policies (name → rule):
                 else the "short" group (the others); least loaded inside the group. Long prefills then never
                 sit in front of short requests on the short replica (head-of-line, note 11 §A).
   prefix_hash   the same first message → the same replica (a conversation keeps its prefix cache)
-  pd            prefill / decode disaggregation (note 17): every replica has a role; a request goes to one
+  pd            (with prefill_sticky: the prefill is chosen by the conversation's prefix key, as
+                prefix_hash, unless overloaded by more than prefill_sticky_margin; decode stays least loaded)
+                prefill / decode disaggregation (note 17): every replica has a role; a request goes to one
                 prefill AND one decode replica (least loaded inside each role) with the same bootstrap fields
                 (with_bootstrap), SGLang's PD protocol; the decode replica's stream is the answer.
                 `"pd_protocol": "vllm"` in the spec: vLLM's connectors and protocol instead
@@ -25,6 +27,7 @@ replica_spec() checks and fills it.
 
 from __future__ import annotations
 
+import json
 import zlib
 from dataclasses import dataclass
 
@@ -39,6 +42,13 @@ REPLICA_KEYS = {"n", "gpus", "policy", "long_threshold_tokens", "long_replicas",
 # bootstrap_port + k), RDMA device (none on L4 hosts), extra engine flags per role, extra environment of
 # every engine process (e.g. MC_TCP_ENABLE_CONNECTION_POOL for mooncake_tcp, note 17)
 PD_KEYS = {"roles", "transfer_backend", "bootstrap_port", "ib_device", "role_args", "engine_env"}
+# both protocols: sticky prefill choice (a conversation keeps its prefill replica's prefix cache; least loaded
+# when that replica has more than prefill_sticky_margin requests in flight above the least loaded prefill)
+# and per-role engine flags that override the shared ones (e.g. chunked-prefill-size per role)
+PD_KEYS |= {"prefill_sticky", "prefill_sticky_margin", "role_engine_args"}
+DEFAULT_STICKY_MARGIN = 4
+ROLE_OWNED_FLAGS = {"disaggregation-mode", "disaggregation-transfer-backend", "disaggregation-bootstrap-port",
+                    "disaggregation-ib-device"}  # fmt: skip
 PD_KEYS |= vllm_pd.KEYS  # pd_protocol vllm (note 19): kv_connector, kv_extra, side_channel_port, …
 PD_PROTOCOLS = ("sglang", "vllm")  # whose engines / KV connectors the pd replicas run (note 17 / note 19)
 ROLES = ("prefill", "decode")
@@ -88,6 +98,8 @@ class Router:
         long_replicas: int = 1,
         chars_per_token: float = DEFAULT_CHARS_PER_TOKEN,
         roles: list[str] | None = None,
+        prefill_sticky: bool = False,
+        prefill_sticky_margin: int = DEFAULT_STICKY_MARGIN,
     ):
         if policy not in POLICIES:
             raise ValueError(f"unknown policy {policy!r} (known: {', '.join(POLICIES)})")
@@ -104,6 +116,12 @@ class Router:
                 raise ValueError(f"pd: need {n} roles from {ROLES}, got {roles}")
             if not {"prefill", "decode"} <= set(roles):
                 raise ValueError(f"pd: need at least one prefill and one decode replica, got {roles}")
+        if prefill_sticky and policy != "pd":
+            raise ValueError("prefill_sticky goes with policy pd")
+        if prefill_sticky_margin < 0:
+            raise ValueError(f"prefill_sticky_margin must be >= 0, got {prefill_sticky_margin}")
+        self.prefill_sticky, self.sticky_margin = prefill_sticky, prefill_sticky_margin
+        self.sticky_fallbacks = 0  # sticky picks that went to the least loaded prefill instead
         self.roles = list(roles) if roles is not None else None
         self.n, self.policy = n, policy
         self.threshold, self.long_replicas, self.chars_per_token = (
@@ -118,7 +136,7 @@ class Router:
 
     @property
     def needs_body(self) -> bool:
-        return self.policy in NEEDS_BODY
+        return self.policy in NEEDS_BODY or (self.policy == "pd" and self.prefill_sticky)
 
     def info(self, body: dict | None) -> RequestInfo:
         """RequestInfo of a parsed JSON body (chat `messages`, or a completion `prompt`); empty otherwise."""
@@ -147,11 +165,19 @@ class Router:
         """Replica indices of one role (policy pd)."""
         return [i for i, r in enumerate(self.roles or []) if r == role]
 
-    def pick_pd(self) -> tuple[int, int]:
-        """(prefill, decode) replica of one request: the least loaded of each role (ties rotate)."""
+    def pick_pd(self, info: RequestInfo | None = None) -> tuple[int, int]:
+        """(prefill, decode) replica of one request: the least loaded of each role (ties rotate). With
+        prefill_sticky and >= 2 prefill replicas, the prefill is info.prefix_key % (number of prefills),
+        unless its in-flight count exceeds the least loaded prefill's by more than the margin."""
         if self.policy != "pd":
             raise ValueError(f"pick_pd needs policy pd, not {self.policy}")
-        return self._least_loaded(self.group("prefill")), self._least_loaded(self.group("decode"))
+        prefills = self.group("prefill")
+        if self.prefill_sticky and len(prefills) > 1 and info is not None and info.prefix_key is not None:
+            p = prefills[info.prefix_key % len(prefills)]
+            if self.in_flight[p] - min(self.in_flight[i] for i in prefills) <= self.sticky_margin:
+                return p, self._least_loaded(self.group("decode"))
+            self.sticky_fallbacks += 1
+        return self._least_loaded(prefills), self._least_loaded(self.group("decode"))
 
     def pick(self, info: RequestInfo | None = None) -> int:
         info = info or RequestInfo()
@@ -185,7 +211,77 @@ class Router:
             "served": list(self.served),
             "long_sent": self.long_sent,
             **({"roles": list(self.roles)} if self.roles else {}),
+            **({"sticky_fallbacks": self.sticky_fallbacks} if self.prefill_sticky else {}),
         }
+
+
+class StreamWatch:
+    """Reads a chat answer's bytes as the router forwards them and says whether it really succeeded. PURE.
+
+    An HTTP 200 is not enough (note 18): SGLang reports a failed KV transfer INSIDE the stream, as an `error`
+    object or a finish_reason abort, and a stream can also end with no content at all. feed() every chunk,
+    then result() is None for a good answer, else a short reason; `tokens` counts content chunks.
+    Handles SSE (`data: {...}` lines) and a plain JSON body (stream false)."""
+
+    MAX_RAW = 1 << 20  # a non-stream body is parsed whole, up to this size
+
+    def __init__(self):
+        self.tokens, self.done, self._err = 0, False, None
+        self._buf, self._raw, self._sse = b"", b"", False
+
+    def feed(self, data: bytes) -> None:
+        if len(self._raw) < self.MAX_RAW:
+            self._raw += data
+        self._buf += data
+        *lines, self._buf = self._buf.split(b"\n")
+        for line in lines:
+            self._line(line.decode(errors="replace").strip())
+
+    def _line(self, line: str) -> None:
+        if not line.startswith("data:"):
+            return
+        self._sse = True
+        text = line[5:].strip()
+        if text == "[DONE]":
+            self.done = True
+            return
+        try:
+            self._chunk(json.loads(text))
+        except json.JSONDecodeError:
+            self._err = self._err or f"bad chunk: {text[:100]}"
+
+    def _chunk(self, chunk) -> None:
+        if not isinstance(chunk, dict):
+            return
+        if "error" in chunk:
+            err = chunk["error"]
+            msg = err.get("message") if isinstance(err, dict) else err
+            self._err = self._err or f"error: {msg}"[:300]
+        for c in chunk.get("choices") or []:
+            fin = c.get("finish_reason")
+            if (isinstance(fin, dict) and fin.get("type") == "abort") or fin == "abort":
+                msg = fin.get("message", "") if isinstance(fin, dict) else ""
+                self._err = self._err or f"abort: {msg}"[:300]
+            part = c.get("delta") or c.get("message") or {}
+            if part.get("content") or c.get("text"):  # chat delta / message, or /v1/completions text
+                self.tokens += 1
+
+    def result(self) -> str | None:
+        """None = a good answer, else why not. Call once, after the last feed()."""
+        if self._buf.strip():
+            self._line(self._buf.decode(errors="replace").strip())
+        if not self._sse:  # a plain JSON body
+            try:
+                self._chunk(json.loads(self._raw.decode(errors="replace")))
+            except json.JSONDecodeError:
+                self._err = self._err or "response is neither JSON nor SSE"
+        if self._err:
+            return self._err
+        if self.tokens == 0:
+            return "empty answer"
+        if self._sse and not self.done:
+            return "stream ended without [DONE]"
+        return None
 
 
 def with_bootstrap(body: dict, host: str, port: int, room: int) -> dict:
@@ -222,6 +318,7 @@ def replica_spec(spec: dict) -> dict:
         raise ValueError(f"replicas: {sorted(set(spec) & PD_KEYS)} only go with policy pd")
     if pd:
         out |= _pd_spec(spec, n)
+        out |= _pd_common(spec)
     Router(  # same checks as the running router: a bad plan fails on the laptop, not on the GPU
         n,
         out["policy"],
@@ -229,6 +326,8 @@ def replica_spec(spec: dict) -> dict:
         out["long_replicas"],
         out["chars_per_token"],
         out.get("roles"),
+        out.get("prefill_sticky", False),
+        out.get("prefill_sticky_margin", DEFAULT_STICKY_MARGIN),
     )
     return out
 
@@ -252,8 +351,7 @@ def _pd_spec(spec: dict, n: int) -> dict:
     role_args = spec.get("role_args") or {}
     if not isinstance(role_args, dict) or set(role_args) - set(ROLES):
         raise ValueError(f"replicas: role_args must map {ROLES} to engine flags, got {role_args!r}")
-    owned = {"disaggregation-mode", "disaggregation-transfer-backend", "disaggregation-bootstrap-port",
-             "disaggregation-ib-device"}  # fmt: skip
+    owned = ROLE_OWNED_FLAGS
     for role, args in role_args.items():
         if not isinstance(args, dict) or set(args) & owned:
             raise ValueError(f"replicas: role_args[{role}] must be a dict of flags without {sorted(owned)}")
@@ -264,6 +362,30 @@ def _pd_spec(spec: dict, n: int) -> dict:
         "ib_device": spec.get("ib_device"),
         "role_args": {r: dict(role_args.get(r) or {}) for r in ROLES},
         "engine_env": _engine_env(spec.get("engine_env")),
+    }
+
+
+def _pd_common(spec: dict) -> dict:
+    """pd keys of both protocols: prefill_sticky, prefill_sticky_margin, role_engine_args (per-role flags)."""
+    sticky = spec.get("prefill_sticky", False)
+    if not isinstance(sticky, bool):
+        raise ValueError(f"replicas: prefill_sticky must be true or false, got {sticky!r}")
+    margin = spec.get("prefill_sticky_margin", DEFAULT_STICKY_MARGIN)
+    if isinstance(margin, bool) or not isinstance(margin, int) or margin < 0:
+        raise ValueError(f"replicas: prefill_sticky_margin must be an integer >= 0, got {margin!r}")
+    rea = spec.get("role_engine_args") or {}
+    if not isinstance(rea, dict) or set(rea) - set(ROLES):
+        raise ValueError(f"replicas: role_engine_args must map {ROLES} to engine flags, got {rea!r}")
+    owned = ROLE_OWNED_FLAGS | vllm_pd.OWNED_FLAGS
+    for role, args in rea.items():
+        if not isinstance(args, dict) or set(args) & owned:
+            raise ValueError(
+                f"replicas: role_engine_args[{role}] must be a dict of flags without {sorted(owned)}"
+            )
+    return {
+        "prefill_sticky": sticky,
+        "prefill_sticky_margin": margin,
+        "role_engine_args": {r: dict(rea.get(r) or {}) for r in ROLES},
     }
 
 
@@ -291,15 +413,16 @@ def role_engine_args(spec: dict, i: int) -> dict:
     transfer backend, the bootstrap port (prefill), the RDMA device when given, then role_args[role]."""
     if spec.get("policy") != "pd":
         return {}
-    if spec.get("pd_protocol") == "vllm":
-        return vllm_pd.role_engine_args(spec, i)
     role = spec["roles"][i]
+    extra = (spec.get("role_engine_args") or {}).get(role) or {}  # last: overrides the shared flags
+    if spec.get("pd_protocol") == "vllm":
+        return {**vllm_pd.role_engine_args(spec, i), **extra}
     args: dict = {"disaggregation-mode": role, "disaggregation-transfer-backend": spec["transfer_backend"]}
     if role == "prefill":
         args["disaggregation-bootstrap-port"] = bootstrap_ports(spec)[i]
     if spec.get("ib_device"):
         args["disaggregation-ib-device"] = spec["ib_device"]
-    return {**args, **spec["role_args"][role]}
+    return {**args, **spec["role_args"][role], **extra}
 
 
 def role_engine_env(spec: dict, i: int) -> dict[str, str]:
@@ -318,6 +441,8 @@ def router_args(spec: dict) -> list[str]:
         pd = ["--roles", ",".join(spec["roles"]), "--bootstrap-ports", ",".join(ports)]
         if spec.get("pd_protocol") == "vllm":
             pd += ["--pd-protocol", vllm_pd.router_protocol(spec)]
+        if spec.get("prefill_sticky"):
+            pd += ["--prefill-sticky", "--prefill-sticky-margin", str(spec["prefill_sticky_margin"])]
     return [
         "--policy",
         spec["policy"],
