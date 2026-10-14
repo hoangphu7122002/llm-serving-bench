@@ -17,3 +17,16 @@ Model: 128 experts, 8 per token, 3.3 B active, 30.5 B total; FP8 weights ~31 GB 
 
 ## After M1/M2 (not planned yet)
 - M3: INT4 AWQ on 1 x L4 (may not fit). M4: 4 x L4, 2 replicas of 30B (TP=2 each) against 4B 2 long + 2 short at the same U: this answers the company's question.
+
+## M1 result (2026-10-14, run `results/runs/20261014-2100_session23a_moe-l4-probe`, ~$0.9 estimate)
+Both variants start and serve. probe, think time 0, 60 s per level; attainment = standard-tier share of requests.
+
+| C | tp2 TTFT p50 | tp2 TPOT p50 | tp2 tok/s | tp2 standard | ep2 TPOT p50 | ep2 tok/s |
+|---|---|---|---|---|---|---|
+| 1 | 91 ms | 11.1 ms | 67 | 0.960 | 12.1 ms | 67 |
+| 4 | 254 ms | 23.0 ms | 93 | 0.798 | 24.8 ms | 89 |
+| 8 | 419 ms | 36.4 ms | 144 | 0.673 | 38.6 ms | 136 |
+| 16 | 2703 ms | 85.3 ms | 106 | 0.017 | 87.2 ms | 103 |
+
+- C=1 TPOT 11 ms is well under the 22 ms drop line (the 4B: ~22 ms): M2 stays. tp2 is a little faster than ep2 at every C: **M2 uses tp2** (plan unchanged).
+- Single stream is ~2x faster than the 4B (3.3 B active), but under load TPOT grows fast (C=8 36 ms) and C=16 collapses (TTFT 2.7 s, throughput drops 144 -> 106 tok/s).

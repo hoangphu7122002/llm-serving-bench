@@ -1,0 +1,1 @@
+python -m cli.run /results/runs/20261014-1930_session18n_four-l4-length-admit_session18n_four-l4-length-admit/configs/validation.yaml --run-dir /results/runs/20261014-1930_session18n_four-l4-length-admit_session18n_four-l4-length-admit/validate

@@ -1,0 +1,4 @@
+record ok 20 s
+probe ok 1472 s
+report ok 10 s
+push ok 4 s

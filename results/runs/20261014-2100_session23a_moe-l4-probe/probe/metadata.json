@@ -1,0 +1,11 @@
+{
+  "git_commit": "17e137fee20789728d6e04a3d137d485934fde47",
+  "git_dirty": false,
+  "host": "modal",
+  "python": "3.12.1",
+  "started_at": "2026-10-14T14:10:33+0000",
+  "experiment": "moe-probe",
+  "gpu": "L4",
+  "platform": "modal",
+  "plan": "moe-l4-probe"
+}

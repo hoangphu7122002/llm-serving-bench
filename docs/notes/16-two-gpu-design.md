@@ -421,3 +421,15 @@ Reading:
 - Resume after preemption verified on a real preemption (18l): "RESUMED after preemption (restart 1)", record skipped, but only 28 min of the 1.0 h cap were left, so validate was skipped for time. Rerun as 18m with `--hours 1.5`.
 - Cost (backup, estimate): 18i ~$1.9, 18k ~$2.0, 18j ~$1.1, 18l ~$1.0 (preempted, no result), 18m ~$1.8.
 
+
+### 9.7 Result: admission control at U=1500 (18n); 2026-10-14
+
+- Setup: 2 long + 2 short, threshold 3000, least-loaded, caps long 12 / short 16 (in flight, summed over the group), 503 + Retry-After 3 s; U=1500, seed 1, `VALIDATE_REPEATS`. Run `results/runs/20261014-1930_session18n_...`.
+
+| U=1500, 1 seed | strict | standard | relaxed | rejected | lag p99 |
+|---|---|---|---|---|---|
+| 2+2 least-loaded (18h) | 0.514 | **0.838** | 0.925 | 0 | 14.3 ms |
+| 2+2 + admit 12/16 (18n) | 0.459 | **0.751** | 0.821 | 14.9% (458 of 3069) | 23.1 ms |
+
+- Rule was >= 0.888 to be worth 3 seeds: **0.751, below even the baseline. Admission control dropped.** Rejected requests count as failed; the admitted ones are not served fast enough to make up for them.
+- Cost (backup, estimate): 18n ~$1.0 (validate 14 min).

@@ -65,3 +65,5 @@ deleted; on GCP removed uv cache (9.2 GB), venv dir (8.7 GB, archive kept and ve
 | 2026-10-14 | Modal (backup) | L4 ×4 | ~0.3 | ~$1.0 (backup spend) | FAILED #18l four-l4-length-2x2-seeds: preempted after ~11 min, resumed with 28 min left, validate skipped for time; no result (resume path verified) |
 | 2026-10-14 | Modal (backup) | L4 ×4 | ~0.4 | ~$1.8 (backup spend) | #18m four-l4-length-2x2-seeds (2+2, U=1200, seeds 2 and 3, --hours 1.5): validate 1476 s; standard 0.918 / 0.929, 3 seeds 0.924 ± 0.006 (note 16 section 9.6) |
 
+| 2026-10-14 | Modal (backup) | L4 ×4 | ~0.3 | ~$1.0 (backup spend) | #18n four-l4-length-admit (2+2, caps 12/16, U=1500, seed 1): validate 14 min; standard 0.751, 14.9% rejected (note 16 section 9.7) |
+| 2026-10-14 | Modal (backup) | L4 ×2 | ~0.4 | ~$0.9 (backup spend) | #23a moe-l4-probe (30B-A3B FP8, tp2 vs ep2, C = 1/4/8/16): C=1 TPOT 11.1 / 12.1 ms; tp2 faster (note 23) |
