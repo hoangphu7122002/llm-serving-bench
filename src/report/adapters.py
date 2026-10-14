@@ -14,15 +14,18 @@ import polars as pl  # noqa: E402
 from measure.domain.repeats import parse_rep_stem  # noqa: E402
 from report.domain import (  # noqa: E402
     PASS_RATIO,
+    REJECT_NOTE,
     cache_rows,
     capacity_rows,
     class_attainment,
     confirm_rows,
     edge_rows,
     gate_rows,
+    has_rejects,
     lag_warnings,
     level_rows,
     md_table,
+    reject_stats,
     repeat_class_rows,
     repeat_level_rows,
     repeat_stats,
@@ -157,7 +160,8 @@ def _repeats_section(vdir: Path, levels: list[dict]) -> list[str]:
             else ""
         ),
         "### Attainment per tier (mean ± sd over the repeats)",
-        md_table(*repeat_tier_rows(stats, len(seeds) or None)),
+        md_table(*repeat_tier_rows(stats, len(seeds) or None, reject_stats(levels))),
+        *([REJECT_NOTE] if has_rejects(levels) else []),
         "### Capacity edge per tier",
         md_table(*edge_rows(stats)),
     ]
@@ -189,6 +193,7 @@ def _validation_section(vdir: Path) -> list[str]:
         return [
             f"## Validation: U = {v['users']} with real think time",
             validation_verdict(v["attainment"]),
+            *([f"reject rate {v['reject_rate']:.3f}. {REJECT_NOTE}"] if has_rejects(levels) else []),
             *lag_warnings(levels),
         ]
     reused = meta.get("reused_levels") or {}
@@ -197,6 +202,7 @@ def _validation_section(vdir: Path) -> list[str]:
     out = [
         f"## {title}: {len(rows)} levels (U = {rows[0][0]}..{rows[-1][0]}), real think time",
         "attainment = share of requests meeting the tier's SLO (pass ≥ 0.90)",
+        *([REJECT_NOTE] if has_rejects(levels) else []),
         md_table(head, rows),
     ]
     if searched:

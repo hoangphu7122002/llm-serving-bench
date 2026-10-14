@@ -64,6 +64,8 @@ class LoadSummary:
     perceived_tps_p50: float | None  # per-user tokens/s after the first token (latency view)
     total_tps: float  # output tokens/s of the whole service (throughput view)
     attainment: dict[str, float]  # SLO tier name → share of requests meeting it
+    n_rejected: int = 0  # refused with 503 (admission control): part of n and of n_failed
+    reject_rate: float = 0.0  # n_rejected / n; always reported next to attainment
 
 
 @dataclass(frozen=True)

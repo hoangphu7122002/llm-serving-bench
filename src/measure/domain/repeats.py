@@ -60,6 +60,12 @@ def summary_rows(levels: list[dict], tiers: list[str]) -> list[dict]:
             "n_failed": round(mean([g["n_failed"] for g in group])),
             "total_tps": mean([g["total_tps"] for g in group]),
             **{f"attainment_{t}": mean([g["attainment"][t] for g in group]) for t in tiers},
+            # admission control (note 16 §9.2): always next to attainment when the levels have it
+            **(
+                {"reject_rate": mean([g.get("reject_rate", 0.0) for g in group])}
+                if any("reject_rate" in g for g in levels)
+                else {}
+            ),
         }
         for u, group in sorted(by_u.items())
     ]

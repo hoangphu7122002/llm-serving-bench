@@ -83,6 +83,9 @@ the **Roofline** model: prefill is compute-bound, decode is memory-bandwidth-bou
 - **Replica router** — the one URL in front of several replicas that picks a replica per request (`src/gateway`,
   `make route`): round robin, least loaded (fewest in flight), length aware (long prompts to their own replica),
   prefix hash (a conversation stays on one replica). Streams answers through unchanged.
+- **Admission control** — the router refuses a request (503 + Retry-After) when its length-aware group already has
+  its cap of requests in flight. A rejected request is a FAILED request in attainment; **reject rate** = its share
+  of all requests, always reported next to attainment (note 16 §9.2).
 - **Tensor parallel (TP)** — one model split across GPUs; every request uses all of them.
 - **MoE (mixture of experts)** — only some expert sub-networks run per token (Qwen3-30B-A3B: 3.3B of 30.5B active),
   so decode is cheap but all weights must fit in memory.

@@ -93,7 +93,23 @@ def summarize(records: Sequence[RequestRecord], slos: Sequence[SLO], window_s: f
         perceived_tps_p50=1 / tpot_dist.p50 if tpot_dist else None,
         total_tps=sum(len(r.token_times) for r in ok) / window_s,
         attainment={slo.name: attainment(records, slo) for slo in slos},
+        n_rejected=n_rejected(records),
+        reject_rate=reject_rate(records),
     )
+
+
+REJECT_STATUS = "503"  # admission control's refusal (gateway, note 16 §9.2); also an engine's own 503
+
+
+def n_rejected(records: Sequence[RequestRecord]) -> int:
+    """Requests refused with 503. They stay in `n` and count as FAILED in attainment: never report the
+    attainment of the admitted requests alone as pass / fail."""
+    return sum(r.status == REJECT_STATUS for r in records)
+
+
+def reject_rate(records: Sequence[RequestRecord]) -> float:
+    """Share of all requests refused with 503 (0 for no records)."""
+    return n_rejected(records) / len(records) if records else 0.0
 
 
 def itl_summary(records: Sequence[RequestRecord], stall_s: float = 0.1) -> ItlSummary | None:
