@@ -1302,3 +1302,7 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - 4 x L4 screens at U=1500 (18i sticky in 2+2: standard 0.834 vs 0.838 for plain 2+2; 18k PD 2P+2D: standard 0.000, 92% failed) used VALIDATE_SEARCH start = max = 1500; the level failed, so the search added an empty U=1 level (~10 min, ~$1 each wasted). An empty VALIDATE_SEARCH in --env-json does NOT clear a plan's VALIDATE_SEARCH (18j died at once: "VALIDATE_REPEATS cannot be combined"). A screen is therefore a plan with VALIDATE_REPEATS (one level, one seed). four-l4-length-t4k is now 2 long + 2 short, threshold 4000, U=1500.
 
+## Step 90 — Plan four-l4-length-2x2-seeds: seeds 2 and 3 of 2 long + 2 short at U=1200 (18l) · note 16 §9.5 (2026-10-14)
+
+- With 18g (seed 1) these make 3 seeds for the 4 x L4 standard edge (18g alone: 0.925, within the +-0.03 seed spread of 0.90). Not run when written.
+
