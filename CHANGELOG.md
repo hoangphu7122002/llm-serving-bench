@@ -1297,3 +1297,8 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
     to ±20 ms / ±5 ms. Now `FakeLLM(clock=VirtualClock())` advances a virtual clock the client reads: exact check (1e-9).
   - `test_follow_up_turns_are_plain_questions_not_the_class_template`: 19 / 30 under load → 30 / 30. Cause: the 0.02 s window ended
     before the user's 3 turns. Now the window ends at `min_requests=3`.
+
+## Step 89 — Screening lesson: a failing start makes the capacity search probe U=1; plan four-l4-length-t4k now screens one level with VALIDATE_REPEATS · note 16 §9.1 (2026-10-14)
+
+- 4 x L4 screens at U=1500 (18i sticky in 2+2: standard 0.834 vs 0.838 for plain 2+2; 18k PD 2P+2D: standard 0.000, 92% failed) used VALIDATE_SEARCH start = max = 1500; the level failed, so the search added an empty U=1 level (~10 min, ~$1 each wasted). An empty VALIDATE_SEARCH in --env-json does NOT clear a plan's VALIDATE_SEARCH (18j died at once: "VALIDATE_REPEATS cannot be combined"). A screen is therefore a plan with VALIDATE_REPEATS (one level, one seed). four-l4-length-t4k is now 2 long + 2 short, threshold 4000, U=1500.
+

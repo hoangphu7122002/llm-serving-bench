@@ -1,6 +1,6 @@
 # Plan four-l4-length-t4k — DRAFT, NOT RUN. DO NOT run before the owner says so: do not start, schedule or `make dry` it for a session until then.
 # G3 on 4 x L4, threshold 4000 (1 long + 3 short) (variant of four-l4-length = B; B at U=800 smoke 18s: standard 0.883, long replica saturated, note 16 §9.1/§9.3).
-# SCREEN first (1 level, 1 seed, ~$1.3): --env 'VALIDATE_SEARCH={"start": 800, "max_users": 800, "rel_tol": 0.25, "tiers": ["standard"]}'; search only if standard >= B + 0.05 (0.93).
+# SCREEN (this plan): 2 long + 2 short with threshold 4000, ONE level U=1500, 1 seed via VALIDATE_REPEATS (not a search: a failing start makes the search probe U=1, ~10 min wasted). Baseline 2+2 at U=1500 (18h): standard 0.838; a gain >= 0.05 counts. Add --env VALIDATE_WORKERS=4.
 # Run (Modal, 4 x L4 in ONE container; ~1.1 h of GPU, cap 1.8 h):
 #   python scripts/vendors/modal/cli.py session --plan four-l4-length-t4k --session 18f --gpu L4:4 --hours 1.0
 #   --hours 1.0 for every 4 x L4 run (Modal preempted a 4-GPU container once; a restart needs time). Load generator: add
@@ -34,7 +34,7 @@ margin_s: 600
 params:
   VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
   VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256}'
-  VALIDATE_REPLICAS: '{"n": 4, "policy": "length_aware", "long_threshold_tokens": 4000, "long_replicas": 1, "within_group": "least_loaded"}'
-  VALIDATE_SEARCH: '{"start": 800, "max_users": 3200, "rel_tol": 0.25, "tiers": ["standard"]}'
+  VALIDATE_REPLICAS: '{"n": 4, "policy": "length_aware", "long_threshold_tokens": 4000, "long_replicas": 2, "within_group": "least_loaded"}'
+  VALIDATE_REPEATS: '{"levels": [1500], "seeds": [1]}'
   VALIDATION_MEASURE_S: 600
   ANSWERS_REFERENCE: ""
