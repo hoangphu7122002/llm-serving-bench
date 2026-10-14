@@ -274,3 +274,19 @@ A vLLM engine variant of the best layout is a possible later plan (not written);
 - Load generator stays in the container (same as all earlier runs). Client lag p99 > 50 ms -> stop, build a multi-process generator first.
 - D (PD 2P + 2D only, `four-l4-pd`; 3P + 1D is not run): same coarse search as B / C, prefill chunk 2048 (decode 256; 16e showed a bigger chunk helps), last, ~$3-4; the aim is a number for "does PD pay on L4 / PCIe".
 - Each step is a separate run, started only when the owner says so; account: backup ($30).
+
+### 9.3 First 4 x L4 result (smoke 18s, layout B at U=800, 1 seed, 2026-10-14) and the screening strategy
+
+- 4 x L4 in one container started (backup account; first try queued ~20 min for 4 GPUs, no cost while queued). 4 SGLang replicas + router fine, 0 failed, client lag p99 32.7 ms (< 50 ms: no multi-process load generator needed). Cost ~$1.3 (validate 901 s).
+- B at U=800: strict 0.758, **standard 0.883**, relaxed 0.954, n 1355. On 2 x L4 (15c) standard at U=800 was 0.882 (15f, 3 seeds: 0.894 +- 0.009): **no gain from 4 GPUs on standard**; strict is much better (0.50 -> 0.76).
+- Cause: the single long replica saturates (router log, TTFT per replica, router-side first byte):
+
+| replica | requests | TTFT p50 | p90 | TTFT <= 1 s | in flight (mean / max) |
+|---|---|---|---|---|---|
+| 0 (long, >= 3000 tokens) | 328 | 1.45 s | 16.5 s | 32 % | 3.8 / 23 |
+| 1 (short) | 386 | 0.18 s | 0.55 s | 94 % | 1.6 / 19 |
+| 2 (short) | 362 | 0.22 s | 0.66 s | 94 % | 1.6 / 19 |
+| 3 (short) | 362 | 0.25 s | 0.64 s | 93 % | 1.7 / 19 |
+
+- Strategy (owner, 2026-10-14): screen cheaply, search only the winner. Each variant = 1 level (U=800), 1 seed, cap 0.5 h (~$1.3); compare with B (0.883); a variant gets a capacity search (~$4) only if standard >= 0.93 (B + 0.05; 1-seed spread is about +-0.03). Variants: `four-l4-length-2x2` (2 long + 2 short, 18e), `four-l4-length-sticky` (C, 18c), `four-l4-pd` (2P+2D, prefill chunk 2048, 18-PD), `four-l4-length-t4k` (threshold 4000 with 1 + 3, 18f; worse on 2 x L4 because the short group was one GPU, now it has 3 idle GPUs). Dropped by the owner: A (4 plain replicas), vLLM, priority, speculative decoding. If no variant reaches 0.93: spillover (long requests overflow to idle short replicas; needs router code). Then, on the winner: 3 seeds if two variants are close, `--enable-mixed-chunk`, admission control (cap of the long group from the log above). Screen command: `--env 'VALIDATE_SEARCH={"start": 800, "max_users": 800, "rel_tol": 0.25, "tiers": ["standard"]}'`.
+
