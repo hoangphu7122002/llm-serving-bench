@@ -30,3 +30,14 @@ Both variants start and serve. probe, think time 0, 60 s per level; attainment =
 
 - C=1 TPOT 11 ms is well under the 22 ms drop line (the 4B: ~22 ms): M2 stays. tp2 is a little faster than ep2 at every C: **M2 uses tp2** (plan unchanged).
 - Single stream is ~2x faster than the 4B (3.3 B active), but under load TPOT grows fast (C=8 36 ms) and C=16 collapses (TTFT 2.7 s, throughput drops 144 -> 106 tok/s).
+
+## M2 result (2026-10-14, run `results/runs/20261014-2157_session23b_moe-l4-capacity`, ~$1.0 estimate)
+30B-A3B FP8, tp2, one server on 2 x L4, standard-tier search, start 160, 1 seed, lag p99 2.8 ms.
+
+| U | strict | standard | relaxed | n | failed | tok/s |
+|---|---|---|---|---|---|---|
+| 160 | 0.421 | **0.669** | 0.890 | 290 | 0 | 44 |
+
+- **The first level already fails: the standard edge is < 160 users** (4B on the same 2 x L4, length-aware: holds at 640). At least 4x fewer users, and the MoE is not even saturated (44 tok/s; M1 reached 144 at C=8): it fails on TTFT (long prompts, chunk 256 prefill over PCIe TP2), not on decode.
+- The level after the failed `start` was U=1 (empty, n = 0): the known pitfall (note 16 §9.1), ~10 min lost. Not a result.
+- Not searched below 160: the MoE is not competitive on throughput per $; the open question is answer quality (needs a graded set), M3/M4 are not worth the GPU time until then.

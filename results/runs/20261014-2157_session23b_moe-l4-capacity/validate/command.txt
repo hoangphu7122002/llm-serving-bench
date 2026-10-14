@@ -1,0 +1,1 @@
+python -m cli.run /results/runs/20261014-2157_session23b_moe-l4-capacity/configs/validation.yaml --run-dir /results/runs/20261014-2157_session23b_moe-l4-capacity/validate
