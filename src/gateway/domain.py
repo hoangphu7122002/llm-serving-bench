@@ -21,6 +21,10 @@ Policies (name → rule):
                 (with_bootstrap), SGLang's PD protocol; the decode replica's stream is the answer.
                 `"pd_protocol": "vllm"` in the spec: vLLM's connectors and protocol instead
                 (gateway/vllm_pd.py, note 19); the routing rule is the same
+Admission control (length_aware only, `admit` in the spec, off by default; note 16 §9.2): after pick(),
+  router.admit(i, info) is False when the picked replica's group (long / short) already has its cap of
+  requests in flight (max_in_flight_long / max_in_flight_short, summed over the group); the HTTP side then
+  answers 503 with Retry-After (retry_after_s) and never calls started() / finished(). `rejected` counts them.
 Prompt tokens are estimated as characters / chars_per_token (measured 3.65-4.2 on the corpus with the Qwen3
 tokenizer: rag 3.65, chat 3.85, code 4.2; note 16) — cheap, no tokenizer in the request path.
 
@@ -44,6 +48,11 @@ REPLICA_KEYS = {"n", "gpus", "policy", "long_threshold_tokens", "long_replicas",
 # policy length_aware only (note 16 §9): how a group of >= 2 replicas picks one
 REPLICA_KEYS |= {"within_group", "within_group_margin"}
 WITHIN_GROUP = ("least_loaded", "prefix_hash")
+# policy length_aware only (note 16 §9.2): admission control, a cap on the in-flight requests of each group
+REPLICA_KEYS |= {"admit"}
+ADMIT_CAPS = ("max_in_flight_long", "max_in_flight_short")
+ADMIT_KEYS = {*ADMIT_CAPS, "retry_after_s"}
+DEFAULT_RETRY_AFTER_S = 3  # Retry-After of a rejected request (seconds): the client backs off this long
 # policy pd only (note 17): role of each replica, KV transfer backend, first bootstrap port (prefill k gets
 # bootstrap_port + k), RDMA device (none on L4 hosts), extra engine flags per role, extra environment of
 # every engine process (e.g. MC_TCP_ENABLE_CONNECTION_POOL for mooncake_tcp, note 17)
@@ -108,6 +117,7 @@ class Router:
         prefill_sticky_margin: int = DEFAULT_STICKY_MARGIN,
         within_group: str = "least_loaded",
         within_group_margin: int = DEFAULT_STICKY_MARGIN,
+        admit: dict | None = None,
     ):
         if policy not in POLICIES:
             raise ValueError(f"unknown policy {policy!r} (known: {', '.join(POLICIES)})")
@@ -145,6 +155,10 @@ class Router:
             long_replicas,
             chars_per_token,
         )
+        if admit is not None and policy != "length_aware":
+            raise ValueError("admit (admission control) goes with policy length_aware")
+        self.admit_spec = admit_spec(admit) if admit is not None else None
+        self.rejected = 0  # requests refused by admission control (503)
         self.in_flight = [0] * n
         self.served = [0] * n  # requests sent to each replica so far
         self.long_sent = 0  # requests length_aware classed as long
@@ -222,6 +236,27 @@ class Router:
         # prefix_hash: no key (not a chat request) → round robin
         return self._rotate() if info.prefix_key is None else info.prefix_key % self.n
 
+    @property
+    def retry_after_s(self) -> int:
+        return (self.admit_spec or {}).get("retry_after_s", DEFAULT_RETRY_AFTER_S)
+
+    def group_of(self, i: int) -> str:
+        """The length_aware group replica i belongs to: long (0 .. long_replicas-1) or short (the others)."""
+        return "long" if i < self.long_replicas else "short"
+
+    def admit(self, i: int, info: RequestInfo | None = None) -> bool:
+        """May the request picked for replica i go on? False (and counted in `rejected`) when admission
+        control is on and i's group already has its cap of requests in flight. Always True when it is off."""
+        if self.admit_spec is None:
+            return True
+        group = self.group_of(i)
+        cap = self.admit_spec.get(f"max_in_flight_{group}")
+        members = range(self.long_replicas) if group == "long" else range(self.long_replicas, self.n)
+        if cap is not None and sum(self.in_flight[j] for j in members) >= cap:
+            self.rejected += 1
+            return False
+        return True
+
     def started(self, i: int) -> None:
         self.in_flight[i] += 1
         self.served[i] += 1
@@ -240,7 +275,32 @@ class Router:
             **({"roles": list(self.roles)} if self.roles else {}),
             **({"sticky_fallbacks": self.sticky_fallbacks} if self.prefill_sticky else {}),
             **({"group_fallbacks": self.group_fallbacks} if self.within_group == "prefix_hash" else {}),
+            **({"admit": dict(self.admit_spec), "rejected": self.rejected} if self.admit_spec else {}),
         }
+
+
+def admit_spec(admit) -> dict:
+    """`admit` of a replica spec, checked: {"max_in_flight_long": N, "max_in_flight_short": M,
+    "retry_after_s": S}; at least one cap (a missing cap = that group is not capped), caps >= 1,
+    retry_after_s >= 0 (default DEFAULT_RETRY_AFTER_S)."""
+    if not isinstance(admit, dict):
+        raise ValueError(f"admit must be a mapping, got {admit!r}")
+    bad = set(admit) - ADMIT_KEYS
+    if bad:
+        raise ValueError(f"admit: unknown keys {sorted(bad)} (allowed: {sorted(ADMIT_KEYS)})")
+    if not set(admit) & set(ADMIT_CAPS):
+        raise ValueError(f"admit: needs at least one of {list(ADMIT_CAPS)}")
+    out = {}
+    for k in ADMIT_CAPS:
+        if k in admit:
+            v = admit[k]
+            if isinstance(v, bool) or not isinstance(v, int) or v < 1:
+                raise ValueError(f"admit: {k} must be an integer >= 1, got {v!r}")
+            out[k] = v
+    retry = admit.get("retry_after_s", DEFAULT_RETRY_AFTER_S)
+    if isinstance(retry, bool) or not isinstance(retry, int) or retry < 0:
+        raise ValueError(f"admit: retry_after_s must be an integer >= 0, got {retry!r}")
+    return out | {"retry_after_s": retry}
 
 
 class StreamWatch:
@@ -323,7 +383,8 @@ def with_bootstrap(body: dict, host: str, port: int, room: int) -> dict:
 def replica_spec(spec: dict) -> dict:
     """VALIDATE_REPLICAS / experiment `replicas:` → checked and filled:
     {"n": 2, "gpus": [0, 1], "policy": "round_robin", "long_threshold_tokens": 3000, "long_replicas": 1,
-     "chars_per_token": 3.8}. gpus default 0 .. n-1 (one replica per GPU, CUDA_VISIBLE_DEVICES)."""
+     "chars_per_token": 3.8}. gpus default 0 .. n-1 (one replica per GPU, CUDA_VISIBLE_DEVICES).
+    `admit` (length_aware, optional): admission control caps, checked by admit_spec (absent = off)."""
     bad = set(spec) - REPLICA_KEYS - PD_KEYS
     if bad:
         raise ValueError(f"replicas: unknown keys {sorted(bad)} (allowed: {sorted(REPLICA_KEYS | PD_KEYS)})")
@@ -349,6 +410,8 @@ def replica_spec(spec: dict) -> dict:
             "within_group": spec.get("within_group", "least_loaded"),
             "within_group_margin": margin,
         }  # only when set
+    if "admit" in spec:  # only when set: specs without it stay byte-identical
+        out["admit"] = admit_spec(spec["admit"])
     pd = out["policy"] == "pd"
     if not pd and set(spec) & PD_KEYS:
         raise ValueError(f"replicas: {sorted(set(spec) & PD_KEYS)} only go with policy pd")
@@ -366,6 +429,7 @@ def replica_spec(spec: dict) -> dict:
         out.get("prefill_sticky_margin", DEFAULT_STICKY_MARGIN),
         out.get("within_group", "least_loaded"),
         out.get("within_group_margin", DEFAULT_STICKY_MARGIN),
+        out.get("admit"),
     )
     return out
 
@@ -488,6 +552,12 @@ def router_args(spec: dict) -> list[str]:
             "--within-group-margin",
             str(spec["within_group_margin"]),
         ]
+    admit = spec.get("admit")
+    if admit:
+        for k in ADMIT_CAPS:
+            if k in admit:
+                pd += ["--" + k.replace("_", "-"), str(admit[k])]
+        pd += ["--retry-after-s", str(admit["retry_after_s"])]
     return [
         "--policy",
         spec["policy"],

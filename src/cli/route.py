@@ -8,6 +8,8 @@
     vLLM engines (note 19): add --pd-protocol vllm (NIXL connectors; --bootstrap-ports optional) or
     --pd-protocol vllm-mooncake (MooncakeConnector; --bootstrap-ports = each prefill's
     VLLM_MOONCAKE_BOOTSTRAP_PORT)
+    admission control (length_aware, note 16 §9.2): --max-in-flight-long N --max-in-flight-short M
+    [--retry-after-s 3]: a request whose group is at its cap gets 503 + Retry-After (no upstream call)
 
 Policies: round_robin · least_loaded · length_aware · prefix_hash · pd (src/gateway/domain.py). The load
 generator points at http://<host>:<port> unchanged; streaming passes through. In a capacity run the launcher
@@ -27,6 +29,7 @@ from pathlib import Path
 from gateway.adapters import PD_PROTOCOLS, Proxy, serve
 from gateway.domain import (
     DEFAULT_CHARS_PER_TOKEN,
+    DEFAULT_RETRY_AFTER_S,
     DEFAULT_STICKY_MARGIN,
     DEFAULT_THRESHOLD,
     POLICIES,
@@ -57,8 +60,26 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     ap.add_argument("--prefill-sticky", action="store_true", help="pd: prefill replica by conversation key")
     ap.add_argument("--prefill-sticky-margin", type=int, default=DEFAULT_STICKY_MARGIN, help="pd: see above")
+    ap.add_argument("--max-in-flight-long", type=int, help="length_aware admission cap of the long group")
+    ap.add_argument("--max-in-flight-short", type=int, help="length_aware admission cap of the short group")
+    ap.add_argument(
+        "--retry-after-s", type=int, default=DEFAULT_RETRY_AFTER_S, help="Retry-After of a rejected request"
+    )
     ap.add_argument("--log", type=Path, help="request log, JSONL (one line per request)")
     return ap.parse_args(argv)
+
+
+def admit_of(a: argparse.Namespace) -> dict | None:
+    """--max-in-flight-long / --max-in-flight-short / --retry-after-s → Router's `admit` (None = off)."""
+    caps = {
+        k: v
+        for k, v in (
+            ("max_in_flight_long", a.max_in_flight_long),
+            ("max_in_flight_short", a.max_in_flight_short),
+        )
+        if v is not None
+    }
+    return caps | {"retry_after_s": a.retry_after_s} if caps else None
 
 
 def pd_layout(a: argparse.Namespace) -> tuple[list[str] | None, list[int | None] | None]:
@@ -89,6 +110,7 @@ async def run(a: argparse.Namespace) -> None:
         a.prefill_sticky_margin,
         a.within_group,
         a.within_group_margin,
+        admit_of(a),
     )
     log = a.log.open("a", buffering=1 << 16) if a.log else None
     proxy = Proxy(router, a.upstream, log=log, bootstrap_ports=ports, pd_protocol=a.pd_protocol)
