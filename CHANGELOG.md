@@ -1218,3 +1218,8 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - The 19b placeholder rows are gone from `scripts/analysis/slo_table.py`; its levels are read from results/runs like every other run. 15f rows added.
 
+## Step 84 — First 4 x L4 run (smoke 18s): B at U=800 gives no standard gain over 2 x L4, the long replica saturates; screening plans for 2+2 and threshold 4000 · note 16 §9.3 (2026-10-14)
+
+- B at U=800: strict 0.758, standard 0.883, relaxed 0.954 (2 x L4: standard 0.882-0.894). Long replica: TTFT p50 1.45 s, p90 16.5 s; short replicas p50 0.2 s. Cost ~$1.3 (backup).
+- New plans `four-l4-length-2x2` (18e) and `four-l4-length-t4k` (18f); screening strategy in note 16 §9.3. Not run.
+
