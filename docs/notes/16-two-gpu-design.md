@@ -274,3 +274,28 @@ A vLLM engine variant of the best layout is a possible later plan (not written);
 - Load generator stays in the container (same as all earlier runs). Client lag p99 > 50 ms -> stop, build a multi-process generator first.
 - D (PD 2P + 2D only, `four-l4-pd`; 3P + 1D is not run): same coarse search as B / C, prefill chunk 2048 (decode 256; 16e showed a bigger chunk helps), last, ~$3-4; the aim is a number for "does PD pay on L4 / PCIe".
 - Each step is a separate run, started only when the owner says so; account: backup ($30).
+
+### 9.2 Admission control on top of B (design, nothing run, 2026-10-14)
+
+Plan `four-l4-length-admit` (18d, draft): B (length-aware 1 + 3) with a cap on the requests in flight of each group (`admit: {"max_in_flight_long": N,
+"max_in_flight_short": M, "retry_after_s": S}` in VALIDATE_REPLICAS; absent = off, every earlier plan unchanged). Over the cap the router answers
+**503 + Retry-After** without calling an engine (in-flight counts untouched), logs the request with status 503 in `requests.router.jsonl` and counts it
+in `/router/stats` `rejected`. A rejected user waits Retry-After, then starts a new session (`measure/domain/users.py`; before, a failed turn restarted
+at once, a tight retry loop). Priority scheduling was dropped (owner, 2026-10-14).
+
+```
+ request ─► length_aware pick ─► group (long: GPU0 · short: GPU1..3) in flight >= cap? ─ yes ─► 503 Retry-After (FAILED in attainment)
+                                                                                      └ no ──► engine (as B)
+```
+
+- **Hypothesis:** past the edge the queue, not the GPUs, makes TTFT / TPOT miss the SLO for *every* request; refusing the excess keeps the admitted ones
+  inside it. At **1.5 x B's edge**, attainment with rejects counted as failed is **>= B + 0.05** and does not collapse; at **B's edge** it loses **no more
+  than 0.03** against B. **DROP** admission control otherwise.
+- **Measured honestly:** a rejected request stays in the denominator and is a FAILED request (`metrics.meets`: status "503" never meets an SLO).
+  `reject_rate` (and `n_rejected`) are in every level file, the load summary and the report next to attainment, always. The attainment of the admitted
+  requests alone is never reported as pass / fail. Compare **TPOT p99** too (a cap should lower it; if not, the cap is not where the queue is).
+- **No tuning on the evaluation seeds:** the caps are fixed from **B's router log** (in-flight per group at B's edge, where B still passed) BEFORE the run.
+  The plan's caps are 0 placeholders that fail validation until set; levels [edge, 1.5 x edge] are placeholders 1200 / 1800 until B's edge is known.
+  The baseline is B at the same levels and seeds (paired), 3 seeds each.
+- **Risks:** caps too low reject servable requests (the edge check catches it); a short Retry-After turns rejected users into extra requests (n and
+  reject_rate grow: conservative for admission control); a rejected session is replaced by a newly sampled one (class mix drift: read per-class attainment).

@@ -1224,3 +1224,14 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Why: a failed turn ended the session and the user started a new one at once; with a gateway that refuses fast (503, admission control) that is a tight retry loop that floods the service and inflates n.
 - Did: after a failed turn the user waits the server's `Retry-After` (new `RequestRecord.retry_after_s`, parsed by `client.stream_chat`; -1 = not given) else that turn's think time (already drawn: the rng stream is unchanged), then starts a new session. Unit tests: a failing server gets ~one request per think time; Retry-After replaces the think time; with no failure the user's sends and waits are byte-identical to before (digest recorded on main).
 - Limits: past levels with failures (e.g. 15f U=640 seed 1, 1 failed request) would shift slightly if re-run; levels with n_failed = 0 are unchanged.
+
+## Step 83 — Router admission control for the 4 x L4 length-aware layout, measured honestly · note 16 §9.2, plan four-l4-length-admit (2026-10-14)
+
+```
+ request ─► length_aware pick ─► group in flight >= cap? ─ yes ─► 503 + Retry-After (FAILED in attainment, counted in reject_rate)
+                                                         └ no ──► engine (as B)
+```
+
+- Did: `admit: {"max_in_flight_long", "max_in_flight_short", "retry_after_s"}` in the replica spec (length_aware only; absent = off, every earlier plan unchanged); `Router.admit(i, info)` on the router's own in-flight counts per group, `rejected` in `/router/stats`; `Proxy.handle` answers 503 + Retry-After with no engine call and no started / finished, logged with status 503; `cli.route` flags; `n_rejected` / `reject_rate` in `LoadSummary`, the level files, summary.parquet and the report (next to attainment). Draft plan `four-l4-length-admit` (18d) and the design in note 16 §9.2.
+- Honesty rule: a rejected request stays in the denominator and is FAILED (status "503" never meets an SLO); reject_rate is always reported; the attainment of admitted requests alone is never a verdict.
+- Not run. Before a run: caps from B's router log (the plan's 0 placeholders fail validation on purpose), levels [edge, 1.5 x edge] from B's edge (1200 / 1800 placeholders), B at the same levels and seeds as the baseline. Hypothesis: >= B + 0.05 at 1.5 x edge, no loss > 0.03 at the edge, else DROP.

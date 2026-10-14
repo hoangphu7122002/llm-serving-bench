@@ -1,0 +1,42 @@
+# Plan four-l4-length-admit — DRAFT, NOT RUN. DO NOT run before the owner says so: do not start, schedule or `make dry` it for a session until then.
+# G3 on 4 x L4, layout B + ADMISSION CONTROL: B (four-l4-length: length-aware router, 1 long replica GPU 0 + 3 short GPUs 1-3, least loaded in
+#   the group) with a cap on the requests in flight of each group; over the cap the router answers 503 + Retry-After (no engine call).
+# Design, hypothesis, DROP rule: docs/notes/16 §9.2. Needs PR feat/user-backoff-after-failure (a rejected user backs off, no retry loop).
+# Run (Modal, 4 x L4 in ONE container; ~1.4 h of GPU, cap 2.0 h):
+#   python scripts/vendors/modal/cli.py session --plan four-l4-length-admit --session 18d --gpu L4:4 --hours 1.6
+# BEFORE the run (never tune on the evaluation seeds):
+#   1. caps TO BE SET FROM B's ROUTER LOG (requests.router.jsonl of the B run at its edge: in-flight per group when B still passed). The 0 values
+#      below are placeholders and FAIL validation on purpose (admit caps must be >= 1), so the plan cannot run before they are set.
+#   2. levels TO BE SET from B's edge: [edge, 1.5 x edge]; 1200 / 1800 are placeholders (B's search result is not known yet).
+#   3. B at the same levels and seeds is the baseline: if B's search did not measure them, run four-l4-length with VALIDATE_REPEATS set and
+#      VALIDATE_SEARCH='' (same seeds), else the comparison is not paired.
+# retry_after_s 1: a rejected user waits 1 s, then starts a NEW session (measure/domain/users.py); every retry is a new request that counts
+#   in n (conservative for admission control). Owner to confirm before the run.
+# Measurement: rejected requests (503) stay in the denominator and count as FAILED in attainment; reject_rate is in every level file and in the
+#   report next to attainment. The attainment of admitted requests alone is never a pass / fail.
+# Engine: SGLang, #4's winner config (FP8 weights + FP8 KV) + chunked-prefill-size 256, same as four-l4-length.
+# Levels: 2 levels x 3 seeds, 10 min each, real think time: 6 x ~12.5 min = ~75 min + 4 engine starts in parallel (~5 min) + record / report / push.
+# Deadline: deadline_guard + deadline_stop (ok-partial, the highest level loses its repeats first).
+# Reused (not measured again): #4's winner config + env (VALIDATE_FROM); B's results (four-l4-length, 18b) as the baseline.
+# Cost (estimate, UNVERIFIED prices): Modal L4:4 ~ $4.4/h (guess: 4 x L4 + CPU + RAM) -> ~1.4 h ~ $6.2, cap 2.0 h ~ $8.8.
+# Risks: caps set too low reject requests the GPUs could serve (attainment falls at the edge: the "no loss > 0.03" check); a fast Retry-After
+#   turns rejected users into extra requests (n grows, reject_rate grows); a rejected session is replaced by a newly sampled one, so the class
+#   mix of served requests can drift (read per-class attainment); four engines + router + load generator on 8 CPU cores (client lag).
+name: four-l4-length-admit
+session_no: 18d
+question: At 1.5 x the length-aware edge on four L4, does admission control (an in-flight cap per group, 503 over it) keep attainment with rejects counted as failed >= B + 0.05 without losing more than 0.03 at the edge?
+time_cap_h: 2.0
+steps: [record, validate, report, push]
+final_steps: [report, push]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256}'
+  # admit caps: TO BE SET FROM B's ROUTER LOG (0 = placeholder, rejected by validation until set)
+  VALIDATE_REPLICAS: '{"n": 4, "policy": "length_aware", "long_threshold_tokens": 3000, "long_replicas": 1, "within_group": "least_loaded", "admit": {"max_in_flight_long": 0, "max_in_flight_short": 0, "retry_after_s": 1}}'
+  # levels [edge, 1.5 x edge]: placeholders 1200 / 1800 until B's edge is known
+  VALIDATE_REPEATS: '{"levels": [1200, 1800], "seeds": [1, 2, 3]}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""
