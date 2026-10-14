@@ -1306,3 +1306,10 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - With 18g (seed 1) these make 3 seeds for the 4 x L4 standard edge (18g alone: 0.925, within the +-0.03 seed spread of 0.90). Not run when written.
 
+## Step 91 — Results: 4 x L4 screens (sticky, threshold 4000, PD) and 3 seeds at U=1200 · note 16 §9.6 (2026-10-14)
+
+- At U=1500 sticky 0.834 and threshold 4000 0.845 are within noise of 2+2 least-loaded (0.838): no gain, keep 2+2 / 3000 / least-loaded. PD 2P+2D collapses (standard 0.000, single prefill queue).
+- 3 seeds for 2+2 at U=1200: standard 0.924 ± 0.006 holds; strict 0.669 fails (ceiling); relaxed 0.974 holds. 4 x L4 standard edge: holds 1200, fails 1500 (1 seed).
+- Resume after preemption worked on a real preemption (18l) but left too little time for validate; rerun as 18m (cap 1.5 h). Lesson: `VALIDATE_SEARCH` with start = max made the failing level probe U=1 (use `VALIDATE_REPEATS`).
+- Added light results for 18i, 18j, 18k, 18m; regenerated `docs/reports/results-slo-table.md`; compute-log rows.
+

@@ -1,0 +1,1 @@
+python -m cli.run /results/runs/20261014-1800_session18m_2x2-seeds_session18m_four-l4-length-2x2-seeds/configs/validation.yaml --run-dir /results/runs/20261014-1800_session18m_2x2-seeds_session18m_four-l4-length-2x2-seeds/validate

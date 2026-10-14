@@ -1,0 +1,60 @@
+name: g4-capacity-best-validate
+model: qwen3-4b-fp8
+engine: sglang-default
+engine_args:
+  attention-backend: flashinfer
+  sampling-backend: flashinfer
+  enable-mixed-chunk: true
+  kv-cache-dtype: fp8_e4m3
+  chunked-prefill-size: 256
+workload: workloads/specs/assistant-mix.yaml
+prompts: corpus
+sampling:
+  temperature: 0
+canary:
+  every_s: 30
+search:
+  start: 1500
+  max_users: 1500
+  warmup_s: 30
+  measure_s: 600.0
+  max_measure_s: 900.0
+  rel_tol: 0.25
+  deadline_stop: true
+  tiers:
+  - standard
+  stationary_start: true
+  workers: 4
+seed: 0
+winner: fp8
+replicas:
+  n: 4
+  gpus:
+  - 0
+  - 1
+  - 2
+  - 3
+  policy: pd
+  long_threshold_tokens: 3000
+  long_replicas: 1
+  chars_per_token: 3.8
+  roles:
+  - prefill
+  - prefill
+  - decode
+  - decode
+  transfer_backend: mooncake_tcp
+  fake_transfer: false
+  bootstrap_port: 8998
+  ib_device: null
+  role_args:
+    prefill: {}
+    decode: {}
+  engine_env:
+    MC_TCP_ENABLE_CONNECTION_POOL: 'true'
+  prefill_sticky: true
+  prefill_sticky_margin: 4
+  role_engine_args:
+    prefill:
+      chunked-prefill-size: 2048
+    decode: {}

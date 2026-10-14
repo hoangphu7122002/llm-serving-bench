@@ -388,3 +388,36 @@ Reading:
 - Quality: valid 99.1-100 % per class at 1500-2400, repetitive <= 0.8 %.
 - Cost (backup account): 18e ~$1.1 (validate 812 s), 18g ~$1.25 (825 s), 18h ~$2.8 (validate 2139 s). Two earlier 18e attempts failed for
   infrastructure reasons (validate skipped for time; laptop disconnect without `--detach`; Modal preemption): ~$2.6 lost.
+
+### 9.6 Results: screens at U=1500 (sticky 18i, threshold 4000 18j, PD 2P+2D 18k) and 3 seeds at U=1200 (18g + 18m); 2026-10-14
+
+- Setup: same 4 x L4 container, SGLang (fp8 + fp8 KV, chunk 256), `VALIDATE_WORKERS=4`, backup account. Screens: 1 seed at U=1500, compared with 2+2 least-loaded (18h: standard 0.838).
+  18i = 2 long + 2 short, `within_group prefix_hash` in the short group. 18j = 2+2, threshold 4000. 18k = PD 2 prefill + 2 decode (prefill chunk 2048).
+  18i and 18k used `VALIDATE_SEARCH` with start = max = 1500: the failing level made the search probe U=1 (empty level, 0.0; ~10 min lost each). Later screens use `VALIDATE_REPEATS`.
+  Runs: `results/runs/20261014-1549_session18i_...`, `18k_...`, `20261014-1621_session18j_...`, `20261014-1800_session18m_...`.
+
+| Variant (U=1500, 1 seed) | strict | standard | relaxed | n | lag p99 |
+|---|---|---|---|---|---|
+| 2+2 least-loaded (18h) | 0.514 | **0.838** | 0.925 | 2627 | 14.3 ms |
+| 2+2 sticky prefix_hash (18i) | 0.527 | **0.834** | 0.925 | 2631 | 14.2 ms |
+| 2+2 threshold 4000 (18j) | 0.361 | **0.845** | 0.946 | 2505 | 15.7 ms |
+| PD 2P+2D (18k) | 0.000 | **0.000** | 0.001 | 2629 | 21.8 ms |
+
+- Winner rule (gap >= 0.05 decides): sticky (-0.004) and threshold 4000 (+0.007) are inside the 1-seed spread of 2+2 least-loaded: **no gain, keep 2+2 / 3000 / least-loaded.**
+  Threshold 4000 hurts strict (0.361 vs 0.514): more long-ish prompts land on the short replicas.
+- PD collapses at 1500 (standard 0.000): the 2 prefill replicas queue everything (single prefill queue, as on 2 x L4); not a KV-transfer cost.
+  PD was not tried at U=800 (proposed, not approved).
+
+3 seeds for 2+2 at U=1200 (seed 1 = 18g, seeds 2 and 3 = 18m; `VALIDATE_REPEATS`):
+
+| tier | seed 1 | seed 2 | seed 3 | mean ± sd | mean - sd | edge |
+|---|---|---|---|---|---|---|
+| strict | 0.668 | 0.638 | 0.702 | 0.669 ± 0.032 | 0.637 | fails |
+| standard | 0.925 | 0.918 | 0.929 | **0.924 ± 0.006** | 0.918 | **holds** |
+| relaxed | 0.970 | 0.974 | 0.978 | 0.974 ± 0.004 | 0.970 | holds |
+
+- Per class (seeds 2, 3), standard: chat 0.925, rag 0.898, code 0.949 (rag is the class closest to the line). Lag p99 5.8-11.5 ms.
+- **4 x L4 standard edge (2 long + 2 short): holds at 1200 (3 seeds), fails at 1500 (0.838, 1 seed)** = 1.9x the 2 x L4 edge (640). Strict stays under its ceiling (~0.71).
+- Resume after preemption verified on a real preemption (18l): "RESUMED after preemption (restart 1)", record skipped, but only 28 min of the 1.0 h cap were left, so validate was skipped for time. Rerun as 18m with `--hours 1.5`.
+- Cost (backup, estimate): 18i ~$1.9, 18k ~$2.0, 18j ~$1.1, 18l ~$1.0 (preempted, no result), 18m ~$1.8.
+
