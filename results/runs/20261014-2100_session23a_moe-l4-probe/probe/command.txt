@@ -1,0 +1,1 @@
+python -m cli.probe config/experiments/moe-probe.yaml --run-dir /results/runs/20261014-2100_session23a_moe-l4-probe_session23a_moe-l4-probe/probe

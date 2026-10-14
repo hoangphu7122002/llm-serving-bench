@@ -1322,3 +1322,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - MoE spike plans for Qwen3-30B-A3B FP8 on 2 x L4: M1 probe (tp2 vs ep2, C = 1/4/8/16, ~$1.3), M2 coarse capacity search (start 160, max 640, standard, ~$2.2-3.3). Not run when written.
 - New validate param `VALIDATE_MODEL` (config/models.yaml key) swaps the reused config's weights; tests added. The model must be downloaded first (`app.py::setup`, CPU).
 
+
+## Step 94 — Results: admission control (18n) fails; MoE M1 probe (23a): tp2 beats ep2, M2 goes with tp2 · note 16 §9.7, note 23 (2026-10-14)
+
+- 18n (2+2, caps 12/16, U=1500): standard 0.751 (baseline 0.838), 14.9% rejected, strict 0.459, relaxed 0.821: below the 0.888 bar, admission control dropped.
+- M1: 30B-A3B FP8 on 2 x L4, C=1 TPOT 11.1 ms (tp2) / 12.1 ms (ep2); tp2 faster at every C; C=16 collapses (TPOT 85 ms, TTFT 2.7 s). M2 (capacity search, tp2) launched on the owner's go.
+- Light results for 18n and 23a; regenerated `docs/reports/results-slo-table.md` (138 rows).
