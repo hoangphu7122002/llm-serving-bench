@@ -1252,3 +1252,11 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Same users for any K (digest of every user's sends and waits, recorded on main before the change, equal for K = 1, 2, 4). K = 1 =
   the old path, unchanged. Suggested: K = 4 on L4:4 with 16 CPUs (K = 2 with 8). Not run on a GPU yet. 4 x L4 plan headers now suggest
   `--hours 1.0` (a preempted 4-GPU container needs time to restart).
+
+## Step 86 — 4 x L4, 2 long + 2 short: standard edge about 1200-1500 users, near-linear vs 2 x L4 · note 16 §9.5, runs 18e / 18g / 18h (2026-10-14)
+
+- Did: SGLang, `length_aware` router (threshold 3000), 2 long + 2 short replicas on 4 x L4, 1 seed. Standard / strict / relaxed: U=800 0.956 / 0.770 / 0.990;
+  U=1200 0.925 / 0.668 / 0.970; U=1500 0.838 / 0.514 / 0.925; U=1800 0.844 / 0.406 / 0.930; U=2400 0.636 / 0.191 / 0.787. 4-worker load generator: lag p99 5-30 ms.
+- Search: pass 1200 / fail 1500, gap 25 % = rel_tol, stop. Edge ~1200-1500 = ~1.9-2.3x the 2 x L4 edge (640-800). 1 seed: 1200 (0.925) is inside the
+  +-0.03 spread of the 0.90 line, so 3 seeds are still needed. Strict never passes (long-prompt ceiling). Standard not monotonic (1500 vs 1800) = noise.
+- Versus layout B (18s, U=800): standard 0.883 -> 0.956; long replica p90 TTFT 16.5 s -> 1.8 s. Cost ~$5.1 (backup account) + ~$2.6 lost on three failed 18e attempts.
