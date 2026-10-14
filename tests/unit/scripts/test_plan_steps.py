@@ -1264,25 +1264,25 @@ def test_four_l4_plans_share_engine_config_and_levels_and_differ_only_in_the_rou
 # ---- 4xL4 layout B + admission control (plan four-l4-length-admit, note 16 §9.2) ----
 
 
-def test_four_l4_length_admit_is_b_plus_admit_and_cannot_run_before_the_caps_are_set():
+def test_four_l4_length_admit_is_2x2_plus_admit_with_caps_from_the_passing_level():
     import json
     from pathlib import Path
 
     plan = steps.load_plan("four-l4-length-admit")
-    p, b = plan["params"], steps.load_plan("four-l4-length")["params"]
+    p, b = plan["params"], steps.load_plan("four-l4-length-2x2-seeds")["params"]
     text = (Path(__file__).parents[3] / "config/plans/four-l4-length-admit.yaml").read_text()
     assert "DO NOT run before the owner says so" in text.splitlines()[0]
-    assert "TO BE SET FROM B's ROUTER LOG" in text and "UNVERIFIED" in text
+    assert "NOT tuned on this run" in text or "Not tuned on this run" in text
     assert (p["VALIDATE_FROM"], p["VALIDATE_ENGINE_ARGS"]) == (b["VALIDATE_FROM"], b["VALIDATE_ENGINE_ARGS"])
     spec = json.loads(p["VALIDATE_REPLICAS"])
     assert {k: v for k, v in spec.items() if k != "admit"} == json.loads(b["VALIDATE_REPLICAS"])
-    assert json.loads(p["VALIDATE_REPEATS"]) == {"levels": [1200, 1800], "seeds": [1, 2, 3]}
-    assert plan["session_no"] == "18d" and plan["deadline_guard"]
+    assert json.loads(p["VALIDATE_REPEATS"]) == {"levels": [1500], "seeds": [1]}
+    assert plan["session_no"] == "18n" and plan["deadline_guard"] and plan["time_cap_h"] == 1.0
+    s = steps.replica_settings(spec)
+    assert s["admit"] == {"max_in_flight_long": 12, "max_in_flight_short": 16, "retry_after_s": 3}
+    placeholder = spec | {"admit": spec["admit"] | {"max_in_flight_long": 0}}
     with pytest.raises(ValueError, match="VALIDATE_REPLICAS: admit: max_in_flight_long"):
-        steps.replica_settings(spec)  # placeholder caps 0: refused until set from B's router log
-    set_caps = spec | {"admit": spec["admit"] | {"max_in_flight_long": 6, "max_in_flight_short": 40}}
-    s = steps.replica_settings(set_caps)
-    assert s["admit"] == {"max_in_flight_long": 6, "max_in_flight_short": 40, "retry_after_s": 3}
+        steps.replica_settings(placeholder)  # caps must be >= 1
 
 
 def test_replica_settings_rejects_unknown_admit_keys():

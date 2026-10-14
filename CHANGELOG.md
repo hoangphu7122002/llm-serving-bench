@@ -1313,3 +1313,7 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Resume after preemption worked on a real preemption (18l) but left too little time for validate; rerun as 18m (cap 1.5 h). Lesson: `VALIDATE_SEARCH` with start = max made the failing level probe U=1 (use `VALIDATE_REPEATS`).
 - Added light results for 18i, 18j, 18k, 18m; regenerated `docs/reports/results-slo-table.md`; compute-log rows.
 
+## Step 92 — Plan four-l4-length-admit: admission control on 2 long + 2 short at U=1500 (18n) · note 16 §9.2 (2026-10-14)
+
+- Caps from the router logs of the passing U=1200 levels (18g + 18m, p95 in flight per group): long 12, short 16; not tuned on the run. One level (U=1500), seed 1, baseline 18h (0.838); rule: >= 0.888 to be worth 3 seeds. Not run when written.
+
