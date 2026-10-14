@@ -1346,3 +1346,17 @@ def test_moe_plans_probe_two_variants_then_search_the_30b_on_two_gpus():
     cfg = steps.search_settings(json.loads(p["VALIDATE_SEARCH"]), None)
     assert (cfg["start"], cfg["max_users"], cfg["rel_tol"]) == (160, 640, 0.25)
     assert cap["deadline_guard"] and cap["time_cap_h"] == 1.5
+
+
+# ---- 1xL4 standard edge below U=260 with 3 seeds (plan one-l4-edge-seeds) ----
+
+
+def test_one_l4_edge_seeds_reuses_the_12a_config_at_two_levels_below_260():
+    import json
+
+    plan, ref = steps.load_plan("one-l4-edge-seeds"), steps.load_plan("final-l4-sglang")
+    p, b = plan["params"], ref["params"]
+    assert (p["VALIDATE_FROM"], p["VALIDATE_ENGINE_ARGS"]) == (b["VALIDATE_FROM"], b["VALIDATE_ENGINE_ARGS"])
+    assert "VALIDATE_REPLICAS" not in p  # one engine on one GPU
+    assert json.loads(p["VALIDATE_REPEATS"]) == {"levels": [225, 240], "seeds": [1, 2, 3]}
+    assert plan["session_no"] == "24a" and plan["deadline_guard"] and plan["time_cap_h"] == 1.6

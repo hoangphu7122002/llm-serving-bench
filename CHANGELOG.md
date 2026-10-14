@@ -1333,3 +1333,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - Standard 0.669 / strict 0.421 / relaxed 0.890 at U=160 (1 seed): edge < 160 vs 640 for the 4B on the same GPUs. Fails on TTFT, not decode. The U=1 probe after the failed start is the known pitfall.
 - Light result, regenerated slo table (140 rows), compute-log row. M3/M4 not planned.
+
+## Step 96 — Plan one-l4-edge-seeds (24a), final capacity summary, note 24 serverless (2026-10-14)
+
+- Plan `one-l4-edge-seeds`: SGLang FP8 chunk 256 on 1 x L4, U = 225 and 240, 3 seeds (12a: U=260 fails 0.886 ± 0.021; U=225 passed in 1 seed); ~1.3 h, ~$1.0-1.5 estimate; test added. Run only after merge.
+- `docs/reports/final-capacity-summary.md`: edge per layout (1, 2, 4 x L4), users per GPU and per $/h, what did not help; from the existing table, no new run. The 1 x L4 row is completed by 24a.
+- `docs/notes/24-serverless.md`: how Modal provisions GPUs (docs / blog), job-on-demand vs notebook, constraints for a serving endpoint (cold start, preemption, GPU queue, autoscaling, cost).

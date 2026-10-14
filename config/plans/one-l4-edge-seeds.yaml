@@ -1,0 +1,22 @@
+# Plan one-l4-edge-seeds — SGLang (FP8 + FP8 KV, chunk 256) on ONE L4: where does the standard edge sit below U=260? 3 seeds at U=225 and U=240.
+# Run (Modal, 1 x L4, detached):
+#   python scripts/vendors/modal/cli.py session --plan one-l4-edge-seeds --session 24a --gpu L4 --hours 1.6
+# Why: 12a measured 3 seeds at U=260: standard 0.886 +- 0.021 (mean - sd 0.865) fails; U=225 passed in 1 seed only (8a: 0.956). The edge is between the two;
+#   the final capacity table needs a number with error bars for 1 x L4 (the 2 and 4 x L4 edges already have 3 seeds).
+# Rule: mean - sd >= 0.90 -> holds. Both hold -> edge ~ 240-260; 225 holds and 240 fails -> edge ~ 225-240; both fail -> edge < 225 (then a lower level is the next, owner's call).
+# Cost (estimate): 6 level-runs x ~12.5 min + engine start ~3 min ~ 1.3 h; L4 ~ $0.8-1.1/h -> ~$1.0-1.5; cap 1.6 h.
+name: one-l4-edge-seeds
+session_no: 24a
+question: Does the standard edge of SGLang FP8 chunk 256 on one L4 hold at U=225 and U=240 with 3 seeds?
+time_cap_h: 1.6
+steps: [validate, report, push]
+final_steps: [report, push]
+dry_skip: []
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256}'
+  VALIDATE_REPEATS: '{"levels": [225, 240], "seeds": [1, 2, 3]}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""
