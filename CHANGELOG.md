@@ -1339,3 +1339,8 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Plan `one-l4-edge-seeds`: SGLang FP8 chunk 256 on 1 x L4, U = 225 and 240, 3 seeds (12a: U=260 fails 0.886 ± 0.021; U=225 passed in 1 seed); ~1.3 h, ~$1.0-1.5 estimate; test added. Run only after merge.
 - `docs/reports/final-capacity-summary.md`: edge per layout (1, 2, 4 x L4), users per GPU and per $/h, what did not help; from the existing table, no new run. The 1 x L4 row is completed by 24a.
 - `docs/notes/24-serverless.md`: how Modal provisions GPUs (docs / blog), job-on-demand vs notebook, constraints for a serving endpoint (cold start, preemption, GPU queue, autoscaling, cost).
+
+## Step 97 — Design note 25 (auto-scaling endpoint: LLM + VLM + embedding) and an offline autoscale simulation (2026-10-15)
+
+- `docs/notes/25-autoscaling-design.md`: requirements (standard SLO, peak ~1200, 1 replica 24/7), architecture (gateway + long / short pools, replica = 1 GPU, 1 / 2 / 4 states only, SGLang, one VLM for text and image, LoRA 16 adapters, embedding co-located), scaling policy (in-flight, up at 70% of the edge, down after 10 min, no rejection), assumptions not measured.
+- `scripts/analysis/autoscale_sim.py` + tests: weekday autoscale $57 vs static 4 x L4 $106 per day (0 minutes over the edge), weekend $26, spike 4 violating minutes ([autoscale-sim.md](docs/reports/autoscale-sim.md)).
