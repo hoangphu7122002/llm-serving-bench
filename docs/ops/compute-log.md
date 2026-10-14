@@ -59,3 +59,9 @@ deleted; on GCP removed uv cache (9.2 GB), venv dir (8.7 GB, archive kept and ve
 | 2026-10-14 | Modal (backup) | L4 ×4 | ~0.3 | ~$1.1 (backup spend) | #18e four-l4-length-2x2 (2 long + 2 short, U=800, 1 seed): validate 812 s; standard 0.956 (note 16 section 9.5) |
 | 2026-10-14 | Modal (backup) | L4 ×4 | ~0.3 | ~$1.25 (backup spend) | #18g four-l4-length-2x2 (U=1200, VALIDATE_WORKERS=4): validate 825 s; standard 0.925 (note 16 section 9.5) |
 | 2026-10-14 | Modal (backup) | L4 ×4 | ~0.7 | ~$2.8 (backup spend) | #18h four-l4-length-2x2 capacity search (U=1500 / 1800 / 2400, 4 workers; 1200 reused from 18g): validate 2139 s; standard 0.838 / 0.844 / 0.636, edge 1200-1500 (note 16 section 9.5) |
+| 2026-10-14 | Modal (backup) | L4 ×4 | ~0.4 | ~$1.9 (backup spend) | #18i four-l4-length-sticky screen (2+2 + prefix_hash, U=1500): validate 1464 s incl. a U=1 probe; standard 0.834 (note 16 section 9.6) |
+| 2026-10-14 | Modal (backup) | L4 ×4 | ~0.4 | ~$2.0 (backup spend) | #18k four-l4-pd screen (2P+2D, U=1500): validate 1570 s incl. a U=1 probe; standard 0.000 (note 16 section 9.6) |
+| 2026-10-14 | Modal (backup) | L4 ×4 | ~0.2 | ~$1.1 (backup spend) | #18j four-l4-length-t4k screen (2+2, threshold 4000, U=1500, VALIDATE_REPEATS): validate 837 s; standard 0.845 (note 16 section 9.6) |
+| 2026-10-14 | Modal (backup) | L4 ×4 | ~0.3 | ~$1.0 (backup spend) | FAILED #18l four-l4-length-2x2-seeds: preempted after ~11 min, resumed with 28 min left, validate skipped for time; no result (resume path verified) |
+| 2026-10-14 | Modal (backup) | L4 ×4 | ~0.4 | ~$1.8 (backup spend) | #18m four-l4-length-2x2-seeds (2+2, U=1200, seeds 2 and 3, --hours 1.5): validate 1476 s; standard 0.918 / 0.929, 3 seeds 0.924 ± 0.006 (note 16 section 9.6) |
+

@@ -1,0 +1,8 @@
+commit cb33ca93ec566b09e8bbd089c39c5fde17381543
+Merge: ae1cd0c 659129d
+Author: Nguyễn Đắc Hoàng Phú <74962711+hoangphu7122002@users.noreply.github.com>
+Date:   Wed Oct 14 17:00:30 2026 +0700
+
+    Merge pull request #124 from hoangphu7122002/plan/four-l4-2x2-seeds
+    
+    plan: 4xL4 2+2 seeds 2,3 at U=1200 (18l)

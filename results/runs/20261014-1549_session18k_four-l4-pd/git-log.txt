@@ -1,0 +1,8 @@
+commit cd235efcf52e6318832237345e9d0f9451d25f0c
+Merge: 65fa199 c0d5685
+Author: Nguyễn Đắc Hoàng Phú <74962711+hoangphu7122002@users.noreply.github.com>
+Date:   Wed Oct 14 15:47:04 2026 +0700
+
+    Merge pull request #122 from hoangphu7122002/fix/fake-pd-debug-and-flaky-tests
+    
+    fix: pd-debug fake variant starts; three flaky tests made deterministic

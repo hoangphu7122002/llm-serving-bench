@@ -1,0 +1,8 @@
+commit ae1cd0ceb1e90eb80eb653e9a6b4bb1901e36577
+Merge: cd235ef 13d6979
+Author: Nguyễn Đắc Hoàng Phú <74962711+hoangphu7122002@users.noreply.github.com>
+Date:   Wed Oct 14 16:21:39 2026 +0700
+
+    Merge pull request #123 from hoangphu7122002/plan/t4k-screen-repeats
+    
+    plan: T4k screen via VALIDATE_REPEATS (no U=1 probe)

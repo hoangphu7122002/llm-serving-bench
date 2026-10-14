@@ -1,0 +1,1 @@
+python -m cli.run /results/runs/20261014-1549-18i_session18i_four-l4-length-sticky/configs/validation.yaml --run-dir /results/runs/20261014-1549-18i_session18i_four-l4-length-sticky/validate
