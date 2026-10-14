@@ -1218,3 +1218,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - The 19b placeholder rows are gone from `scripts/analysis/slo_table.py`; its levels are read from results/runs like every other run. 15f rows added.
 
+
+## Step 82 — A user backs off after a failed turn (Retry-After, else think time) · `measure/domain/users.py` (2026-10-14)
+
+- Why: a failed turn ended the session and the user started a new one at once; with a gateway that refuses fast (503, admission control) that is a tight retry loop that floods the service and inflates n.
+- Did: after a failed turn the user waits the server's `Retry-After` (new `RequestRecord.retry_after_s`, parsed by `client.stream_chat`; -1 = not given) else that turn's think time (already drawn: the rng stream is unchanged), then starts a new session. Unit tests: a failing server gets ~one request per think time; Retry-After replaces the think time; with no failure the user's sends and waits are byte-identical to before (digest recorded on main).
+- Limits: past levels with failures (e.g. 15f U=640 seed 1, 1 failed request) would shift slightly if re-run; levels with n_failed = 0 are unchanged.

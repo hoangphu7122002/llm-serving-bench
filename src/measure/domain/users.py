@@ -3,8 +3,9 @@
 Each user: wait a random start offset (users don't arrive in the same second) → sample a session from the
 workload spec → for every turn, build a message of the planned length, send the WHOLE conversation (real
 previous answers included), wait for the streamed answer, think Z seconds, continue; when the session ends,
-start a new one. Only requests *sent* inside the measurement window (after warm-up) are returned (`stats`
-gets all of them, for the answers file). The window
+start a new one; a failed turn ends the session too, after a back-off (Retry-After, else Z).
+Only requests *sent* inside the measurement window (after warm-up) are returned (`stats` gets all of them,
+for the answers file). The window
 lasts at least measure_s and is extended until min_requests were sent, up to max_measure_s — with think
 times of tens of seconds, a short window sees each user only once and measures a burst, not a steady state.
 """
@@ -77,6 +78,20 @@ def prompt_sha(messages: list[dict]) -> str:
     return hashlib.sha1(json.dumps(messages, sort_keys=True).encode()).hexdigest()[:16]
 
 
+def failure_backoff_s(record: RequestRecord, think_s: float) -> float:
+    """How long a user waits after a failed turn: the server's Retry-After when given, else think_s."""
+    return record.retry_after_s if record.retry_after_s >= 0 else think_s
+
+
+async def _wait_or_stopped(stop: asyncio.Event, seconds: float) -> bool:
+    """Wait `seconds`; True when the run stopped meanwhile (the user leaves)."""
+    try:
+        await asyncio.wait_for(stop.wait(), timeout=seconds)
+        return True
+    except TimeoutError:
+        return False
+
+
 async def _user(
     uid: int,
     spec: WorkloadSpec,
@@ -120,13 +135,15 @@ async def _user(
                 )
             )
             if record.status != "ok":
-                break  # a failed turn ends the session; the user starts a fresh one
+                # a failed turn ends the session; the user backs off before a fresh one (otherwise a fast
+                # 503 is a tight retry loop): Retry-After if the server sent one, else this turn's think
+                # time (already drawn: the rng stream, so every later session, is unchanged)
+                if await _wait_or_stopped(stop, failure_backoff_s(record, turn.think_s)):
+                    return
+                break
             messages.append({"role": "assistant", "content": answer})
-            try:
-                await asyncio.wait_for(stop.wait(), timeout=turn.think_s)
+            if await _wait_or_stopped(stop, turn.think_s):
                 return
-            except TimeoutError:
-                pass
 
 
 async def run_users(
