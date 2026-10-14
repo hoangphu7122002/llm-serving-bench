@@ -1,5 +1,7 @@
 """Plan-step builders: backends configs / validation / FP8 gate; quant-cache labels, drops, winners, cache."""
 
+from pathlib import Path
+
 import pytest
 from script_loader import load_script
 
@@ -1283,3 +1285,19 @@ def test_replica_settings_rejects_unknown_admit_keys():
     spec = {"n": 4, "policy": "length_aware", "admit": {"max_in_flight_long": 2, "priority": 1}}
     with pytest.raises(ValueError, match="VALIDATE_REPLICAS: admit: unknown keys"):
         steps.replica_settings(spec)
+
+
+def test_validate_workers_goes_to_the_search_keys_and_one_worker_writes_nothing():
+    """VALIDATE_WORKERS → search.workers (cli.run: multi-process load); unset / 1 = every earlier config."""
+    search = {"start": 800, "max_users": 3200, "rel_tol": 0.25, "tiers": ["standard"]}
+    out, _ = steps.build_validation(FP8_EXP, CAP450, search=search, workers=4)
+    assert out["search"]["workers"] == 4
+    for k in (None, 1):
+        assert "workers" not in steps.build_validation(FP8_EXP, CAP450, users=[450], workers=k)[0]["search"]
+    with pytest.raises(ValueError, match="VALIDATE_WORKERS"):
+        steps.build_validation(FP8_EXP, CAP450, users=[450], workers=0)
+
+
+def test_validate_step_passes_validate_workers():
+    sh = (Path(steps.__file__).parent / "steps" / "validate.sh").read_text()
+    assert '${VALIDATE_WORKERS:+--workers "$VALIDATE_WORKERS"}' in sh

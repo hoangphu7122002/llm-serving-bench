@@ -1,7 +1,10 @@
 # Plan four-l4-replicas — DRAFT, NOT RUN. DO NOT run before the owner says so: do not start, schedule or `make dry` it for a session until then.
 # G3 on 4 x L4, layout A: four independent SGLang replicas (one per L4) behind a ROUND-ROBIN router.
 # Run (Modal, 4 x L4 in ONE container; ~1.1 h of GPU, cap 1.8 h):
-#   python scripts/vendors/modal/cli.py session --plan four-l4-replicas --session 18a --gpu L4:4 --hours 1.8
+#   python scripts/vendors/modal/cli.py session --plan four-l4-replicas --session 18a --gpu L4:4 --hours 1.0
+#   --hours 1.0 for every 4 x L4 run (Modal preempted a 4-GPU container once; a restart needs time). Load generator: add
+#   --env VALIDATE_WORKERS=4 (4 client processes, one core each; same users as 1 process, note 16 §9.4) when client lag
+#   p99 nears 50 ms (18e: 42.6 ms at U=800).
 # Layouts of the 4-GPU set (design, hypotheses, what each measures: docs/notes/16 §9): A four-l4-replicas (round robin) · B four-l4-length
 #   · C four-l4-length-sticky · D / E four-l4-pd (2P+2D, 3P+1D; OPTIONAL: PD was bad on 2 x L4, note 18). All use the same engine config and levels.
 # Why: Baseline of the 4-GPU set: no length split, no stickiness. A conversation's next turn goes to another replica 3 times out of 4

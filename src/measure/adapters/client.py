@@ -112,3 +112,19 @@ async def stream_chat(
     return RequestRecord(t_send, tuple(token_times), in_tok=0, status=status, cached_tok=cached), "".join(
         parts
     )
+
+
+def adapter_sender(http: httpx.AsyncClient, exp: dict):
+    """The load's `send(messages, max_tokens, adapter)`: a user's LoRA adapter goes into the request the way
+    the engine wants it, `exp["lora"]["style"]`: "sampling" (default, SGLang `lora_path`) | "model" (vLLM)."""
+    style = (exp.get("lora") or {}).get("style", "sampling")
+
+    async def send(messages, max_tokens, adapter):
+        model, sampling = with_adapter(
+            exp.get("served_model", "default"), exp.get("sampling"), adapter, style
+        )
+        return await stream_chat(
+            http, model=model, messages=messages, max_tokens=max_tokens, sampling=sampling
+        )
+
+    return send

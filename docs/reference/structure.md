@@ -39,6 +39,8 @@ llm-serving-bench/
 │   │                           #     one per GPU, behind the replica router — G3; pd: prefill / decode roles, note 17;
 │   │                           #     pd_debug: the PD debug matrix, one fresh prefill + decode pair per variant, note 18)
 │   │                           #     + {domain,adapters}/pd_vllm_matrix.py (vLLM PD debug matrix, note 19)
+│   │                           #     + {domain,adapters}/workers.py: multi-process load generator (search.workers K,
+│   │                           #     user i → process i % K, spawn; off by default; note 16 §9.4)
 │   ├── quality/                #   ④ guardrail: domain/{compare,gsm8k,tasks,score,load_checks}.py ·
 │   │                           #     adapters/{logprobs,gsm8k_data,pack}.py — quality pack: docs/ops/quality-pack.md
 │   ├── report/                 #   ⑤ one page per GPU session: domain.py (tables, verdicts) · adapters.py (figure, md)
@@ -55,7 +57,8 @@ llm-serving-bench/
 │   ├── unit/<area>/            # pure and fast (no processes, no network) — `make test`
 │   ├── integration/<area>/     # real processes, git, tokenizer download — `make ci`
 │   ├── fakes/                  # fake_llm.py (in-process OpenAI stream) · fake_engine.py (a real process) ·
-│   │                           #   fake_corpus.py (synthetic data/corpus)
+│   │                           #   fake_corpus.py (synthetic data/corpus) · fake_load.py (load functions for spawned
+│   │                           #   load workers: no server)
 │   └── test_architecture.py    # enforces §2 and proves the checker still rejects violations
 │
 ├── config/

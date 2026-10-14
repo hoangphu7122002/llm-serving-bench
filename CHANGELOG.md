@@ -1241,3 +1241,14 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - B at U=800: strict 0.758, standard 0.883, relaxed 0.954 (2 x L4: standard 0.882-0.894). Long replica: TTFT p50 1.45 s, p90 16.5 s; short replicas p50 0.2 s. Cost ~$1.3 (backup).
 - New plans `four-l4-length-2x2` (18e) and `four-l4-length-t4k` (18f); screening strategy in note 16 §9.3. Not run.
 
+
+## Step 85 — Multi-process load generator, off by default (VALIDATE_WORKERS) · note 16 §9.4 (2026-10-14)
+
+- Did: `search.workers: K` / plan param `VALIDATE_WORKERS` runs the U users in K spawned processes (user i → process i % K), one shared
+  start, one window decided over all processes, records merged (n, attainment, total_tps, answers, client lag pooled); canary and GPU
+  sampler once. A crashing worker fails the level; SIGINT / SIGTERM stop every worker. `measure/{domain,adapters}/workers.py`.
+- Why: one asyncio process on a 4 x L4 container (4 engines + router + client) showed client lag p99 32.7 / 42.6 ms at U=800 (18s / 18e),
+  heading past the 50 ms gate at U >= 1200 (requests waiting in the client = a pessimistic result).
+- Same users for any K (digest of every user's sends and waits, recorded on main before the change, equal for K = 1, 2, 4). K = 1 =
+  the old path, unchanged. Suggested: K = 4 on L4:4 with 16 CPUs (K = 2 with 8). Not run on a GPU yet. 4 x L4 plan headers now suggest
+  `--hours 1.0` (a preempted 4-GPU container needs time to restart).

@@ -295,6 +295,7 @@ def build_validation(
     repeats: dict | None = None,
     lora_kind: str | None = None,
     replicas: dict | None = None,
+    workers: int | None = None,
 ) -> tuple[dict, list[int]]:
     """Runs at given user counts with the REAL think time, exactly those levels (`fixed`; a plain search would
     go on below a failing U), users starting in steady state (`stationary_start`), one engine start. Default:
@@ -317,7 +318,11 @@ def build_validation(
     `replicas` = VALIDATE_REPLICAS (plans two-l4-*, G3): {"n": 2, "policy": "round_robin" | "least_loaded" |
     "length_aware" | "prefix_hash", "long_threshold_tokens": 3000, ...} → experiment `replicas:` (n copies of
     the engine, one per GPU, behind the replica router; cli.run). Checked here (gateway.domain.replica_spec)
-    so a bad plan fails on the laptop. Combines with every level option above."""
+    so a bad plan fails on the laptop. Combines with every level option above.
+
+    `workers` = VALIDATE_WORKERS (K >= 1): the load generator runs the U users in K processes (search key
+    `workers`, cli.run; note 16 §9.4); 1 / None = one process (nothing written: the config of every earlier
+    run). Combines with everything above."""
     if search and users:
         raise ValueError("VALIDATE_USERS and VALIDATE_SEARCH cannot be combined")
     if repeats and (search or users):
@@ -342,6 +347,10 @@ def build_validation(
         sc.update(fixed=True, levels=levels)
     sc.update(stationary_start=True, measure_s=measure_s, max_measure_s=measure_s + 300)
     sc.pop("min_requests", None)
+    if workers is not None and int(workers) < 1:
+        raise ValueError(f"VALIDATE_WORKERS: must be >= 1, got {workers}")
+    if workers and int(workers) > 1:
+        sc["workers"] = int(workers)
     exp = {**experiment, "name": f"{experiment['name']}-validate", "search": sc}
     if engine:
         exp["engine"] = engine
@@ -1384,6 +1393,11 @@ def main(argv: list[str] | None = None) -> None:
         "--replicas",
         help='VALIDATE_REPLICAS JSON, n engines (one per GPU) behind the router: {"n": 2, "policy": "x"}',
     )
+    v.add_argument(
+        "--workers",
+        type=int,
+        help="VALIDATE_WORKERS: load-generator processes (default 1 = one process, as every earlier run)",
+    )
     lp = sub.add_parser("lora-preflight", help="FP8 + LoRA answers? else the next base → lora-base.json")
     lp.add_argument("--experiment", type=Path, required=True)
     lp.add_argument("--engine-args", help="flags merged over the experiment's (JSON), as in validate")
@@ -1529,6 +1543,7 @@ def main(argv: list[str] | None = None) -> None:
             json.loads(a.repeats) if a.repeats else None,
             a.lora_kind,
             json.loads(a.replicas) if a.replicas else None,
+            a.workers,
         )
         if levels[-1] <= 0:
             sys.exit("predicted U is 0: nothing to validate")

@@ -2,7 +2,10 @@
 # G3 on 4 x L4, threshold 4000 (1 long + 3 short) (variant of four-l4-length = B; B at U=800 smoke 18s: standard 0.883, long replica saturated, note 16 §9.1/§9.3).
 # SCREEN first (1 level, 1 seed, ~$1.3): --env 'VALIDATE_SEARCH={"start": 800, "max_users": 800, "rel_tol": 0.25, "tiers": ["standard"]}'; search only if standard >= B + 0.05 (0.93).
 # Run (Modal, 4 x L4 in ONE container; ~1.1 h of GPU, cap 1.8 h):
-#   python scripts/vendors/modal/cli.py session --plan four-l4-length-t4k --session 18f --gpu L4:4 --hours 0.5
+#   python scripts/vendors/modal/cli.py session --plan four-l4-length-t4k --session 18f --gpu L4:4 --hours 1.0
+#   --hours 1.0 for every 4 x L4 run (Modal preempted a 4-GPU container once; a restart needs time). Load generator: add
+#   --env VALIDATE_WORKERS=4 (4 client processes, one core each; same users as 1 process, note 16 §9.4) when client lag
+#   p99 nears 50 ms (18e: 42.6 ms at U=800).
 # Layouts of the 4-GPU set (design, hypotheses, what each measures: docs/notes/16 §9): A four-l4-replicas (round robin) · B four-l4-length
 #   · C four-l4-length-sticky · D / E four-l4-pd (2P+2D, 3P+1D; OPTIONAL: PD was bad on 2 x L4, note 18). All use the same engine config and levels.
 # Why: 2 x L4 result (note 16 §8): the length-aware split is the best 2-GPU layout (15c). With 4 GPUs the short group has 3 replicas,

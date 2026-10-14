@@ -315,3 +315,33 @@ at once, a tight retry loop). Priority scheduling was dropped (owner, 2026-10-14
 
 - Strategy (owner, 2026-10-14): screen cheaply, search only the winner. Each variant = 1 level (U=800), 1 seed, cap 0.5 h (~$1.3); compare with B (0.883); a variant gets a capacity search (~$4) only if standard >= 0.93 (B + 0.05; 1-seed spread is about +-0.03). Variants: `four-l4-length-2x2` (2 long + 2 short, 18e), `four-l4-length-sticky` (C, 18c), `four-l4-pd` (2P+2D, prefill chunk 2048, 18-PD), `four-l4-length-t4k` (threshold 4000 with 1 + 3, 18f; worse on 2 x L4 because the short group was one GPU, now it has 3 idle GPUs). Dropped by the owner: A (4 plain replicas), vLLM, priority, speculative decoding. If no variant reaches 0.93: spillover (long requests overflow to idle short replicas; needs router code). Then, on the winner: 3 seeds if two variants are close, `--enable-mixed-chunk`, admission control (cap of the long group from the log above). Screen command: `--env 'VALIDATE_SEARCH={"start": 800, "max_users": 800, "rel_tol": 0.25, "tiers": ["standard"]}'`.
 
+### 9.4 Multi-process load generator (`VALIDATE_WORKERS`, 2026-10-14; code only, not run on a GPU)
+
+- **Why.** The load generator is one asyncio process: one core. On 4 x L4 one container runs 4 SGLang engines + the router + the
+  generator on 8-16 cores. Client lag p99 (how late the generator's event loop wakes up) was 32.7 ms in 18s and 42.6 ms in 18e at U=800;
+  it grows with U and will pass the 50 ms gate at U >= 1200. Then requests wait in the client, not in the engine, and TTFT / TPOT look
+  worse than the engine is: the result is pessimistic. Owner's decision (§9.1): keep the generator in the same container (comparable with
+  every earlier run) but split it over several processes.
+- **How.** `search.workers: K` in the experiment (plan param `VALIDATE_WORKERS=K`, `--env 'VALIDATE_WORKERS=4'`; `scripts/plan_steps.py`
+  `build_validation(workers=)`, `scripts/steps/validate.sh`, the dry run uses the same path). `cli.run` then spawns K processes
+  (`measure/adapters/workers.py`, multiprocessing spawn): user i runs in process i % K. Every user keeps its own random stream
+  (seed x 1 000 003 + i) and its own start delay (stationary start: drawn once for all U users), so **K = 1 and K = 4 send exactly the same
+  users, turns, prompts and think times**; only the process that sends them changes (unit test: digest of every user's sends and waits on
+  the real mix, recorded on main before the change, equal for K = 1, 2, 4). All workers start at one shared instant (perf_counter is
+  system-wide monotonic); the parent ends the window with the same rule as before (warm-up, `measure_s` 600 s, extended by
+  `min_requests`) over the counts of ALL workers, and every worker uses the same window bounds. The parent merges every record: n,
+  n_failed, attainment, total_tps, window_s, answers, client lag p99 / max (pooled over all workers' samples), and runs the canary and the
+  GPU sampler once (not per worker).
+- **Failure is loud.** A worker that raises or dies fails the level (`WorkerFailed`, no level file written: users are never silently
+  missing). `timeout --signal=INT` (the session wrapper) signals the whole process group: workers ignore SIGINT, the parent stops them
+  (stop event, then terminate); SIGTERM / deadline stop does the same; a worker whose parent is gone exits.
+- **Default off.** Without `VALIDATE_WORKERS` (or K = 1) the old single-process code path runs unchanged: same level files, no
+  `workers` key in `levels/*.json` (absent = 1). With K > 1 the level json has `"workers": K`; `metadata.json` always has `workers`.
+- **Comparability.** K > 1 results compare directly with earlier runs: the same users are drawn, only the client is faster. Earlier
+  single-process levels with high client lag (p99 tens of ms, e.g. 18s / 18e at U=800) are slightly pessimistic; below ~10 ms the
+  difference is noise.
+- **How many workers.** Each SGLang engine keeps ~2-3 busy processes (scheduler busy loop + tokenizer / detokenizer), the router one
+  core. With 16 CPUs on L4:4: about 4 x 2.5 + 1 = 11 cores busy, so **K = 4** (one core each) fits; with 8 CPUs K = 2. More workers than
+  free cores only move the lag from the generator into the engines. Read `client_lag_p99_ms` per level: it should drop to a few ms.
+- **Not covered.** The router (`cli.route`) is still one asyncio process; its delay is in `requests.router.jsonl`, not in client lag.
+
