@@ -1305,3 +1305,44 @@ def test_validate_workers_goes_to_the_search_keys_and_one_worker_writes_nothing(
 def test_validate_step_passes_validate_workers():
     sh = (Path(steps.__file__).parent / "steps" / "validate.sh").read_text()
     assert '${VALIDATE_WORKERS:+--workers "$VALIDATE_WORKERS"}' in sh
+
+
+def test_validate_model_swaps_the_weights_and_keeps_the_flags():
+    out, _ = steps.build_validation(FP8_EXP, CAP450, users=[160], model="qwen3-30b-a3b-fp8")
+    assert out["model"] == "qwen3-30b-a3b-fp8" and out["engine_args"] == FP8_EXP["engine_args"]
+    assert steps.build_validation(FP8_EXP, CAP450, users=[160])[0]["model"] == FP8_EXP["model"]
+    with pytest.raises(ValueError, match="VALIDATE_MODEL"):
+        steps.build_validation(FP8_EXP, CAP450, users=[160], model="no-such-model")
+    lit = {**FP8_EXP, "model_path": "/x"}  # a literal model_path (dry run) stays
+    assert (
+        "model"
+        not in steps.build_validation(
+            {k: v for k, v in lit.items() if k != "model"}, CAP450, users=[1], model="qwen3-30b-a3b-fp8"
+        )[0]
+    )
+
+
+def test_moe_plans_probe_two_variants_then_search_the_30b_on_two_gpus():
+    import json
+    from pathlib import Path
+
+    import yaml
+
+    probe, cap = steps.load_plan("moe-l4-probe"), steps.load_plan("moe-l4-capacity")
+    root = Path(__file__).parents[3]
+    for n in ("moe-l4-probe", "moe-l4-capacity"):
+        assert (
+            "DO NOT run before the owner says so"
+            in (root / f"config/plans/{n}.yaml").read_text().splitlines()[0]
+        )
+    exp = yaml.safe_load((root / probe["params"]["PROBE_EXP"]).read_text())
+    assert exp["model"] == "qwen3-30b-a3b-fp8" and set(exp["variants"]) == {"tp2", "ep2"}
+    assert exp["variants"]["ep2"]["ep-size"] == 2 and exp["variants"]["tp2"]["tp-size"] == 2
+    assert probe["steps"][1] == "probe" and probe["params"]["PROBE_MODE"] == "plain"
+    p = cap["params"]
+    assert (
+        p["VALIDATE_MODEL"] == "qwen3-30b-a3b-fp8" and json.loads(p["VALIDATE_ENGINE_ARGS"])["tp-size"] == 2
+    )
+    cfg = steps.search_settings(json.loads(p["VALIDATE_SEARCH"]), None)
+    assert (cfg["start"], cfg["max_users"], cfg["rel_tol"]) == (160, 640, 0.25)
+    assert cap["deadline_guard"] and cap["time_cap_h"] == 1.5

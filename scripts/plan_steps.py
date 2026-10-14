@@ -298,6 +298,7 @@ def build_validation(
     lora_kind: str | None = None,
     replicas: dict | None = None,
     workers: int | None = None,
+    model: str | None = None,
 ) -> tuple[dict, list[int]]:
     """Runs at given user counts with the REAL think time, exactly those levels (`fixed`; a plain search would
     go on below a failing U), users starting in steady state (`stationary_start`), one engine start. Default:
@@ -324,12 +325,22 @@ def build_validation(
 
     `workers` = VALIDATE_WORKERS (K >= 1): the load generator runs the U users in K processes (search key
     `workers`, cli.run; note 16 §9.4); 1 / None = one process (nothing written: the config of every earlier
-    run). Combines with everything above."""
+    run). Combines with everything above.
+
+    `model` = VALIDATE_MODEL (a config/models.yaml key, e.g. qwen3-30b-a3b-fp8): the reused experiment's
+    weights are swapped for it (note 23, MoE); the engine flags stay (merge `engine_args` for tp / ep)."""
     if search and users:
         raise ValueError("VALIDATE_USERS and VALIDATE_SEARCH cannot be combined")
     if repeats and (search or users):
         raise ValueError("VALIDATE_REPEATS cannot be combined with VALIDATE_USERS or VALIDATE_SEARCH")
     experiment = apply_base(experiment, base)
+    if model:
+        from shared.config import CONFIG_DIR, read_yaml
+
+        if model not in read_yaml(CONFIG_DIR / "models.yaml"):
+            raise ValueError(f"VALIDATE_MODEL: unknown model {model!r} (config/models.yaml)")
+        if "model_path" not in experiment:  # a literal model_path (dry run, tests) stays, as in apply_base
+            experiment = {**experiment, "model": model}
     row = next(t for t in capacity["tiers"] if t["tier"] == tier)
     levels = sorted(set(users or [int(round(row["users_mean_z"]))]))
     if max_users:  # dry-run guard: the fake engine's R is tiny, so Little's U would be huge
@@ -1491,6 +1502,9 @@ def main(argv: list[str] | None = None) -> None:
         type=int,
         help="VALIDATE_WORKERS: load-generator processes (default 1 = one process, as every earlier run)",
     )
+    v.add_argument(
+        "--model", help="VALIDATE_MODEL: a config/models.yaml key replacing the experiment's model"
+    )
     lp = sub.add_parser("lora-preflight", help="FP8 + LoRA answers? else the next base → lora-base.json")
     lp.add_argument("--experiment", type=Path, required=True)
     lp.add_argument("--engine-args", help="flags merged over the experiment's (JSON), as in validate")
@@ -1646,6 +1660,7 @@ def main(argv: list[str] | None = None) -> None:
             a.lora_kind,
             json.loads(a.replicas) if a.replicas else None,
             a.workers,
+            a.model,
         )
         if levels[-1] <= 0:
             sys.exit("predicted U is 0: nothing to validate")

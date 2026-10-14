@@ -1,0 +1,25 @@
+# Plan moe-l4-capacity — DRAFT, NOT RUN. DO NOT run before the owner says so: do not start, schedule or `make dry` it for a session until then.
+# M2 of the MoE spike (note 23): coarse capacity search of Qwen3-30B-A3B FP8 on 2 x L4 as ONE server (TP=2; EP=2 if M1, plan moe-l4-probe, says so), standard tier.
+# Compare with the 4B on the same 2 x L4: best layout (length-aware, 15f) holds standard at U = 640, fails at 800; 1 seed here, spread ~ +-0.03.
+# Run (Modal, 2 x L4, detached; only after M1 and the owner's go):
+#   python scripts/vendors/modal/cli.py session --plan moe-l4-capacity --session 23b --gpu L4:2 --hours 1.5
+# Search: start 160, max 640, rel_tol 0.25 (coarse, owner's rule); the level that fails first ends the ramp, then one bisect. Standard tier only.
+#   VALIDATE_WORKERS is not needed below ~500 users; add --env VALIDATE_WORKERS=2 if client lag p99 > 50 ms.
+# Cost (estimate): 2 x L4 ~ $2.2/h -> ~1.0 h ~ $2.2, cap 1.5 h ~ $3.3.
+# Risks: the MoE may be slower than the 4B on L4 (then the search ends at its first level: that is the answer); a failing `start` makes the search probe U=1 (note 16 §9.6).
+name: moe-l4-capacity
+session_no: 23b
+question: How many users does Qwen3-30B-A3B FP8 (TP=2 on 2 x L4, one server) hold at standard >= 0.90, versus the 4B on the same GPUs (640)?
+time_cap_h: 1.5
+steps: [record, validate, report, push]
+final_steps: [report, push]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_MODEL: qwen3-30b-a3b-fp8
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256, "tp-size": 2, "enable-p2p-check": true}'
+  VALIDATE_SEARCH: '{"start": 160, "max_users": 640, "rel_tol": 0.25, "tiers": ["standard"]}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""
