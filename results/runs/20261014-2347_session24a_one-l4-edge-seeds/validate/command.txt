@@ -1,0 +1,1 @@
+python -m cli.run /results/runs/20261014-2347_session24a_one-l4-edge-seeds/configs/validation.yaml --run-dir /results/runs/20261014-2347_session24a_one-l4-edge-seeds/validate

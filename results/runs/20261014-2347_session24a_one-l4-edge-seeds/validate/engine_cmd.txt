@@ -1,0 +1,1 @@
+/opt/sglang/bin/python -m sglang.launch_server --model-path /models/qwen3-4b-instruct-2507-fp8 --host 127.0.0.1 --port 41464 --attention-backend flashinfer --sampling-backend flashinfer --enable-mixed-chunk --kv-cache-dtype fp8_e4m3 --chunked-prefill-size 256

@@ -29,6 +29,7 @@ Source: levels/*.json of each run (no parquet needed); session = id of results/r
 | 3 | 1xL4 | sglang; bf16, flashinfer, mixed | 214 | - | 0.049 | 0.416 | 0.806 | n n n | 819 | 0 | - |
 | 4g | 1xL4 | sglang; fp8, kv fp8, chunk 1024, flashinfer, mixed | 450 | - | 0.498 | 0.818 | 0.931 | n n y | 741 | 0 | - |
 | 8a | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed | 150 | - | 0.752 | 0.898 | 0.952 | n n y | 294 | 0 | - |
+| 24a | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed | 225 | 1,2,3 | 0.647 ± 0.008 | 0.906 ± 0.017 | 0.986 ± 0.012 | n n y | 373 | 0 | 6.8 |
 | 8a | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed | 225 | - | 0.717 | 0.956 | 1.000 | n y y | 343 | 0 | - |
 | 12a | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed | 260 | 1,2,3 | 0.599 ± 0.009 | 0.886 ± 0.021 | 0.973 ± 0.020 | n n y | 468 | 1 | 15.2 |
 | 4e | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed | 300 | - | 0.587 | 0.860 | 0.931 | n n y | 523 | 0 | - |
@@ -154,6 +155,7 @@ Source: levels/*.json of each run (no parquet needed); session = id of results/r
 - every number quoted in notes 10 / 15 / 16 (tables listed in the script) matches the table at 3 decimals.
 
 Same GPUs, config and U measured in more than one session (standard tier; spread = run-to-run noise):
+- 1xL4 U=225 sglang; fp8, kv fp8, chunk 256, flashinfer, mixed: 24a (3 seeds) 0.906 ± 0.017; 8a (1 seed) 0.956
 - 2xL4 U=520 sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000: 15c (1 seed) 0.951; 15d (3 seeds) 0.931 ± 0.027
 - 2xL4 U=800 sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000: 15c (1 seed) 0.882; 15f (3 seeds) 0.894 ± 0.009
 - 4xL4 U=800 sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000: 18e (1 seed) 0.956; 18s (1 seed) 0.883
@@ -165,7 +167,6 @@ Readings to check:
 - vLLM L4 standard: 1-seed 8b U=300 0.912 passes, 12b (3 seeds) U=320 0.861 ± 0.045 fails (per seed 0.811, 0.898, 0.872); the 1-seed baseline overstates the edge.
 - 2xL4 length-aware thr 3000, U=520, same settings, seed 1: 15c standard 0.951 vs 15d 0.902 (diff -0.049); 15d 3 seeds 0.931 ± 0.027, mean - sd = 0.904 (passes). Strict: 15c 0.724 vs 15d seed 1 0.701.
 - 10a U=2700 (all tiers 0.000) is flagged untrustworthy in its PARTIAL.txt (client event-loop lag max 12-15 s); 10a was stopped by hand, no confirm level.
-- non-monotonic standard (1xL4; sglang; fp8, kv fp8, chunk 256, flashinfer, mixed): 8a U=150 0.898 < 8a U=225 0.956 (higher load scores higher; the notes read this as noise).
 - non-monotonic standard (1xL4; sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, LoRA n16 r16 zipf slots 8): 13a U=150 0.870 < 13a U=225 0.925 (higher load scores higher; the notes read this as noise).
 - non-monotonic standard (1xL4; sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, LoRA n16 r64 zipf slots 8): 13b U=150 0.847 < 13b U=225 0.882 (higher load scores higher; the notes read this as noise).
 - non-monotonic standard (1xL4; vllm; fp8, budget 256, linear triton): 8b U=150 0.901 < 8b U=225 0.953 (higher load scores higher; the notes read this as noise).

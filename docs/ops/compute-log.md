@@ -68,3 +68,4 @@ deleted; on GCP removed uv cache (9.2 GB), venv dir (8.7 GB, archive kept and ve
 | 2026-10-14 | Modal (backup) | L4 ×4 | ~0.3 | ~$1.0 (backup spend) | #18n four-l4-length-admit (2+2, caps 12/16, U=1500, seed 1): validate 14 min; standard 0.751, 14.9% rejected (note 16 section 9.7) |
 | 2026-10-14 | Modal (backup) | L4 ×2 | ~0.4 | ~$0.9 (backup spend) | #23a moe-l4-probe (30B-A3B FP8, tp2 vs ep2, C = 1/4/8/16): C=1 TPOT 11.1 / 12.1 ms; tp2 faster (note 23) |
 | 2026-10-14 | Modal (backup) | L4 ×2 | ~0.45 | ~$1.0 (backup spend) | #23b moe-l4-capacity (30B-A3B FP8 tp2, start 160): standard 0.669 at U=160, edge < 160 (note 23) |
+| 2026-10-14 | Modal (backup) | L4 ×1 | ~0.7 | ~$0.7 (backup spend) | PARTIAL #24a one-l4-edge-seeds: cancelled after 40 min; U=225 3 seeds standard 0.906 ± 0.017, U=240 not run |
