@@ -43,6 +43,15 @@ def _stream_failure(chunk) -> str:
     return ""
 
 
+def retry_after_s(header: str | None) -> float:
+    """Seconds of a Retry-After header (delta-seconds form); -1 when absent, negative or not a number."""
+    try:
+        value = float(header) if header is not None else -1.0
+    except ValueError:  # the HTTP-date form: our gateway never sends it
+        return -1.0
+    return value if value >= 0 else -1.0
+
+
 async def stream_chat(
     http: httpx.AsyncClient,
     model: str,
@@ -76,7 +85,10 @@ async def stream_chat(
         async with http.stream("POST", "/v1/chat/completions", json=body, timeout=timeout_s) as resp:
             if resp.status_code != 200:
                 await resp.aread()
-                return RequestRecord(t_send, (), in_tok=0, status=str(resp.status_code)), ""
+                retry = retry_after_s(resp.headers.get("retry-after"))
+                return RequestRecord(
+                    t_send, (), in_tok=0, status=str(resp.status_code), retry_after_s=retry
+                ), ""
             async for line in resp.aiter_lines():
                 if not line.startswith("data: ") or line == "data: [DONE]":
                     continue
