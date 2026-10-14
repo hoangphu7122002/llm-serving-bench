@@ -1328,3 +1328,8 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - 18n (2+2, caps 12/16, U=1500): standard 0.751 (baseline 0.838), 14.9% rejected, strict 0.459, relaxed 0.821: below the 0.888 bar, admission control dropped.
 - M1: 30B-A3B FP8 on 2 x L4, C=1 TPOT 11.1 ms (tp2) / 12.1 ms (ep2); tp2 faster at every C; C=16 collapses (TPOT 85 ms, TTFT 2.7 s). M2 (capacity search, tp2) launched on the owner's go.
 - Light results for 18n and 23a; regenerated `docs/reports/results-slo-table.md` (138 rows).
+
+## Step 95 — Result: MoE M2 (23b), 30B-A3B FP8 tp2 on 2 x L4: standard fails already at U=160 (0.669) · note 23 (2026-10-14)
+
+- Standard 0.669 / strict 0.421 / relaxed 0.890 at U=160 (1 seed): edge < 160 vs 640 for the 4B on the same GPUs. Fails on TTFT, not decode. The U=1 probe after the failed start is the known pitfall.
+- Light result, regenerated slo table (140 rows), compute-log row. M3/M4 not planned.

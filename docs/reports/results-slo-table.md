@@ -117,6 +117,8 @@ Source: levels/*.json of each run (no parquet needed); session = id of results/r
 | 16e | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, PD 1 prefill + 1 decode (prefill chunk 2048) | 520 | 1 | 0.360 | 0.617 | 0.833 | n n n | 885 | 0 | 24.8 |
 | 16e | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, PD 1 prefill + 1 decode (prefill chunk 2048) | 800 | 1 | 0.000 | 0.000 | 0.000 | n n n | 1153 | 1 | 34.1 |
 | 16e | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, PD 1 prefill + 1 decode (prefill chunk 2048) | 1100 | 1 | 0.000 | 0.000 | 0.000 | n n n | 1171 | 0 | 35.3 |
+| 23b | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, TP=2 | 1 | - | 0.000 | 0.000 | 0.000 | n n n | 0 | 0 | 1.2 |
+| 23b | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, TP=2 | 160 | - | 0.421 | 0.669 | 0.890 | n n n | 290 | 0 | 2.8 |
 | 15b | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, TP=2 | 400 | 1 | 0.606 | 0.880 | 0.929 | n n y | 759 | 0 | 23.7 |
 | 15b | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, TP=2 | 520 | 1 | 0.621 | 0.872 | 0.984 | n n y | 889 | 0 | 23.0 |
 | 15b | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, TP=2 | 800 | 1 | 0.284 | 0.641 | 0.881 | n n n | 1311 | 0 | 42.0 |
@@ -167,5 +169,6 @@ Readings to check:
 - non-monotonic standard (1xL4; sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, LoRA n16 r16 zipf slots 8): 13a U=150 0.870 < 13a U=225 0.925 (higher load scores higher; the notes read this as noise).
 - non-monotonic standard (1xL4; sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, LoRA n16 r64 zipf slots 8): 13b U=150 0.847 < 13b U=225 0.882 (higher load scores higher; the notes read this as noise).
 - non-monotonic standard (1xL4; vllm; fp8, budget 256, linear triton): 8b U=150 0.901 < 8b U=225 0.953 (higher load scores higher; the notes read this as noise).
+- non-monotonic standard (2xL4; sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, TP=2): 23b U=1 0.000 < 23b U=160 0.669 (higher load scores higher; the notes read this as noise).
 - non-monotonic standard (2xL4; sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000): 15c U=400 0.916 < 15c U=520 0.951 (higher load scores higher; the notes read this as noise).
 - non-monotonic standard (2xL4; sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas round_robin): 15a U=400 0.895 < 15a U=520 0.921 (higher load scores higher; the notes read this as noise).
