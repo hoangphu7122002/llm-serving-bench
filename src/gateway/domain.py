@@ -52,7 +52,7 @@ WITHIN_GROUP = ("least_loaded", "prefix_hash")
 REPLICA_KEYS |= {"admit"}
 ADMIT_CAPS = ("max_in_flight_long", "max_in_flight_short")
 ADMIT_KEYS = {*ADMIT_CAPS, "retry_after_s"}
-DEFAULT_RETRY_AFTER_S = 1  # Retry-After of a rejected request (seconds): the client backs off this long
+DEFAULT_RETRY_AFTER_S = 3  # Retry-After of a rejected request (seconds): the client backs off this long
 # policy pd only (note 17): role of each replica, KV transfer backend, first bootstrap port (prefill k gets
 # bootstrap_port + k), RDMA device (none on L4 hosts), extra engine flags per role, extra environment of
 # every engine process (e.g. MC_TCP_ENABLE_CONNECTION_POOL for mooncake_tcp, note 17)

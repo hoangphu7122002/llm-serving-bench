@@ -1276,7 +1276,7 @@ def test_four_l4_length_admit_is_b_plus_admit_and_cannot_run_before_the_caps_are
         steps.replica_settings(spec)  # placeholder caps 0: refused until set from B's router log
     set_caps = spec | {"admit": spec["admit"] | {"max_in_flight_long": 6, "max_in_flight_short": 40}}
     s = steps.replica_settings(set_caps)
-    assert s["admit"] == {"max_in_flight_long": 6, "max_in_flight_short": 40, "retry_after_s": 1}
+    assert s["admit"] == {"max_in_flight_long": 6, "max_in_flight_short": 40, "retry_after_s": 3}
 
 
 def test_replica_settings_rejects_unknown_admit_keys():

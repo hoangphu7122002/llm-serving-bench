@@ -52,7 +52,7 @@ def test_admission_is_off_by_default_and_the_stats_are_unchanged():
     assert r.admit(1) and r.rejected == 0
     assert "rejected" not in r.stats() and "admit" not in r.stats()
     on = Router(2, "length_aware", admit=CAPS)
-    assert on.stats()["rejected"] == 0 and on.stats()["admit"] == CAPS | {"retry_after_s": 1}
+    assert on.stats()["rejected"] == 0 and on.stats()["admit"] == CAPS | {"retry_after_s": 3}
 
 
 def test_admit_goes_with_length_aware_only():
@@ -67,7 +67,7 @@ LENGTH = {"n": 4, "policy": "length_aware", "long_threshold_tokens": 3000, "long
 
 def test_replica_spec_accepts_admit_and_fills_retry_after():
     s = replica_spec(LENGTH | {"admit": CAPS})
-    assert s["admit"] == CAPS | {"retry_after_s": 1}
+    assert s["admit"] == CAPS | {"retry_after_s": 3}
     assert "admit" not in replica_spec(LENGTH)  # absent = off, spec unchanged
     s5 = replica_spec(LENGTH | {"admit": {"max_in_flight_long": 4, "retry_after_s": 5}})
     assert s5["admit"] == {"max_in_flight_long": 4, "retry_after_s": 5}
@@ -77,7 +77,7 @@ def test_replica_spec_accepts_admit_and_fills_retry_after():
     ("admit", "msg"),
     [
         ({"max_in_flight_long": 2, "max_queue": 9}, "unknown keys"),
-        ({"retry_after_s": 1}, "at least one"),
+        ({"retry_after_s": 3}, "at least one"),
         ({"max_in_flight_long": 0}, ">= 1"),
         ({"max_in_flight_short": True}, ">= 1"),
         ({"max_in_flight_short": "3"}, ">= 1"),

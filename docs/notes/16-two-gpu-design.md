@@ -297,5 +297,5 @@ at once, a tight retry loop). Priority scheduling was dropped (owner, 2026-10-14
 - **No tuning on the evaluation seeds:** the caps are fixed from **B's router log** (in-flight per group at B's edge, where B still passed) BEFORE the run.
   The plan's caps are 0 placeholders that fail validation until set; levels [edge, 1.5 x edge] are placeholders 1200 / 1800 until B's edge is known.
   The baseline is B at the same levels and seeds (paired), 3 seeds each.
-- **Risks:** caps too low reject servable requests (the edge check catches it); a short Retry-After turns rejected users into extra requests (n and
+- **Risks:** caps too low reject servable requests (the edge check catches it); a short Retry-After (default 3 s, owner 3-4 s) turns rejected users into extra requests (n and
   reject_rate grow: conservative for admission control); a rejected session is replaced by a newly sampled one (class mix drift: read per-class attainment).

@@ -9,7 +9,7 @@
     --pd-protocol vllm-mooncake (MooncakeConnector; --bootstrap-ports = each prefill's
     VLLM_MOONCAKE_BOOTSTRAP_PORT)
     admission control (length_aware, note 16 §9.2): --max-in-flight-long N --max-in-flight-short M
-    [--retry-after-s 1]: a request whose group is at its cap gets 503 + Retry-After (no upstream call)
+    [--retry-after-s 3]: a request whose group is at its cap gets 503 + Retry-After (no upstream call)
 
 Policies: round_robin · least_loaded · length_aware · prefix_hash · pd (src/gateway/domain.py). The load
 generator points at http://<host>:<port> unchanged; streaming passes through. In a capacity run the launcher
