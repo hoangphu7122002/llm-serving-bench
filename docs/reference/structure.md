@@ -78,12 +78,14 @@ llm-serving-bench/
 │   ├── data_hub.py             #   push / pull data/corpus ↔ public HF dataset (tag = data version);
 │   │                           #   push-run / pull-run: session outputs ↔ HF runs repo (+ HF.txt pointer)
 │   ├── run_plan.sh             #   run_plan.sh <plan>: runs config/plans/<plan>.yaml — steps in order, deadline margin,
-│   │                           #   a failed step is logged in steps.txt and the next runs, DONE / FAILED markers
+│   │                           #   a failed step is logged in steps.txt and the next runs, DONE / FAILED markers;
+│   │                           #   BENCH_RESUME=1 (Modal): a preemption restart resumes (resume.json, cap from 1st start)
 │   ├── steps/                  #   one file per step, shared by every plan: record · preflight · quality · probe · winner ·
 │   │                           #   capacity · validate · cache · loras · lora-preflight · pd-debug · best-case · pd-vllm-matrix · smoke · report · push (+ _lib.sh); each runs
 │   │                           #   alone, resumable, DRY=1
 │   ├── plan_steps.py           #   python helpers of the steps (configs from winner.json, quality f7 / pack + gate, preflight,
-│   │                           #   cache configs, LoRA flags + FP8/bf16 LoRA preflight, time guards, dry-run configs)
+│   │                           #   cache configs, LoRA flags + FP8/bf16 LoRA preflight, time guards, dry-run configs,
+│   │                           #   resume-init after a preemption)
 │   └── vendors/                #   everything that only makes sense on one GPU provider; SAME verbs in each cli.py:
 │       │                       #   setup · check · session --plan P --session N --id ID · status · stop · score
 │       ├── lightning/          #     Lightning AI Studio (VM + SSH, credits)

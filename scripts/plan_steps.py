@@ -16,6 +16,8 @@ Same helpers, same logic; only the names that collided got a suffix. One command
   smoke        smoke --engine P --models a,b --out DIR · smoke-ok FILE   (plan trtllm-l4-screen, note 22)
   best case    best-case-engines SPEC_JSON               → "<name> <kind>" per entry of BEST_CASE
   both         time-left --step NAME [--plan P]   exit 1 = skip; estimates + margin are per plan, P = $PLAN
+  resume       resume-init --session-dir D --launch-id L --hours H --steps S   (run_plan.sh, BENCH_RESUME=1:
+               Modal restarted the launch after a preemption → deadline from the FIRST start, ok steps skip)
 
 Run: PYTHONPATH=src python scripts/plan_steps.py <command> --help
 Outputs per command: see the step header that calls it (scripts/steps/<step>.sh). Every GPU helper fails soft.
@@ -1336,6 +1338,97 @@ def run_smoke(
     return verdict
 
 
+# ---- resume after a preemption (Modal restarts the same input; run_plan.sh with BENCH_RESUME=1) ------------
+# The run dir on the Volume keeps resume.json = {launch_id, first_start, hours, restarts, restarted_at}. The
+# SAME launch id again = a restart of the same launch (Modal re-invokes with the same arguments): the clock is
+# NOT restarted (the --hours cap stays a cost cap for the whole run), steps already ok are skipped. Another
+# launch id (`cli.py session --id <same>` by hand) = a new launch: new clock, the steps' .done markers resume
+# as before.
+RESUME_FILE = "resume.json"
+
+
+def steps_ok(text: str) -> list[str]:
+    """Steps of steps.txt whose LAST line says `ok` (in first-seen order); other lines are ignored."""
+    last: dict[str, str] = {}
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) >= 2:
+            last[parts[0]] = parts[1]
+    return [s for s, status in last.items() if status == "ok"]
+
+
+def resume_skip(text: str, plan_steps: list[str], final_steps: list[str]) -> list[str]:
+    """Plan steps to skip on a restart: ok in steps.txt and not final (report / push read the end state)."""
+    ok = set(steps_ok(text))
+    return [s for s in plan_steps if s in ok and s not in final_steps]
+
+
+def complete_levels(levels_dir: Path) -> dict[int, dict[str, float]]:
+    """Finished single-seed levels (levels/U=<n>.json + its parquet; the json is written LAST):
+    {U: attainment}. A level cut mid-way (no json, truncated json, no data file) and seeded samples (confirm /
+    repeats) are left out: cli.run measures the missing ones again and reads the finished ones from disk."""
+    out: dict[int, dict[str, float]] = {}
+    for p in sorted(levels_dir.glob("U=*.json")) if levels_dir.is_dir() else []:
+        try:
+            info = json.loads(p.read_text())
+            users, att = int(info["users"]), {t: float(a) for t, a in info["attainment"].items()}
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue
+        if "seed" in info or not p.with_suffix(".parquet").exists():
+            continue
+        out[users] = att
+    return dict(sorted(out.items()))
+
+
+def resume_state(prev: dict | None, launch_id: str, now: float, hours: float) -> dict:
+    """resume.json after this entry: a new launch starts the clock, the same launch adds one restart."""
+    if not prev or prev.get("launch_id") != launch_id:
+        return {"launch_id": launch_id, "first_start": now, "hours": hours, "restarts": 0, "restarted_at": []}
+    return {**prev, "restarts": int(prev["restarts"]) + 1, "restarted_at": [*prev["restarted_at"], now]}
+
+
+def resume_deadline(state: dict) -> float:
+    """First start + the cap: the same for every restart of a launch."""
+    return float(state["first_start"]) + float(state["hours"]) * 3600
+
+
+def resume_left_min(state: dict, now: float) -> float:
+    """Minutes left of the cap = cap − wall time since the first start (never negative)."""
+    return max(0.0, round((resume_deadline(state) - now) / 60))
+
+
+def resume_init(
+    session_dir: Path,
+    launch_id: str,
+    hours: float,
+    plan_steps: list[str],
+    final_steps: list[str],
+    now: float | None = None,
+) -> dict[str, str]:
+    """run_plan.sh's resume decision as shell values; writes resume.json (not when the run is DONE)."""
+    now = time.time() if now is None else now
+    path = session_dir / RESUME_FILE
+    prev = _read(path) if path.exists() else None
+    if (session_dir / "DONE").exists():
+        return {"RESUME_ALREADY_DONE": "1"}
+    state = resume_state(prev, launch_id, now, hours)
+    session_dir.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(state, indent=2) + "\n")
+    resumed = state["restarts"] > 0
+    steps_txt = session_dir / "steps.txt"
+    text = steps_txt.read_text() if resumed and steps_txt.exists() else ""
+    levels = complete_levels(session_dir / "validate" / "levels") if resumed else {}
+    return {
+        "RESUME_ALREADY_DONE": "0",
+        "BENCH_RESUMED": "1" if resumed else "0",
+        "BENCH_RESTARTS": str(state["restarts"]),
+        "SESSION_DEADLINE": str(int(resume_deadline(state))),
+        "RESUME_LEFT_MIN": f"{resume_left_min(state, now):.0f}",
+        "RESUME_SKIP": " ".join(resume_skip(text, plan_steps, final_steps)),
+        "RESUME_LEVELS": " ".join(str(u) for u in levels),
+    }
+
+
 def _session_deadline() -> float | None:
     v = os.environ.get("SESSION_DEADLINE")
     return float(v) if v else None
@@ -1500,6 +1593,15 @@ def main(argv: list[str] | None = None) -> None:
     dc.add_argument("--out", type=Path, required=True)
     d = sub.add_parser("deadline", help="print SESSION_DEADLINE − reserve (nothing when no deadline)")
     d.add_argument("--reserve-min", type=float, required=True)
+    rs = sub.add_parser(
+        "resume-init",
+        help="restart after a preemption? → shell: deadline from the first start, steps to skip",
+    )
+    rs.add_argument("--session-dir", type=Path, required=True)
+    rs.add_argument("--launch-id", required=True, help="same id = a restart of the same launch")
+    rs.add_argument("--hours", type=float, required=True, help="the run's cost cap (whole run, all restarts)")
+    rs.add_argument("--steps", required=True, help="the plan's steps, space-separated")
+    rs.add_argument("--final-steps", default="", help="never skipped (report, push)")
     a = ap.parse_args(argv)
 
     if a.cmd == "configs":
@@ -1697,6 +1799,9 @@ def main(argv: list[str] | None = None) -> None:
         dl = deadline_for(_session_deadline(), a.reserve_min)
         if dl is not None:
             print(int(dl))
+    elif a.cmd == "resume-init":
+        out = resume_init(a.session_dir, a.launch_id, a.hours, a.steps.split(), a.final_steps.split())
+        print(env_lines(out))
 
 
 if __name__ == "__main__":

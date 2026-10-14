@@ -91,3 +91,33 @@ def test_nixl_is_a_late_layer_that_never_fails_the_build_and_check_reports_it(ap
     )  # after the heavy layers
     cmd = app._check_cmd("sglang")
     assert "from nixl._api import nixl_agent" in cmd and "nixl MISSING" in cmd
+
+
+# ---- resume after a preemption -----------------------------------------------------------------------------
+def test_session_env_turns_resume_on_with_one_launch_id(app):
+    env = app._session_env("ID_session18e_p", "ID", "18e", 1.0, "abc")
+    assert env["BENCH_RESUME"] == "1" and env["BENCH_LAUNCH_ID"] == "abc" and env["BENCH_HOURS"] == "1.0"
+    assert env["SESSION_DIR"] == "/results/runs/ID_session18e_p"
+
+
+def test_attempt_limit_is_the_cap_unless_this_launch_restarted(app, tmp_path):
+    import json
+
+    assert app._attempt_s(1.0, {}) == 3600  # flag unset (bench / check / probe): as before
+    env = {"BENCH_RESUME": "1", "SESSION_DIR": str(tmp_path), "BENCH_LAUNCH_ID": "L"}
+    assert app._attempt_s(1.0, env) == 3600  # first start: no resume.json yet
+    (tmp_path / "resume.json").write_text(json.dumps({"launch_id": "L", "first_start": 1000.0}))
+    assert app._attempt_s(1.0, env, now=1000.0 + 38 * 60) == 22 * 60  # restart: only what is left
+    assert app._attempt_s(1.0, env, now=9999.0) == app.FINAL_GRACE_S  # past the cap: report + push only
+    assert app._attempt_s(1.0, {**env, "BENCH_LAUNCH_ID": "other"}, now=9999.0) == 3600  # a new launch
+    (tmp_path / "resume.json").write_text("{broken")
+    assert app._attempt_s(1.0, env) == 3600
+
+
+def test_a_failed_volume_commit_does_not_end_the_commit_loop(app, capsys):
+    app.results_vol, app.cache_vol = MagicMock(), MagicMock()
+    app.results_vol.commit.side_effect = [RuntimeError("boom"), None]
+    stop = MagicMock()
+    stop.wait.side_effect = [False, False, True]
+    app._commit_every(1, stop)
+    assert app.results_vol.commit.call_count == 2 and "volume commit failed" in capsys.readouterr().out
