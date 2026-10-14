@@ -187,7 +187,11 @@ think: {fixed_s: 0}
             async def send(messages, max_tokens, adapter):
                 return await stream_chat(http, model="m", messages=messages, max_tokens=max_tokens)
 
-            return await run_users(1, workload, prompts, send, 0.0, 0.02, seed=0)
+            # the window ends once the 3 turns were sent (min_requests), not after 0.02 s of wall clock:
+            # a busy CPU used to end it after 1 or 2 turns (flaky); max_measure_s only bounds a broken run
+            return await run_users(
+                1, workload, prompts, send, 0.0, 0.02, seed=0, min_requests=3, max_measure_s=60
+            )
 
     asyncio.run(go())
     assert prompts.kinds[:3] == ["rag", "chat", "chat"]

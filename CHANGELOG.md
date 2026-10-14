@@ -1252,3 +1252,21 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Same users for any K (digest of every user's sends and waits, recorded on main before the change, equal for K = 1, 2, 4). K = 1 =
   the old path, unchanged. Suggested: K = 4 on L4:4 with 16 CPUs (K = 2 with 8). Not run on a GPU yet. 4 x L4 plan headers now suggest
   `--hours 1.0` (a preempted 4-GPU container needs time to restart).
+
+## Step 86 — pd-debug `fake` variant fixed (SGLang refuses a fake prefill); three flaky tests made deterministic · note 18 §7.1 (2026-10-14)
+
+- `fake` NO START (16b): SGLang 0.5.20 asserts at launch that a **prefill** server cannot use `--disaggregation-transfer-backend fake`
+  (decode-only backend; found in the 0.5.20 wheel). Both sides take the fake KV path for any request whose `bootstrap_host` is
+  `2.2.2.2`, whatever their backend. Fix: pd key `fake_transfer: true` (engines keep `mooncake_tcp`, router `--fake-transfer` sends that
+  host); `transfer_backend: fake` with a prefill role is refused on the laptop; the fake engine now asserts like SGLang (the old dry run
+  said 11 / 11 OK because the fake engine accepted it). `make dry PLAN=pd-debug`: 11 / 11 OK, the fake variant on the fake KV path.
+  Not rerun on a GPU.
+- Flaky tests (30 runs each, before → after; "load" = 20 busy loops on 10 cores):
+  - `test_quant_cache_a_probe_without_any_level_falls_back_to_bf16`: 17 / 30 (4 busy loops) → 30 / 30, also 30 / 30 under load. Cause: a
+    **real bug**: a capacity level with no request inside its window (U = 1, 0.8 s window, slow first request) raised
+    `ZeroDivisionError` in `metrics.attainment` and killed the capacity step. Now such a level has attainment 0.0 (nothing measured
+    cannot pass), so the search ends normally.
+  - `test_client_timestamps_tokens_so_ttft_and_tpot_match_the_server_delays`: 22 / 30 under load → 30 / 30. Cause: real sleeps checked
+    to ±20 ms / ±5 ms. Now `FakeLLM(clock=VirtualClock())` advances a virtual clock the client reads: exact check (1e-9).
+  - `test_follow_up_turns_are_plain_questions_not_the_class_template`: 19 / 30 under load → 30 / 30. Cause: the 0.02 s window ended
+    before the user's 3 turns. Now the window ends at `min_requests=3`.

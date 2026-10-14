@@ -43,7 +43,10 @@ def meets(r: RequestRecord, slo: SLO) -> bool:
 
 
 def attainment(records: Sequence[RequestRecord], slo: SLO) -> float:
-    """Share of all requests (failed ones included) that met the SLO."""
+    """Share of all requests (failed ones included) that met the SLO; 0.0 when no request was measured (a
+    level with nobody sending in its window cannot show it meets the SLO)."""
+    if not records:
+        return 0.0
     return sum(meets(r, slo) for r in records) / len(records)
 
 

@@ -4,7 +4,7 @@ import asyncio
 
 import httpx
 import pytest
-from fake_llm import FakeLLM
+from fake_llm import FakeLLM, VirtualClock
 
 from measure.adapters.client import stream_chat
 
@@ -21,13 +21,20 @@ def run(fake: FakeLLM, **kw):
     return asyncio.run(go())
 
 
-def test_client_timestamps_tokens_so_ttft_and_tpot_match_the_server_delays():
+def test_client_timestamps_tokens_so_ttft_and_tpot_match_the_server_delays(monkeypatch):
+    from types import SimpleNamespace
+
+    import measure.adapters.client as client
     from measure.domain.metrics import tpot, ttft
 
-    record, text = run(FakeLLM(prefill_s=0.10, decode_s=0.02), max_tokens=20)
-    assert len(record.token_times) == 20
-    assert ttft(record) == pytest.approx(0.10, abs=0.02)
-    assert tpot(record) == pytest.approx(0.02, abs=0.005)
+    # virtual time: the fake server's delays move the client's clock, so the check is exact and a busy CPU
+    # (real sleeps overshoot by tens of ms) cannot fail it
+    clock = VirtualClock(1000.0)
+    monkeypatch.setattr(client, "time", SimpleNamespace(perf_counter=clock.now))
+    record, text = run(FakeLLM(prefill_s=0.10, decode_s=0.02, clock=clock), max_tokens=20)
+    assert len(record.token_times) == 20 and record.t_send == 1000.0
+    assert ttft(record) == pytest.approx(0.10, abs=1e-9)
+    assert tpot(record) == pytest.approx(0.02, abs=1e-9)
     assert text.startswith("t0 t1 ")
 
 
