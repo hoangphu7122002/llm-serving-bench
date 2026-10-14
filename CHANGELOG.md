@@ -1218,6 +1218,13 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - The 19b placeholder rows are gone from `scripts/analysis/slo_table.py`; its levels are read from results/runs like every other run. 15f rows added.
 
+
+## Step 82 — A user backs off after a failed turn (Retry-After, else think time) · `measure/domain/users.py` (2026-10-14)
+
+- Why: a failed turn ended the session and the user started a new one at once; with a gateway that refuses fast (503, admission control) that is a tight retry loop that floods the service and inflates n.
+- Did: after a failed turn the user waits the server's `Retry-After` (new `RequestRecord.retry_after_s`, parsed by `client.stream_chat`; -1 = not given) else that turn's think time (already drawn: the rng stream is unchanged), then starts a new session. Unit tests: a failing server gets ~one request per think time; Retry-After replaces the think time; with no failure the user's sends and waits are byte-identical to before (digest recorded on main).
+- Limits: past levels with failures (e.g. 15f U=640 seed 1, 1 failed request) would shift slightly if re-run; levels with n_failed = 0 are unchanged.
+
 ## Step 84 — First 4 x L4 run (smoke 18s): B at U=800 gives no standard gain over 2 x L4, the long replica saturates; screening plans for 2+2 and threshold 4000 · note 16 §9.3 (2026-10-14)
 
 - B at U=800: strict 0.758, standard 0.883, relaxed 0.954 (2 x L4: standard 0.882-0.894). Long replica: TTFT p50 1.45 s, p90 16.5 s; short replicas p50 0.2 s. Cost ~$1.3 (backup).
