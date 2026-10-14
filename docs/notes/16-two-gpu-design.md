@@ -153,6 +153,11 @@ Attainment = share of ALL requests inside the tier's SLO (definitions: note 15).
    (seed 1)                     standard              0.930   0.824
                                 relaxed               0.985   0.973
 
+ 15f 15d rerun, seeds 1 / 2 / 3  U=640 / 800          640                 800
+   (threshold 3000)             strict     0.630 / 0.577 / 0.690  0.539 / 0.500 / 0.600  (means 0.632 / 0.546)
+                                standard   0.915 / 0.935 / 0.942  0.895 / 0.903 / 0.884  (means 0.931 / 0.894)
+                                relaxed    0.985 / 0.994 / 0.995  0.980 / 0.987 / 0.976
+
  16d PD, 1 prefill GPU + 1 decode  strict     0.321   0.117   0.000   0.000
    (SGLang + Mooncake TCP, policy  standard   0.569   0.243   0.000   0.000
    pd, page 16)                    relaxed    0.779   0.393   0.000   0.000
@@ -201,6 +206,10 @@ Requests per level-run: 759-760 (U 400), 885-889 (520), 1311-1318 (800), 1581 (1
 - **Threshold 4000 (15e) is worse than 3000 (15c).** Standard 0.930 / 0.824 at U=520 / 800 (15c: 0.951 / 0.882), strict 0.587 / 0.345 (15c: 0.724 / 0.502). At 520 the standard
   gap (0.021) is inside the seed spread; strict (-0.14) and U=800 (-0.06, -0.16) are larger than it. Keep 3000. Reading (inferred): requests of 3000-4000 tokens
   stay on the short replica and lengthen its prefill stalls. 0 failed, lag p99 25 / 29 ms. Run: `results/runs/20261013-2351_session15e_two-l4-length`.
+- **Length-aware standard edge with 3 seeds (15f, with 15d).** U=640: standard 0.915 / 0.935 / 0.942 (mean 0.931, sd 0.014), mean - sd = 0.917 >= 0.90, holds. U=800: 0.895 / 0.903 / 0.884
+  (mean 0.894, sd 0.010), mean - sd = 0.884, fails. With 15d (U=520, mean 0.931) the 2xL4 length-aware standard edge is between 640 and 800; about 640 holds (3 seeds each).
+  15c's 1-seed 0.882 at 800 is consistent. Relaxed holds at both (0.991 / 0.981). Strict never passes: 0.632 / 0.546 at 640 / 800 (0.55-0.73 across 15c-15f). n = 1034-1100 (640), 1267-1348 (800),
+  1 failed request (U=640 seed 1), 0 elsewhere; client lag p99 10-16 ms. Standard at 640 equals 520 (0.931 both), so the standard curve is flat then drops by 800. Run: `results/runs/20261014-0200_session15f_two-l4-length`.
 - **Strict is not reached by any layout** (best 0.724, 15c at 520), the same ceiling as on 1xL4 (note 15: long prompts alone cost >= 0.5 s of prefill on one L4).
 - 400 < 520 in every layout is single-seed noise (2-5 points) plus one early client stall (below), not a real dip.
 

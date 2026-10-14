@@ -1,0 +1,1 @@
+/usr/bin/python3 -m tensorrt_llm.commands.serve serve /models/qwen3-4b-instruct-2507-fp8 --host 127.0.0.1 --port 45188 --served_model_name default --max_num_tokens 256 --max_batch_size 256 --max_seq_len 32768 --extra_llm_api_options /results/runs/20261014-0200_session19b_trtllm-l4-screen/validate/server.trtllm-options.yaml

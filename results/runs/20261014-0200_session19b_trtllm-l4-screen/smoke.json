@@ -1,0 +1,19 @@
+{
+  "ok": true,
+  "model": "qwen3-4b-fp8",
+  "fallback": false,
+  "overrides": {},
+  "tried": {
+    "qwen3-4b-fp8": {
+      "ok": true,
+      "ready_s": 224.8,
+      "chat": "Hi there! \ud83d\ude0a",
+      "status": "ok",
+      "cached_tok": 3,
+      "asked_tokens": 256,
+      "out_tokens": 256,
+      "ttft_s": 0.1643,
+      "tpot_s": 0.08071
+    }
+  }
+}

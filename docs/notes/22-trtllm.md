@@ -170,3 +170,20 @@ Otherwise stop: write the result (including "did not start" / "bf16 only"), no m
 - Probe (`modal run scripts/vendors/modal/app.py::probe`, a few cents): `OMPI_MCA_pml=ob1` + `OMPI_MCA_btl=self,vader,tcp` spawns fine. `btl=self,vader` alone fails; `UCX_TLS=lo` fails.
 - `TRTLLM_ENV` now sets both. Smoke (qwen3-4b-fp8, 1 stream): ready 221 s, TTFT 0.12 s, TPOT 80 ms (vLLM ~23 ms; unexplained, warm-up or settings). The driver concern (image 615.65 vs Modal 610.57) did not show.
 - Next: rerun 19a, then apply the gate in section 6.
+
+## 8. Screen result (19b, 2026-10-14) and the stop decision
+
+```
+ 1 x L4, Modal, TRT-LLM FP8 (qwen3-4b-fp8), 1 seed     U=260    U=320
+   strict                                              0.373    0.317
+   standard                                            0.667    0.672
+   relaxed                                             0.929    0.907
+   n / failed / client lag p99                         523 / 0 / 5 ms   615 / 0 / 9 ms
+ vLLM 1 x L4 (note 16): standard at U=320 0.861;  note 15 3 seeds at U=260: 0.886 +- 0.021
+```
+
+- Run: `results/runs/20261014-0200_session19b_trtllm-l4-screen` (MPI fix of section 7 in place). Smoke 249 s ok (TPOT 80 ms single stream, vLLM ~23 ms); validate 1425 s; cost ~$1.5 (estimate).
+- Gate of section 6 is NOT met: standard is far below 0.90 and below vLLM at the same U (0.667 / 0.672 vs 0.861 at U=320); U=320 does not pass. Only relaxed holds (single run, no sd).
+- Decision: STOP TRT-LLM on L4. No capacity search, no ModelOpt per-tensor FP8 checkpoint, no more GPU time.
+- Reading (inferred, not tested): the 80 ms TPOT seen in the smoke is about 3.5x vLLM's; it matches the low attainment. Cause not found (settings, FP8 kernel on sm89, or build defaults).
+- Limits: 1 seed, 2 levels, one engine config (no tuning), FP8 checkpoint only; "TRT-LLM is slower here" is for this setup, not a general claim.

@@ -1201,3 +1201,15 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Did: `scripts/analysis/slo_table.py` (stdlib + yaml, reads only the committed `levels/*.json` + `config.resolved.yaml`) builds `docs/reports/results-slo-table.md`: 121 measured rows (session, GPUs, config, U, seeds, strict / standard / relaxed mean ± sd, pass flags, n, n_failed, client lag p99) plus 2 TRT-LLM 19b rows left '?', a legend, a cross-check against notes 10 / 15 / 16; unit test with a fixture; `docs/reports/` registered in structure.md.
 - Found: every number quoted in notes 10 / 15 / 16 matches the level files at 3 decimals. Readings to keep in mind: 1-seed edges overstate the 3-seed ones (8a U=225 0.956 / 4e U=300 0.860 vs 12a U=260 0.886 ± 0.021; 8b U=300 0.912 vs 12b U=320 0.861 ± 0.045); 15d seed 1 0.902 vs 15c seed 1 0.951 at U=520 (same settings).
 - Limits: 19b (TRT-LLM U=260 / 320) has no run folder in the repo, so its cells are '?'; g1 / g2 dev and baseline runs (other workload and model) and probes / best-case 20a / failed pdmux sessions (no levels) are not in the table.
+
+## Step 80 — Results: 2 x L4 length-aware edge with 3 seeds, TRT-LLM screen on 1 x L4 stops · notes 16 §8 / 22 §8 (2026-10-14)
+
+```
+ 15f 2 x L4 length-aware, 3000, 3 seeds   standard U=640: 0.915 / 0.935 / 0.942 (mean 0.931)   U=800: 0.895 / 0.903 / 0.884 (mean 0.894)
+ 19b TRT-LLM FP8, 1 x L4, 1 seed          standard U=260 / 320: 0.667 / 0.672   (vLLM at 320: 0.861)
+```
+
+- Did: light result files of 15f (Modal, 2 x L4, 3947 s) and 19b (Modal, 1 x L4) in `results/runs/20261014-0200_session15f_two-l4-length`, `...19b_trtllm-l4-screen`; note 16 §8 rows and reading, note 22 §8, compute-log rows.
+- Found: rule mean - sd >= 0.90 holds at U=640 (0.917), fails at U=800 (0.884); with 15d (U=520, mean 0.931) the 2 x L4 length-aware standard edge is between 640 and 800 (3 seeds), about 640. 15c's 1-seed 0.882 at 800 fits. Strict never passes (0.55-0.73). TRT-LLM: standard 0.667 / 0.672, strict 0.373 / 0.317, relaxed 0.929 / 0.907, 0 failed, single-stream TPOT 80 ms vs vLLM ~23 ms.
+- Decision: the gate of note 22 §6 is not met, so TRT-LLM on L4 stops (no capacity search). 2 x L4 length-aware edge reads ~640.
+- Limits: 15f has no level between 640 and 800; 19b is 1 seed, 2 levels, FP8 only; costs are estimates. `docs/reports/results-slo-table.md` (PR #112) needs regenerating after both PRs merge.

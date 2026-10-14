@@ -1,0 +1,8 @@
+enable_chunked_prefill: true
+kv_cache_config:
+  dtype: fp8
+  enable_block_reuse: true
+  free_gpu_memory_fraction: 0.85
+cuda_graph_config:
+  enable_padding: true
+  max_batch_size: 256
