@@ -1,0 +1,19 @@
+# 23 — MoE spike: Qwen3-30B-A3B-Instruct-2507 FP8 on 2 x L4 (plan, nothing run, 2026-10-14)
+
+Company question 4 (roadmap): on 2-4 L4, many 4B replicas or a 30B-A3B MoE: more users, or better answers? ADR-0004: MoE stays in scope as a small spike.
+Model: 128 experts, 8 per token, 3.3 B active, 30.5 B total; FP8 weights ~31 GB = 15.5 GB per GPU on 2 x L4 (24 GB each), the rest is the KV pool.
+
+## M1 — probe (plan `moe-l4-probe`, session 23a, 2 x L4, cap 1.0 h, ~$1.3)
+- Experiment `config/experiments/moe-probe.yaml`: variants `tp2` (tensor parallel 2) and `ep2` (tp 2 + expert parallel 2); probe C = 1 / 4 / 8 / 16, think time 0, 60 s each, >= 100 requests.
+- Same flags as the 4B runs otherwise (flashinfer, mixed chunk, FP8 KV, chunk 256, `enable-p2p-check`).
+- Reads: does it start; TTFT / TPOT / tok/s per C for each variant. The 4B reference: ~43-46 tok/s single stream on one L4.
+- Decision: the faster variant is used in M2 (edit `VALIDATE_ENGINE_ARGS` of `moe-l4-capacity` if it is ep2). If C=1 TPOT is far above the 4B's (~22 ms), M2 is dropped (the MoE is slow on L4: PCIe all-reduce or expert all-to-all).
+- Before the run (CPU only, no GPU cost): `modal run scripts/vendors/modal/app.py::setup --models qwen3-30b-a3b-fp8` (on the account that runs it; ~31 GB into its models Volume).
+
+## M2 — capacity search (plan `moe-l4-capacity`, session 23b, 2 x L4, cap 1.5 h, ~$2.2-3.3)
+- New plan param `VALIDATE_MODEL` (a `config/models.yaml` key) swaps the weights of the reused config; everything else as the 4B plans.
+- Coarse search: start 160, max 640, rel_tol 0.25, standard tier, 1 seed (owner's rules). Compare with the 4B on the same 2 x L4: best layout (length-aware) holds standard at 640, fails at 800.
+- Answer-quality comparison (30B vs 4B) is not part of M1/M2: different models cannot use KL; needs a graded answer set (to be designed).
+
+## After M1/M2 (not planned yet)
+- M3: INT4 AWQ on 1 x L4 (may not fit). M4: 4 x L4, 2 replicas of 30B (TP=2 each) against 4B 2 long + 2 short at the same U: this answers the company's question.

@@ -1317,3 +1317,8 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - Caps from the router logs of the passing U=1200 levels (18g + 18m, p95 in flight per group): long 12, short 16; not tuned on the run. One level (U=1500), seed 1, baseline 18h (0.838); rule: >= 0.888 to be worth 3 seeds. Not run when written.
 
+## Step 93 — Plans moe-l4-probe (M1) and moe-l4-capacity (M2), `VALIDATE_MODEL` · note 23 (2026-10-14)
+
+- MoE spike plans for Qwen3-30B-A3B FP8 on 2 x L4: M1 probe (tp2 vs ep2, C = 1/4/8/16, ~$1.3), M2 coarse capacity search (start 160, max 640, standard, ~$2.2-3.3). Not run when written.
+- New validate param `VALIDATE_MODEL` (config/models.yaml key) swaps the reused config's weights; tests added. The model must be downloaded first (`app.py::setup`, CPU).
+
