@@ -33,8 +33,8 @@ params:
      "engine_args": {"disable-decode-cuda-graph": true, "disable-prefill-cuda-graph": true, "max-running-requests": 128},
      "sysctl": {"net/ipv4/ip_local_port_range": "1024 65535", "net/ipv4/tcp_tw_reuse": "1"},
      "variants": [
-      {"name": "fake", "transfer_backend": "fake",
-       "why": "router + PD protocol with no real KV transfer: if this fails, the bug is ours (router / flags), not the transport"},
+      {"name": "fake", "fake_transfer": true,
+       "why": "router + PD protocol with no real KV transfer (engines on mooncake_tcp, router sends SGLang's fake bootstrap host 2.2.2.2: SGLang 0.5.20 refuses backend fake on a prefill, 16b NO START): if this fails, the bug is ours (router / flags), not the transport"},
       {"name": "tcp-base", "env": {"MC_TCP_ENABLE_CONNECTION_POOL": "true"}, "restart_decode": true,
        "why": "16a as it ran (page 1, Mooncake defaults: 1024 queued + 1024 pending slices per peer); does it fail, at which load; does a decode restart clear the failed session"},
       {"name": "tcp-fix", "engine_args": {"page-size": 16},

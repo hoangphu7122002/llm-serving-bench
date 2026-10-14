@@ -105,3 +105,30 @@ def test_pd_prefill_and_decode_processes_behind_the_router(tmp_path):
     assert (tmp_path / "replica0-prefill.server.log").exists() and (
         tmp_path / "replica1-decode.server.log"
     ).exists()
+
+
+def test_a_prefill_with_the_fake_backend_does_not_start_like_sglang_0_5_20(tmp_path):
+    """16b: SGLang 0.5.20 asserts at launch that a prefill cannot use --disaggregation-transfer-backend fake.
+    The fake engine does the same, so a dry run catches such a plan (it passed 11 / 11 before)."""
+    import subprocess
+
+    p = subprocess.run(
+        [sys.executable, FAKE, "--port", "1", "--disaggregation-mode", "prefill",
+         "--disaggregation-transfer-backend", "fake"],
+        capture_output=True, text=True, timeout=30,
+    )  # fmt: skip
+    assert p.returncode != 0
+    assert "Prefill server does not support 'fake' as the transfer backend" in p.stderr
+
+
+def test_pd_fake_transfer_runs_both_sides_on_the_fake_kv_path(tmp_path):
+    """fake_transfer: both engines start with a real backend (mooncake_tcp) and every request carries SGLang's
+    fake bootstrap host, so both sides take the FakeKVSender / FakeKVReceiver path (no KV moves)."""
+    spec = {"n": 2, "policy": "pd", "transfer_backend": "mooncake_tcp", "fake_transfer": True}
+    with ReplicaSet(PRESET, sys.executable, "-", tmp_path, spec) as rs:
+        rs.wait_ready(30)
+        out = _stream_many(rs.base_url, n=4, concurrency=2)
+    assert all(r.status == "ok" and len(r.token_times) == 8 for r, _ in out)
+    prefill = (tmp_path / "replica0-prefill.server.log").read_text()
+    decode = (tmp_path / "replica1-decode.server.log").read_text()
+    assert prefill.count("FakeKVSender") == 5 and decode.count("FakeKVReceiver") == 5  # smoke + 4

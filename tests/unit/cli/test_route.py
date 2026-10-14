@@ -27,3 +27,8 @@ def test_pd_layout_needs_exactly_one_port_per_prefill(ports):
     a = parse_args([*UPS, "--policy", "pd", "--roles", "prefill,decode,prefill", "--bootstrap-ports", ports])
     with pytest.raises(SystemExit):
         pd_layout(a)
+
+
+def test_fake_transfer_flag_is_off_by_default():
+    assert parse_args(UPS).fake_transfer is False
+    assert parse_args([*UPS, "--policy", "pd", "--fake-transfer"]).fake_transfer is True

@@ -12,7 +12,9 @@ reference.
 Prefill / decode disaggregation (note 17), like SGLang 0.5.20: --disaggregation-mode prefill | decode makes
 every POST require bootstrap_host / bootstrap_port / bootstrap_room (400 without, as a PD server cannot serve
 it alone). prefill: --prefill-s, then a one-token answer (the router drops it); decode: --transfer-s (the
-"KV transfer") instead of the prefill, then the normal stream.
+"KV transfer") instead of the prefill, then the normal stream. A prefill with
+--disaggregation-transfer-backend fake exits at launch (SGLang's assert); bootstrap_host 2.2.2.2 (SGLang's
+fake KV path) prints FakeKVSender / FakeKVReceiver and skips the transfer wait.
 
 vLLM PD (note 19), like vLLM 0.30.0: --kv-transfer-config '{"kv_connector": …, "kv_role": kv_producer |
 kv_consumer}'. Producer: a POST needs kv_transfer_params.do_remote_decode (NIXL: also stream false +
@@ -41,6 +43,7 @@ ap.add_argument("--decode-s", type=float, default=0.005)
 ap.add_argument("--slowdown-at", type=float, default=4.0)
 ap.add_argument("--quality-noise", type=float, default=0.0, help="share of spoiled answers / top-1 tokens")
 ap.add_argument("--disaggregation-mode", default="null", choices=["null", "prefill", "decode"])
+ap.add_argument("--disaggregation-transfer-backend", default="mooncake")
 ap.add_argument("--transfer-s", type=float, default=0.005, help="decode role: KV wait instead of prefill")
 ap.add_argument(
     "--lora-modules", nargs="*", default=None, help="vLLM name=path adapters: only these models answer"
@@ -49,6 +52,11 @@ ap.add_argument("--kv-transfer-config", default=None, help="vLLM PD: kv_connecto
 a, _ = (
     ap.parse_known_args()
 )  # engine flags of other variants (e.g. --kv-cache-dtype) are accepted and ignored
+if a.disaggregation_mode == "prefill":  # SGLang 0.5.20 pd_disaggregation_hook: an assert at launch
+    assert a.disaggregation_transfer_backend != "fake", (
+        "Prefill server does not support 'fake' as the transfer backend"
+    )
+FAKE_BOOTSTRAP_HOST = "2.2.2.2"  # SGLang: such a request takes FakeKVSender / FakeKVReceiver (no KV moves)
 kv_cfg = json.loads(a.kv_transfer_config) if a.kv_transfer_config else None
 kv_role = (kv_cfg or {}).get("kv_role")
 mooncake = (kv_cfg or {}).get("kv_connector") == "MooncakeConnector"
@@ -219,6 +227,9 @@ class H(BaseHTTPRequestHandler):
             return self._json(out)
         if kv_role == "kv_consumer" and not push and not mooncake:
             _count_transfer(body)
+        fake_kv = a.disaggregation_mode != "null" and body.get("bootstrap_host") == FAKE_BOOTSTRAP_HOST
+        if fake_kv:
+            print("FakeKVSender" if a.disaggregation_mode == "prefill" else "FakeKVReceiver", flush=True)
         if a.disaggregation_mode == "prefill":  # the KV "goes" to decode; the answer here is dropped
             time.sleep(a.prefill_s)
             return self._json({"choices": [{"index": 0, "message": {"role": "assistant", "content": "t0"}}]})
@@ -249,7 +260,7 @@ class H(BaseHTTPRequestHandler):
             active[0] += 1
         try:
             pd_decode = a.disaggregation_mode == "decode" or kv_role == "kv_consumer"
-            time.sleep(a.transfer_s if pd_decode else a.prefill_s)
+            time.sleep(0.0 if fake_kv else a.transfer_s if pd_decode else a.prefill_s)
             for i in range(body.get("max_tokens", 16)):
                 if i:
                     time.sleep(a.decode_s * (1 + active[0] / a.slowdown_at))

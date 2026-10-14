@@ -105,6 +105,15 @@ def test_summary_when_every_request_failed_reports_zero_attainment_and_no_latenc
     assert s.attainment == {"standard": 0.0}
 
 
+def test_a_level_with_no_request_in_its_window_has_zero_attainment_not_a_crash():
+    # few users + a short window (a busy CPU, a slow first request): nobody sent inside the window. It used to
+    # raise ZeroDivisionError and kill the whole capacity search; nothing measured cannot pass the SLO
+    s = m.summarize([], slos=[STANDARD], window_s=0.8)
+
+    assert (s.n, s.n_failed, s.total_tps) == (0, 0, 0.0)
+    assert s.attainment == {"standard": 0.0} and m.attainment([], STANDARD) == 0.0
+
+
 def test_itl_summary_pools_every_gap_and_counts_stalls():
     smooth = record(t_send=0.0, token_times=[0.1, 0.12, 0.14, 0.16])  # three 20 ms gaps
     stalled = record(t_send=0.0, token_times=[0.1, 0.12, 0.42, 0.44])  # one 300 ms stall

@@ -20,6 +20,7 @@
   prefill replica's response is read to the end and dropped (closing it early would abort the prefill).
   A prefill that fails before the decode side sent its first byte ends the request with 502 (no 5-min
   wait for a KV that never comes). The log adds the prefill replica, its status and its total time.
+  fake_transfer: bootstrap_host is SGLang's FAKE_BOOTSTRAP_HOST, so both sides skip the KV transfer.
   pd_protocol "vllm" | "vllm-mooncake": vLLM's PD protocols instead (gateway/vllm_pd_proxy.py, note 19).
 Stdlib asyncio for the server, httpx (already in the `bench` group) for the upstream side: no new dependency.
 """
@@ -37,7 +38,7 @@ from typing import IO, Protocol
 
 import httpx
 
-from gateway.domain import Router, StreamWatch, with_bootstrap
+from gateway.domain import FAKE_BOOTSTRAP_HOST, Router, StreamWatch, with_bootstrap
 from gateway.vllm_pd_proxy import handle_vllm_pd
 
 PD_PROTOCOLS = ("sglang", "vllm", "vllm-mooncake")  # whose PD request flow (vllm*: gateway/vllm_pd_proxy.py)
@@ -73,12 +74,14 @@ class Proxy:
         bootstrap_ports: Sequence[int | None] | None = None,
         rng: random.Random | None = None,
         pd_protocol: str = "sglang",
+        fake_transfer: bool = False,
     ):
         if len(upstreams) != router.n:
             raise ValueError(f"{len(upstreams)} upstreams for a router of {router.n} replicas")
         if pd_protocol not in PD_PROTOCOLS:
             raise ValueError(f"pd_protocol {pd_protocol!r} not in {PD_PROTOCOLS}")
         self.pd_protocol, self.pd_state = pd_protocol, {}
+        self.fake_transfer = fake_transfer  # SGLang pd: send FAKE_BOOTSTRAP_HOST, no KV moves (note 18)
         if (
             router.policy == "pd" and pd_protocol != "vllm"
         ):  # one bootstrap port per prefill replica, in order
@@ -215,7 +218,7 @@ class Proxy:
         p, d = self.router.pick_pd(self.router.info(obj))
         in_flight = list(self.router.in_flight)
         room = self.rng.getrandbits(63)
-        host = httpx.URL(self.upstreams[p]).host
+        host = FAKE_BOOTSTRAP_HOST if self.fake_transfer else httpx.URL(self.upstreams[p]).host
         data = json.dumps(with_bootstrap(obj, host, self.bootstrap_ports[p], room)).encode()
         fwd = [(k, v) for k, v in headers if k.lower() not in HOP]
         t0 = time.perf_counter()

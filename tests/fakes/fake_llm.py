@@ -2,6 +2,8 @@
 
 Streams chat completions as SSE with real delays: `prefill_s` before the first token, `decode_s`
 between tokens. Records every request and the peak number of requests in flight.
+With `clock=VirtualClock()` the delays advance that clock instead of sleeping: a test that patches the
+client's clock to it gets exact timestamps, whatever the CPU load.
 """
 
 from __future__ import annotations
@@ -12,6 +14,20 @@ import json
 import httpx
 
 
+class VirtualClock:
+    """A clock only the fake server moves: `now()` stands in for time.perf_counter, `sleep(d)` adds d."""
+
+    def __init__(self, t: float = 0.0):
+        self.t = t
+
+    def now(self) -> float:
+        return self.t
+
+    async def sleep(self, d: float) -> None:
+        self.t += d
+        await asyncio.sleep(0)  # still yield, like a real sleep
+
+
 class FakeLLM:
     def __init__(
         self,
@@ -20,7 +36,9 @@ class FakeLLM:
         fail_with: int | None = None,
         cached_tokens: int | None = None,
         abort_with: str | None = None,
+        clock: VirtualClock | None = None,
     ):
+        self.sleep = clock.sleep if clock else asyncio.sleep
         # "error" | "abort" | "empty": a 200 whose stream fails (SGLang PD, note 18)
         self.abort_with = abort_with
         self.prefill_s, self.decode_s, self.fail_with = prefill_s, decode_s, fail_with
@@ -43,7 +61,7 @@ class FakeLLM:
         self.active += 1
         self.max_active = max(self.max_active, self.active)
         try:
-            await asyncio.sleep(self.prefill_s)
+            await self.sleep(self.prefill_s)
             if self.abort_with == "error":
                 yield b'data: {"error": {"message": "KV transfer failed", "code": 500}}\n\n'
                 yield b"data: [DONE]\n\n"
@@ -57,7 +75,7 @@ class FakeLLM:
             n = body.get("max_tokens", 16)
             for i in range(n):
                 if i:
-                    await asyncio.sleep(self.decode_s)
+                    await self.sleep(self.decode_s)
                 chunk = {"choices": [{"index": 0, "delta": {"content": f"t{i} "}}]}
                 yield f"data: {json.dumps(chunk)}\n\n".encode()
             usage = {"prompt_tokens": 0, "completion_tokens": n}

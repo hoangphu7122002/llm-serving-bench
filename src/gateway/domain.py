@@ -61,6 +61,12 @@ PD_KEYS = {"roles", "transfer_backend", "bootstrap_port", "ib_device", "role_arg
 # when that replica has more than prefill_sticky_margin requests in flight above the least loaded prefill)
 # and per-role engine flags that override the shared ones (e.g. chunked-prefill-size per role)
 PD_KEYS |= {"prefill_sticky", "prefill_sticky_margin", "role_engine_args"}
+# SGLang protocol only: no KV moves. SGLang 0.5.20 refuses --disaggregation-transfer-backend fake on a prefill
+# (an assert at launch, 16b), but both sides take the FakeKVSender / FakeKVReceiver path for a request whose
+# bootstrap_host is FAKE_BOOTSTRAP_HOST (sglang/srt/disaggregation/utils.py) whatever their backend: the
+# engines keep transfer_backend and the router sends that host (note 18)
+PD_KEYS |= {"fake_transfer"}
+FAKE_BOOTSTRAP_HOST = "2.2.2.2"
 DEFAULT_STICKY_MARGIN = 4
 ROLE_OWNED_FLAGS = {"disaggregation-mode", "disaggregation-transfer-backend", "disaggregation-bootstrap-port",
                     "disaggregation-ib-device"}  # fmt: skip
@@ -447,6 +453,14 @@ def _pd_spec(spec: dict, n: int) -> dict:
     backend = spec.get("transfer_backend", DEFAULT_TRANSFER_BACKEND)
     if backend not in TRANSFER_BACKENDS:
         raise ValueError(f"replicas: transfer_backend {backend!r} not in {TRANSFER_BACKENDS}")
+    if backend == "fake" and "prefill" in roles:
+        raise ValueError(
+            "replicas: SGLang 0.5.20 refuses transfer_backend 'fake' on a prefill server; keep a real "
+            "backend and set fake_transfer: true (the router sends the fake bootstrap host, no KV moves)"
+        )
+    fake = spec.get("fake_transfer", False)
+    if not isinstance(fake, bool):
+        raise ValueError(f"replicas: fake_transfer must be true or false, got {fake!r}")
     port = int(spec.get("bootstrap_port", DEFAULT_BOOTSTRAP_PORT))
     if not 1024 <= port <= 65535 - n:
         raise ValueError(f"replicas: bootstrap_port {port} out of range")
@@ -460,6 +474,7 @@ def _pd_spec(spec: dict, n: int) -> dict:
     return {
         "roles": roles,
         "transfer_backend": backend,
+        "fake_transfer": fake,
         "bootstrap_port": port,
         "ib_device": spec.get("ib_device"),
         "role_args": {r: dict(role_args.get(r) or {}) for r in ROLES},
@@ -543,6 +558,8 @@ def router_args(spec: dict) -> list[str]:
         pd = ["--roles", ",".join(spec["roles"]), "--bootstrap-ports", ",".join(ports)]
         if spec.get("pd_protocol") == "vllm":
             pd += ["--pd-protocol", vllm_pd.router_protocol(spec)]
+        if spec.get("fake_transfer"):
+            pd += ["--fake-transfer"]
         if spec.get("prefill_sticky"):
             pd += ["--prefill-sticky", "--prefill-sticky-margin", str(spec["prefill_sticky_margin"])]
     if spec.get("within_group", "least_loaded") != "least_loaded":

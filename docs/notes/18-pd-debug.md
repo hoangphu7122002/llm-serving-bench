@@ -196,6 +196,11 @@ before it, socket maxima, and (Container) whether sysctl writes worked. Raw: `<v
 - Measured: with the connection pool OFF, the one-connection-per-transfer path fails with `Cannot assign requested address` at c64 (H3 is real for that path; the
   default has the pool ON). `tcp-loopback` lost one request (router 502).
 - Not measured: `fake` never started, so the router and PD protocol were not isolated; 16c (NIXL) was not run.
+- Cause of the `fake` NO START (found 2026-10-14 in the SGLang 0.5.20 wheel, `arg_groups/pd_disaggregation_hook.py`): a prefill
+  server asserts `disaggregation_transfer_backend != "fake"` at launch; `fake` is a decode-only backend. Both sides instead take
+  `FakeKVSender` / `FakeKVReceiver` for any request whose `bootstrap_host` is `2.2.2.2` (`disaggregation/utils.py`), whatever their
+  backend. Fix: the variant now keeps `mooncake_tcp` and sets `fake_transfer: true` (router `--fake-transfer` sends that host);
+  `transfer_backend: fake` with a prefill role is refused on the laptop, and the fake engine asserts like SGLang. Not rerun on a GPU.
 
 ### 7.2 16d: PD capacity rerun with the `tcp-fix` settings (measured)
 

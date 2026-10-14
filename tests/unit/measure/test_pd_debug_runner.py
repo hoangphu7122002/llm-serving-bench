@@ -13,7 +13,7 @@ from measure.domain.pd_debug import probe_settings, variants
 
 SPEC = {
     "variants": [
-        {"name": "fake", "transfer_backend": "fake"},
+        {"name": "fake", "fake_transfer": True},
         {"name": "tcp-base", "restart_decode": True},
         {"name": "crash"},
         {"name": "nixl", "transfer_backend": "nixl", "needs_module": "nixl._api"},

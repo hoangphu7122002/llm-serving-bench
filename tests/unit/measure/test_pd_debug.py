@@ -11,7 +11,7 @@ SPEC = {
     "replicas": {"n": 2, "policy": "pd", "roles": ["prefill", "decode"], "transfer_backend": "mooncake_tcp"},
     "engine_args": {"disable-cuda-graph": True, "max-running-requests": 128},
     "variants": [
-        {"name": "fake", "transfer_backend": "fake"},
+        {"name": "fake", "fake_transfer": True},
         {"name": "tcp-base", "env": {"MC_TCP_ENABLE_CONNECTION_POOL": "true"}, "restart_decode": True},
         {"name": "tcp-page16", "engine_args": {"page-size": 16, "max-running-requests": 64}},
     ],
@@ -45,10 +45,8 @@ def test_each_variant_gets_a_full_pd_spec_and_merged_flags_and_env():
     vs = d.variants(SPEC)
     assert [v["name"] for v in vs] == ["fake", "tcp-base", "tcp-page16"]
     fake, base, page = vs
-    assert (
-        fake["replicas"]["transfer_backend"] == "fake"
-        and base["replicas"]["transfer_backend"] == "mooncake_tcp"
-    )
+    assert fake["replicas"]["fake_transfer"] and not base["replicas"]["fake_transfer"]
+    assert fake["replicas"]["transfer_backend"] == base["replicas"]["transfer_backend"] == "mooncake_tcp"
     assert base["replicas"]["engine_env"] == {"MC_TCP_ENABLE_CONNECTION_POOL": "true"}
     assert fake["replicas"]["engine_env"] == {}  # one variant's env never leaks into another
     assert base["restart_decode"] and not fake["restart_decode"]
@@ -64,6 +62,10 @@ def test_each_variant_gets_a_full_pd_spec_and_merged_flags_and_env():
         ({"variants": [{"name": "a"}, {"name": "a"}]}, "repeated"),
         ({"variants": [{"name": "../x"}]}, "unsafe"),
         ({"variants": [{"name": "a", "transfer_backend": "carrier-pigeon"}]}, "transfer_backend"),
+        (
+            {"variants": [{"name": "a", "transfer_backend": "fake"}]},
+            "fake_transfer",
+        ),  # SGLang: no fake prefill
         ({"variants": [{"name": "a", "env": {"CUDA_VISIBLE_DEVICES": "0"}}]}, "CUDA_VISIBLE_DEVICES"),
         ({"replicas": {"policy": "least_loaded"}, "variants": [{"name": "a"}]}, "policy must be pd"),
         ({"variants": []}, "no variants"),
