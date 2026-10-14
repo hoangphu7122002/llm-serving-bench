@@ -29,6 +29,9 @@
 #           round_robin | least_loaded | length_aware | prefix_hash); the load generator talks to the router.
 #           Tensor parallel needs nothing new: VALIDATE_ENGINE_ARGS='{"tp-size": 2, …}'. Logs:
 #           validate/replica<i>.server.log, router.server.log, requests.router.jsonl. See docs/notes/16.
+#           VALIDATE_WORKERS=4: the load generator runs the users in 4 processes (user i → process i % 4; same users,
+#           same window, outputs merged; level json "workers"). Default unset = one process, as every earlier run.
+#           For a busy container (4 x L4: 4 engines + router + client), note 16 §9.4. The dry run uses it too.
 # Outputs:  configs/validation.yaml · $SESSION_DIR/validate/{summary.parquet, levels/U=<U>.json, …}
 # Read it:  fixed levels (one engine start), users start mid-think (stationary_start). levels/U=<U>.json "attainment" per tier:
 #           standard ≥ 0.90 → the prediction holds; clearly lower → the open question for the report (think-time model
@@ -75,6 +78,7 @@ steps validate --capacity-json "$SRC/$BEST/capacity.json" \
   ${VALIDATE_USERS:+--users "$VALIDATE_USERS"} ${VALIDATE_ENGINE_ARGS:+--engine-args "$VALIDATE_ENGINE_ARGS"} \
   ${ENGINE_FLAG:+--engine "$ENGINE_FLAG"} ${VALIDATE_SEARCH:+--search "$VALIDATE_SEARCH"} \
   ${VALIDATE_REPEATS:+--repeats "$VALIDATE_REPEATS"} ${VALIDATE_REPLICAS:+--replicas "$VALIDATE_REPLICAS"} \
+  ${VALIDATE_WORKERS:+--workers "$VALIDATE_WORKERS"} \
   ${VALIDATE_LORA:+--lora "$VALIDATE_LORA" --lora-root "$LORA_ROOT" --lora-kind "$ENGINE_KIND"} ${BASE_FILE:+--base "$BASE_FILE"}
 export BENCH_DEADLINE_MARGIN_S="${PLAN_MARGIN_S:-600}"  # VALIDATE_SEARCH starts no level later than SESSION_DEADLINE - this
 cli run "$SESSION_DIR/configs/validation.yaml" --run-dir "$SESSION_DIR/validate"

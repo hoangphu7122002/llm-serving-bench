@@ -230,3 +230,25 @@ def test_vllm_style_request_for_an_adapter_the_engine_does_not_serve_fails(tmp_p
     rows = _answers(out)
     assert set(rows.filter(pl.col("adapter") != "a0")["status"]) == {"404"}
     assert set(rows.filter(pl.col("adapter") == "a0")["status"]) == {"ok"}
+
+
+def test_two_load_workers_measure_the_same_users_and_record_workers(tmp_path):
+    """search.workers 2 (VALIDATE_WORKERS): the users run in 2 spawned processes, outputs merged."""
+    exp = _search_experiment(tmp_path, fixed=True, levels=[4], start=4, max_users=4, workers=2)
+    cfg = yaml.safe_load(exp.read_text())
+    cfg["canary"] = {"every_s": 0.2, "max_tokens": 4}
+    exp.write_text(yaml.safe_dump(cfg))
+    run = Path(run_experiment(exp, argv=["x"])["run_dir"])
+    level = json.loads((run / "levels" / "U=4.json").read_text())
+    assert level["workers"] == 2 and level["n"] > 0 and level["client_lag_p99_ms"] is not None
+    assert json.loads((run / "metadata.json").read_text())["workers"] == 2
+    answers = pl.read_parquet(run / "levels" / "U=4.answers.parquet")
+    assert set(answers["user"]) == {0, 1, 2, 3}  # users 0, 2 in one process, 1, 3 in the other
+    assert (run / "levels" / "U=4.canary.jsonl").exists()  # one canary, from the parent
+
+
+def test_one_load_worker_writes_no_workers_key_in_the_level(tmp_path):
+    exp = _search_experiment(tmp_path, fixed=True, levels=[2], start=2, max_users=2)
+    run = Path(run_experiment(exp, argv=["x"])["run_dir"])
+    assert "workers" not in json.loads((run / "levels" / "U=2.json").read_text())  # as every earlier run
+    assert json.loads((run / "metadata.json").read_text())["workers"] == 1

@@ -18,7 +18,7 @@ import json
 import random
 import statistics
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 
 from shared.types import RequestRecord
 from workload.spec.domain.sampler import sample_session
@@ -27,6 +27,7 @@ from workload.spec.domain.spec import WorkloadSpec
 Send = Callable[
     [list[dict], int, str | None], Awaitable[tuple[RequestRecord, str]]
 ]  # messages, max_tokens, adapter
+WaitEnd = Callable[[Callable[[], int]], Awaitable[float]]  # in_window count → window end (multi-process)
 
 
 def pick_adapter(rng: random.Random, n: int, dist: str, s: float = 1.0) -> str | None:
@@ -143,6 +144,9 @@ async def run_users(
     stats: dict | None = None,
     stationary: bool = False,
     lora: dict | None = None,
+    uids: Sequence[int] | None = None,
+    t0: float | None = None,
+    wait_end: WaitEnd | None = None,
 ) -> list[RequestRecord]:
     """Run n_users concurrently; return records of requests sent in the measurement window.
 
@@ -154,31 +158,43 @@ async def run_users(
     If given, `stats` receives the actual window length (window_s) — throughput must be divided by it —
     the window bounds (window_start / window_end, perf_counter seconds) and every record of the level, warm-up
     and wind-down included (all_records): the answers file keeps them all, so configs share more prompts.
+
+    Multi-process load (measure/adapters/workers.py; all three None = one process, the default):
+    uids: run only these users of the n_users (user u keeps its own seed-derived stream and start delay, so
+    a user behaves the same whichever process runs it); t0: the shared start (perf_counter, system-wide
+    monotonic) to wait for; wait_end(in_window) → window end: replaces the local window rule (the parent
+    decides it over all workers and every process uses the same bounds).
     """
     spread = mean_think_s(spec) if start_spread_s is None else start_spread_s
     cap = max_measure_s if max_measure_s is not None else 4 * measure_s
     stop = asyncio.Event()
     records: list[RequestRecord] = []
-    t0 = time.perf_counter()
-    rngs = [random.Random(seed * 1_000_003 + u) for u in range(n_users)]
-    delays = (
-        stationary_delays(spec, n_users, seed)
-        if stationary
-        else [rngs[u].uniform(0, spread) for u in range(n_users)]
-    )
+    start = time.perf_counter() if t0 is None else t0
+    ids = range(n_users) if uids is None else uids
+    rngs = {u: random.Random(seed * 1_000_003 + u) for u in ids}
+    if stationary:  # one draw for ALL n_users (any subset reads the same delays)
+        every = stationary_delays(spec, n_users, seed)
+        delays = {u: every[u] for u in ids}
+    else:
+        delays = {u: rngs[u].uniform(0, spread) for u in ids}
+    if t0 is not None:  # the other workers start at the same instant
+        await asyncio.sleep(max(0.0, t0 - time.perf_counter()))
     tasks = [
         asyncio.create_task(_user(u, spec, prompts, send, rngs[u], delays[u], stop, records, lora))
-        for u in range(n_users)
+        for u in ids
     ]
-    window_start = t0 + warmup_s
+    window_start = start + warmup_s
 
     def in_window() -> int:
         return sum(1 for r in records if r.t_send >= window_start)
 
-    await asyncio.sleep(warmup_s + measure_s)
-    while in_window() < min_requests and time.perf_counter() - window_start < cap:
-        await asyncio.sleep(0.05)
-    t_end = time.perf_counter()
+    if wait_end is None:
+        await asyncio.sleep(warmup_s + measure_s)
+        while in_window() < min_requests and time.perf_counter() - window_start < cap:
+            await asyncio.sleep(0.05)
+        t_end = time.perf_counter()
+    else:
+        t_end = await wait_end(in_window)
     stop.set()
     if stats is not None:
         stats["window_s"] = t_end - window_start

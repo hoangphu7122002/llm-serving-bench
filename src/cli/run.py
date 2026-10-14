@@ -22,6 +22,9 @@ Optional `search` keys of a fixed run with repeats (plan param VALIDATE_REPEATS,
                  (never levels/U=*: the base levels and the repeats stay apart); summary.parquet = mean per U;
                  deadline_stop ends the run cleanly (ok-partial) before a repeat that would not fit
 Every level json also has client_lag_p99_ms / client_lag_max_ms (event-loop lag of this load generator).
+Optional `search.workers` K (plan param VALIDATE_WORKERS; default 1 = one process, as every earlier run): the
+U users run in K spawned processes (user i → process i % K, measure/adapters/workers.py), same users, same
+window, merged outputs; the client lag is pooled over all processes; level json + metadata get "workers".
 """
 
 from __future__ import annotations
@@ -39,12 +42,13 @@ from pathlib import Path
 import httpx
 import polars as pl
 
-from measure.adapters.client import stream_chat, with_adapter
+from measure.adapters.client import adapter_sender, stream_chat
 from measure.adapters.engine import Engine
 from measure.adapters.gpu import GpuSampler
 from measure.adapters.lag import lag_summary, sample_loop_lag
 from measure.adapters.record import append_run_index, write_run_files
 from measure.adapters.replicas import ReplicaSet
+from measure.adapters.workers import run_workers
 from measure.domain.metrics import prefix_hit_share, summarize
 from measure.domain.repeats import rep_stem, repeat_jobs, repeat_users, summary_rows
 from measure.domain.search import CapacitySearch, SearchStop, level_estimate_s, stop_before_deadline
@@ -131,6 +135,9 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
     results = Path(exp.get("results_dir") or os.environ.get("BENCH_RESULTS_DIR") or ROOT / "results")
     run_dir = run_dir or results / exp["name"] / time.strftime("%Y%m%d-%H%M%S")
     prompts = _prompts(exp, model_entry)
+    load_workers = int(search_cfg.get("workers") or 1)
+    if load_workers < 1:
+        raise ValueError(f"search.workers must be >= 1, got {load_workers}")
     python = os.environ.get("ENGINE_PYTHON", sys.executable)
 
     if exp.get("replicas"):  # G3: N engines, one per GPU, behind the replica router (client → router URL)
@@ -163,6 +170,7 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
             "platform": os.environ.get("BENCH_PLATFORM", "unknown"),
             "plan": os.environ.get("BENCH_PLAN", "unknown"),
             "data_version": os.environ.get("BENCH_DATA_VERSION", "unknown"),
+            "workers": load_workers,  # load-generator processes (1 = the single-process client)
         },
         repo=ROOT,
         env=os.environ,
@@ -179,7 +187,9 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
             with GpuSampler(interval_s=search_cfg.get("gpu_interval_s", 0.5)) as gpu:
                 window: dict = {}
                 records = asyncio.run(
-                    _simulate(engine.base_url, users, spec, prompts, exp, search_cfg, window, seed)
+                    _simulate(
+                        engine.base_url, users, spec, prompts, exp, search_cfg, window, seed, load_workers
+                    )
                 )
             if gpu.rows:
                 tag = stem.split("_U=")[0] if "_U=" in stem else ""  # "", "confirm" or "rep<seed>"
@@ -200,6 +210,8 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
                 "gpu": gpu.unavailable or "sampled",
                 **lag_summary(window.get("client_lag", [])),
             }
+            if load_workers > 1:  # absent = 1 process (every run before multi-process load)
+                info["workers"] = load_workers
             if seed is not None:
                 info["seed"] = seed
             (levels_dir / f"{stem}.json").write_text(json.dumps(info))
@@ -394,20 +406,21 @@ async def _canary(http: httpx.AsyncClient, exp: dict, every_s: float, out: list[
         await asyncio.sleep(every_s)
 
 
-def _adapter_sender(http: httpx.AsyncClient, exp: dict):
-    """The load's `send(messages, max_tokens, adapter)`: a user's LoRA adapter goes into the request the way
-    the engine wants it, `exp["lora"]["style"]`: "sampling" (default, SGLang `lora_path`) | "model" (vLLM)."""
-    style = (exp.get("lora") or {}).get("style", "sampling")
+_adapter_sender = adapter_sender  # the load's sender (measure/adapters/client.py; cli.best_case, tests)
 
-    async def send(messages, max_tokens, adapter):
-        model, sampling = with_adapter(
-            exp.get("served_model", "default"), exp.get("sampling"), adapter, style
-        )
-        return await stream_chat(
-            http, model=model, messages=messages, max_tokens=max_tokens, sampling=sampling
-        )
 
-    return send
+def _users_kwargs(exp: dict, cfg: dict, seed: int | None) -> dict:
+    """run_users' load options of a level (one process or each worker of a multi-process level)."""
+    return {
+        "warmup_s": cfg.get("warmup_s", 30),
+        "measure_s": cfg.get("measure_s", 120),
+        "seed": exp.get("seed", 0) if seed is None else seed,
+        "start_spread_s": cfg.get("start_spread_s"),  # default: the spec's mean think time
+        "min_requests": cfg.get("min_requests", 0),
+        "max_measure_s": cfg.get("max_measure_s"),
+        "stationary": cfg.get("stationary_start", False),  # users start mid-think, as in steady state
+        "lora": exp.get("lora"),  # {n, dist, s}: one adapter per user session
+    }
 
 
 async def _simulate(
@@ -419,7 +432,10 @@ async def _simulate(
     cfg: dict,
     stats: dict,
     seed: int | None = None,
+    workers: int = 1,
 ):
+    if workers > 1:
+        return await _simulate_workers(base_url, users, spec, prompts, exp, cfg, stats, seed, workers)
     limits = httpx.Limits(max_connections=users + 8, max_keepalive_connections=users + 8)
     async with httpx.AsyncClient(base_url=base_url, limits=limits, timeout=None) as http:
         send = _adapter_sender(http, exp)
@@ -432,21 +448,7 @@ async def _simulate(
         )
         lag = asyncio.create_task(sample_loop_lag(stats.setdefault("client_lag", [])))
         try:
-            return await run_users(
-                users,
-                spec,
-                prompts,
-                send,
-                warmup_s=cfg.get("warmup_s", 30),
-                measure_s=cfg.get("measure_s", 120),
-                seed=exp.get("seed", 0) if seed is None else seed,
-                start_spread_s=cfg.get("start_spread_s"),  # default: the spec's mean think time
-                min_requests=cfg.get("min_requests", 0),
-                max_measure_s=cfg.get("max_measure_s"),
-                stats=stats,
-                stationary=cfg.get("stationary_start", False),  # users start mid-think, as in steady state
-                lora=exp.get("lora"),  # {n, dist, s}: one adapter per user session
-            )
+            return await run_users(users, spec, prompts, send, **_users_kwargs(exp, cfg, seed), stats=stats)
         finally:
             lag.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -455,6 +457,44 @@ async def _simulate(
                 canary.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
                     await canary
+
+
+async def _simulate_workers(
+    base_url: str,
+    users: int,
+    spec: WorkloadSpec,
+    prompts,
+    exp: dict,
+    cfg: dict,
+    stats: dict,
+    seed: int | None,
+    workers: int,
+):
+    """The same level as _simulate over `workers` processes; the canary stays here (one, not per worker)."""
+    job = {
+        "base_url": base_url,
+        "n_users": users,
+        "spec": spec,
+        "prompts": prompts,
+        "exp": {k: exp[k] for k in ("served_model", "sampling", "lora") if k in exp},
+        "users_kwargs": _users_kwargs(exp, cfg, seed),
+    }
+    every_s = exp.get("canary", {}).get("every_s", 0)
+    async with httpx.AsyncClient(base_url=base_url, timeout=None) as http:
+        canary = (
+            asyncio.create_task(_canary(http, exp, every_s, stats.setdefault("canary", [])))
+            if every_s
+            else None
+        )
+        try:
+            records, merged = await run_workers(workers, job)
+        finally:
+            if canary:
+                canary.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await canary
+    stats.update(merged)
+    return records
 
 
 def main() -> None:
