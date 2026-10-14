@@ -1195,3 +1195,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - Why: 16e (2 x L4) showed a bigger prefill chunk helps PD (standard 0.57 -> 0.74 at U=400). `role_engine_args` in VALIDATE_REPLICAS gives only the prefill GPUs chunk 2048. Plan only; not run. The 4 x L4 smoke (18s, backup account) was started the same day.
 
+
+## Step 79 — One table of measured SLO attainment for every load level · docs/reports/results-slo-table.md (2026-10-14)
+
+- Did: `scripts/analysis/slo_table.py` (stdlib + yaml, reads only the committed `levels/*.json` + `config.resolved.yaml`) builds `docs/reports/results-slo-table.md`: 121 measured rows (session, GPUs, config, U, seeds, strict / standard / relaxed mean ± sd, pass flags, n, n_failed, client lag p99) plus 2 TRT-LLM 19b rows left '?', a legend, a cross-check against notes 10 / 15 / 16; unit test with a fixture; `docs/reports/` registered in structure.md.
+- Found: every number quoted in notes 10 / 15 / 16 matches the level files at 3 decimals. Readings to keep in mind: 1-seed edges overstate the 3-seed ones (8a U=225 0.956 / 4e U=300 0.860 vs 12a U=260 0.886 ± 0.021; 8b U=300 0.912 vs 12b U=320 0.861 ± 0.045); 15d seed 1 0.902 vs 15c seed 1 0.951 at U=520 (same settings).
+- Limits: 19b (TRT-LLM U=260 / 320) has no run folder in the repo, so its cells are '?'; g1 / g2 dev and baseline runs (other workload and model) and probes / best-case 20a / failed pdmux sessions (no levels) are not in the table.
