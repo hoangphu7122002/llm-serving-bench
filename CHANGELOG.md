@@ -1252,3 +1252,22 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Same users for any K (digest of every user's sends and waits, recorded on main before the change, equal for K = 1, 2, 4). K = 1 =
   the old path, unchanged. Suggested: K = 4 on L4:4 with 16 CPUs (K = 2 with 8). Not run on a GPU yet. 4 x L4 plan headers now suggest
   `--hours 1.0` (a preempted 4-GPU container needs time to restart).
+
+## Step 86 — A Modal session resumes after a preemption instead of starting over · runbook-gpu-session-modal (2026-10-14)
+
+```
+ preempted ─► Modal restarts the same input (same launch id) ─► run_plan.sh: resume.json says "restart 1"
+   deadline = FIRST start + --hours (cost cap of the whole run) · ok steps skipped · finished levels read from disk
+   "RESUMED after preemption (restart 1): N min left" in session.log · `resume restart=1 left_min=N` in steps.txt
+```
+
+- Why: 18e (L4:4) was preempted ~12 min into validate; the restart ran record again, and with the original deadline
+  only 22 min were left, so validate was skipped.
+- Did: `BENCH_RESUME=1` + `BENCH_LAUNCH_ID` + `BENCH_HOURS` from the Modal session entry; `plan_steps.py resume-init`
+  (pure: steps ok in steps.txt, finished levels, cap left from the first start); `run_plan.sh` skips the non-final ok
+  steps and a DONE run entirely; a restarted container's hard stop = what is left of the cap (>= 5 min for report +
+  push); `cli.run` counts a level finished only when its json exists (a level cut mid-way is measured again, it no
+  longer breaks the resume) and writes `resumed` / `restarts` to metadata.json; Volume commit every 60 s (was 5 min),
+  a failed commit is printed. Flag unset (Lightning, `make dry`): unchanged, tested.
+- Cost: the killed attempt's billed time is lost; resume saves only the repeat. Not verified on a real preemption yet:
+  same launch id on restart, Volume contents kept (record re-ran in 18e: cause unknown) — what to check is in the runbook.
