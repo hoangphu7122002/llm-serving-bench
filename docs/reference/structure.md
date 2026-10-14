@@ -50,7 +50,8 @@ llm-serving-bench/
 │                               #     adapters.py (asyncio HTTP proxy, streams SSE; pd: SGLang bootstrap protocol);
 │                               #     vllm_pd.py (PURE: vLLM PD spec, --kv-transfer-config, bodies) · vllm_pd_proxy.py
 │                               #     (vLLM's PD flows: NIXL prefill-then-decode, Mooncake concurrent; note 19);
-│                               #     later (F21c) routing by model / LoRA / session + admission
+│                               #     admission control (length_aware `admit`: per-group in-flight cap → 503 +
+│                               #     Retry-After, note 16 §9.2); later (F21c) routing by model / LoRA / session
 │
 ├── tests/
 │   ├── unit/<area>/            # pure and fast (no processes, no network) — `make test`
@@ -68,7 +69,8 @@ llm-serving-bench/
 │   ├── engines/                #   sglang-default.yaml · vllm-default.yaml · trtllm-default.yaml (TensorRT-LLM trial, note 22)
 │   ├── experiments/            #   g1-dev-qwen3-0.6b · g2-baseline-qwen3-4b · g3-probe-backends (probe)
 │   └── plans/                  #   backends.yaml · quant-cache.yaml · … · two-l4-*.yaml (2xL4 layouts) · pd-debug*.yaml (PD debug
-│                               #   matrix, note 18): steps, params, time cap, the question
+│                               #   matrix, note 18) · four-l4-*.yaml (4xL4 layouts, note 16 §9; -admit: §9.2):
+│                               #   steps, params, time cap, the question
 │
 ├── workloads/specs/            # synthetic-1000x250.yaml (matches make predict) · assistant-mix.yaml (placeholder)
 │

@@ -204,6 +204,8 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
                 "attainment": s.attainment,
                 "n": s.n,
                 "n_failed": s.n_failed,
+                "n_rejected": s.n_rejected,
+                "reject_rate": s.reject_rate,
                 "total_tps": s.total_tps,
                 "window_s": window["window_s"],
                 "prefix_hit": prefix_hit_share(records),
@@ -319,6 +321,7 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
                         "n_failed": r["n_failed"],
                         "total_tps": r["total_tps"],
                         **{f"attainment_{k}": v for k, v in r["attainment"].items()},
+                        **({"reject_rate": r["reject_rate"]} if "reject_rate" in r else {}),
                     }
                     for r in rows
                 ]

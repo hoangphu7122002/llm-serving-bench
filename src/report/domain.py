@@ -101,12 +101,47 @@ def level_rows(levels: list[dict], reused: dict[str, dict] | None = None) -> tup
             ("strict", "standard", "relaxed").index(t) if t in ("strict", "standard", "relaxed") else 9
         ),
     )
-    headers = ["U", *tiers, "n", "client lag p99 ms", "source"]
+    rej = has_rejects(levels)
+    headers = ["U", *tiers, *(["reject rate"] if rej else []), "n", "client lag p99 ms", "source"]
     rows = [
-        [u, *[e["att"].get(t) for t in tiers], e["lv"].get("n"), e["lv"].get("client_lag_p99_ms"), e["src"]]
+        [
+            u,
+            *[e["att"].get(t) for t in tiers],
+            *([_rate(e["lv"].get("reject_rate"))] if rej else []),
+            e["lv"].get("n"),
+            e["lv"].get("client_lag_p99_ms"),
+            e["src"],
+        ]
         for u, e in sorted(by_u.items())
     ]
     return headers, rows
+
+
+# ---- admission control (note 16 §9.2): rejected requests (503) are FAILED in attainment ----------------
+
+REJECT_NOTE = (
+    "reject rate = share of requests refused with 503 by admission control; they count as FAILED in the "
+    "attainment (denominator = every request sent). The attainment of admitted requests alone is never "
+    "a verdict."
+)
+
+
+def has_rejects(levels: list[dict]) -> bool:
+    """Do these level files carry a reject rate (runs measured since admission control exists)?"""
+    return any("reject_rate" in lv for lv in levels)
+
+
+def _rate(v: float | None) -> str | None:
+    return None if v is None else f"{v:.3f}"
+
+
+def reject_stats(levels: list[dict]) -> dict[int, dict]:
+    """U → mean_sd of the reject rate over the repeats of that U ({} when the levels carry none)."""
+    by_u: dict[int, list[float]] = {}
+    for lv in levels:
+        if "reject_rate" in lv:
+            by_u.setdefault(int(lv["users"]), []).append(lv["reject_rate"])
+    return {u: mean_sd(v) for u, v in sorted(by_u.items())}
 
 
 def lag_warnings(levels: list[dict], limit_ms: float = LAG_WARN_P99_MS) -> list[str]:
@@ -209,16 +244,19 @@ def _tier_key(t: str) -> int:
 
 
 def repeat_tier_rows(
-    stats: dict[int, dict[str, dict]], planned: int | None = None
+    stats: dict[int, dict[str, dict]], planned: int | None = None, rejects: dict[int, dict] | None = None
 ) -> tuple[list[str], list[list]]:
-    """Per (U, tier): repeats, mean ± sd, min, max and the capacity-edge verdict."""
-    head = ["U", "tier", "repeats", "mean ± sd", "min", "max", "capacity edge"]
+    """Per (U, tier): repeats, mean ± sd, min, max, the capacity-edge verdict and, when the levels carry it
+    (`rejects` = reject_stats), the reject rate (mean ± sd) of that U next to the attainment."""
+    head = ["U", "tier", "repeats", "mean ± sd", *(["reject rate"] if rejects else []), "min", "max"]
+    head.append("capacity edge")
     rows = []
     for u, tiers in stats.items():
         for tier in sorted(tiers, key=_tier_key):
             s = tiers[tier]
             n = f"{s['n']} of {planned}" if planned and s["n"] != planned else s["n"]
-            rows.append([u, tier, n, fmt_pm(s), f"{s['min']:.3f}", f"{s['max']:.3f}", edge_verdict(s)])
+            rej = [fmt_pm(rejects.get(u))] if rejects else []
+            rows.append([u, tier, n, fmt_pm(s), *rej, f"{s['min']:.3f}", f"{s['max']:.3f}", edge_verdict(s)])
     return head, rows
 
 
@@ -262,14 +300,16 @@ def edge_rows(stats: dict[int, dict[str, dict]]) -> tuple[list[str], list[list]]
 def repeat_level_rows(levels: list[dict]) -> tuple[list[str], list[list]]:
     """One row per single repeat: U, seed, attainment per tier, n, client lag p99. levels = rep*_U=*.json."""
     tiers = sorted({t for lv in levels for t in lv["attainment"]}, key=_tier_key)
+    rej = has_rejects(levels)
     rows = [
         [
             lv["users"],
             lv.get("seed"),
             *[lv["attainment"].get(t) for t in tiers],
+            *([_rate(lv.get("reject_rate"))] if rej else []),
             lv.get("n"),
             lv.get("client_lag_p99_ms"),
         ]
         for lv in sorted(levels, key=lambda lv: (lv["users"], lv.get("seed") or 0))
     ]
-    return ["U", "seed", *tiers, "n", "client lag p99 ms"], rows
+    return ["U", "seed", *tiers, *(["reject rate"] if rej else []), "n", "client lag p99 ms"], rows

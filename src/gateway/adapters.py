@@ -9,6 +9,9 @@
   fully streamed, failed, or the client went away (always, in a finally).
 - Own endpoints: GET /health (the router is up; the launcher checks the engines itself) and GET /router/stats.
 - An engine that cannot be reached → 502 with a JSON error (the load generator counts it as a failed request).
+- Admission control (`admit`, length_aware only, note 16 §9.2): a request whose group is at its in-flight cap
+  → 503 with Retry-After, no upstream call, no started() / finished(); logged with status 503 ("rejected").
+  The load generator counts it as a FAILED request (it stays in the attainment denominator).
 - Optional request log (JSONL, one line per request): replica, estimated prompt tokens, in-flight at pick,
   status, time to first upstream byte and total time — to check balance and the router's own delay.
 - Policy pd (prefill / decode disaggregation, note 17): a JSON POST goes to one prefill AND one decode
@@ -130,6 +133,8 @@ class Proxy:
         info = self._info(method, headers, body)
         i = self.router.pick(info)
         in_flight = list(self.router.in_flight)
+        if not self.router.admit(i, info):  # admission control: the group is at its cap → 503, no upstream
+            return await self._reject(path, i, info, in_flight, out)
         self.router.started(i)
         t0 = time.perf_counter()
         status, t_first = 0, None
@@ -170,6 +175,30 @@ class Proxy:
                     )
                     + "\n"
                 )
+
+    async def _reject(self, path: str, i: int, info, in_flight: list[int], out: Sink) -> None:
+        """Refuse a request admission control did not admit: 503 + Retry-After, logged with status 503.
+        started() / finished() are never called: the replica's in-flight count is untouched."""
+        t0 = time.perf_counter()
+        retry = self.router.retry_after_s
+        group = self.router.group_of(i)
+        try:
+            await out.start(
+                503,
+                [
+                    ("content-type", "application/json"),
+                    ("retry-after", str(retry)),
+                    ("x-router-replica", str(i)),
+                ],
+            )
+            await out.write(json.dumps({"error": f"overloaded: {group} group at its in-flight cap"}).encode())
+            await out.end()
+        finally:
+            if self.log:
+                line = {"t": round(t0, 4), "path": path, "replica": i, "tok": info.prompt_tokens}
+                line |= {"in_flight": in_flight, "status": 503, "rejected": True, "group": group}
+                line |= {"first_s": None, "total_s": round(time.perf_counter() - t0, 4)}
+                self.log.write(json.dumps(line) + "\n")
 
     async def _drain(self, i: int, req: httpx.Request) -> tuple[int, float]:
         """Prefill side of a pd request: send, read the whole response, drop it. (status, seconds)."""

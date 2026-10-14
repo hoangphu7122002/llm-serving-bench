@@ -1257,6 +1257,36 @@ def test_four_l4_plans_share_engine_config_and_levels_and_differ_only_in_the_rou
     assert [p["session_no"] for p in plans.values()] == ["18a", "18b", "18c"]
 
 
+# ---- 4xL4 layout B + admission control (plan four-l4-length-admit, note 16 §9.2) ----
+
+
+def test_four_l4_length_admit_is_b_plus_admit_and_cannot_run_before_the_caps_are_set():
+    import json
+    from pathlib import Path
+
+    plan = steps.load_plan("four-l4-length-admit")
+    p, b = plan["params"], steps.load_plan("four-l4-length")["params"]
+    text = (Path(__file__).parents[3] / "config/plans/four-l4-length-admit.yaml").read_text()
+    assert "DO NOT run before the owner says so" in text.splitlines()[0]
+    assert "TO BE SET FROM B's ROUTER LOG" in text and "UNVERIFIED" in text
+    assert (p["VALIDATE_FROM"], p["VALIDATE_ENGINE_ARGS"]) == (b["VALIDATE_FROM"], b["VALIDATE_ENGINE_ARGS"])
+    spec = json.loads(p["VALIDATE_REPLICAS"])
+    assert {k: v for k, v in spec.items() if k != "admit"} == json.loads(b["VALIDATE_REPLICAS"])
+    assert json.loads(p["VALIDATE_REPEATS"]) == {"levels": [1200, 1800], "seeds": [1, 2, 3]}
+    assert plan["session_no"] == "18d" and plan["deadline_guard"]
+    with pytest.raises(ValueError, match="VALIDATE_REPLICAS: admit: max_in_flight_long"):
+        steps.replica_settings(spec)  # placeholder caps 0: refused until set from B's router log
+    set_caps = spec | {"admit": spec["admit"] | {"max_in_flight_long": 6, "max_in_flight_short": 40}}
+    s = steps.replica_settings(set_caps)
+    assert s["admit"] == {"max_in_flight_long": 6, "max_in_flight_short": 40, "retry_after_s": 3}
+
+
+def test_replica_settings_rejects_unknown_admit_keys():
+    spec = {"n": 4, "policy": "length_aware", "admit": {"max_in_flight_long": 2, "priority": 1}}
+    with pytest.raises(ValueError, match="VALIDATE_REPLICAS: admit: unknown keys"):
+        steps.replica_settings(spec)
+
+
 def test_validate_workers_goes_to_the_search_keys_and_one_worker_writes_nothing():
     """VALIDATE_WORKERS → search.workers (cli.run: multi-process load); unset / 1 = every earlier config."""
     search = {"start": 800, "max_users": 3200, "rel_tol": 0.25, "tiers": ["standard"]}
