@@ -345,3 +345,46 @@ at once, a tight retry loop). Priority scheduling was dropped (owner, 2026-10-14
   free cores only move the lag from the generator into the engines. Read `client_lag_p99_ms` per level: it should drop to a few ms.
 - **Not covered.** The router (`cli.route`) is still one asyncio process; its delay is in `requests.router.jsonl`, not in client lag.
 
+
+### 9.5 Result: 4 x L4 layout 2 long + 2 short (18e, 18g, 18h; 1 seed; 2026-10-14)
+
+- Setup: 4 x L4 in one Modal container (backup account), SGLang (qwen3-4b-fp8, fp8 KV, chunked prefill 256), `length_aware` router, threshold 3000 tokens,
+  **2 long replicas (GPUs 0, 1) + 2 short (GPUs 2, 3)**. 1 seed. 18e: U=800, single-process generator. 18g: U=1200, `VALIDATE_WORKERS=4`.
+  18h: capacity search from 1200 (known from 18g, not re-run), levels 1500 / 1800 / 2400, `VALIDATE_WORKERS=4`.
+  Runs: `results/runs/20261014-1235_session18e_four-l4-length-2x2`, `20261014-1420_session18g_...`, `20261014-1442_session18h_...`.
+
+| U | strict | standard | relaxed | n | client lag p99 | failed | workers |
+|---|---|---|---|---|---|---|---|
+| 800 (18e) | 0.770 | **0.956** | 0.990 | 1355 | 42.6 ms | 1 | 1 |
+| 1200 (18g) | 0.668 | **0.925** | 0.970 | 2037 | 5.2 ms | 0 | 4 |
+| 1500 (18h) | 0.514 | **0.838** | 0.925 | 2627 | 14.3 ms | 0 | 4 |
+| 1800 (18h) | 0.406 | **0.844** | 0.930 | 3103 | 16.1 ms | 0 | 4 |
+| 2400 (18h) | 0.191 | **0.636** | 0.787 | 4072 | 30.4 ms | 1 | 4 |
+
+- Search (standard, rel_tol 0.25): pass 1200 (reused from 18g) / fail 1500 (gap 25% = rel_tol), stop. Edge bracket 1200-1500.
+- Comparison at U=800, standard: layout B (18s, 1 long + 3 short) 0.883, strict 0.758, relaxed 0.954; **2+2 (18e) 0.956**, strict 0.770, relaxed 0.990.
+  2 x L4 length-aware (15f, 3 seeds): holds at 640 (0.931), fails at 800 (0.894).
+
+Per-replica TTFT (router-side first byte, `requests.router.jsonl`, status 200, whole run incl. warm-up and canary; file not committed):
+
+| run | replica | requests | TTFT p50 | p90 | p99 |
+|---|---|---|---|---|---|
+| 18e (U=800) | 0 long | 189 | 0.93 s | 1.79 s | 7.0 s |
+| 18e | 1 long | 140 | 0.84 s | 1.84 s | 5.6 s |
+| 18e | 2 short | 558 | 0.24 s | 0.70 s | 4.4 s |
+| 18e | 3 short | 550 | 0.22 s | 0.64 s | 5.5 s |
+| 18g (U=1200) | 0 long | 257 | 1.10 s | 2.65 s | 11.7 s |
+| 18g | 1 long | 236 | 1.09 s | 3.13 s | 12.0 s |
+| 18g | 2 short | 821 | 0.25 s | 0.69 s | 2.0 s |
+| 18g | 3 short | 802 | 0.27 s | 0.72 s | 3.0 s |
+
+Reading:
+- Second long replica fixes B's problem: long replica p90 TTFT 16.5 s (B, 18s) -> 1.8 s (2+2, 18e). Standard at 800: 0.883 -> 0.956.
+- **Standard edge on 4 x L4 2+2 is about 1200-1500**, about 1.9-2.3x the 2 x L4 edge (640-800): near-linear scaling. Caveat: 1 seed; 0.925 at 1200
+  is within the +-0.03 seed spread of the 0.90 line, so 1200 is not yet confirmed: 3 seeds at 1200 (and at 1500) are still needed.
+- Strict never passes (0.51 at 1500, 0.67 at 1200): the long-prompt ceiling (long prompts alone miss the strict TTFT), same as on 2 x L4.
+- Standard is not monotonic in U (1500 0.838, 1800 0.844): noise at 1 seed, not a trend. Relaxed holds up to 1800 (0.930); fails at 2400 (0.787).
+- 18e (single process, lag p99 42.6 ms) is slightly pessimistic versus 4-worker levels; lag stays <= 30 ms up to U=2400 with 4 workers.
+- Quality: valid 99.1-100 % per class at 1500-2400, repetitive <= 0.8 %.
+- Cost (backup account): 18e ~$1.1 (validate 812 s), 18g ~$1.25 (825 s), 18h ~$2.8 (validate 2139 s). Two earlier 18e attempts failed for
+  infrastructure reasons (validate skipped for time; laptop disconnect without `--detach`; Modal preemption): ~$2.6 lost.

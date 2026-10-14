@@ -1,0 +1,8 @@
+commit c3fa0901e029941bde8cefa96c396787c4b19ead
+Merge: c87af6b 8c5bdbb
+Author: Nguyễn Đắc Hoàng Phú <74962711+hoangphu7122002@users.noreply.github.com>
+Date:   Wed Oct 14 14:20:23 2026 +0700
+
+    Merge pull request #118 from hoangphu7122002/feat/multiprocess-loadgen
+    
+    feat: multi-process load generator (VALIDATE_WORKERS), off by default
