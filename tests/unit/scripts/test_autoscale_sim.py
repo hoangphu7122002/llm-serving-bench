@@ -1,4 +1,4 @@
-"""autoscale_sim: target state, spike = a few violating minutes, night = 1 replica, scale-down only after DOWN_MIN."""
+"""autoscale_sim: target state, spike = a few violating minutes, night = 1 replica, slow scale-down."""
 
 from script_loader import load_script
 
