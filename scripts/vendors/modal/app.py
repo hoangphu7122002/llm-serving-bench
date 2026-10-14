@@ -15,7 +15,7 @@ Mapping from the Studio (docs/ops/runbook-gpu-session-modal.md):
                                      VALIDATE_ENGINE=vllm-… pick it via ENGINE_PYTHON_VLLM, see _lib.sh)
                                    + bench venv /opt/bench (uv sync of pyproject.toml / uv.lock)
     ~/models                     → Volume "bench-models" at /models (MODEL_DIR)
-    results/ on the Studio disk  → Volume "bench-results" at /results (committed every 5 min and at the end)
+    results/ on the Studio disk  → Volume "bench-results" at /results (committed every 60 s and at the end)
     (new) JIT / compile caches   → Volume "bench-cache" at /cache: FlashInfer JIT, Triton, vLLM torch.compile
                                    (shortens the cold start from the 2nd run on)
     git pull                     → the local checkout is mounted at /root/bench on every run (incl. .git)
@@ -42,6 +42,7 @@ import os
 import subprocess
 import threading
 import time
+import uuid
 from pathlib import Path
 
 import modal
@@ -209,11 +210,38 @@ VOLUMES = {"/models": models_vol, "/results": results_vol}
 GPU_VOLUMES = {**VOLUMES, CACHE_DIR: cache_vol}  # the cache is only written by GPU runs
 
 
+COMMIT_EVERY_S = (
+    60  # a preemption loses at most this much of the results Volume (was 300 s before 2026-10-14)
+)
+FINAL_GRACE_S = 300  # a restart with (almost) no time left still gets this long for report + push
+
+
 def _commit_every(seconds: int, stop: threading.Event) -> None:
-    """Results survive a timeout or crash: commit the results Volume periodically."""
+    """Results survive a timeout, crash or preemption: commit the results Volume periodically. A failed commit
+    is printed (not silently ending the thread) and retried at the next tick."""
     while not stop.wait(seconds):
-        results_vol.commit()
-        cache_vol.commit()
+        for vol in (results_vol, cache_vol):
+            try:
+                vol.commit()
+            except Exception as e:  # noqa: BLE001 — keep committing whatever went wrong once
+                print(f"[modal] volume commit failed: {e!r}", flush=True)
+
+
+def _attempt_s(hours: float, env: dict[str, str], now: float | None = None) -> int:
+    """Hard stop (s) of THIS attempt. First start: the whole cap. A restart of the same launch after a
+    preemption (resume.json on the Volume has this BENCH_LAUNCH_ID; scripts/run_plan.sh writes it): only what
+    is left of the cap since the first start, at least FINAL_GRACE_S (report + push), at most the cap."""
+    cap = int(hours * 3600)
+    if env.get("BENCH_RESUME") != "1" or not env.get("SESSION_DIR"):
+        return cap
+    try:
+        st = json.loads((Path(env["SESSION_DIR"]) / "resume.json").read_text())
+        if st.get("launch_id") != env.get("BENCH_LAUNCH_ID"):
+            return cap
+        left = float(st["first_start"]) + cap - (time.time() if now is None else now)
+    except (OSError, ValueError, KeyError, TypeError):
+        return cap
+    return min(cap, max(int(left), FINAL_GRACE_S))
 
 
 def _sh(cmd: str, env: dict[str, str] | None = None) -> int:
@@ -261,7 +289,7 @@ def setup_models(keys: list[str]) -> None:
 
 def _run(cmd: str, env: dict[str, str]) -> int:
     stop = threading.Event()
-    threading.Thread(target=_commit_every, args=(300, stop), daemon=True).start()
+    threading.Thread(target=_commit_every, args=(COMMIT_EVERY_S, stop), daemon=True).start()
     try:
         return _sh(cmd, env)
     finally:
@@ -274,9 +302,15 @@ def _run(cmd: str, env: dict[str, str]) -> int:
     volumes=GPU_VOLUMES, secrets=[hf_secret], gpu="L4", cpu=CPU, memory=MEMORY_MB, timeout=24 * 3600
 )
 def gpu_run(cmd: str, gpu: str, hours: float, env: dict[str, str]) -> int:
-    """Run one shell command in the repo on the GPU; `timeout` ends it after `hours` (billing stops)."""
+    """Run one shell command in the repo on the GPU; `timeout` ends it after `hours` (billing stops). A
+    session restarted after a preemption gets only what is left of `hours` (_attempt_s)."""
     env = {"BENCH_GPU": _gpu_name(gpu), "BENCH_GPU_COUNT": str(_gpu_count(gpu)), **env}
-    return _run(f"timeout --signal=INT {int(hours * 3600)} bash -c {_quote(cmd)}", env)
+    limit = _attempt_s(hours, env)
+    if limit < int(hours * 3600):
+        print(
+            f"[modal] RESUMED after preemption: hard stop in {limit / 60:.0f} min (cap {hours} h)", flush=True
+        )
+    return _run(f"timeout --signal=INT {limit} bash -c {_quote(cmd)}", env)
 
 
 def _quote(s: str) -> str:
@@ -297,7 +331,7 @@ if TRTLLM_ON:  # only BENCH_TRTLLM=1 (cli.py --image trtllm) defines it: other r
     def gpu_run_trtllm(cmd: str, gpu: str, hours: float, env: dict[str, str]) -> int:
         """gpu_run in the TensorRT-LLM image (note 22)."""
         env = {"BENCH_GPU": _gpu_name(gpu), "BENCH_GPU_COUNT": str(_gpu_count(gpu)), **env}
-        return _run(f"timeout --signal=INT {int(hours * 3600)} bash -c {_quote(cmd)}", env)
+        return _run(f"timeout --signal=INT {_attempt_s(hours, env)} bash -c {_quote(cmd)}", env)
 
 
 def _remote(gpu: str, image_name: str = ""):
@@ -459,18 +493,29 @@ def session(
     --env-json '{"VALIDATE_USERS": "300,450"}': plan params for this run (env beats the plan's default).
     --image trtllm: in the TensorRT-LLM image (plan trtllm-l4-screen, note 22; needs BENCH_TRTLLM=1)."""
     name = f"{session_id}_session{session_no}_{plan}"
-    d = f"/results/runs/{name}"
-    env = {
-        "SESSION_ID": session_id,
-        "SESSION_NO": session_no,
-        "SESSION_DIR": d,
-        "SESSION_LOG": f"{d}/session.log",
-        "SESSION_DEADLINE": str(int(time.time() + hours * 3600)),
-    }
+    env = _session_env(name, session_id, session_no, hours, uuid.uuid4().hex)
     cmd = f"mkdir -p $SESSION_DIR && bash {driver or 'scripts/run_plan.sh'} {_quote(plan)}"
     rc = _remote(gpu, image).remote(cmd, gpu, hours, {**_git_env(), **json.loads(env_json or "{}"), **env})
     print(f"results: modal volume get bench-results runs/{name} results/runs/")
     raise SystemExit(rc)
+
+
+def _session_env(name: str, session_id: str, session_no: str, hours: float, launch_id: str) -> dict[str, str]:
+    """The session's env. Modal re-invokes a preempted input with the SAME arguments, so `launch_id` (made
+    once on the laptop) tells run_plan.sh a restart of this launch from a new launch with the same --id
+    (BENCH_RESUME=1: scripts/run_plan.sh resumes, the cap counts from the first start; docs/ops runbook)."""
+    d = f"/results/runs/{name}"
+    return {
+        "SESSION_ID": session_id,
+        "SESSION_NO": session_no,
+        "SESSION_DIR": d,
+        "SESSION_LOG": f"{d}/session.log",
+        # fallback only: run_plan.sh replaces it with first container start + hours (resume.json)
+        "SESSION_DEADLINE": str(int(time.time() + hours * 3600)),
+        "BENCH_RESUME": "1",
+        "BENCH_LAUNCH_ID": launch_id,
+        "BENCH_HOURS": str(hours),
+    }
 
 
 RUNS_DIR = "/tmp/runs"  # sessions pulled from the HF runs repo (container disk, gone when it ends)

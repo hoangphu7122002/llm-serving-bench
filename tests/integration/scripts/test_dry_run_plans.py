@@ -7,6 +7,7 @@ Ported from the session-3 / session-4 dry-run tests."""
 
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -497,3 +498,73 @@ def test_best_case_dry_run_measures_every_engine_entry_and_writes_the_report(tmp
         assert row["ok"] > 0 and row["failed"] == 0
     md = (session / "best-case" / "report.md").read_text()
     assert "## vllm" in md and "## sglang" in md and "~75 tok/s" in md
+
+
+# ---- resume after a preemption (BENCH_RESUME=1, set by the Modal session entry) ---------------------------
+def _preempted_session(tmp_path: Path) -> Path:
+    """A two-l4-length run dir as a preemption leaves it: clock started 10 min ago, validate already ok."""
+    session = tmp_path / "session"
+    (session / ".done").mkdir(parents=True)
+    (session / ".done" / "validate").touch()
+    first = {
+        "launch_id": "L",
+        "first_start": time.time() - 600,
+        "hours": 1.0,
+        "restarts": 0,
+        "restarted_at": [],
+    }
+    (session / "resume.json").write_text(json.dumps(first))
+    (session / "steps.txt").write_text("validate ok 5 s\n")
+    return session
+
+
+def _run_plan(tmp_path: Path, session: Path, **extra: str) -> subprocess.CompletedProcess:
+    env = {k: v for k, v in os.environ.items() if not k.startswith("BENCH_RESUME")}
+    return subprocess.run(
+        ["bash", str(ROOT / "scripts" / "run_plan.sh"), "two-l4-length"],
+        env={
+            **env,
+            "DRY": "1",
+            "SESSION_DIR": str(session),
+            "SESSION_LOG": str(tmp_path / "s.log"),
+            "PYTHON_CMD": sys.executable,
+            **extra,
+        },
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+
+
+def test_a_restart_after_preemption_resumes_keeps_the_cap_and_a_done_run_is_not_rerun(tmp_path):
+    session = _preempted_session(tmp_path)
+    resume = {"BENCH_RESUME": "1", "BENCH_LAUNCH_ID": "L", "BENCH_HOURS": "1.0"}
+    p = _run_plan(tmp_path, session, **resume)
+    assert p.returncode == 0, p.stdout[-3000:] + p.stderr[-3000:]
+    log = (tmp_path / "s.log").read_text()
+    left = re.search(r"RESUMED after preemption \(restart 1\): (\d+) min left of the 1.0 h cap", log)
+    assert left and 49 <= int(left.group(1)) <= 50  # the cap counts from the FIRST start, 10 min ago
+    assert "skip validate (ok before the restart)" in log and not (session / "validate").exists()
+    lines = (session / "steps.txt").read_text().splitlines()
+    assert lines[1].startswith("resume restart=1 left_min=") and [x.split()[0] for x in lines[2:]] == [
+        "report",
+        "push",
+    ]
+    state = json.loads((session / "resume.json").read_text())
+    assert state["restarts"] == 1 and (session / "DONE").exists()
+    again = _run_plan(tmp_path, session, **resume)  # restarted once more after the end: nothing runs
+    assert again.returncode == 0 and "already DONE" in again.stdout
+    assert json.loads((session / "resume.json").read_text()) == state
+    assert (session / "steps.txt").read_text().splitlines() == lines
+
+
+def test_without_the_resume_flag_the_driver_behaves_as_before(tmp_path):
+    session = _preempted_session(tmp_path)
+    before = (session / "resume.json").read_text()
+    p = _run_plan(tmp_path, session)
+    assert p.returncode == 0, p.stdout[-3000:] + p.stderr[-3000:]
+    assert "RESUMED" not in (tmp_path / "s.log").read_text()
+    assert (session / "resume.json").read_text() == before
+    st = (session / "steps.txt").read_text().splitlines()
+    assert st[1].startswith("validate ok")  # begin() skipped it via .done and the driver logged it, as before
+    assert not any(x.startswith("resume") for x in st)

@@ -9,7 +9,7 @@ run in a Modal container. Commands: [`scripts/vendors/modal/cli.py`](../../scrip
  ───────────────────────────────────────  ──────────────────────────────────────────────────────────
  cli.py session --gpu L4:2 ───────────▶ image: SGLang venv /opt/sglang (= Studio freeze) + vLLM venv /opt/vllm + bench venv /opt/bench
    checkout (+ .git) mounted at /root/bench   /models  ← Volume bench-models  (setup once)
-                                              /results ← Volume bench-results (commit every 5 min + at the end)
+                                              /results ← Volume bench-results (commit every 60 s + at the end)
                                               /cache   ← Volume bench-cache   (FlashInfer JIT, Triton, vLLM torch.compile)
                                               bash scripts/run_plan.sh <plan>   (engine + client in one container)
                                               timeout = --hours → container ends → billing stops
@@ -42,7 +42,45 @@ modal volume get bench-results runs/<name> results/runs/
 - `--env KEY=VALUE` (repeatable): plan params for this run, e.g. `--env VALIDATE_USERS=300,450,600`.
   An env value beats the plan's default, as on the Studio. One plan per call (the Studio's `PLAN=a,b` chain does not exist here).
 - Resume: same `--id` (one step alone: run it on the Studio) → finished steps are skipped, measured levels are reused (as on the Studio).
+  A preemption restart resumes on its own, see [Preemption](#preemption-the-run-resumes-it-does-not-start-over-2026-10-14-after-18e).
 - The laptop may sleep only with `modal run --detach …` (otherwise closing the terminal stops the app).
+
+## Preemption: the run resumes, it does not start over (2026-10-14, after 18e)
+
+Modal may preempt a container ("Container terminated due to preemption"; seen on L4:4, 18e) and then restarts the
+SAME input with the SAME arguments. The session entry sets `BENCH_RESUME=1`, `BENCH_LAUNCH_ID` (one id per
+`cli.py session` call) and `BENCH_HOURS`; `scripts/run_plan.sh` then keeps `$SESSION_DIR/resume.json` on the Volume:
+
+```
+ launch (id L) ─► attempt 1: resume.json {launch L, first_start T0, restarts 0}  deadline = T0 + hours
+                    │ record ok · validate: U=800 done, U=1600 half-way ─╳ preempted
+                    ▼
+                 attempt 2: same id L → restart 1   deadline STILL T0 + hours (cost cap of the whole run)
+                    │ "RESUMED after preemption (restart 1): 22 min left …" in session.log + Modal log
+                    │ steps.txt: `resume restart=1 left_min=22`; ok steps (record) skipped
+                    │ validate: U=800 read from disk, U=1600 (no json) measured again — if it still fits
+                    ▼
+                 report + push always run; DONE → another restart runs nothing
+```
+
+- Steps `ok` in `steps.txt` are skipped (report / push always run again). Validate reuses every FINISHED level
+  (`levels/U=<n>.json` is written last; a level cut mid-way is measured again), in every mode (fixed levels,
+  search, repeats) — the same on-disk resume as `cli.run --run-dir`, nothing is passed as `known`.
+- Time: the `--hours` cap counts from the FIRST container start, never per restart. A restart gets
+  `cap − (now − first start)`; the plan's deadline guard skips what no longer fits ("validate skipped: 22 min left,
+  needs ~18 (+10 margin)") and the run ends with report + push. The hard stop of a restarted container is what is
+  left of the cap (at least 5 min for report + push). `metadata.json` of validate gets `resumed` / `restarts`.
+- Cost: the billed time of the killed attempt is lost; resume only saves repeating finished work. Budget
+  `--hours` with room for one restart on 4-GPU runs (plan headers: `--hours 1.0`).
+- A NEW launch with the same `--id` (by hand, after a crash or a stop) is not a restart: new clock, finished
+  steps still skipped through their `.done` markers, as before. Studio runs (no `BENCH_RESUME`) are unchanged.
+- Volume: committed every 60 s (was 5 min) and at the end; a preemption loses at most the last minute. A failed
+  commit is printed (`volume commit failed`) instead of silently ending the commit thread.
+- Not verified yet (no real preemption since the change), check on the next one: (1) the Modal log shows
+  "RESUMED after preemption" and `steps.txt` a `resume` line (= Modal re-invoked with the same launch id);
+  (2) `.done/` and `validate/levels/U=*.json` written before the kill are there (= the Volume commit kept them;
+  in 18e record ran again, so either the 5-min commit lost them or the restart did not see them); (3) the total
+  billed time stays near `--hours`. Count of restarts Modal allows per input: not checked.
 
 ## Both engines on an L40S (SGLang + vLLM)
 

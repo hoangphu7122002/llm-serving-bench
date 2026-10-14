@@ -76,6 +76,16 @@ def test_rerunning_into_the_same_run_dir_reuses_measured_levels(tmp_path):
     assert again["measured_now"] == [] and again["users"] == first["users"]
 
 
+def test_a_level_cut_mid_way_is_measured_again_on_resume(tmp_path):
+    exp = experiment(tmp_path)
+    first = run_experiment(exp, argv=["x"])
+    run = Path(first["run_dir"])
+    cut = min(first["measured_now"])
+    (run / "levels" / f"U={cut}.json").unlink()  # preempted after the parquet, before the json
+    again = run_experiment(exp, argv=["x"], run_dir=run)
+    assert again["measured_now"] == [cut] and (run / "levels" / f"U={cut}.json").exists()
+
+
 def _search_experiment(tmp_path, **search) -> Path:
     path = experiment(tmp_path)
     exp = yaml.safe_load(path.read_text())
