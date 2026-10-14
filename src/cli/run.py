@@ -4,7 +4,8 @@
 
 Steps: write command / config / metadata / env → start the engine → capacity search (each load level U:
 simulate U users, summarize, save levels/U=<n>.parquet) → summary.parquet + one row in results/runs.csv.
-Re-running with --run-dir reuses every level already on disk (Studio restarts, interrupted runs).
+Re-running with --run-dir reuses every FINISHED level on disk (its json written; Studio restarts, interrupted
+runs, Modal preemptions); a level cut mid-way is measured again.
 Experiment keys: name, model | model_path, engine (preset name or inline), engine_args, workload,
 prompts (corpus | words), slo_tiers | config/slo.yaml, pass_ratio, sampling, search, seed, results_dir,
 replicas (optional, G3: {n, gpus, policy, long_threshold_tokens, long_replicas, chars_per_token}: n copies of
@@ -120,6 +121,21 @@ def _slos(exp: dict) -> tuple[list[SLO], float]:
     return slos, exp.get("pass_ratio", ratio)
 
 
+def level_done(levels_dir: Path, stem: str) -> bool:
+    """A level is finished when its json exists: it is written LAST, after the parquet. A level cut mid-way (a
+    preemption, a kill) has at most the parquet and is measured again instead of failing the resume."""
+    return (levels_dir / f"{stem}.json").exists() and (levels_dir / f"{stem}.parquet").exists()
+
+
+def resume_meta(env) -> dict:
+    """metadata.json keys of a run inside a resumable launch (BENCH_RESUME=1, Modal; scripts/run_plan.sh):
+    resumed (restarted after a preemption) + restarts. Nothing otherwise: other metadata is unchanged."""
+    if env.get("BENCH_RESUME") != "1":
+        return {}
+    n = int(env.get("BENCH_RESTARTS") or 0)
+    return {"resumed": n > 0, "restarts": n}
+
+
 def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None) -> dict:
     exp = read_yaml(exp_path)
     model_path, model_entry = _model(exp)
@@ -171,6 +187,7 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
             "plan": os.environ.get("BENCH_PLAN", "unknown"),
             "data_version": os.environ.get("BENCH_DATA_VERSION", "unknown"),
             "workers": load_workers,  # load-generator processes (1 = the single-process client)
+            **resume_meta(os.environ),
         },
         repo=ROOT,
         env=os.environ,
@@ -183,7 +200,7 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
     def run_level(users: int, stem: str, seed: int | None = None) -> dict:
         """One load level → levels/<stem>.{parquet,json,…}; reused when the files exist (resume)."""
         path = levels_dir / f"{stem}.parquet"
-        if not path.exists():
+        if not level_done(levels_dir, stem):
             with GpuSampler(interval_s=search_cfg.get("gpu_interval_s", 0.5)) as gpu:
                 window: dict = {}
                 records = asyncio.run(
@@ -240,9 +257,7 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
         """`fn` that raises SearchStop when a new level would not fit before the session deadline."""
         if not guard:
             return fn
-        return stop_before_deadline(
-            fn, **guard, is_new=lambda u: not (levels_dir / f"{stem_of(u)}.json").exists()
-        )
+        return stop_before_deadline(fn, **guard, is_new=lambda u: not level_done(levels_dir, stem_of(u)))
 
     confirm_seed = exp.get("seed", 0) + 1  # another sample of the same load: noise, not a different test
 

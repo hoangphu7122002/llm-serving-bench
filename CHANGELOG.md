@@ -1253,7 +1253,26 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
   the old path, unchanged. Suggested: K = 4 on L4:4 with 16 CPUs (K = 2 with 8). Not run on a GPU yet. 4 x L4 plan headers now suggest
   `--hours 1.0` (a preempted 4-GPU container needs time to restart).
 
-## Step 86 — 4 x L4, 2 long + 2 short: standard edge about 1200-1500 users, near-linear vs 2 x L4 · note 16 §9.5, runs 18e / 18g / 18h (2026-10-14)
+## Step 86 — A Modal session resumes after a preemption instead of starting over · runbook-gpu-session-modal (2026-10-14)
+
+```
+ preempted ─► Modal restarts the same input (same launch id) ─► run_plan.sh: resume.json says "restart 1"
+   deadline = FIRST start + --hours (cost cap of the whole run) · ok steps skipped · finished levels read from disk
+   "RESUMED after preemption (restart 1): N min left" in session.log · `resume restart=1 left_min=N` in steps.txt
+```
+
+- Why: 18e (L4:4) was preempted ~12 min into validate; the restart ran record again, and with the original deadline
+  only 22 min were left, so validate was skipped.
+- Did: `BENCH_RESUME=1` + `BENCH_LAUNCH_ID` + `BENCH_HOURS` from the Modal session entry; `plan_steps.py resume-init`
+  (pure: steps ok in steps.txt, finished levels, cap left from the first start); `run_plan.sh` skips the non-final ok
+  steps and a DONE run entirely; a restarted container's hard stop = what is left of the cap (>= 5 min for report +
+  push); `cli.run` counts a level finished only when its json exists (a level cut mid-way is measured again, it no
+  longer breaks the resume) and writes `resumed` / `restarts` to metadata.json; Volume commit every 60 s (was 5 min),
+  a failed commit is printed. Flag unset (Lightning, `make dry`): unchanged, tested.
+- Cost: the killed attempt's billed time is lost; resume saves only the repeat. Not verified on a real preemption yet:
+  same launch id on restart, Volume contents kept (record re-ran in 18e: cause unknown) — what to check is in the runbook.
+
+## Step 87 — 4 x L4, 2 long + 2 short: standard edge about 1200-1500 users, near-linear vs 2 x L4 · note 16 §9.5, runs 18e / 18g / 18h (2026-10-14)
 
 - Did: SGLang, `length_aware` router (threshold 3000), 2 long + 2 short replicas on 4 x L4, 1 seed. Standard / strict / relaxed: U=800 0.956 / 0.770 / 0.990;
   U=1200 0.925 / 0.668 / 0.970; U=1500 0.838 / 0.514 / 0.925; U=1800 0.844 / 0.406 / 0.930; U=2400 0.636 / 0.191 / 0.787. 4-worker load generator: lag p99 5-30 ms.
