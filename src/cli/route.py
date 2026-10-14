@@ -58,6 +58,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument(
         "--pd-protocol", choices=PD_PROTOCOLS, default="sglang", help="pd: whose request flow (note 17 / 19)"
     )
+    ap.add_argument(
+        "--fake-transfer",
+        action="store_true",
+        help="pd (SGLang): send the fake bootstrap host 2.2.2.2, both engines skip the KV transfer",
+    )
     ap.add_argument("--prefill-sticky", action="store_true", help="pd: prefill replica by conversation key")
     ap.add_argument("--prefill-sticky-margin", type=int, default=DEFAULT_STICKY_MARGIN, help="pd: see above")
     ap.add_argument("--max-in-flight-long", type=int, help="length_aware admission cap of the long group")
@@ -113,7 +118,14 @@ async def run(a: argparse.Namespace) -> None:
         admit_of(a),
     )
     log = a.log.open("a", buffering=1 << 16) if a.log else None
-    proxy = Proxy(router, a.upstream, log=log, bootstrap_ports=ports, pd_protocol=a.pd_protocol)
+    proxy = Proxy(
+        router,
+        a.upstream,
+        log=log,
+        bootstrap_ports=ports,
+        pd_protocol=a.pd_protocol,
+        fake_transfer=a.fake_transfer,
+    )
     server = await serve(proxy, a.host, a.port)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()

@@ -231,6 +231,27 @@ def test_bad_pd_specs_fail_on_the_laptop():
             replica_spec(bad)
 
 
+def test_pd_fake_backend_on_a_prefill_is_refused_like_sglang_0_5_20():
+    # SGLang 0.5.20 asserts "Prefill server does not support 'fake' as the transfer backend" at launch
+    # (16b: the fake variant never started); the plan must fail on the laptop instead
+    with pytest.raises(ValueError, match="fake_transfer"):
+        replica_spec({**PD, "transfer_backend": "fake"})
+
+
+def test_pd_fake_transfer_keeps_a_real_backend_and_tells_the_router():
+    s = replica_spec({**PD, "fake_transfer": True})
+    assert s["fake_transfer"] is True and s["transfer_backend"] == "mooncake_tcp"
+    assert role_engine_args(s, 0)["disaggregation-transfer-backend"] == "mooncake_tcp"  # the prefill starts
+    assert "--fake-transfer" in router_args(s)
+    assert replica_spec(PD)["fake_transfer"] is False and "--fake-transfer" not in router_args(
+        replica_spec(PD)
+    )
+    vllm = {"n": 2, "policy": "pd", "pd_protocol": "vllm", "fake_transfer": True}  # SGLang-only key
+    for bad in ({**PD, "fake_transfer": "yes"}, vllm):
+        with pytest.raises(ValueError):
+            replica_spec(bad)
+
+
 # ---- policy pd: sticky prefill, per-role engine flags ----------------------------------------------------
 
 

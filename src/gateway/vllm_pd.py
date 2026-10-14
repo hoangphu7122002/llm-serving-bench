@@ -34,7 +34,7 @@ DEFAULT_BOOTSTRAP_PORT = 8998  # VLLM_MOONCAKE_BOOTSTRAP_PORT default; prefill k
 DEFAULT_HOST_IP = "127.0.0.1"  # every engine is in one container: loopback, never a guessed interface
 ROLES = ("prefill", "decode")
 KV_ROLE = {"prefill": "kv_producer", "decode": "kv_consumer"}
-# pd spec keys of the vLLM protocol (the SGLang-only ones, transfer_backend / ib_device, are refused)
+# pd spec keys of the vLLM protocol (SGLang-only transfer_backend / ib_device / fake_transfer are refused)
 KEYS = {
     "pd_protocol",
     "roles",
@@ -63,7 +63,7 @@ PREFILL_DROPS = ("stream_options", "min_tokens", "min_completion_tokens")  # "no
 
 def pd_spec(spec: dict, n: int) -> dict:
     """The pd keys of a `"pd_protocol": "vllm"` replica spec, checked and filled."""
-    bad = set(spec) & {"transfer_backend", "ib_device"}
+    bad = set(spec) & {"transfer_backend", "ib_device", "fake_transfer"}
     if bad:
         raise ValueError(f"replicas: {sorted(bad)} are SGLang PD keys, not for pd_protocol vllm")
     roles = list(spec.get("roles", ["prefill"] + ["decode"] * (n - 1)))

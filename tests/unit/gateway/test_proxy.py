@@ -227,6 +227,24 @@ def test_pd_sends_the_same_body_with_bootstrap_fields_to_prefill_and_decode():
     assert proxy.router.in_flight == [0, 0] and proxy.router.served == [1, 1]
 
 
+def test_pd_fake_transfer_sends_sglang_fake_bootstrap_host_to_both_sides():
+    # SGLang 0.5.20 uses FakeKVSender / FakeKVReceiver for a request whose bootstrap_host is 2.2.2.2
+    # (disaggregation/utils.py FAKE_BOOTSTRAP_HOST), whatever the engines' --disaggregation-transfer-backend
+    prefill, decode = FakeLLM(prefill_s=0.02, decode_s=0.0), FakeLLM(prefill_s=0.03, decode_s=0.005)
+    proxy = Proxy(
+        Router(2, "pd", roles=["prefill", "decode"]),
+        ["http://127.0.0.1:30001", "http://127.0.0.1:30002"],
+        [prefill.transport(), decode.transport()],
+        bootstrap_ports=[8998, None],
+        rng=random.Random(7),
+        fake_transfer=True,
+    )
+    sink = post(proxy, body("hello", max_tokens=4))
+    assert sink.status == 200 and sink.ended
+    assert prefill.requests == decode.requests and decode.requests[0]["bootstrap_host"] == "2.2.2.2"
+    assert decode.requests[0]["bootstrap_port"] == 8998
+
+
 def test_pd_rooms_differ_between_requests():
     proxy, prefill, _ = make_pd()
     post(proxy, body("a"))

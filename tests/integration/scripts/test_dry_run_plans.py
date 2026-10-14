@@ -433,7 +433,7 @@ def test_pd_debug_matrix_runs_every_variant_and_a_broken_one_does_not_stop_it(tm
         },
         "engine_args": {"disable-cuda-graph": True},
         "variants": [
-            {"name": "fake", "transfer_backend": "fake"},
+            {"name": "fake", "fake_transfer": True},  # SGLang refuses backend fake on a prefill
             {
                 "name": "broken",
                 "engine_args": {"slowdown-at": "not-a-number"},

@@ -28,6 +28,7 @@ VARIANT_KEYS = {
     "name",
     "why",
     "transfer_backend",
+    "fake_transfer",
     "env",
     "engine_args",
     "role_args",
@@ -125,6 +126,8 @@ def variants(spec: dict) -> list[dict]:
         rep = {**base, "engine_env": {**(base.get("engine_env") or {}), **(v.get("env") or {})}}
         if "transfer_backend" in v:
             rep["transfer_backend"] = v["transfer_backend"]
+        if "fake_transfer" in v:
+            rep["fake_transfer"] = v["fake_transfer"]
         if "role_args" in v:
             rep["role_args"] = v["role_args"]
         out.append(

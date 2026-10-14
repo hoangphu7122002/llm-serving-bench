@@ -1139,7 +1139,11 @@ def test_pd_debug_plan_runs_the_matrix_on_the_16a_engine_config_within_about_two
         "mooncake-auto",
     } <= set(names)
     by = {v["name"]: v for v in vs}
-    assert by["fake"]["replicas"]["transfer_backend"] == "fake"
+    # SGLang 0.5.20 refuses --disaggregation-transfer-backend fake on a prefill (16b: NO START): the fake
+    # variant keeps mooncake_tcp on both engines and the router sends the fake bootstrap host instead
+    assert by["fake"]["replicas"]["fake_transfer"] is True
+    assert by["fake"]["replicas"]["transfer_backend"] == "mooncake_tcp"
+    assert not any(v["replicas"]["fake_transfer"] for v in vs if v["name"] != "fake")
     assert by["mooncake-auto"]["replicas"]["transfer_backend"] == "mooncake"
     assert all(by[n]["replicas"]["transfer_backend"] == "mooncake_tcp" for n in names if n.startswith("tcp-"))
     assert by["tcp-base"]["replicas"]["engine_env"] == pd_env() and by["tcp-base"]["restart_decode"]
