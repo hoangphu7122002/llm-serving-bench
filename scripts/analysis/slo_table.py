@@ -282,10 +282,7 @@ def cross_check(rows: list[dict]) -> list[str]:
 
 
 # Planned runs whose level files are NOT in the repo (no results/runs/ folder): cells stay '?'.
-MISSING_ROWS = [
-    "| 19b | 1xL4 | trtllm; FP8 ckpt (bf16 fallback), budget 256, chunked prefill, kv fp8 (note 22; not in repo) | 260 | ? | ? | ? | ? | ? ? ? | ? | ? | ? |",
-    "| 19b | 1xL4 | trtllm; FP8 ckpt (bf16 fallback), budget 256, chunked prefill, kv fp8 (note 22; not in repo) | 320 | ? | ? | ? | ? | ? ? ? | ? | ? | ? |",
-]
+MISSING_ROWS: list[str] = []  # 19b is now in results/runs/
 
 
 def notable(rows: list[dict]) -> list[str]:
@@ -336,9 +333,6 @@ def notable(rows: list[dict]) -> list[str]:
                     f"- non-monotonic standard ({gpus}; {cfg}): {lo['session']} U={lo['u']} {lo['standard']['mean']:.3f} < "
                     f"{hi['session']} U={hi['u']} {hi['standard']['mean']:.3f} (higher load scores higher; the notes read this as noise)."
                 )
-    out.append(
-        "- 19b (TRT-LLM, U=260 / 320): no results/runs folder and no levels in the repo; its cells are '?'."
-    )
     return out
 
 

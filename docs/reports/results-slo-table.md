@@ -74,6 +74,8 @@ Source: levels/*.json of each run (no parquet needed); session = id of results/r
 | 4/cache-on | 1xL4 | sglang; fp8, kv fp8, flashinfer, mixed, cache-report | 498 | - | 0.393 | 0.777 | 0.932 | n n y | 826 | 0 | - |
 | 4/cache-hicache | 1xL4 | sglang; fp8, kv fp8, flashinfer, mixed, cache-report, hicache | 498 | - | 0.414 | 0.782 | 0.939 | n n y | 826 | 0 | - |
 | 4/cache-off | 1xL4 | sglang; fp8, kv fp8, flashinfer, mixed, cache-report, radix off | 498 | - | 0.327 | 0.695 | 0.912 | n n y | 826 | 0 | - |
+| 19b | 1xL4 | trtllm; fp8 | 260 | 1 | 0.373 | 0.667 | 0.929 | n n y | 523 | 0 | 5.1 |
+| 19b | 1xL4 | trtllm; fp8 | 320 | 1 | 0.317 | 0.672 | 0.907 | n n y | 615 | 0 | 9.5 |
 | 7a | 1xL4 | vllm; fp8, budget 256 | 450 | - | 0.316 | 0.607 | 0.859 | n n n | 737 | 0 | - |
 | 8b | 1xL4 | vllm; fp8, budget 256, linear triton | 150 | - | 0.724 | 0.901 | 0.949 | n y y | 294 | 0 | - |
 | 8b | 1xL4 | vllm; fp8, budget 256, linear triton | 225 | - | 0.665 | 0.953 | 1.000 | n y y | 343 | 0 | - |
@@ -122,15 +124,15 @@ Source: levels/*.json of each run (no parquet needed); session = id of results/r
 | 15c | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000 | 400 | 1 | 0.722 | 0.916 | 0.946 | n y y | 760 | 0 | 16.1 |
 | 15c | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000 | 520 | 1 | 0.724 | 0.951 | 0.994 | n y y | 889 | 0 | 19.0 |
 | 15d | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000 | 520 | 1,2,3 | 0.693 ± 0.038 | 0.931 ± 0.027 | 0.981 ± 0.022 | n y y | 875 | 0 | 25.7 |
+| 15f | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000 | 640 | 1,2,3 | 0.632 ± 0.056 | 0.931 ± 0.014 | 0.991 ± 0.006 | n y y | 1062 | 1 | 12.5 |
 | 15c | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000 | 800 | 1 | 0.502 | 0.882 | 0.977 | n n y | 1318 | 0 | 43.6 |
+| 15f | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000 | 800 | 1,2,3 | 0.546 ± 0.050 | 0.894 ± 0.009 | 0.981 ± 0.006 | n n y | 1311 | 0 | 16.2 |
 | 15c | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000 | 1100 | 1 | 0.257 | 0.709 | 0.844 | n n n | 1826 | 0 | 58.8 |
 | 15e | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 4000 | 520 | 1 | 0.587 | 0.930 | 0.985 | n y y | 884 | 0 | 25.4 |
 | 15e | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 4000 | 800 | 1 | 0.345 | 0.824 | 0.973 | n n y | 1312 | 0 | 28.8 |
 | 15a | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas round_robin | 400 | 1 | 0.719 | 0.895 | 0.942 | n n y | 759 | 0 | 26.5 |
 | 15a | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas round_robin | 520 | 1 | 0.677 | 0.921 | 0.981 | n y y | 885 | 0 | 19.9 |
 | 15a | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas round_robin | 800 | 1 | 0.462 | 0.828 | 0.971 | n n y | 1318 | 0 | 27.2 |
-| 19b | 1xL4 | trtllm; FP8 ckpt (bf16 fallback), budget 256, chunked prefill, kv fp8 (note 22; not in repo) | 260 | ? | ? | ? | ? | ? ? ? | ? | ? | ? |
-| 19b | 1xL4 | trtllm; FP8 ckpt (bf16 fallback), budget 256, chunked prefill, kv fp8 (note 22; not in repo) | 320 | ? | ? | ? | ? | ? ? ? | ? | ? | ? |
 
 ## Cross-check
 
@@ -138,6 +140,7 @@ Source: levels/*.json of each run (no parquet needed); session = id of results/r
 
 Same GPUs, config and U measured in more than one session (standard tier; spread = run-to-run noise):
 - 2xL4 U=520 sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000: 15c (1 seed) 0.951; 15d (3 seeds) 0.931 ± 0.027
+- 2xL4 U=800 sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000: 15c (1 seed) 0.882; 15f (3 seeds) 0.894 ± 0.009
 
 Readings to check:
 - SGLang L4 standard: 1-seed 8a U=225 0.956 (pass) and 4e U=300 0.860 (fail) put the edge between them; 12a (3 seeds) U=260 0.886 ± 0.021 fails (mean - sd = 0.865), so the 3-seed edge is below 260 (a straight line from 225 to 300 would give about 0.912).
@@ -150,4 +153,3 @@ Readings to check:
 - non-monotonic standard (1xL4; vllm; fp8, budget 256, linear triton): 8b U=150 0.901 < 8b U=225 0.953 (higher load scores higher; the notes read this as noise).
 - non-monotonic standard (2xL4; sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000): 15c U=400 0.916 < 15c U=520 0.951 (higher load scores higher; the notes read this as noise).
 - non-monotonic standard (2xL4; sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas round_robin): 15a U=400 0.895 < 15a U=520 0.921 (higher load scores higher; the notes read this as noise).
-- 19b (TRT-LLM, U=260 / 320): no results/runs folder and no levels in the repo; its cells are '?'.
