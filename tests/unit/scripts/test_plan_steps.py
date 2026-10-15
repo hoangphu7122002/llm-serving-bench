@@ -1560,3 +1560,18 @@ def test_embed_break_point_plans_are_the_25b_twin_at_2_and_6_calls_per_s():
         }
         side = json.loads(p["VALIDATE_SIDECAR"])
         assert side == {**json.loads(ref["VALIDATE_SIDECAR"]), "rate_per_s": rate}
+
+
+def test_one_l4_qwen3vl_text_is_the_24a_run_on_the_vl_weights():
+    import json
+
+    root = Path(__file__).parents[3]
+    plan, ref = steps.load_plan("one-l4-qwen3vl-text"), steps.load_plan("one-l4-edge-seeds")
+    text = (root / "config/plans/one-l4-qwen3vl-text.yaml").read_text()
+    assert "DRAFT, NOT RUN" in text.splitlines()[0] and "DO NOT run before the owner says so" in text
+    p, b = plan["params"], ref["params"]
+    assert p["VALIDATE_MODEL"] == "qwen3-vl-4b-fp8" and "VALIDATE_SIDECAR" not in p
+    for key in ("VALIDATE_FROM", "VALIDATE_ENGINE_ARGS", "VALIDATION_MEASURE_S"):
+        assert p[key] == b[key]  # the 24a config, only the model differs
+    assert json.loads(p["VALIDATE_REPEATS"]) == {"levels": [225], "seeds": [1, 2, 3]}
+    assert plan["session_no"] == "26a" and plan["deadline_guard"]
