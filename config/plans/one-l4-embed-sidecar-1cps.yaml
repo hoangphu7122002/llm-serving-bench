@@ -1,0 +1,26 @@
+# Plan one-l4-embed-sidecar-1cps — DRAFT, NOT RUN. DO NOT run before the owner says so: do not start, schedule or `make dry` it for a session until then.
+# Break-point probe of one-l4-embed-sidecar (note 26): the same LLM + embedding sidecar on ONE L4, 1 embedding call/s (12x the ~0.08 calls/s of the trace mix), U=225, seed 1.
+#   25a (0.2 calls/s) passed, 25b (20 calls/s) failed (LLM standard 0.462, embedding p95 319 ms): where between? 25e (2 calls/s, seed 1) already cost the LLM ~0.03 (standard 0.858 vs 0.889 at seed 1, embedding p95 81 ms); this narrows the ceiling (12x the realistic rate).
+# BEFORE the run: the embedding model in the Volume of the account that runs it (cli.py stages it; the main account may need `app.py::setup --models qwen3-embedding-0.6b`, CPU, seconds).
+# Run (Modal, 1 x L4, detached; on the MAIN account, ~$1.36 left on 2026-10-15, so one run at a time, cap 0.6 h ~ $0.66):
+#   MODAL_TOKEN_ID / MODAL_TOKEN_SECRET of main in the environment, then
+#   python scripts/vendors/modal/cli.py session --plan one-l4-embed-sidecar-1cps --session 25g --gpu L4 --hours 0.6
+# Criteria (owner): LLM standard >= 0.886 (24a U=225 0.906 - 0.02; one seed, so read it against 24a's sd 0.017) AND embedding p95 <= 100 ms.
+# Memory split: as 25a / 25b (LLM 0.75, sidecar 0.12, sidecar started first; no VLM here).
+# Cost (estimate): ~0.4 h x $1.1/h ~ $0.45; cap 0.6 h. Laptop: keep it awake and the lid open (two runs were cancelled when it slept, note 26).
+name: one-l4-embed-sidecar-1cps
+session_no: 25g
+question: Does an embedding sidecar at 1 call/s on the same L4 keep the LLM standard attainment at U=225 within 0.02 of 24a with p95 under 100 ms?
+time_cap_h: 0.6
+steps: [record, validate, report, push]
+final_steps: [report, push]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256, "mem-fraction-static": 0.75}'
+  VALIDATE_REPEATS: '{"levels": [225], "seeds": [1]}'
+  VALIDATE_SIDECAR: '{"kind": "embedding", "model": "qwen3-embedding-0.6b", "mem_fraction": 0.12, "rate_per_s": 1, "input_tokens": 512}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""
