@@ -109,7 +109,7 @@ llm-serving-bench/
 ├── results/
 │   ├── runs.csv                # run index: one row per run
 │   ├── traces/                 # trace-analysis tables + figures (make analysis)
-│   ├── analysis/               # CPU analyses: predict/ (note 12) · kv_reuse/ (make kv-reuse, note 20)
+│   ├── analysis/               # CPU analyses: predict/ (note 12) · kv_reuse/ (make kv-reuse, note 20) · model-selection/ (note 27)
 │   ├── explore/…               # quick trial runs
 │   ├── <experiment>/<run_id>/  # one capacity run (see §4)
 │   └── runs/<id>_session<N>_<plan>/ # one run of a plan as GPU session N (PLAN.txt names the plan): light files
@@ -126,7 +126,7 @@ llm-serving-bench/
     ├── reports/                # generated result tables: results-slo-table.md (scripts/analysis/slo_table.py) · session3-overview.md
     ├── ops/                    # runbook-gpu-session.md · plans/<plan>.md · compute-log.md
     ├── notes/                  # learning journal: 01 env · 02 verl · 03 spike · 04 baseline · 05 techniques · 06 GPU #3 · 07 GPU #4/#4c ·
-    │                           #   … · 15 final 1xL4 · 16 two-L4 design (+ img/)
+    │                           #   … · 15 final 1xL4 · 16 two-L4 design (+ img/) · … · 27 model selection method
     └── course/                 # (planned) report ↔ course-criteria mapping, slides
 ```
 

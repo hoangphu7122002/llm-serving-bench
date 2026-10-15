@@ -1356,7 +1356,13 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - `qwen3-embedding-0.6b` in `config/models.yaml`; memory split LLM 0.75 + sidecar 0.12 (checked <= 0.90); the fake engine answers `/v1/embeddings` (dry runs pass).
 - Plans `one-l4-embed-sidecar` (0.2 calls/s, U=225, 3 seeds, ~$0.9) and `one-l4-embed-sidecar-stress` (20 calls/s, 1 seed, ~$0.45), DRAFT, NOT RUN. Baseline 24a (0.906 ± 0.017) reused. Tests added.
 
-## Step 100 — Plan: a VLM as the third model on the LLM's L4 (25c rare use, 25d stress), sidecar kind "vlm" · note 26 (2026-10-15)
+## Step 100 — Note 27: model selection methodology, applied today (no GPU) (2026-10-15)
+
+- `docs/notes/27-model-selection-methodology.md`: requirements from the workload (16k context, short non-thinking answers, one L4 FP8, Apache/MIT, SGLang 0.5.20, Vietnamese), a fixed candidate rule (HF API listing, 12-month window, ~30 LLM and 15 embedding repos checked), public card scores (mode recorded), adoption proxy, PREDICTED fit and users, a 90% quality floor then users per $, sensitivity and threats.
+- Honest result: with a 12-month window the rule picks nothing for the LLM (Qwen3-4B-2507 is 14 months old; the in-window Granite 4.1 excludes Vietnamese); the 18-month fallback (post hoc, flagged) picks Qwen3-4B-Instruct-2507. Thinking-mode scores would point to Qwen3.5-4B (first challenger to measure, ~$1). Embedding: the rule picks harrier-oss-v1-0.6b (same Qwen3 0.6B shape, MMTEB 69.0 vs 64.3), not Qwen3-Embedding-0.6B; latency / co-location pending (note 26).
+- `scripts/analysis/model_selection_predict.py` → `results/analysis/model-selection/predict.txt` (CPU; hybrid attention counted per layer). Prediction vs measured: 118 vs ~225 users for the 4B (simulator ~1.9x pessimistic).
+
+## Step 101 — Plan: a VLM as the third model on the LLM's L4 (25c rare use, 25d stress), sidecar kind "vlm" · note 26 (2026-10-15)
 
 - `VALIDATE_SIDECAR` kind "vlm": cli.run starts an SGLang Qwen3-VL-4B-Instruct-FP8 (`qwen3-vl-4b-fp8`, official FP8 checkpoint, ~6 GB) after the embedding sidecar and before the LLM; open-loop Poisson streamed chat requests, each ONE synthetic 1024 x 1024 PNG (1024 image tokens, data URL) + 200 text tokens, 300 answer tokens → `validate/levels/sidecar/<stem>.vlm.json` (TTFT / TPOT p50 / p95, attainment vs TTFT <= 2 s and TPOT <= 50 ms, pass at >= 0.90). Report table: VLM columns next to the embedding row; the fake engine accepts data-URL images.
 - Memory check fixed to SGLang 0.5.20's rule (each process keeps (1 − fraction) of the memory free at ITS start): Π(1 − fraction) >= 0.12 instead of a sum <= 0.90 (25a's 137k-token pool fits it; three processes cannot meet the sum). Split embedding 0.12 → VLM 0.40 → LLM 0.75: LLM pool ~50k FP8 tokens (25a used ~1.4k), ~3 GiB free at the end.
