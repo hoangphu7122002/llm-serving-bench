@@ -1340,6 +1340,10 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - `docs/reports/final-capacity-summary.md`: edge per layout (1, 2, 4 x L4), users per GPU and per $/h, what did not help; from the existing table, no new run. The 1 x L4 row is completed by 24a.
 - `docs/notes/24-serverless.md`: how Modal provisions GPUs (docs / blog), job-on-demand vs notebook, constraints for a serving endpoint (cold start, preemption, GPU queue, autoscaling, cost).
 
+## Step 97 — Design note 25 (auto-scaling endpoint: LLM + VLM + embedding) and an offline autoscale simulation (2026-10-15)
+
+- `docs/notes/25-autoscaling-design.md`: requirements (standard SLO, peak ~1200, 1 replica 24/7), architecture (gateway + long / short pools, replica = 1 GPU, 1 / 2 / 4 states only, SGLang, one VLM for text and image, LoRA 16 adapters, embedding co-located), scaling policy (in-flight, up at 70% of the edge, down after 10 min, no rejection), assumptions not measured.
+- `scripts/analysis/autoscale_sim.py` + tests: weekday autoscale $57 vs static 4 x L4 $106 per day (0 minutes over the edge), weekend $26, spike 4 violating minutes ([autoscale-sim.md](docs/reports/autoscale-sim.md)).
 ## Step 98 — Result: 1 x L4 standard at U=225, 3 seeds (24a, partial: U=240 not measured) (2026-10-15)
 
 - Standard 0.889 / 0.923 / 0.907 = 0.906 ± 0.017 (mean - sd 0.889: just under the 0.90 rule; mean above), strict 0.647, relaxed 0.986; lag p99 <= 6.8 ms. The 1 x L4 edge is ~225, on the line (12a: 0.886 ± 0.021 at 260).
