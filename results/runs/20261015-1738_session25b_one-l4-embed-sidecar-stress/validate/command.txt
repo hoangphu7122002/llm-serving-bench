@@ -1,0 +1,1 @@
+python -m cli.run /results/runs/20261015-1738_session25b_one-l4-embed-sidecar-stress/configs/validation.yaml --run-dir /results/runs/20261015-1738_session25b_one-l4-embed-sidecar-stress/validate

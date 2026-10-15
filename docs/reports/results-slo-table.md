@@ -30,6 +30,8 @@ Source: levels/*.json of each run (no parquet needed); session = id of results/r
 | 4g | 1xL4 | sglang; fp8, kv fp8, chunk 1024, flashinfer, mixed | 450 | - | 0.498 | 0.818 | 0.931 | n n y | 741 | 0 | - |
 | 8a | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed | 150 | - | 0.752 | 0.898 | 0.952 | n n y | 294 | 0 | - |
 | 24a | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed | 225 | 1,2,3 | 0.647 ± 0.008 | 0.906 ± 0.017 | 0.986 ± 0.012 | n n y | 373 | 0 | 6.8 |
+| 25a | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed | 225 | 1,2,3 | 0.631 ± 0.022 | 0.904 ± 0.020 | 0.982 ± 0.017 | n n y | 373 | 0 | 9.3 |
+| 25b | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed | 225 | 1 | 0.086 | 0.462 | 0.816 | n n n | 418 | 1 | 11.2 |
 | 8a | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed | 225 | - | 0.717 | 0.956 | 1.000 | n y y | 343 | 0 | - |
 | 12a | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed | 260 | 1,2,3 | 0.599 ± 0.009 | 0.886 ± 0.021 | 0.973 ± 0.020 | n n y | 468 | 1 | 15.2 |
 | 4e | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed | 300 | - | 0.587 | 0.860 | 0.931 | n n y | 523 | 0 | - |
@@ -155,7 +157,7 @@ Source: levels/*.json of each run (no parquet needed); session = id of results/r
 - every number quoted in notes 10 / 15 / 16 (tables listed in the script) matches the table at 3 decimals.
 
 Same GPUs, config and U measured in more than one session (standard tier; spread = run-to-run noise):
-- 1xL4 U=225 sglang; fp8, kv fp8, chunk 256, flashinfer, mixed: 24a (3 seeds) 0.906 ± 0.017; 8a (1 seed) 0.956
+- 1xL4 U=225 sglang; fp8, kv fp8, chunk 256, flashinfer, mixed: 24a (3 seeds) 0.906 ± 0.017; 25a (3 seeds) 0.904 ± 0.020; 25b (1 seed) 0.462; 8a (1 seed) 0.956
 - 2xL4 U=520 sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000: 15c (1 seed) 0.951; 15d (3 seeds) 0.931 ± 0.027
 - 2xL4 U=800 sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000: 15c (1 seed) 0.882; 15f (3 seeds) 0.894 ± 0.009
 - 4xL4 U=800 sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000: 18e (1 seed) 0.956; 18s (1 seed) 0.883

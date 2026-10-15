@@ -1367,3 +1367,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - `VALIDATE_SIDECAR` kind "vlm": cli.run starts an SGLang Qwen3-VL-4B-Instruct-FP8 (`qwen3-vl-4b-fp8`, official FP8 checkpoint, ~6 GB) after the embedding sidecar and before the LLM; open-loop Poisson streamed chat requests, each ONE synthetic 1024 x 1024 PNG (1024 image tokens, data URL) + 200 text tokens, 300 answer tokens → `validate/levels/sidecar/<stem>.vlm.json` (TTFT / TPOT p50 / p95, attainment vs TTFT <= 2 s and TPOT <= 50 ms, pass at >= 0.90). Report table: VLM columns next to the embedding row; the fake engine accepts data-URL images.
 - Memory check fixed to SGLang 0.5.20's rule (each process keeps (1 − fraction) of the memory free at ITS start): Π(1 − fraction) >= 0.12 instead of a sum <= 0.90 (25a's 137k-token pool fits it; three processes cannot meet the sum). Split embedding 0.12 → VLM 0.40 → LLM 0.75: LLM pool ~50k FP8 tokens (25a used ~1.4k), ~3 GiB free at the end.
 - Plans `one-l4-embed-vlm-sidecar` (25c: VLM 0.05 req/s, an assumption, + embedding 0.2/s, U=225, 3 seeds, ~$1.1-1.3) and `one-l4-embed-vlm-sidecar-stress` (25d: VLM 0.5 req/s, 1 seed, ~$0.55), DRAFT, NOT RUN. Criteria: LLM standard >= 0.884 (25a 0.904 ± 0.019 − 0.02), embedding p95 <= 100 ms, VLM attainment >= 0.90. VLM flags read from the 0.5.20 wheel, not run. Tests added.
+
+## Step 102 — Results: embedding sidecar on the LLM's L4: 25a realistic passes, 25b stress fails · note 26 (2026-10-15)
+
+- 25a (0.2 embedding calls/s, 3 seeds, U=225): LLM standard 0.904 ± 0.020 vs 0.906 ± 0.017 without sidecar; embedding p95 54-63 ms, 0 failures: both criteria pass. Realistic load at the trace mix is ~0.08 calls/s.
+- 25b (20 calls/s, 1 seed): LLM standard 0.462, embedding p95 319 ms: fails. Break point between 0.2 and 20 calls/s, not pinned.
+- Light results for 25a and 25b, regenerated slo table (143 rows), compute-log rows.
