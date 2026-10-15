@@ -121,3 +121,11 @@ def test_a_failed_volume_commit_does_not_end_the_commit_loop(app, capsys):
     stop.wait.side_effect = [False, False, True]
     app._commit_every(1, stop)
     assert app.results_vol.commit.call_count == 2 and "volume commit failed" in capsys.readouterr().out
+
+
+def test_session_spawns_the_run_so_a_sleeping_laptop_cannot_cancel_it():
+    src = (HERE / "app.py").read_text()
+    body = src[src.index("def session(") : src.index("def _session_env(")]
+    assert (
+        ".spawn(" in body and ".remote(" not in body
+    )  # 24a / 25c: remote() calls were cancelled when the laptop slept
