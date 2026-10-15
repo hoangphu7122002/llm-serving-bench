@@ -1381,3 +1381,7 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 ## Step 104 — Plans one-l4-embed-sidecar-2cps (25e) and -6cps (25f): where between 0.2 and 20 calls/s does the embedding sidecar start to hurt the LLM? · note 26 (2026-10-15)
 
 - Twins of 25b (U=225, seed 1) at 2 and 6 embedding calls/s (25x and 75x the ~0.08 calls/s of the trace mix); each ~$0.45 estimate, cap 0.6 h; meant for the main account's last ~$1.36, one run at a time (6 only if 2 passes). Not run when written; test added.
+
+## Step 106 — Plan one-l4-embed-sidecar-1cps (25g): embedding sidecar at 1 call/s, the ceiling between 0.2 and 2 (2026-10-15)
+
+- 25e (2 calls/s, main account): LLM standard 0.858 vs 0.889 (seed 1, -0.03), embedding p95 81 ms. 25g probes 1 call/s (12x the trace mix) for ~$0.31 estimate (main has ~$1.05 left). 25f (6 calls/s) is dropped: above a level that already hurts. Not run when written; test extended.

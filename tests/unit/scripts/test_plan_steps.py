@@ -1549,6 +1549,7 @@ def test_embed_break_point_plans_are_the_25b_twin_at_2_and_6_calls_per_s():
     for name, session, rate in (
         ("one-l4-embed-sidecar-2cps", "25e", 2),
         ("one-l4-embed-sidecar-6cps", "25f", 6),
+        ("one-l4-embed-sidecar-1cps", "25g", 1),
     ):
         plan, text = steps.load_plan(name), (root / f"config/plans/{name}.yaml").read_text()
         assert "DRAFT, NOT RUN" in text.splitlines()[0] and "DO NOT run before the owner says so" in text
