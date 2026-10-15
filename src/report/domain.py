@@ -319,20 +319,33 @@ def repeat_level_rows(levels: list[dict]) -> tuple[list[str], list[list]]:
 
 
 def sidecar_rows(pairs: list[tuple[str, dict, dict | None]]) -> tuple[list[str], list[list]]:
-    """One row per (level, sidecar): pairs = (level stem, <stem>.embed*.json, the level's json or None).
-    The LLM's standard attainment next to the sidecar's latency: the owner's two criteria side by side."""
-    rows = [
-        [
+    """One row per (level, sidecar): pairs = (level stem, <stem>.embed*.json or <stem>.vlm*.json, the level's
+    json or None). The LLM's standard attainment next to the sidecar's latency: the owner's criteria side by
+    side. With a VLM sidecar (kind "vlm") three columns more (its TTFT / TPOT p95 and SLO attainment); the
+    embedding rows leave them empty and the VLM rows leave the embedding latency empty."""
+
+    def ms(d: dict, k: str):
+        return None if d.get(k) is None else round(d[k], 1)
+
+    has_vlm = any(s.get("kind") == "vlm" for _, s, _ in pairs)
+    rows = []
+    for stem, s, lv in pairs:
+        vlm = s.get("kind") == "vlm"
+        row = [
             stem,
-            emb.get("model"),
-            emb.get("rate_per_s"),
+            s.get("model"),
+            s.get("rate_per_s"),
             (lv or {}).get("attainment", {}).get("standard"),
-            emb.get("n"),
-            emb.get("n_failed"),
-            *[None if emb.get(k) is None else round(emb[k], 1) for k in ("p50_ms", "p95_ms", "p99_ms")],
-            emb.get("verdict"),
+            s.get("n"),
+            s.get("n_failed"),
+            *[None if vlm else ms(s, k) for k in ("p50_ms", "p95_ms", "p99_ms")],
         ]
-        for stem, emb, lv in pairs
-    ]
+        if has_vlm:
+            att = s.get("attainment") if vlm else None
+            row += [ms(s, "ttft_p95_ms") if vlm else None, ms(s, "tpot_p95_ms") if vlm else None]
+            row += [None if att is None else round(att, 3)]
+        rows.append([*row, s.get("verdict")])
     head = ["level", "sidecar", "calls/s", "LLM standard", "n", "failed", "p50 ms", "p95 ms", "p99 ms"]
+    if has_vlm:
+        return [*head, "VLM TTFT p95 ms", "VLM TPOT p95 ms", "VLM attainment", "verdict"], rows
     return [*head, "p95 verdict"], rows

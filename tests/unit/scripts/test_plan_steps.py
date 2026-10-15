@@ -1367,6 +1367,13 @@ def test_one_l4_edge_seeds_reuses_the_12a_config_at_two_levels_below_260():
 SIDECAR = {"model": "qwen3-embedding-0.6b", "mem_fraction": 0.12, "rate_per_s": 0.2, "input_tokens": 512}
 SIDE_CAP = {"tiers": [{"tier": "standard", "users_mean_z": 225.0}]}
 SIDE_EXP = {"name": "b", "engine": "sglang-default", "engine_args": {"kv-cache-dtype": "fp8_e4m3"}}
+VLM = {
+    "kind": "vlm",
+    "model": "qwen3-vl-4b-fp8",
+    "mem_fraction": 0.40,
+    "rate_per_s": 0.05,
+    "input_tokens": 200,
+}
 
 
 def test_sidecar_becomes_an_embedding_sglang_engine_with_its_own_memory_share():
@@ -1386,15 +1393,19 @@ def test_sidecar_list_form_gives_one_entry_per_model_and_checks_the_memory_sum()
     two = [SIDECAR, {**SIDECAR, "mem_fraction": 0.05, "rate_per_s": 20, "port": 30100}]
     exp, _ = steps.build_validation(SIDE_EXP, SIDE_CAP, engine_args={"mem-fraction-static": 0.7}, sidecar=two)
     assert [s["rate_per_s"] for s in exp["sidecars"]] == [0.2, 20.0] and exp["sidecars"][1]["port"] == 30100
-    with pytest.raises(ValueError, match="sum to 0.92"):
-        steps.build_validation(SIDE_EXP, SIDE_CAP, engine_args={"mem-fraction-static": 0.75}, sidecar=two)
+    # SGLang 0.5.20: each process keeps (1 − fraction) of what is free at its start → Π(1 − f) left at the end
+    with pytest.raises(ValueError, match="leave 0.084 of the GPU free"):
+        steps.build_validation(SIDE_EXP, SIDE_CAP, engine_args={"mem-fraction-static": 0.9}, sidecar=two)
 
 
 @pytest.mark.parametrize(
     "bad, why",
     [
         ({**SIDECAR, "model": "nope"}, "unknown model"),
-        ({**SIDECAR, "kind": "vlm"}, "not implemented"),
+        ({**SIDECAR, "kind": "audio"}, "not implemented"),
+        ({**SIDECAR, "image_px": 1024}, "vlm keys"),
+        ({**VLM, "image_px": 1000}, "multiple of 32"),
+        ({**VLM, "max_tokens": 0}, "max_tokens <= 2048"),
         ({**SIDECAR, "rate": 1}, "unknown keys"),
         ({**SIDECAR, "rate_per_s": 0}, "rate_per_s > 0"),
         ({**SIDECAR, "mem_fraction": 0.6}, "mem_fraction <= 0.5"),
@@ -1452,3 +1463,74 @@ def test_embed_sidecar_plans_are_drafts_at_u225_on_the_24a_config_with_one_engin
         assert levels == [225] and len(exp["sidecars"]) == 1
         rates[name] = exp["sidecars"][0]["rate_per_s"]
     assert rates == {"one-l4-embed-sidecar": 0.2, "one-l4-embed-sidecar-stress": 20.0}
+
+
+# ---- VLM, a third model on the LLM's GPU (VALIDATE_SIDECAR kind vlm, plans one-l4-embed-vlm-sidecar*) ----
+
+
+def test_vlm_sidecar_becomes_a_multimodal_sglang_engine_with_its_load_settings():
+    (side,) = steps.sidecar_settings(VLM, SIDE_EXP, 0.75)
+    assert side["kind"] == "vlm" and side["model"] == "qwen3-vl-4b-fp8" and side["engine"] == "sglang-default"
+    flags = side["engine_args"]
+    assert "is-embedding" not in flags and flags["mem-fraction-static"] == 0.40
+    assert flags["disable-radix-cache"] and flags["mm-attention-backend"] == "triton_attn"
+    assert flags["context-length"] >= 1024 + 200 + 300  # one image + the text + the answer
+    assert (side["max_tokens"], side["image_px"], side["rate_per_s"]) == (300, 1024, 0.05)  # defaults
+
+
+def test_embedding_plus_vlm_list_keeps_the_order_and_checks_the_three_way_memory_split():
+    both = [SIDECAR, VLM]
+    exp, _ = steps.build_validation(
+        SIDE_EXP, SIDE_CAP, engine_args={"mem-fraction-static": 0.75}, sidecar=both
+    )
+    assert [s["kind"] for s in exp["sidecars"]] == ["embedding", "vlm"]  # started in this order, the LLM last
+    assert "max_tokens" not in exp["sidecars"][0]
+    # 0.88 x 0.60 x 0.25 = 0.132 free >= 0.12; an LLM at 0.80 leaves 0.106
+    with pytest.raises(ValueError, match="leave 0.106"):
+        steps.build_validation(SIDE_EXP, SIDE_CAP, engine_args={"mem-fraction-static": 0.8}, sidecar=both)
+
+
+def test_vlm_sidecar_plans_are_drafts_on_the_25a_config_with_both_sidecars():
+    import json
+
+    root = Path(__file__).parents[3]
+    ref = steps.load_plan("one-l4-embed-sidecar")
+    vlm_rates = {}
+    for name, session, seeds in (
+        ("one-l4-embed-vlm-sidecar", "25c", [1, 2, 3]),
+        ("one-l4-embed-vlm-sidecar-stress", "25d", [1]),
+    ):
+        plan, text = steps.load_plan(name), (root / f"config/plans/{name}.yaml").read_text()
+        assert "DRAFT, NOT RUN" in text.splitlines()[0] and "DO NOT run before the owner says so" in text
+        p = plan["params"]
+        assert plan["session_no"] == session and plan["deadline_guard"]
+        assert plan["steps"] == ["record", "validate", "report", "push"]
+        for key in ("VALIDATE_FROM", "VALIDATE_ENGINE_ARGS", "VALIDATION_MEASURE_S"):
+            assert p[key] == ref["params"][key]  # the 25a LLM config
+        assert "VALIDATE_USERS" not in p and "VALIDATE_SEARCH" not in p
+        assert json.loads(p["VALIDATE_REPEATS"]) == {"levels": [225], "seeds": seeds}
+        exp, levels = steps.build_validation(
+            SIDE_EXP,
+            SIDE_CAP,
+            engine_args=json.loads(p["VALIDATE_ENGINE_ARGS"]),
+            repeats=json.loads(p["VALIDATE_REPEATS"]),
+            sidecar=json.loads(p["VALIDATE_SIDECAR"]),
+        )
+        emb, vlm = exp["sidecars"]
+        assert levels == [225] and json.loads(p["VALIDATE_SIDECAR"])[0] == json.loads(
+            ref["params"]["VALIDATE_SIDECAR"]
+        )
+        assert emb["rate_per_s"] == 0.2 and vlm["kind"] == "vlm" and vlm["image_px"] == 1024
+        vlm_rates[name] = vlm["rate_per_s"]
+    assert vlm_rates == {"one-l4-embed-vlm-sidecar": 0.05, "one-l4-embed-vlm-sidecar-stress": 0.5}
+    assert "ASSUMPTION" in (root / "config/plans/one-l4-embed-vlm-sidecar.yaml").read_text()  # the rare rate
+
+
+def test_earlier_sidecar_plans_still_pass_the_memory_check_unchanged():
+    import json
+
+    for name in ("one-l4-embed-sidecar", "one-l4-embed-sidecar-stress"):
+        p = steps.load_plan(name)["params"]
+        frac = json.loads(p["VALIDATE_ENGINE_ARGS"])["mem-fraction-static"]
+        (side,) = steps.sidecar_settings(json.loads(p["VALIDATE_SIDECAR"]), SIDE_EXP, frac)
+        assert side["kind"] == "embedding" and side["engine_args"]["is-embedding"]

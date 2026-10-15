@@ -290,12 +290,27 @@ SIDECAR_KEYS = {
     "port",
     "engine_args",
     "limit_p95_ms",
+    "max_tokens",  # vlm: streamed answer length (default 300)
+    "image_px",  # vlm: side of the square synthetic image, multiple of 32 (default 1024 = 1024 image tokens)
 }
-SIDECAR_KINDS = ("embedding",)  # "vlm" (a rarely used vision LLM) is the owner's next step: not implemented
+SIDECAR_KINDS = ("embedding", "vlm")  # vlm = a rarely used vision LLM (plans one-l4-embed-vlm-sidecar*)
 # SGLang --is-embedding: radix cache off (a repeated input would be a cache hit, not a measurement), short
 # context (inputs <= 512 tokens; a small pool cannot hold 32k anyway)
 SIDECAR_EMBED_FLAGS = {"is-embedding": True, "disable-radix-cache": True, "context-length": 2048}
-MAX_GPU_SHARE = 0.90  # LLM + sidecars mem-fraction-static sum: the rest = CUDA contexts, activations, graphs
+# SGLang 0.5.20 serves Qwen3VLForConditionalGeneration with the checkpoint's own chat template (no
+# --chat-template); multimodal turns on by itself. Radix cache off (every image is new anyway), context 8k
+# (~1000 image + 200 text + 300 answer tokens), triton_attn = 0.5.20's own vision-attention pick off Hopper,
+# set here so the record step checks the flag; at most 16 requests in flight keeps its small pool honest.
+SIDECAR_VLM_FLAGS = {
+    "disable-radix-cache": True,
+    "context-length": 8192,
+    "mm-attention-backend": "triton_attn",
+    "max-running-requests": 16,
+}
+# SGLang 0.5.20 (kv_cache_configurator): a process keeps (1 − mem-fraction-static) × the memory free at ITS
+# start for runtime, so with the sidecars started first the share of the GPU still free at the end is
+# Π(1 − fraction) over all processes (25a: 0.88 × 0.25 = 0.22; its LLM pool 137k tokens fits this rule).
+MIN_FREE_SHARE = 0.12  # ~2.7 GiB of an L4 left for every process's CUDA context, activations and graphs
 
 
 def sidecar_settings(spec: dict | list, experiment: dict, llm_fraction: float | None) -> list[dict]:
@@ -303,14 +318,17 @@ def sidecar_settings(spec: dict | list, experiment: dict, llm_fraction: float | 
 
       {"kind": "embedding", "model": "qwen3-embedding-0.6b", "mem_fraction": 0.12, "rate_per_s": 2.0,
        "input_tokens": 512, "port": 30100, "engine_args": {...}, "limit_p95_ms": 100}
+      {"kind": "vlm", "model": "qwen3-vl-4b-fp8", "mem_fraction": 0.40, "rate_per_s": 0.05,
+       "input_tokens": 200, "max_tokens": 300, "image_px": 1024}
     kind defaults to "embedding"; port 0 / unset = a free port. Each sidecar is SGLang (sglang-default +
-    SIDECAR_EMBED_FLAGS + mem-fraction-static = mem_fraction + engine_args) on the LLM's GPU. The dry run's
-    fake engine (an inline preset) stands in for it, with a literal model_path.
+    SIDECAR_EMBED_FLAGS or SIDECAR_VLM_FLAGS + mem-fraction-static = mem_fraction + engine_args) on the LLM's
+    GPU, started in list order. The dry run's fake engine (an inline preset) stands in for it, with a literal
+    model_path.
 
-    Memory (note 26): SGLang leaves (1 − mem-fraction-static) × total GPU memory free after ITS static
-    allocation, counted from the memory free when it starts. cli.run starts the sidecars first; the LLM,
-    started last, then gets KV ≈ frac_llm × total − sidecars − LLM weights. So its own mem-fraction-static is
-    required (`llm_fraction`, from VALIDATE_ENGINE_ARGS) and the sum of all fractions must stay <= 0.90."""
+    Memory (note 26): SGLang 0.5.20 leaves (1 − mem-fraction-static) × the memory free when IT starts free
+    after its static allocation (weights + KV pool). cli.run starts the sidecars first; the LLM, started
+    last, gets KV ≈ frac_llm × (free after the sidecars) − LLM weights. So its own mem-fraction-static is
+    required (`llm_fraction`, from VALIDATE_ENGINE_ARGS) and Π(1 − fraction) must stay >= MIN_FREE_SHARE."""
     specs = spec if isinstance(spec, list) else [spec]
     if not specs:
         raise ValueError("VALIDATE_SIDECAR: empty list")
@@ -343,7 +361,20 @@ def sidecar_settings(spec: dict | list, experiment: dict, llm_fraction: float | 
         if port and (not 1024 <= port <= 65535 or port in ports):
             raise ValueError(f"VALIDATE_SIDECAR: port {port} out of range or used twice")
         ports.add(port)
-        flags = {**SIDECAR_EMBED_FLAGS, "mem-fraction-static": frac, **(one.get("engine_args") or {})}
+        vlm = {}
+        if kind == "vlm":
+            vlm = {"max_tokens": int(one.get("max_tokens", 300)), "image_px": int(one.get("image_px", 1024))}
+            if not (
+                1 <= vlm["max_tokens"] <= 2048 and 64 <= vlm["image_px"] <= 2048 and vlm["image_px"] % 32 == 0
+            ):
+                raise ValueError(
+                    "VALIDATE_SIDECAR vlm: need 1 <= max_tokens <= 2048 and image_px a multiple of 32 in "
+                    f"64..2048, got {vlm['max_tokens']}, {vlm['image_px']}"
+                )
+        elif "max_tokens" in one or "image_px" in one:
+            raise ValueError("VALIDATE_SIDECAR: max_tokens / image_px are vlm keys")
+        base = SIDECAR_VLM_FLAGS if kind == "vlm" else SIDECAR_EMBED_FLAGS
+        flags = {**base, "mem-fraction-static": frac, **(one.get("engine_args") or {})}
         side = {
             "kind": kind,
             "model": one["model"],
@@ -353,6 +384,7 @@ def sidecar_settings(spec: dict | list, experiment: dict, llm_fraction: float | 
             "rate_per_s": rate,
             "input_tokens": n_tok,
             "limit_p95_ms": float(one.get("limit_p95_ms", 100.0)),
+            **vlm,
         }
         if fake:
             side["model_path"] = experiment.get("model_path", "-")
@@ -361,9 +393,14 @@ def sidecar_settings(spec: dict | list, experiment: dict, llm_fraction: float | 
         raise ValueError(
             "VALIDATE_SIDECAR: set the LLM's mem-fraction-static in VALIDATE_ENGINE_ARGS (note 26)"
         )
-    total = float(llm_fraction) + sum(float(o["mem_fraction"]) for o in specs)
-    if total > MAX_GPU_SHARE + 1e-9:
-        raise ValueError(f"VALIDATE_SIDECAR: mem fractions sum to {total:.2f} > {MAX_GPU_SHARE} of the GPU")
+    free = 1 - float(llm_fraction)
+    for o in specs:
+        free *= 1 - float(o["mem_fraction"])
+    if free < MIN_FREE_SHARE - 1e-9:
+        raise ValueError(
+            f"VALIDATE_SIDECAR: the mem fractions leave {free:.3f} of the GPU free < {MIN_FREE_SHARE} "
+            "(note 26)"
+        )
     return out
 
 

@@ -84,6 +84,25 @@ def test_a_sidecar_run_shows_the_embedding_latency_next_to_the_llm_attainment(tm
     assert "| rep2_U=225 | emb | 0.2 | 0.9 | 120 | 0 | 20.0 | 130.0 | 150.0 | fail |" in text
 
 
+def test_a_vlm_sidecar_row_sits_next_to_the_embedding_row_and_the_llm_attainment(tmp_path):
+    levels = tmp_path / "validate" / "levels"
+    (levels / "sidecar").mkdir(parents=True)
+    att = {"strict": 0.5, "standard": 0.89, "relaxed": 0.99}
+    lv = {"users": 225, "seed": 1, "attainment": att, "n": 300, "n_failed": 0, "total_tps": 9.0}
+    (levels / "rep1_U=225.json").write_text(json.dumps(lv))
+    emb = {"kind": "embedding", "model": "emb", "rate_per_s": 0.2, "n": 120, "n_failed": 0, "p50_ms": 20.0}
+    emb |= {"p95_ms": 60.0, "p99_ms": 80.0, "verdict": "pass"}
+    vlm = {"kind": "vlm", "model": "vl", "rate_per_s": 0.05, "n": 30, "n_failed": 1, "ttft_p95_ms": 912.34}
+    vlm |= {"tpot_p95_ms": 31.25, "attainment": 0.9333, "verdict": "pass"}
+    (levels / "sidecar" / "rep1_U=225.embed.json").write_text(json.dumps(emb))
+    (levels / "sidecar" / "rep1_U=225.vlm.json").write_text(json.dumps(vlm))
+    text = build_report(tmp_path).read_text()
+    assert "VLM TTFT p95 ms | VLM TPOT p95 ms | VLM attainment | verdict |" in text
+    assert "| rep1_U=225 | emb | 0.2 | 0.89 | 120 | 0 | 20.0 | 60.0 | 80.0 | – | – | – | pass |" in text
+    assert "| rep1_U=225 | vl | 0.05 | 0.89 | 30 | 1 | – | – | – | 912.3 | 31.2 | 0.933 | pass |" in text
+    assert "25a: U=225 0.904 ± 0.019" in text
+
+
 def test_a_failed_quality_step_says_not_measured_with_the_exception_line(tmp_path):
     err = (
         "EngineError('engine exited:\\n  File x\\nValueError: no GPU memory for the KV cache"

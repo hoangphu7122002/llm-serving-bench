@@ -1,7 +1,7 @@
 # 26 — Embedding sidecar on the LLM's L4 (plan, nothing run, 2026-10-15)
 
 Owner question: can a small embedding model share ONE L4 with the LLM without hurting it? Note 25 assumed it
-("embedding co-located"); this measures it. Vision-language models are out of scope here.
+("embedding co-located"); this measures it. A third model, a rarely used VLM, is the last section (25c / 25d).
 
 - LLM: Qwen3-4B-Instruct-2507 FP8 + FP8 KV, SGLang, flashinfer, mixed chunk, chunked-prefill-size 256 (the 24a config).
 - Sidecar: Qwen3-Embedding-0.6B (`config/models.yaml` key `qwen3-embedding-0.6b`, bf16, ~1.2 GB), a SECOND SGLang
@@ -60,7 +60,72 @@ process leaves (1 − fraction) × total free, counted from the memory free when
 - The memory formula above (SGLang `profile_max_num_token`: free after weights − total × (1 − fraction)); two SGLang
   processes coexist on one GPU at 0.12 + 0.75 without OOM.
 
-## Next (owner)
-After the embedding result: a third co-located model, a rarely used vision LLM with small traffic, on the same L4.
-`VALIDATE_SIDECAR` already takes a list and a `kind`; kind "vlm" is the extension point (`measure/adapters/sidecar.py`
-LOADS, `scripts/plan_steps.py` SIDECAR_KINDS), not implemented yet.
+## Rates in context
+Our trace mix is chat 76.6 / rag 13.4 / code 10 %. At U=225 (~0.57 LLM requests/s) one embedding per rag request is
+~0.08 calls/s, so 25a's 0.2 calls/s is already ~2.6x the realistic rate (25b's 20/s is ~250x).
+
+## Sharing the SMs
+All processes share the GPU by **time-slicing**: no MPS, no SM cap (each process gets the whole GPU in turns; kernels
+of different processes do not run side by side). Memory is split, compute is not. If 25b or 25d show harm to the LLM,
+the follow-up is MPS (`CUDA_MPS_ACTIVE_THREAD_PERCENTAGE` per process) — not planned yet.
+
+## Third model: a VLM sidecar (plans 25c / 25d, DRAFT, NOT RUN, 2026-10-15)
+Owner question: after 25a (LLM + embedding: standard **0.904 ± 0.019** vs 0.906 ± 0.017 alone; embedding p95 54-63 ms),
+can a rarely used vision-language model join on the SAME L4?
+
+- Model: Qwen3-VL-4B-Instruct, official FP8 checkpoint `Qwen/Qwen3-VL-4B-Instruct-FP8` (key `qwen3-vl-4b-fp8`):
+  3.63 B FP8 + 1.19 B bf16 parameters (vision tower, embeddings, lm_head stay bf16) ≈ 6.0 GB of weights.
+  Before either run: `modal run scripts/vendors/modal/app.py::setup --models qwen3-vl-4b-fp8` (~6 GB, CPU only).
+- Engine: SGLang 0.5.20 (`Qwen3VLForConditionalGeneration` is in the wheel; multimodal turns on by itself; the
+  checkpoint's chat template, no `--chat-template`) + `--disable-radix-cache --context-length 8192
+  --mm-attention-backend triton_attn --max-running-requests 16` (`plan_steps.py` SIDECAR_VLM_FLAGS; triton_attn is
+  0.5.20's own vision-attention pick off Hopper, set so the record step checks it).
+- Load (`measure/adapters/sidecar.py` VlmLoad, `measure/domain/vlm.py`): open-loop Poisson, each request ONE
+  synthetic 1024 x 1024 PNG (a seeded mosaic of 32-px tiles built with stdlib zlib: different pixels every request, so
+  no multimodal cache hit; 1024 image tokens = 32 px per token) as a base64 data URL in `image_url` content + a
+  200-token chat text, 300 streamed answer tokens (ignore_eos), timed by the LLM's own `stream_chat`.
+- Per level: `validate/levels/sidecar/<stem>.vlm.json`: n, n_failed, TTFT / TPOT p50 / p95, attainment (share of all
+  requests with TTFT <= 2 s and TPOT <= 50 ms; failed = missed), verdict pass at >= 0.90. The report's sidecar table
+  gets three VLM columns next to the embedding row.
+
+| plan | session | VLM rate | embedding | U | seeds | cap | cost (estimate) |
+|---|---|---|---|---|---|---|---|
+| `one-l4-embed-vlm-sidecar` | 25c | 0.05 req/s (rare use) | 0.2 calls/s | 225 | 1, 2, 3 | 1.2 h | ~$1.1-1.3 |
+| `one-l4-embed-vlm-sidecar-stress` | 25d | 0.5 req/s (10x) | 0.2 calls/s | 225 | 1 | 0.7 h | ~$0.55 |
+
+0.05 requests/s is an **ASSUMPTION**: no published share of image-bearing requests was found for an internal
+assistant. ~30 VLM requests per 600 s window in 25c (one miss = 0.033 of the share); ~300 in 25d.
+
+Criteria (owner): LLM standard mean >= **0.884** (25a 0.904 − 0.02, read against 25a's sd 0.019); embedding p95
+<= 100 ms; VLM attainment >= 0.90 — in every repeat.
+
+### Memory split, three processes (L4 ~22.5 GiB usable)
+SGLang 0.5.20 (`kv_cache_configurator._profile_available_bytes`): KV budget = free now − (1 − fraction) × free **at
+this process's start**. So the fractions multiply: free at the end = total × Π(1 − fraction). 25a fits it: LLM pool
+= 0.75 × ~19.4 − 4.5 GB ≈ 10 GB = 137k FP8 tokens (the log). The formula in "Memory split" above (fractions of the
+TOTAL, summed <= 0.90) was an approximation; with three processes the sum rule cannot hold (the VLM alone needs
+~0.4 of what is free), so `plan_steps` now checks **Π(1 − fraction) >= 0.12** (25a: 0.22, 25c: 0.132).
+- Embedding 0.12 first: ~2.7 GiB, leaves ~19.8 (~19.4 after its CUDA context).
+- VLM 0.40 second: 0.40 × 19.4 ≈ 7.8 GiB = ~6.0 GB weights + 0.1 GB mm cache + ~1.7 GB bf16 KV (~11k tokens ≈ 8
+  requests of ~1.5k); leaves ~11.6 (~11.0 after its context and CUDA graphs).
+- LLM 0.75 last: 0.75 × 11.0 ≈ 8.3 GiB = ~4.5 GB weights + ~3.7 GB FP8 KV ≈ **50k tokens** (72 KiB/token; 137k in 25a).
+  25a used ~1% of its pool at U=225 (~1.4k tokens); the pool may shrink to ~20k tokens (10x that peak + one long
+  request) before it can bind, so 50k is safe — but check `max_total_num_tokens` in server.log.
+- Free at the end ≈ 22.5 × 0.88 × 0.60 × 0.25 ≈ 3.0 GiB for all three processes' activations (ViT on ~4k patches,
+  the VLM's ~1.2k-token prefill, the LLM's chunk-256 prefill, CUDA graphs).
+
+### How to read 25c / 25d
+- All three criteria pass in 25c → a rare VLM fits next to the LLM and the embedding model on one L4.
+- LLM drops > 0.02: (a) the smaller KV pool (50k vs 137k; check `#token` usage in server.log), (b) the VLM's image
+  prefill + ViT taking SM time (time-slicing) → shows first in LLM TTFT (strict / standard TTFT bound). If 25d drops
+  much more than 25c, it is (b); then MPS is the follow-up.
+- VLM misses its SLO at 0.05/s: its own TTFT (ViT + 1k-token prefill queued behind LLM kernels); at 0.5/s also its small
+  KV pool (`#queue-req` in sidecar1.server.log).
+
+### Assumptions to verify in a 3-minute smoke start (read from the wheel offline, nothing run)
+- SGLang 0.5.20 serves Qwen3-VL-4B-Instruct-FP8 with the flags above on `/v1/chat/completions` with a data-URL
+  `image_url`, no `--chat-template` needed; FP8 ViT layers stay bf16 (checkpoint `ignored_layers`).
+- A 1024 x 1024 image → 1024 image tokens (HF `preprocessor_config.json`: patch 16, merge 2; SGLang's own resize
+  factor 28 is a Qwen2-VL constant — if it applies, ~1369 tokens, same order).
+- The memory split above: three SGLang processes at 0.12 / 0.40 / 0.75 start without OOM; the VLM's weights fit in
+  0.40 of what is free (`Loaded weights leave no GPU memory for the KV cache` in sidecar1.server.log otherwise).

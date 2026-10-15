@@ -179,21 +179,28 @@ def _repeats_section(vdir: Path, levels: list[dict]) -> list[str]:
 
 
 def _sidecar_section(vdir: Path) -> list[str]:
-    """levels/sidecar/<stem>.embed*.json (VALIDATE_SIDECAR, note 26): nothing when the run had no sidecar."""
-    files = sorted((vdir / "levels" / "sidecar").glob("*.embed*.json"))
+    """levels/sidecar/<stem>.embed*.json + <stem>.vlm*.json (VALIDATE_SIDECAR, note 26): nothing when the run
+    had no sidecar."""
+    side = vdir / "levels" / "sidecar"
+    files = sorted([*side.glob("*.embed*.json"), *side.glob("*.vlm*.json")])
     if not files:
         return []
     pairs = []
     for p in files:
-        stem = p.name.split(".embed")[0]
+        stem = p.name.rsplit(".", 2)[0]  # rep1_U=225.vlm.json → rep1_U=225
         pairs.append((stem, json.loads(p.read_text()), _json(vdir / "levels" / f"{stem}.json")))
-    return [
+    out = [
         "### Sidecar on the same GPU (note 26)",
         "per level: the LLM's standard attainment next to the sidecar's call latency (calls sent in the LLM "
         "window). Owner's criteria: LLM standard drops <= 0.02 vs the same level without the sidecar (24a: "
         "U=225 0.906 ± 0.017) and sidecar p95 <= 100 ms.",
-        md_table(*sidecar_rows(pairs)),
     ]
+    if any(p.name.rsplit(".", 2)[1].startswith("vlm") for p in files):
+        out.append(
+            "VLM sidecar: LLM standard drops <= 0.02 vs the embedding-only run (25a: U=225 0.904 ± 0.019), "
+            "embedding p95 still <= 100 ms, VLM attainment (TTFT <= 2 s and TPOT <= 50 ms) >= 0.90."
+        )
+    return [*out, md_table(*sidecar_rows(pairs))]
 
 
 def _validation_section(vdir: Path) -> list[str]:

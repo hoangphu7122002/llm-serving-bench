@@ -35,6 +35,8 @@ fi
 FLAGS="attention-backend sampling-backend kv-cache-dtype mem-fraction-static chunked-prefill-size"
 # an embedding sidecar (VALIDATE_SIDECAR, note 26) adds its own flags (scripts/plan_steps.py SIDECAR_EMBED_FLAGS)
 [ -n "${VALIDATE_SIDECAR:-}" ] && FLAGS="$FLAGS is-embedding disable-radix-cache context-length"
+# a VLM sidecar too (SIDECAR_VLM_FLAGS; plans one-l4-embed-vlm-sidecar*)
+case "${VALIDATE_SIDECAR:-}" in *'"vlm"'*) FLAGS="$FLAGS mm-attention-backend max-running-requests" ;; esac
 for flag in $FLAGS; do
   grep -q -- "--$flag" "$SESSION_DIR/sglang-help.txt" || { echo "flag --$flag missing in this sglang"; exit 1; }
 done

@@ -38,8 +38,10 @@
 #           (plans one-l4-embed-sidecar*, note 26; one object or a list): another model on the SAME GPU (SGLang
 #           --is-embedding), started by cli.run BEFORE the LLM engine and stopped after it (validate/sidecar<i>.server.log);
 #           during every level an open-loop Poisson load calls it → levels/sidecar/<stem>.embed.json (n, p50/p95/p99 ms, verdict
-#           vs 100 ms p95). Needs the LLM's "mem-fraction-static" in VALIDATE_ENGINE_ARGS (sum <= 0.90, plan_steps
-#           sidecar_settings). Dry run: the fake engine answers /v1/embeddings.
+#           vs 100 ms p95). Needs the LLM's "mem-fraction-static" in VALIDATE_ENGINE_ARGS (Π(1 − fraction) >= 0.12, plan_steps
+#           sidecar_settings). Dry run: the fake engine answers /v1/embeddings. Kind "vlm" (plans one-l4-embed-vlm-sidecar*):
+#           a vision LLM; Poisson streamed chat requests with one synthetic image → levels/sidecar/<stem>.vlm.json
+#           (TTFT / TPOT p50/p95, attainment vs TTFT <= 2 s and TPOT <= 50 ms, verdict at >= 0.90).
 # Outputs:  configs/validation.yaml · $SESSION_DIR/validate/{summary.parquet, levels/U=<U>.json, …}
 # Read it:  fixed levels (one engine start), users start mid-think (stationary_start). levels/U=<U>.json "attainment" per tier:
 #           standard ≥ 0.90 → the prediction holds; clearly lower → the open question for the report (think-time model
