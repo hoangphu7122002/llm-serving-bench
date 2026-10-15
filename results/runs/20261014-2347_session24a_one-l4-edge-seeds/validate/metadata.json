@@ -1,0 +1,16 @@
+{
+  "git_commit": "3d3393e17f48b9b9d40a29d51b1e00e2c6499cf2",
+  "git_dirty": false,
+  "host": "modal",
+  "python": "3.12.1",
+  "started_at": "2026-10-14T16:48:50+0000",
+  "experiment": "g4-capacity-best-validate",
+  "gpu": "L4",
+  "gpu_count": 1,
+  "platform": "modal",
+  "plan": "one-l4-edge-seeds",
+  "data_version": "unknown",
+  "workers": 1,
+  "resumed": false,
+  "restarts": 0
+}

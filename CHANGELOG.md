@@ -1344,3 +1344,8 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - `docs/notes/25-autoscaling-design.md`: requirements (standard SLO, peak ~1200, 1 replica 24/7), architecture (gateway + long / short pools, replica = 1 GPU, 1 / 2 / 4 states only, SGLang, one VLM for text and image, LoRA 16 adapters, embedding co-located), scaling policy (in-flight, up at 70% of the edge, down after 10 min, no rejection), assumptions not measured.
 - `scripts/analysis/autoscale_sim.py` + tests: weekday autoscale $57 vs static 4 x L4 $106 per day (0 minutes over the edge), weekend $26, spike 4 violating minutes ([autoscale-sim.md](docs/reports/autoscale-sim.md)).
+## Step 98 — Result: 1 x L4 standard at U=225, 3 seeds (24a, partial: U=240 not measured) (2026-10-15)
+
+- Standard 0.889 / 0.923 / 0.907 = 0.906 ± 0.017 (mean - sd 0.889: just under the 0.90 rule; mean above), strict 0.647, relaxed 0.986; lag p99 <= 6.8 ms. The 1 x L4 edge is ~225, on the line (12a: 0.886 ± 0.021 at 260).
+- The run was cancelled at 17:25 UTC ("Received a cancellation signal", "Runner terminated") after the three U=225 seeds: no U=240, no report or push step (results pulled from the Volume). Cause unknown, not a user stop command from this session. ~40 min of L4, ~$0.7 estimate.
+- Light result, regenerated slo table (141 rows), summary row of `docs/reports/final-capacity-summary.md` updated.
