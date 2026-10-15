@@ -1373,3 +1373,7 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - 25a (0.2 embedding calls/s, 3 seeds, U=225): LLM standard 0.904 ± 0.020 vs 0.906 ± 0.017 without sidecar; embedding p95 54-63 ms, 0 failures: both criteria pass. Realistic load at the trace mix is ~0.08 calls/s.
 - 25b (20 calls/s, 1 seed): LLM standard 0.462, embedding p95 319 ms: fails. Break point between 0.2 and 20 calls/s, not pinned.
 - Light results for 25a and 25b, regenerated slo table (143 rows), compute-log rows.
+
+## Step 103 — Fix: LLM mem fraction 0.75 -> 0.60 in the VLM sidecar plans (first 25c attempts: cancelled, then OOM) · note 26 (2026-10-15)
+
+- Attempt 1 cancelled ~3 min in (laptop sleep suspected, as 24a); attempt 2: the LLM started last at 0.75 ran out of memory in CUDA-graph capture (0.52 GiB free). Plans 25c / 25d now use 0.60 for the LLM; header arithmetic and the plan test updated. Embedding-only plans 25a / 25b unchanged (they ran).
