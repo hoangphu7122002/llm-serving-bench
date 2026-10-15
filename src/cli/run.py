@@ -22,6 +22,12 @@ Optional `search` keys of a fixed run with repeats (plan param VALIDATE_REPEATS,
   repeat_seeds   [1, 2, 3]: every U once per seed (another request stream each): levels/rep<seed>_U=<n>.*
                  (never levels/U=*: the base levels and the repeats stay apart); summary.parquet = mean per U;
                  deadline_stop ends the run cleanly (ok-partial) before a repeat that would not fit
+Optional `sidecars` (plan param VALIDATE_SIDECAR, note 26): [{kind, model | model_path, engine, engine_args,
+port, rate_per_s, input_tokens, limit_p95_ms}]: other models on the SAME GPU, started BEFORE the LLM engine
+(SGLang sizes its memory pool from the free memory at start) and stopped after it; logs sidecar<i>.server.log.
+During every measured level each sidecar gets its own load (kind embedding: open-loop Poisson /v1/embeddings,
+measure/adapters/sidecar.py) → levels/sidecar/<stem>.embed.json (sidecar i > 0: <stem>.embed<i>.json).
+Without `sidecars` nothing of this runs (every earlier experiment).
 Every level json also has client_lag_p99_ms / client_lag_max_ms (event-loop lag of this load generator).
 Optional `search.workers` K (plan param VALIDATE_WORKERS; default 1 = one process, as every earlier run): the
 U users run in K spawned processes (user i → process i % K, measure/adapters/workers.py), same users, same
@@ -49,7 +55,9 @@ from measure.adapters.gpu import GpuSampler
 from measure.adapters.lag import lag_summary, sample_loop_lag
 from measure.adapters.record import append_run_index, write_run_files
 from measure.adapters.replicas import ReplicaSet
+from measure.adapters.sidecar import LOADS, embed_texts
 from measure.adapters.workers import run_workers
+from measure.domain.embed import EMBED_P95_LIMIT_MS, embed_summary
 from measure.domain.metrics import prefix_hit_share, summarize
 from measure.domain.repeats import rep_stem, repeat_jobs, repeat_users, summary_rows
 from measure.domain.search import CapacitySearch, SearchStop, level_estimate_s, stop_before_deadline
@@ -114,6 +122,31 @@ def _model(exp: dict) -> tuple[str, dict | None]:
     return str(model_dir / entry["hf_id"].split("/")[1].lower()), entry
 
 
+def _preset(engine) -> dict:
+    return engine if isinstance(engine, dict) else read_yaml(CONFIG_DIR / "engines" / f"{engine}.yaml")
+
+
+@contextlib.contextmanager
+def _with_sidecars(engine, sidecars: list[Engine], ready_s: float):
+    """The sidecars first, each healthy before the next starts, then `engine`; stopped in reverse order.
+    Without sidecars this is `with engine:`."""
+    with contextlib.ExitStack() as stack:
+        for side in sidecars:
+            stack.enter_context(side).wait_ready(timeout_s=ready_s)
+        stack.enter_context(engine)
+        yield engine
+
+
+@contextlib.contextmanager
+def _side_loads(sides: list[tuple[dict, Engine, list[str]]], seed: int):
+    """One running load per sidecar during one level (an empty list without sidecars)."""
+    with contextlib.ExitStack() as stack:
+        yield [
+            stack.enter_context(LOADS[s["kind"]](eng.base_url, texts, s["rate_per_s"], seed + i))
+            for i, (s, eng, texts) in enumerate(sides)
+        ]
+
+
 def _slos(exp: dict) -> tuple[list[SLO], float]:
     if "slo_tiers" in exp:
         return [SLO(n, t["ttft_s"], t["tpot_s"]) for n, t in exp["slo_tiers"].items()], exp["pass_ratio"]
@@ -139,11 +172,7 @@ def resume_meta(env) -> dict:
 def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None) -> dict:
     exp = read_yaml(exp_path)
     model_path, model_entry = _model(exp)
-    preset = (
-        exp["engine"]
-        if isinstance(exp["engine"], dict)
-        else read_yaml(CONFIG_DIR / "engines" / f"{exp['engine']}.yaml")
-    )
+    preset = _preset(exp["engine"])
     spec = WorkloadSpec.from_yaml(Path(exp["workload"]).read_text())
     slos, pass_ratio = _slos(exp)
     search_cfg = exp.get("search", {})
@@ -174,6 +203,21 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
             log_path=run_dir / "server.log",
             overrides=exp.get("engine_args"),
         )
+    sides = [  # (spec, engine, input texts) of each sidecar model on this GPU (VALIDATE_SIDECAR)
+        (
+            s,
+            Engine(
+                _preset(s["engine"]),
+                python=python,
+                model_path=_model(s)[0],
+                port=s.get("port") or 0,
+                log_path=run_dir / f"sidecar{i}.server.log",
+                overrides=s.get("engine_args"),
+            ),
+            embed_texts(prompts, s["input_tokens"], seed=i),
+        )
+        for i, s in enumerate(exp.get("sidecars") or [])
+    ]
     meta = write_run_files(
         run_dir,
         command=argv,
@@ -188,6 +232,7 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
             "data_version": os.environ.get("BENCH_DATA_VERSION", "unknown"),
             "workers": load_workers,  # load-generator processes (1 = the single-process client)
             **resume_meta(os.environ),
+            **({"sidecar_cmds": [eng.command for _, eng, _ in sides]} if sides else {}),
         },
         repo=ROOT,
         env=os.environ,
@@ -201,7 +246,11 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
         """One load level → levels/<stem>.{parquet,json,…}; reused when the files exist (resume)."""
         path = levels_dir / f"{stem}.parquet"
         if not level_done(levels_dir, stem):
-            with GpuSampler(interval_s=search_cfg.get("gpu_interval_s", 0.5)) as gpu:
+            level_seed = exp.get("seed", 0) if seed is None else seed
+            with (
+                GpuSampler(interval_s=search_cfg.get("gpu_interval_s", 0.5)) as gpu,
+                _side_loads(sides, level_seed) as side_loads,
+            ):
                 window: dict = {}
                 records = asyncio.run(
                     _simulate(
@@ -213,6 +262,15 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
                 gpu_name = f"gpu_U={users}.{tag}.parquet" if tag else f"gpu_U={users}.parquet"
                 pl.DataFrame(gpu.rows).with_columns(pl.lit(users).alias("users")).write_parquet(
                     levels_dir / gpu_name
+                )
+            for i, ((side_spec, _, _), load) in enumerate(zip(sides, side_loads, strict=True)):
+                # own folder: the level globs (U=*.json, rep*_U=*.json, *.json) never see these files
+                (levels_dir / "sidecar").mkdir(exist_ok=True)
+                bounds = (window.get("window_start"), window.get("window_end"))
+                emb = embed_summary(load.calls, *bounds, side_spec.get("limit_p95_ms", EMBED_P95_LIMIT_MS))
+                emb |= {k: side_spec.get(k) for k in ("kind", "model", "rate_per_s", "input_tokens")}
+                (levels_dir / "sidecar" / f"{stem}.embed{i or ''}.json").write_text(
+                    json.dumps(emb | {"users": users, "seed": level_seed})
                 )
             s = summarize(records, slos, window_s=window["window_s"])
             save_level(records, path, window, users=users)
@@ -274,7 +332,7 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
     users: dict[str, int] = {}
     rep_atts: dict[int, list[dict[str, float]]] = {}  # repeats run: U → attainment of each finished repeat
     try:
-        with engine:
+        with _with_sidecars(engine, [eng for _, eng, _ in sides], search_cfg.get("ready_timeout_s", 900)):
             engine.wait_ready(timeout_s=search_cfg.get("ready_timeout_s", 900))
             if fixed and repeat_seeds:  # given levels, each once per seed, ascending (final-l4-* plans)
                 levels = sorted(search_cfg.get("levels") or [search_cfg["start"]])

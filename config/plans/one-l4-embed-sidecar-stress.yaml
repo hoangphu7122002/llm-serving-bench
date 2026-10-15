@@ -1,0 +1,26 @@
+# Plan one-l4-embed-sidecar-stress — DRAFT, NOT RUN. DO NOT run before the owner says so: do not start, schedule or `make dry` it for a session until then.
+# Stress twin of one-l4-embed-sidecar (note 26): the same LLM + embedding sidecar on ONE L4, 20 embedding calls/s (100x realistic), U=225, seed 1.
+#   Where does the sidecar start to hurt the LLM (or miss its own 100 ms p95)? Separate plan = one engine start per setting.
+# BEFORE the run: the embedding model in the Volume (see one-l4-embed-sidecar). Best run after 25a, in the same GPU slot if the owner agrees.
+# Run (Modal, 1 x L4, detached):
+#   python scripts/vendors/modal/cli.py session --plan one-l4-embed-sidecar-stress --session 25b --gpu L4 --hours 0.6
+# Criteria (owner): LLM standard >= 0.886 (24a U=225 0.906 - 0.02; one seed, so read it against 24a's sd 0.017) AND embedding p95 <= 100 ms.
+# Memory split: as one-l4-embed-sidecar (LLM 0.75, sidecar 0.12, sidecar started first); 20 calls/s x 512 tokens ~ 10k tokens/s of extra prefill.
+# Cost (estimate): 1 level-run ~12.5 min + 2 engine starts ~5 min + record / report / push ~5 min ~ 0.4 h; L4 ~ $1.1/h -> ~$0.45; cap 0.6 h.
+# Risks: as 25a (OOM at start, embedding flags unverified offline); at 20 calls/s the sidecar's small KV pool (~1 GB) may queue calls (p95 up).
+name: one-l4-embed-sidecar-stress
+session_no: 25b
+question: Does an embedding sidecar at 20 calls/s on the same L4 keep the LLM standard attainment at U=225 within 0.02 of 24a with p95 under 100 ms?
+time_cap_h: 0.6
+steps: [record, validate, report, push]
+final_steps: [report, push]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256, "mem-fraction-static": 0.75}'
+  VALIDATE_REPEATS: '{"levels": [225], "seeds": [1]}'
+  VALIDATE_SIDECAR: '{"kind": "embedding", "model": "qwen3-embedding-0.6b", "mem_fraction": 0.12, "rate_per_s": 20, "input_tokens": 512}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""

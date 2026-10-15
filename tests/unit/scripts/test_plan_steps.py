@@ -1360,3 +1360,95 @@ def test_one_l4_edge_seeds_reuses_the_12a_config_at_two_levels_below_260():
     assert "VALIDATE_REPLICAS" not in p  # one engine on one GPU
     assert json.loads(p["VALIDATE_REPEATS"]) == {"levels": [225, 240], "seeds": [1, 2, 3]}
     assert plan["session_no"] == "24a" and plan["deadline_guard"] and plan["time_cap_h"] == 1.6
+
+
+# ---- embedding sidecar on the LLM's GPU (VALIDATE_SIDECAR, plans one-l4-embed-sidecar*, note 26) ----
+
+SIDECAR = {"model": "qwen3-embedding-0.6b", "mem_fraction": 0.12, "rate_per_s": 0.2, "input_tokens": 512}
+SIDE_CAP = {"tiers": [{"tier": "standard", "users_mean_z": 225.0}]}
+SIDE_EXP = {"name": "b", "engine": "sglang-default", "engine_args": {"kv-cache-dtype": "fp8_e4m3"}}
+
+
+def test_sidecar_becomes_an_embedding_sglang_engine_with_its_own_memory_share():
+    exp, _ = steps.build_validation(
+        SIDE_EXP, SIDE_CAP, engine_args={"mem-fraction-static": 0.75}, sidecar=SIDECAR
+    )
+    (side,) = exp["sidecars"]
+    assert side["kind"] == "embedding" and side["model"] == "qwen3-embedding-0.6b"
+    assert side["engine"] == "sglang-default" and side["port"] == 0  # 0 = a free port
+    assert side["engine_args"]["is-embedding"] and side["engine_args"]["mem-fraction-static"] == 0.12
+    assert side["engine_args"]["disable-radix-cache"]  # repeated inputs are not cache hits
+    assert (side["rate_per_s"], side["input_tokens"], side["limit_p95_ms"]) == (0.2, 512, 100.0)
+    assert exp["engine_args"]["mem-fraction-static"] == 0.75  # the LLM's share, from VALIDATE_ENGINE_ARGS
+
+
+def test_sidecar_list_form_gives_one_entry_per_model_and_checks_the_memory_sum():
+    two = [SIDECAR, {**SIDECAR, "mem_fraction": 0.05, "rate_per_s": 20, "port": 30100}]
+    exp, _ = steps.build_validation(SIDE_EXP, SIDE_CAP, engine_args={"mem-fraction-static": 0.7}, sidecar=two)
+    assert [s["rate_per_s"] for s in exp["sidecars"]] == [0.2, 20.0] and exp["sidecars"][1]["port"] == 30100
+    with pytest.raises(ValueError, match="sum to 0.92"):
+        steps.build_validation(SIDE_EXP, SIDE_CAP, engine_args={"mem-fraction-static": 0.75}, sidecar=two)
+
+
+@pytest.mark.parametrize(
+    "bad, why",
+    [
+        ({**SIDECAR, "model": "nope"}, "unknown model"),
+        ({**SIDECAR, "kind": "vlm"}, "not implemented"),
+        ({**SIDECAR, "rate": 1}, "unknown keys"),
+        ({**SIDECAR, "rate_per_s": 0}, "rate_per_s > 0"),
+        ({**SIDECAR, "mem_fraction": 0.6}, "mem_fraction <= 0.5"),
+        ([{**SIDECAR, "port": 99}], "out of range"),
+        ([], "empty list"),
+    ],
+)
+def test_sidecar_rejects_bad_specs(bad, why):
+    with pytest.raises(ValueError, match=why):
+        steps.sidecar_settings(bad, SIDE_EXP, 0.75)
+
+
+def test_sidecar_needs_the_llm_memory_share_and_unset_changes_nothing():
+    with pytest.raises(ValueError, match="mem-fraction-static"):
+        steps.build_validation(SIDE_EXP, SIDE_CAP, sidecar=SIDECAR)
+    plain, _ = steps.build_validation(SIDE_EXP, SIDE_CAP, engine_args={"chunked-prefill-size": 256})
+    assert "sidecars" not in plain  # VALIDATE_SIDECAR unset: the experiment of every earlier plan
+
+
+def test_sidecar_on_the_dry_runs_fake_engine_reuses_it_with_its_model_path():
+    fake = {"name": "b", "model_path": "-", "engine": {"kind": "custom", "command": ["x"]}}
+    (side,) = steps.sidecar_settings({**SIDECAR, "port": 30100}, fake, 0.75)
+    assert side["engine"] == fake["engine"] and side["engine_args"] == {}
+    assert side["model_path"] == "-" and side["port"] == 0
+
+
+def test_embed_sidecar_plans_are_drafts_at_u225_on_the_24a_config_with_one_engine_start_each():
+    import json
+
+    root = Path(__file__).parents[3]
+    ref = steps.load_plan("one-l4-edge-seeds")
+    rates = {}
+    for name, session, seeds in (
+        ("one-l4-embed-sidecar", "25a", [1, 2, 3]),
+        ("one-l4-embed-sidecar-stress", "25b", [1]),
+    ):
+        plan, text = steps.load_plan(name), (root / f"config/plans/{name}.yaml").read_text()
+        assert "DRAFT, NOT RUN" in text.splitlines()[0] and "DO NOT run before the owner says so" in text
+        p = plan["params"]
+        assert plan["session_no"] == session and plan["deadline_guard"]
+        assert plan["steps"] == ["record", "validate", "report", "push"]
+        assert p["VALIDATE_FROM"] == ref["params"]["VALIDATE_FROM"]
+        assert p["VALIDATION_MEASURE_S"] == ref["params"]["VALIDATION_MEASURE_S"]
+        assert "VALIDATE_USERS" not in p and "VALIDATE_SEARCH" not in p
+        args = json.loads(p["VALIDATE_ENGINE_ARGS"])
+        assert args == {"chunked-prefill-size": 256, "mem-fraction-static": 0.75}
+        assert json.loads(p["VALIDATE_REPEATS"]) == {"levels": [225], "seeds": seeds}
+        exp, levels = steps.build_validation(
+            SIDE_EXP,
+            SIDE_CAP,
+            engine_args=args,
+            repeats=json.loads(p["VALIDATE_REPEATS"]),
+            sidecar=json.loads(p["VALIDATE_SIDECAR"]),
+        )
+        assert levels == [225] and len(exp["sidecars"]) == 1
+        rates[name] = exp["sidecars"][0]["rate_per_s"]
+    assert rates == {"one-l4-embed-sidecar": 0.2, "one-l4-embed-sidecar-stress": 20.0}

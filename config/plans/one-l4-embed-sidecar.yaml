@@ -1,0 +1,33 @@
+# Plan one-l4-embed-sidecar — DRAFT, NOT RUN. DO NOT run before the owner says so: do not start, schedule or `make dry` it for a session until then.
+# Can a small embedding model (Qwen3-Embedding-0.6B, SGLang --is-embedding) share ONE L4 with the LLM (SGLang FP8 + FP8 KV, chunk 256) without
+#   hurting it? Realistic setting: 0.2 embedding calls/s = one per rag request at U=225 (~0.57 LLM req/s, ~30% rag), 512 input tokens each. Note 26.
+# BEFORE the run (CPU only, ~1.2 GB into the models Volume, ~1 min):
+#   MODAL_TOKEN_ID=... modal run scripts/vendors/modal/app.py::setup --models qwen3-embedding-0.6b
+# Run (Modal, 1 x L4, detached):
+#   python scripts/vendors/modal/cli.py session --plan one-l4-embed-sidecar --session 25a --gpu L4 --hours 1.0
+# Baseline (NOT re-measured): 24a, plan one-l4-edge-seeds, same config at U=225, 3 seeds: standard 0.906 +- 0.017.
+# Criteria (owner): LLM standard mean drops <= 0.02 vs 24a (>= 0.886) AND embedding p95 <= 100 ms in every repeat (levels/sidecar/rep<seed>_U=225.embed.json).
+# Memory split (L4 ~22.5 GiB usable): SGLang keeps (1 - mem-fraction-static) x total free after its static allocation, counted from what is free at
+#   ITS start; cli.run starts the sidecar FIRST. Sidecar 0.12: leaves ~19.8 GiB; weights ~1.2 GB + ~1 GB KV pool, + ~1 GB context / runtime.
+#   LLM 0.75 (started second): KV ~ 0.75 x 22.5 - ~2.5 (sidecar) - ~4.5 (4B FP8 weights) - ~0.5 (context) ~ 9 GB (~120k FP8 tokens), and
+#   0.25 x 22.5 ~ 5.6 GiB stay free for both processes' activations and CUDA graphs. Sum 0.87 <= 0.90 (checked by plan_steps sidecar_settings).
+#   24a ran with SGLang's own default fraction (larger KV pool): a drop here can come from the smaller pool, not only from shared compute.
+# Cost (estimate): 3 level-runs x ~12.5 min + 2 engine starts ~5 min + record / report / push ~5 min ~ 0.8 h; L4 ~ $1.1/h -> ~$0.9; cap 1.0 h.
+# Risks: OOM at start from the memory split (the failed engine's log is the result: sidecar0.server.log / server.log); SGLang embedding flags
+#   (--is-embedding, /v1/embeddings) unverified offline: check record's sglang-help.txt; interference may show only in TTFT (prefill shares the SMs).
+name: one-l4-embed-sidecar
+session_no: 25a
+question: Does an embedding sidecar at 0.2 calls/s on the same L4 keep the LLM standard attainment at U=225 within 0.02 of 24a with p95 under 100 ms?
+time_cap_h: 1.0
+steps: [record, validate, report, push]
+final_steps: [report, push]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256, "mem-fraction-static": 0.75}'
+  VALIDATE_REPEATS: '{"levels": [225], "seeds": [1, 2, 3]}'
+  VALIDATE_SIDECAR: '{"kind": "embedding", "model": "qwen3-embedding-0.6b", "mem_fraction": 0.12, "rate_per_s": 0.2, "input_tokens": 512}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""

@@ -31,6 +31,7 @@ from report.domain import (  # noqa: E402
     repeat_stats,
     repeat_tier_rows,
     search_rows,
+    sidecar_rows,
     validation_verdict,
 )
 from shared.config import load_slos, read_yaml  # noqa: E402
@@ -177,7 +178,30 @@ def _repeats_section(vdir: Path, levels: list[dict]) -> list[str]:
     return [*out, *lag_warnings(levels)]
 
 
+def _sidecar_section(vdir: Path) -> list[str]:
+    """levels/sidecar/<stem>.embed*.json (VALIDATE_SIDECAR, note 26): nothing when the run had no sidecar."""
+    files = sorted((vdir / "levels" / "sidecar").glob("*.embed*.json"))
+    if not files:
+        return []
+    pairs = []
+    for p in files:
+        stem = p.name.split(".embed")[0]
+        pairs.append((stem, json.loads(p.read_text()), _json(vdir / "levels" / f"{stem}.json")))
+    return [
+        "### Sidecar on the same GPU (note 26)",
+        "per level: the LLM's standard attainment next to the sidecar's call latency (calls sent in the LLM "
+        "window). Owner's criteria: LLM standard drops <= 0.02 vs the same level without the sidecar (24a: "
+        "U=225 0.906 ± 0.017) and sidecar p95 <= 100 ms.",
+        md_table(*sidecar_rows(pairs)),
+    ]
+
+
 def _validation_section(vdir: Path) -> list[str]:
+    """The validation levels, then the sidecar table when the run had one."""
+    return _levels_section(vdir) + _sidecar_section(vdir)
+
+
+def _levels_section(vdir: Path) -> list[str]:
     """Validation run: one fixed U, several levels, a find-the-maximum search (bracket, capacity) or a
     repeats run (final-l4-*: every level once per seed, mean ± sd)."""
     if repeats := _repeat_levels(vdir):

@@ -281,6 +281,92 @@ def repeat_settings(spec: dict, clamp: int | None = None) -> dict:
     return {"fixed": True, "levels": levels, "repeat_seeds": seeds, "deadline_stop": True}
 
 
+SIDECAR_KEYS = {
+    "kind",
+    "model",
+    "mem_fraction",
+    "rate_per_s",
+    "input_tokens",
+    "port",
+    "engine_args",
+    "limit_p95_ms",
+}
+SIDECAR_KINDS = ("embedding",)  # "vlm" (a rarely used vision LLM) is the owner's next step: not implemented
+# SGLang --is-embedding: radix cache off (a repeated input would be a cache hit, not a measurement), short
+# context (inputs <= 512 tokens; a small pool cannot hold 32k anyway)
+SIDECAR_EMBED_FLAGS = {"is-embedding": True, "disable-radix-cache": True, "context-length": 2048}
+MAX_GPU_SHARE = 0.90  # LLM + sidecars mem-fraction-static sum: the rest = CUDA contexts, activations, graphs
+
+
+def sidecar_settings(spec: dict | list, experiment: dict, llm_fraction: float | None) -> list[dict]:
+    """VALIDATE_SIDECAR (one object or a list) → the experiment's `sidecars:` (cli.run), checked.
+
+      {"kind": "embedding", "model": "qwen3-embedding-0.6b", "mem_fraction": 0.12, "rate_per_s": 2.0,
+       "input_tokens": 512, "port": 30100, "engine_args": {...}, "limit_p95_ms": 100}
+    kind defaults to "embedding"; port 0 / unset = a free port. Each sidecar is SGLang (sglang-default +
+    SIDECAR_EMBED_FLAGS + mem-fraction-static = mem_fraction + engine_args) on the LLM's GPU. The dry run's
+    fake engine (an inline preset) stands in for it, with a literal model_path.
+
+    Memory (note 26): SGLang leaves (1 − mem-fraction-static) × total GPU memory free after ITS static
+    allocation, counted from the memory free when it starts. cli.run starts the sidecars first; the LLM,
+    started last, then gets KV ≈ frac_llm × total − sidecars − LLM weights. So its own mem-fraction-static is
+    required (`llm_fraction`, from VALIDATE_ENGINE_ARGS) and the sum of all fractions must stay <= 0.90."""
+    specs = spec if isinstance(spec, list) else [spec]
+    if not specs:
+        raise ValueError("VALIDATE_SIDECAR: empty list")
+    from shared.config import CONFIG_DIR, read_yaml
+
+    models = read_yaml(CONFIG_DIR / "models.yaml")
+    fake = isinstance(
+        experiment.get("engine"), dict
+    )  # dry run / tests: the fake engine serves the sidecar too
+    out, ports = [], set()
+    for one in specs:
+        bad = set(one) - SIDECAR_KEYS
+        if bad:
+            raise ValueError(
+                f"VALIDATE_SIDECAR: unknown keys {sorted(bad)} (allowed: {sorted(SIDECAR_KEYS)})"
+            )
+        kind = one.get("kind", "embedding")
+        if kind not in SIDECAR_KINDS:
+            raise ValueError(f"VALIDATE_SIDECAR: kind {kind!r} not implemented (have {SIDECAR_KINDS})")
+        if one.get("model") not in models:
+            raise ValueError(f"VALIDATE_SIDECAR: unknown model {one.get('model')!r} (config/models.yaml)")
+        frac, rate = float(one.get("mem_fraction", 0)), float(one.get("rate_per_s", 0))
+        n_tok = int(one.get("input_tokens", 0))
+        if not (0 < frac <= 0.5 and rate > 0 and 1 <= n_tok <= 2048):
+            raise ValueError(
+                "VALIDATE_SIDECAR: need 0 < mem_fraction <= 0.5, rate_per_s > 0, 1 <= input_tokens <= 2048, "
+                f"got {frac}, {rate}, {n_tok}"
+            )
+        port = int(one.get("port") or 0)
+        if port and (not 1024 <= port <= 65535 or port in ports):
+            raise ValueError(f"VALIDATE_SIDECAR: port {port} out of range or used twice")
+        ports.add(port)
+        flags = {**SIDECAR_EMBED_FLAGS, "mem-fraction-static": frac, **(one.get("engine_args") or {})}
+        side = {
+            "kind": kind,
+            "model": one["model"],
+            "engine": experiment["engine"] if fake else "sglang-default",
+            "engine_args": {} if fake else flags,
+            "port": 0 if fake else port,  # the dry run: any free port
+            "rate_per_s": rate,
+            "input_tokens": n_tok,
+            "limit_p95_ms": float(one.get("limit_p95_ms", 100.0)),
+        }
+        if fake:
+            side["model_path"] = experiment.get("model_path", "-")
+        out.append(side)
+    if llm_fraction is None:
+        raise ValueError(
+            "VALIDATE_SIDECAR: set the LLM's mem-fraction-static in VALIDATE_ENGINE_ARGS (note 26)"
+        )
+    total = float(llm_fraction) + sum(float(o["mem_fraction"]) for o in specs)
+    if total > MAX_GPU_SHARE + 1e-9:
+        raise ValueError(f"VALIDATE_SIDECAR: mem fractions sum to {total:.2f} > {MAX_GPU_SHARE} of the GPU")
+    return out
+
+
 def build_validation(
     experiment: dict,
     capacity: dict,
@@ -299,6 +385,7 @@ def build_validation(
     replicas: dict | None = None,
     workers: int | None = None,
     model: str | None = None,
+    sidecar: dict | list | None = None,
 ) -> tuple[dict, list[int]]:
     """Runs at given user counts with the REAL think time, exactly those levels (`fixed`; a plain search would
     go on below a failing U), users starting in steady state (`stationary_start`), one engine start. Default:
@@ -328,7 +415,10 @@ def build_validation(
     run). Combines with everything above.
 
     `model` = VALIDATE_MODEL (a config/models.yaml key, e.g. qwen3-30b-a3b-fp8): the reused experiment's
-    weights are swapped for it (note 23, MoE); the engine flags stay (merge `engine_args` for tp / ep)."""
+    weights are swapped for it (note 23, MoE); the engine flags stay (merge `engine_args` for tp / ep).
+
+    `sidecar` = VALIDATE_SIDECAR (one object or a list; note 26): other models on the same GPU, each with its
+    own load during every level → experiment `sidecars:` (see sidecar_settings). Unset = nothing changes."""
     if search and users:
         raise ValueError("VALIDATE_USERS and VALIDATE_SEARCH cannot be combined")
     if repeats and (search or users):
@@ -378,6 +468,9 @@ def build_validation(
         exp["engine_args"] = {**(exp.get("engine_args") or {}), **flags}
     if replicas:
         exp["replicas"] = replica_settings(replicas)
+    if sidecar:
+        llm_fraction = (exp.get("engine_args") or {}).get("mem-fraction-static")
+        exp["sidecars"] = sidecar_settings(sidecar, exp, llm_fraction)
     return exp, levels
 
 
@@ -1505,6 +1598,11 @@ def main(argv: list[str] | None = None) -> None:
     v.add_argument(
         "--model", help="VALIDATE_MODEL: a config/models.yaml key replacing the experiment's model"
     )
+    v.add_argument(
+        "--sidecar",
+        help='VALIDATE_SIDECAR JSON (object or list), other models on the same GPU: {"model": '
+        '"qwen3-embedding-0.6b", "mem_fraction": 0.12, "rate_per_s": 2.0, "input_tokens": 512}',
+    )
     lp = sub.add_parser("lora-preflight", help="FP8 + LoRA answers? else the next base → lora-base.json")
     lp.add_argument("--experiment", type=Path, required=True)
     lp.add_argument("--engine-args", help="flags merged over the experiment's (JSON), as in validate")
@@ -1661,6 +1759,7 @@ def main(argv: list[str] | None = None) -> None:
             json.loads(a.replicas) if a.replicas else None,
             a.workers,
             a.model,
+            json.loads(a.sidecar) if a.sidecar else None,
         )
         if levels[-1] <= 0:
             sys.exit("predicted U is 0: nothing to validate")

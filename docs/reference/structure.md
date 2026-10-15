@@ -41,6 +41,8 @@ llm-serving-bench/
 │   │                           #     + {domain,adapters}/pd_vllm_matrix.py (vLLM PD debug matrix, note 19)
 │   │                           #     + {domain,adapters}/workers.py: multi-process load generator (search.workers K,
 │   │                           #     user i → process i % K, spawn; off by default; note 16 §9.4)
+│   │                           #     + domain/embed.py · adapters/sidecar.py: a sidecar model on the LLM's GPU and its
+│   │                           #     open-loop embedding load (VALIDATE_SIDECAR, off by default; note 26)
 │   ├── quality/                #   ④ guardrail: domain/{compare,gsm8k,tasks,score,load_checks}.py ·
 │   │                           #     adapters/{logprobs,gsm8k_data,pack}.py — quality pack: docs/ops/quality-pack.md
 │   ├── report/                 #   ⑤ one page per GPU session: domain.py (tables, verdicts) · adapters.py (figure, md)

@@ -1,0 +1,93 @@
+"""Load of a sidecar model that shares the LLM's GPU (plan param VALIDATE_SIDECAR, note 26).
+
+The sidecar engines themselves are plain Engine objects started by cli.run BEFORE the LLM engine; this
+module drives their traffic during every measured level, in its own thread + event loop so the LLM load
+generator's code path stays as it was:
+
+    with EmbedLoad(sidecar.base_url, texts, rate_per_s=2.0, seed=1) as load:
+        ... the LLM level runs ...
+    embed_summary(load.calls, window_start, window_end)      (measure/domain/embed.py)
+
+kind "embedding": open-loop Poisson POST /v1/embeddings (SGLang --is-embedding). Other kinds plug in through
+LOADS (kind → load class with the same interface); "vlm" (a rarely used vision LLM) is the owner's next step
+and not implemented yet.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import random
+import threading
+import time
+
+import httpx
+
+from measure.domain.embed import poisson_times
+
+TEXT_POOL = (
+    64  # distinct inputs per sidecar; the sidecar runs with its radix cache off, so repeats are not hits
+)
+CALL_TIMEOUT_S = 30.0
+
+
+def embed_texts(prompts, n_tok: int, seed: int = 0, n: int = TEXT_POOL) -> list[str]:
+    """`n` texts of ~n_tok tokens from the load's own prompt builder: corpus documents (rag class), as a RAG
+    service embeds chunks of them; WordPrompts (dry run, tests) gives placeholder words."""
+    rng = random.Random(seed)
+    return [prompts.message("rag", n_tok, rng) for _ in range(n)]
+
+
+async def embed_call(http: httpx.AsyncClient, text: str, model: str = "default") -> dict:
+    """One /v1/embeddings call → {t_send (perf_counter s), latency_s, status}; errors never raise."""
+    t = time.perf_counter()
+    try:
+        r = await http.post("/v1/embeddings", json={"model": model, "input": text})
+        data = r.json().get("data") if r.status_code == 200 else None
+        status = "ok" if data and data[0].get("embedding") else f"http_{r.status_code}"
+    except (httpx.HTTPError, ValueError) as e:
+        status = type(e).__name__
+    return {"t_send": t, "latency_s": time.perf_counter() - t, "status": status}
+
+
+class EmbedLoad:
+    """Open-loop Poisson embedding calls from __enter__ to __exit__ (own thread); `calls` holds every call."""
+
+    def __init__(self, base_url: str, texts: list[str], rate_per_s: float, seed: int = 0):
+        if rate_per_s <= 0 or not texts:
+            raise ValueError(f"EmbedLoad needs rate_per_s > 0 and texts, got {rate_per_s}, {len(texts)}")
+        self.base_url, self.texts, self.rate, self.seed = base_url, texts, rate_per_s, seed
+        self.calls: list[dict] = []
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._stop: asyncio.Event | None = None
+        self._ready = threading.Event()
+        self._thread = threading.Thread(target=lambda: asyncio.run(self._run()), daemon=True)
+
+    async def _run(self) -> None:
+        self._loop, self._stop = asyncio.get_running_loop(), asyncio.Event()
+        self._ready.set()
+        rng = random.Random(self.seed)
+        tasks: list[asyncio.Task] = []
+        async with httpx.AsyncClient(base_url=self.base_url, timeout=CALL_TIMEOUT_S) as http:
+            t0 = time.perf_counter()
+            for i, t in enumerate(poisson_times(self.rate, rng)):  # send times never wait for answers
+                try:
+                    await asyncio.wait_for(self._stop.wait(), max(0.0, t0 + t - time.perf_counter()))
+                    break
+                except TimeoutError:
+                    pass
+                tasks.append(asyncio.create_task(embed_call(http, self.texts[i % len(self.texts)])))
+            # calls in flight at the end still count (their send time decides the window)
+            self.calls = list(await asyncio.gather(*tasks))
+
+    def __enter__(self) -> EmbedLoad:
+        self._thread.start()
+        self._ready.wait()
+        return self
+
+    def __exit__(self, *exc) -> None:
+        if self._thread.is_alive():  # a crashed load thread has no loop left to stop
+            self._loop.call_soon_threadsafe(self._stop.set)
+        self._thread.join(timeout=CALL_TIMEOUT_S + 5)
+
+
+LOADS = {"embedding": EmbedLoad}  # kind → load class; "vlm" goes here when it exists (note 26)

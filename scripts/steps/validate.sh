@@ -34,6 +34,12 @@
 #           For a busy container (4 x L4: 4 engines + router + client), note 16 §9.4. The dry run uses it too.
 #           VALIDATE_MODEL=qwen3-30b-a3b-fp8 (plans moe-l4-*, note 23): a config/models.yaml key replacing the reused
 #           config's model; the flags stay (add "tp-size": 2 via VALIDATE_ENGINE_ARGS). Download it first (modal setup).
+#           VALIDATE_SIDECAR='{"model": "qwen3-embedding-0.6b", "mem_fraction": 0.12, "rate_per_s": 0.2, "input_tokens": 512}'
+#           (plans one-l4-embed-sidecar*, note 26; one object or a list): another model on the SAME GPU (SGLang
+#           --is-embedding), started by cli.run BEFORE the LLM engine and stopped after it (validate/sidecar<i>.server.log);
+#           during every level an open-loop Poisson load calls it → levels/sidecar/<stem>.embed.json (n, p50/p95/p99 ms, verdict
+#           vs 100 ms p95). Needs the LLM's "mem-fraction-static" in VALIDATE_ENGINE_ARGS (sum <= 0.90, plan_steps
+#           sidecar_settings). Dry run: the fake engine answers /v1/embeddings.
 # Outputs:  configs/validation.yaml · $SESSION_DIR/validate/{summary.parquet, levels/U=<U>.json, …}
 # Read it:  fixed levels (one engine start), users start mid-think (stationary_start). levels/U=<U>.json "attainment" per tier:
 #           standard ≥ 0.90 → the prediction holds; clearly lower → the open question for the report (think-time model
@@ -81,6 +87,7 @@ steps validate --capacity-json "$SRC/$BEST/capacity.json" \
   ${ENGINE_FLAG:+--engine "$ENGINE_FLAG"} ${VALIDATE_SEARCH:+--search "$VALIDATE_SEARCH"} \
   ${VALIDATE_REPEATS:+--repeats "$VALIDATE_REPEATS"} ${VALIDATE_REPLICAS:+--replicas "$VALIDATE_REPLICAS"} \
   ${VALIDATE_WORKERS:+--workers "$VALIDATE_WORKERS"} ${VALIDATE_MODEL:+--model "$VALIDATE_MODEL"} \
+  ${VALIDATE_SIDECAR:+--sidecar "$VALIDATE_SIDECAR"} \
   ${VALIDATE_LORA:+--lora "$VALIDATE_LORA" --lora-root "$LORA_ROOT" --lora-kind "$ENGINE_KIND"} ${BASE_FILE:+--base "$BASE_FILE"}
 export BENCH_DEADLINE_MARGIN_S="${PLAN_MARGIN_S:-600}"  # VALIDATE_SEARCH starts no level later than SESSION_DEADLINE - this
 cli run "$SESSION_DIR/configs/validation.yaml" --run-dir "$SESSION_DIR/validate"
