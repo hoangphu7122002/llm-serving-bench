@@ -1,0 +1,8 @@
+commit 86f942bf618a50960121cd8ebca6fcf843f21375
+Merge: b2448af 9578d18
+Author: Nguyễn Đắc Hoàng Phú <74962711+hoangphu7122002@users.noreply.github.com>
+Date:   Thu Oct 15 09:01:20 2026 +0700
+
+    Merge pull request #133 from hoangphu7122002/plan/embed-sidecar-note26
+    
+    Plan: embedding sidecar on the LLM's L4 (VALIDATE_SIDECAR, 25a/25b), note 26

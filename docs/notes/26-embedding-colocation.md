@@ -129,3 +129,17 @@ TOTAL, summed <= 0.90) was an approximation; with three processes the sum rule c
   factor 28 is a Qwen2-VL constant — if it applies, ~1369 tokens, same order).
 - The memory split above: three SGLang processes at 0.12 / 0.40 / 0.75 start without OOM; the VLM's weights fit in
   0.40 of what is free (`Loaded weights leave no GPU memory for the KV cache` in sidecar1.server.log otherwise).
+
+## Results (2026-10-15): embedding sidecar on the LLM's L4, U=225 (25a realistic, 25b stress)
+Setup as the plans: LLM Qwen3-4B FP8 (mem fraction 0.75) + Qwen3-Embedding-0.6B sidecar (0.12, started first), SGLang 0.5.20, no MPS (time-slicing). Baseline 24a (no sidecar): standard 0.906 ± 0.017. Runs `results/runs/20261015-0910_session25a_*`, `20261015-1738_session25b_*`.
+
+| | embedding rate | LLM standard | LLM strict | embedding p50 / p95 / p99 | verdict |
+|---|---|---|---|---|---|
+| 24a no sidecar | 0 | 0.906 ± 0.017 | 0.647 | - | - |
+| **25a** (3 seeds) | 0.2 calls/s (334 calls, 0 failed) | **0.904 ± 0.020** | 0.631 | 48 / 54-63 / 59-221 ms | **pass** (LLM drop 0.002 <= 0.02; p95 <= 100 ms) |
+| **25b** (1 seed) | 20 calls/s (12193 calls, 0 failed) | **0.462** | 0.086 | 81 / 319 / 5876 ms | **fail** (LLM drop 0.44; p95 3x the limit) |
+
+- **Realistic load is fine.** The trace mix (rag 13.4% of requests) gives ~0.08 calls/s at U=225; 25a used 0.2 (2.6x that) and the LLM did not move (paired per seed: -0.007, -0.006, +0.006). The 137k-token KV pool was never the limit (peak use ~1.4k tokens).
+- **100x the realistic rate breaks it.** At 20 calls/s (~10k tokens/s of extra prefill) the LLM falls from 0.906 to 0.462 and the embedding misses its own p95. Time-slicing gives the LLM no protection. The break point is between 0.2 and 20 calls/s (not pinned: one more level, e.g. 2 calls/s, would; ~$0.45).
+- Consequence for the design (note 25): co-locate embedding on the LLM GPU for query embedding (one call per rag request); bulk indexing must run elsewhere or off peak. If a burst of embedding is expected, MPS with an SM cap is the next thing to test.
+- Cost (backup, estimate): 25a ~$0.9, 25b ~$0.45.
