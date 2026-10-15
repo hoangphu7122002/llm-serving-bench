@@ -1382,6 +1382,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - Twins of 25b (U=225, seed 1) at 2 and 6 embedding calls/s (25x and 75x the ~0.08 calls/s of the trace mix); each ~$0.45 estimate, cap 0.6 h; meant for the main account's last ~$1.36, one run at a time (6 only if 2 passes). Not run when written; test added.
 
+## Step 105 — Fix: `session` spawns the run instead of waiting on a `.remote()` call, so a sleeping laptop cannot cancel it (2026-10-15)
+
+- 24a (00:25) and 25c (22:00, and a first attempt) were cancelled ("Received a cancellation signal while processing input", "Runner terminated") about 2 min after a laptop clamshell sleep (pmset log 00:23 and 21:58): the `.remote()` call is owned by the local process. `app.py::session` now uses `.spawn()` and exits; `--detach` keeps the app until the call ends. Progress: `modal app logs <app id>`; the exit code of the run is no longer returned to the shell. Test added. To be confirmed by the next run (kill the local client once the container is up; the run must finish).
 ## Step 106 — Plan one-l4-embed-sidecar-1cps (25g): embedding sidecar at 1 call/s, the ceiling between 0.2 and 2 (2026-10-15)
 
 - 25e (2 calls/s, main account): LLM standard 0.858 vs 0.889 (seed 1, -0.03), embedding p95 81 ms. 25g probes 1 call/s (12x the trace mix) for ~$0.31 estimate (main has ~$1.05 left). 25f (6 calls/s) is dropped: above a level that already hurts. Not run when written; test extended.

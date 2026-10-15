@@ -495,9 +495,12 @@ def session(
     name = f"{session_id}_session{session_no}_{plan}"
     env = _session_env(name, session_id, session_no, hours, uuid.uuid4().hex)
     cmd = f"mkdir -p $SESSION_DIR && bash {driver or 'scripts/run_plan.sh'} {_quote(plan)}"
-    rc = _remote(gpu, image).remote(cmd, gpu, hours, {**_git_env(), **json.loads(env_json or "{}"), **env})
+    # spawn, not a blocking call: that call is owned by this process, so when the laptop sleeps (lid closed)
+    # Modal cancels the running input ~2 min later ("Received a cancellation signal", 24a, 25c);
+    # a spawned call lives on Modal.
+    call = _remote(gpu, image).spawn(cmd, gpu, hours, {**_git_env(), **json.loads(env_json or "{}"), **env})
+    print(f"spawned {call.object_id}: the run no longer needs this laptop; progress: modal app logs <app id>")
     print(f"results: modal volume get bench-results runs/{name} results/runs/")
-    raise SystemExit(rc)
 
 
 def _session_env(name: str, session_id: str, session_no: str, hours: float, launch_id: str) -> dict[str, str]:
