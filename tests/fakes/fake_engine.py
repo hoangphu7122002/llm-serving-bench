@@ -1,5 +1,6 @@
 """A stand-in serving engine for tests (a real process, like SGLang): GET /health and a streaming
-POST /v1/chat/completions. Decode slows down with the number of requests in flight, like a real
+POST /v1/chat/completions (+ POST /v1/embeddings: a fixed vector after --prefill-s, the embedding sidecar of
+note 26). Decode slows down with the number of requests in flight, like a real
 memory-bound engine: step = decode_s × (1 + active / slowdown_at), so it has a finite capacity.
 
 For the quality pack it also answers vLLM's POST /v1/completions (prompt_logprobs: 1 →
@@ -235,6 +236,9 @@ class H(BaseHTTPRequestHandler):
             return self._json({"choices": [{"index": 0, "message": {"role": "assistant", "content": "t0"}}]})
         if served is not None and body.get("model", "default") not in served:
             return self._json({"error": {"message": f"The model `{body['model']}` does not exist."}}, 404)
+        if self.path == "/v1/embeddings":  # SGLang --is-embedding (sidecar, note 26): a fixed 8-dim vector
+            time.sleep(a.prefill_s)
+            return self._json({"data": [{"index": 0, "embedding": [0.125] * 8}], "usage": {}})
         if self.path == "/generate":  # SGLang native API (quality pack)
             return self._json(generate(body))
         if self.path == "/v1/completions":  # vLLM raw completion (quality pack, --api vllm)

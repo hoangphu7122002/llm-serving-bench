@@ -313,3 +313,26 @@ def repeat_level_rows(levels: list[dict]) -> tuple[list[str], list[list]]:
         for lv in sorted(levels, key=lambda lv: (lv["users"], lv.get("seed") or 0))
     ]
     return ["U", "seed", *tiers, *(["reject rate"] if rej else []), "n", "client lag p99 ms"], rows
+
+
+# ---- sidecar (VALIDATE_SIDECAR, note 26): the embedding load next to the LLM's attainment, per level ----
+
+
+def sidecar_rows(pairs: list[tuple[str, dict, dict | None]]) -> tuple[list[str], list[list]]:
+    """One row per (level, sidecar): pairs = (level stem, <stem>.embed*.json, the level's json or None).
+    The LLM's standard attainment next to the sidecar's latency: the owner's two criteria side by side."""
+    rows = [
+        [
+            stem,
+            emb.get("model"),
+            emb.get("rate_per_s"),
+            (lv or {}).get("attainment", {}).get("standard"),
+            emb.get("n"),
+            emb.get("n_failed"),
+            *[None if emb.get(k) is None else round(emb[k], 1) for k in ("p50_ms", "p95_ms", "p99_ms")],
+            emb.get("verdict"),
+        ]
+        for stem, emb, lv in pairs
+    ]
+    head = ["level", "sidecar", "calls/s", "LLM standard", "n", "failed", "p50 ms", "p95 ms", "p99 ms"]
+    return [*head, "p95 verdict"], rows

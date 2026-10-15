@@ -32,7 +32,10 @@ if [ "$KIND" = trtllm ]; then
 fi
 "$ENGINE_PYTHON" -m sglang.launch_server --help >"$SESSION_DIR/sglang-help.txt" 2>&1 || true
 [ -s "$SESSION_DIR/sglang-help.txt" ] || { echo "no sglang --help output"; exit 1; }
-for flag in attention-backend sampling-backend kv-cache-dtype mem-fraction-static chunked-prefill-size; do
+FLAGS="attention-backend sampling-backend kv-cache-dtype mem-fraction-static chunked-prefill-size"
+# an embedding sidecar (VALIDATE_SIDECAR, note 26) adds its own flags (scripts/plan_steps.py SIDECAR_EMBED_FLAGS)
+[ -n "${VALIDATE_SIDECAR:-}" ] && FLAGS="$FLAGS is-embedding disable-radix-cache context-length"
+for flag in $FLAGS; do
   grep -q -- "--$flag" "$SESSION_DIR/sglang-help.txt" || { echo "flag --$flag missing in this sglang"; exit 1; }
 done
 finish_step

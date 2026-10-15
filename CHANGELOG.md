@@ -1349,3 +1349,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Standard 0.889 / 0.923 / 0.907 = 0.906 ± 0.017 (mean - sd 0.889: just under the 0.90 rule; mean above), strict 0.647, relaxed 0.986; lag p99 <= 6.8 ms. The 1 x L4 edge is ~225, on the line (12a: 0.886 ± 0.021 at 260).
 - The run was cancelled at 17:25 UTC ("Received a cancellation signal", "Runner terminated") after the three U=225 seeds: no U=240, no report or push step (results pulled from the Volume). Cause unknown, not a user stop command from this session. ~40 min of L4, ~$0.7 estimate.
 - Light result, regenerated slo table (141 rows), summary row of `docs/reports/final-capacity-summary.md` updated.
+
+## Step 99 — Plan: embedding sidecar on the LLM's L4 (25a realistic, 25b stress), `VALIDATE_SIDECAR` · note 26 (2026-10-15)
+
+- New validate param `VALIDATE_SIDECAR` (one object or a list, kind "embedding"; "vlm" left as an extension point): cli.run starts a second SGLang (`--is-embedding`) on the same GPU before the LLM, drives an open-loop Poisson `/v1/embeddings` load during every level → `validate/levels/sidecar/<stem>.embed.json` (n, p50/p95/p99, verdict vs 100 ms p95); the report shows it next to the LLM attainment. Unset = no change.
+- `qwen3-embedding-0.6b` in `config/models.yaml`; memory split LLM 0.75 + sidecar 0.12 (checked <= 0.90); the fake engine answers `/v1/embeddings` (dry runs pass).
+- Plans `one-l4-embed-sidecar` (0.2 calls/s, U=225, 3 seeds, ~$0.9) and `one-l4-embed-sidecar-stress` (20 calls/s, 1 seed, ~$0.45), DRAFT, NOT RUN. Baseline 24a (0.906 ± 0.017) reused. Tests added.

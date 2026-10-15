@@ -262,3 +262,20 @@ def test_one_load_worker_writes_no_workers_key_in_the_level(tmp_path):
     run = Path(run_experiment(exp, argv=["x"])["run_dir"])
     assert "workers" not in json.loads((run / "levels" / "U=2.json").read_text())  # as every earlier run
     assert json.loads((run / "metadata.json").read_text())["workers"] == 1
+    assert not list((run / "levels").glob("sidecar/*")) and not (run / "sidecar0.server.log").exists()
+
+
+def test_an_embedding_sidecar_starts_first_and_gets_a_poisson_load_in_every_repeat(tmp_path):
+    """sidecars (VALIDATE_SIDECAR, note 26): the fake engine answers /v1/embeddings; one file per repeat."""
+    exp = _search_experiment(tmp_path, fixed=True, levels=[2], start=2, max_users=2, repeat_seeds=[1, 2])
+    cfg = yaml.safe_load(exp.read_text())
+    side = {"kind": "embedding", "model": "emb", "model_path": "-", "engine": cfg["engine"]}
+    cfg["sidecars"] = [side | {"rate_per_s": 20.0, "input_tokens": 16, "limit_p95_ms": 100.0}]
+    exp.write_text(yaml.safe_dump(cfg))
+    run = Path(run_experiment(exp, argv=["x"])["run_dir"])
+    assert (run / "sidecar0.server.log").exists()
+    assert len(json.loads((run / "metadata.json").read_text())["sidecar_cmds"]) == 1
+    for seed in (1, 2):
+        emb = json.loads((run / "levels" / "sidecar" / f"rep{seed}_U=2.embed.json").read_text())
+        assert emb["n"] > 0 and emb["n_failed"] == 0 and emb["verdict"] == "pass" and emb["seed"] == seed
+        assert emb["p95_ms"] < 100 and emb["rate_per_s"] == 20.0

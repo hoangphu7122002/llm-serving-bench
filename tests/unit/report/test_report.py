@@ -62,6 +62,26 @@ def test_report_from_a_partial_session_marks_missing_steps(tmp_path):
     assert "## Capacity" in text and "| baseline | standard | 4 |" in text
     assert "Quality (F7): not run" in text and "Validation: not run" in text
     assert (out.parent / "fig_probe.png").stat().st_size > 0
+    assert "Sidecar" not in text  # no VALIDATE_SIDECAR: the report as before
+
+
+def test_a_sidecar_run_shows_the_embedding_latency_next_to_the_llm_attainment(tmp_path):
+    levels = tmp_path / "validate" / "levels"
+    (levels / "sidecar").mkdir(parents=True)
+    att = {"strict": 0.5, "standard": 0.9, "relaxed": 0.99}
+    for seed, p95 in ((1, 42.04), (2, 130.0)):
+        stem = f"rep{seed}_U=225"
+        lv = {"users": 225, "seed": seed, "attainment": att, "n": 300, "n_failed": 0, "total_tps": 9.0}
+        (levels / f"{stem}.json").write_text(json.dumps(lv))
+        emb = {"n": 120, "n_failed": 0, "p50_ms": 20.0, "p95_ms": p95, "p99_ms": 150.0, "model": "emb"}
+        verdict = "pass" if p95 <= 100 else "fail"
+        (levels / "sidecar" / f"{stem}.embed.json").write_text(
+            json.dumps(emb | {"rate_per_s": 0.2, "verdict": verdict})
+        )
+    text = build_report(tmp_path).read_text()
+    assert "Final configuration" in text and "### Sidecar on the same GPU" in text
+    assert "| rep1_U=225 | emb | 0.2 | 0.9 | 120 | 0 | 20.0 | 42.0 | 150.0 | pass |" in text
+    assert "| rep2_U=225 | emb | 0.2 | 0.9 | 120 | 0 | 20.0 | 130.0 | 150.0 | fail |" in text
 
 
 def test_a_failed_quality_step_says_not_measured_with_the_exception_line(tmp_path):
