@@ -1539,3 +1539,23 @@ def test_earlier_sidecar_plans_still_pass_the_memory_check_unchanged():
         frac = json.loads(p["VALIDATE_ENGINE_ARGS"])["mem-fraction-static"]
         (side,) = steps.sidecar_settings(json.loads(p["VALIDATE_SIDECAR"]), SIDE_EXP, frac)
         assert side["kind"] == "embedding" and side["engine_args"]["is-embedding"]
+
+
+def test_embed_break_point_plans_are_the_25b_twin_at_2_and_6_calls_per_s():
+    import json
+
+    root = Path(__file__).parents[3]
+    ref = steps.load_plan("one-l4-embed-sidecar-stress")["params"]
+    for name, session, rate in (
+        ("one-l4-embed-sidecar-2cps", "25e", 2),
+        ("one-l4-embed-sidecar-6cps", "25f", 6),
+    ):
+        plan, text = steps.load_plan(name), (root / f"config/plans/{name}.yaml").read_text()
+        assert "DRAFT, NOT RUN" in text.splitlines()[0] and "DO NOT run before the owner says so" in text
+        assert plan["session_no"] == session and plan["deadline_guard"] and plan["time_cap_h"] == 0.6
+        p = plan["params"]
+        assert {k: v for k, v in p.items() if k != "VALIDATE_SIDECAR"} == {
+            k: v for k, v in ref.items() if k != "VALIDATE_SIDECAR"
+        }
+        side = json.loads(p["VALIDATE_SIDECAR"])
+        assert side == {**json.loads(ref["VALIDATE_SIDECAR"]), "rate_per_s": rate}
