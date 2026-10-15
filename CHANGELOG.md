@@ -1388,3 +1388,7 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 ## Step 106 — Plan one-l4-embed-sidecar-1cps (25g): embedding sidecar at 1 call/s, the ceiling between 0.2 and 2 (2026-10-15)
 
 - 25e (2 calls/s, main account): LLM standard 0.858 vs 0.889 (seed 1, -0.03), embedding p95 81 ms. 25g probes 1 call/s (12x the trace mix) for ~$0.31 estimate (main has ~$1.05 left). 25f (6 calls/s) is dropped: above a level that already hurts. Not run when written; test extended.
+
+## Step 107 — Plan one-l4-qwen3vl-text (26a): Qwen3-VL-4B-FP8 on text-only requests, 1 x L4, best config, U=225, 3 seeds (2026-10-16)
+
+- Question: can a VLM replace the text LLM (one model for text and images)? Same config and load as 24a (Qwen3-4B: standard 0.906 ± 0.017), only `VALIDATE_MODEL=qwen3-vl-4b-fp8`. ~$0.85 estimate, cap 1.2 h, backup account. Not run when written; test added. Text quality is not measured (public benchmarks only).
