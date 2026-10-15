@@ -8,9 +8,10 @@ generator's code path stays as it was:
         ... the LLM level runs ...
     embed_summary(load.calls, window_start, window_end)      (measure/domain/embed.py)
 
-kind "embedding": open-loop Poisson POST /v1/embeddings (SGLang --is-embedding). Other kinds plug in through
-LOADS (kind → load class with the same interface); "vlm" (a rarely used vision LLM) is the owner's next step
-and not implemented yet.
+kind "embedding": open-loop Poisson POST /v1/embeddings (SGLang --is-embedding).
+kind "vlm" (a rarely used vision LLM, plans one-l4-embed-vlm-sidecar*): open-loop Poisson streamed chat
+completions, each with ONE synthetic image + a short text (measure/domain/vlm.py), timed by the LLM's own
+stream_chat → `calls` are RequestRecords (vlm_summary). LOADS maps a kind to its load class (same interface).
 """
 
 from __future__ import annotations
@@ -22,19 +23,23 @@ import time
 
 import httpx
 
+from measure.adapters.client import stream_chat
 from measure.domain.embed import poisson_times
+from measure.domain.vlm import mosaic_png, vlm_messages
 
 TEXT_POOL = (
     64  # distinct inputs per sidecar; the sidecar runs with its radix cache off, so repeats are not hits
 )
 CALL_TIMEOUT_S = 30.0
+VLM_TIMEOUT_S = 120.0  # one VLM answer: ~1000 image tokens of prefill + 300 streamed tokens
 
 
-def embed_texts(prompts, n_tok: int, seed: int = 0, n: int = TEXT_POOL) -> list[str]:
+def embed_texts(prompts, n_tok: int, seed: int = 0, n: int = TEXT_POOL, klass: str = "rag") -> list[str]:
     """`n` texts of ~n_tok tokens from the load's own prompt builder: corpus documents (rag class), as a RAG
-    service embeds chunks of them; WordPrompts (dry run, tests) gives placeholder words."""
+    service embeds chunks of them (the VLM's text part: klass "chat"); WordPrompts (dry run, tests) gives
+    placeholder words."""
     rng = random.Random(seed)
-    return [prompts.message("rag", n_tok, rng) for _ in range(n)]
+    return [prompts.message(klass, n_tok, rng) for _ in range(n)]
 
 
 async def embed_call(http: httpx.AsyncClient, text: str, model: str = "default") -> dict:
@@ -52,22 +57,27 @@ async def embed_call(http: httpx.AsyncClient, text: str, model: str = "default")
 class EmbedLoad:
     """Open-loop Poisson embedding calls from __enter__ to __exit__ (own thread); `calls` holds every call."""
 
+    timeout_s = CALL_TIMEOUT_S
+
     def __init__(self, base_url: str, texts: list[str], rate_per_s: float, seed: int = 0):
         if rate_per_s <= 0 or not texts:
             raise ValueError(f"EmbedLoad needs rate_per_s > 0 and texts, got {rate_per_s}, {len(texts)}")
         self.base_url, self.texts, self.rate, self.seed = base_url, texts, rate_per_s, seed
-        self.calls: list[dict] = []
+        self.calls: list = []
         self._loop: asyncio.AbstractEventLoop | None = None
         self._stop: asyncio.Event | None = None
         self._ready = threading.Event()
         self._thread = threading.Thread(target=lambda: asyncio.run(self._run()), daemon=True)
+
+    async def _call(self, http: httpx.AsyncClient, i: int):
+        return await embed_call(http, self.texts[i % len(self.texts)])
 
     async def _run(self) -> None:
         self._loop, self._stop = asyncio.get_running_loop(), asyncio.Event()
         self._ready.set()
         rng = random.Random(self.seed)
         tasks: list[asyncio.Task] = []
-        async with httpx.AsyncClient(base_url=self.base_url, timeout=CALL_TIMEOUT_S) as http:
+        async with httpx.AsyncClient(base_url=self.base_url, timeout=self.timeout_s) as http:
             t0 = time.perf_counter()
             for i, t in enumerate(poisson_times(self.rate, rng)):  # send times never wait for answers
                 try:
@@ -75,7 +85,7 @@ class EmbedLoad:
                     break
                 except TimeoutError:
                     pass
-                tasks.append(asyncio.create_task(embed_call(http, self.texts[i % len(self.texts)])))
+                tasks.append(asyncio.create_task(self._call(http, i)))
             # calls in flight at the end still count (their send time decides the window)
             self.calls = list(await asyncio.gather(*tasks))
 
@@ -87,7 +97,33 @@ class EmbedLoad:
     def __exit__(self, *exc) -> None:
         if self._thread.is_alive():  # a crashed load thread has no loop left to stop
             self._loop.call_soon_threadsafe(self._stop.set)
-        self._thread.join(timeout=CALL_TIMEOUT_S + 5)
+        self._thread.join(timeout=self.timeout_s + 5)
 
 
-LOADS = {"embedding": EmbedLoad}  # kind → load class; "vlm" goes here when it exists (note 26)
+class VlmLoad(EmbedLoad):
+    """Open-loop Poisson VLM requests: request i = texts[i % len] + a mosaic image seeded by (seed, i), so no
+    two requests of a run share pixels (no multimodal cache hit); exactly `max_tokens` streamed tokens
+    (ignore_eos, as the LLM load). Each call → a RequestRecord (t_send, token_times, status)."""
+
+    timeout_s = VLM_TIMEOUT_S
+
+    def __init__(
+        self,
+        base_url: str,
+        texts: list[str],
+        rate_per_s: float,
+        seed: int = 0,
+        max_tokens: int = 300,
+        image_px: int = 1024,
+    ):
+        super().__init__(base_url, texts, rate_per_s, seed)
+        self.max_tokens, self.image_px = max_tokens, image_px
+
+    async def _call(self, http: httpx.AsyncClient, i: int):
+        png = await asyncio.to_thread(mosaic_png, self.image_px, self.seed * 1_000_003 + i)
+        messages = vlm_messages(self.texts[i % len(self.texts)], png)
+        record, _ = await stream_chat(http, "default", messages, self.max_tokens, timeout_s=self.timeout_s)
+        return record
+
+
+LOADS = {"embedding": EmbedLoad, "vlm": VlmLoad}  # kind → load class (note 26)

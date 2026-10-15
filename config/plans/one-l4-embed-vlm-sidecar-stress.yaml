@@ -1,0 +1,31 @@
+# Plan one-l4-embed-vlm-sidecar-stress — DRAFT, NOT RUN. DO NOT run before the owner says so: do not start, schedule or `make dry` it for a session until then.
+# Stress twin of one-l4-embed-vlm-sidecar (note 26): the same LLM + embedding + VLM on ONE L4, the VLM at 0.5 requests/s (10x 25c's assumed rare
+#   rate of 0.05/s), embedding 0.2 calls/s as 25a / 25c, U=225, seed 1. Where does the VLM start to hurt the LLM (or miss its own SLO)?
+#   Separate plan = one engine start per setting.
+# BEFORE the run: the VLM weights in the Volume (see one-l4-embed-vlm-sidecar). Best run after 25c, in the same GPU slot if the owner agrees.
+# Run (Modal, 1 x L4, detached):
+#   python scripts/vendors/modal/cli.py session --plan one-l4-embed-vlm-sidecar-stress --session 25d --gpu L4 --hours 0.7
+# Criteria (owner): LLM standard >= 0.884 (25a U=225 0.904 - 0.02; one seed, so read it against 25a's sd 0.019) AND embedding p95 <= 100 ms
+#   AND VLM attainment (TTFT <= 2 s and TPOT <= 50 ms) >= 0.90 (~300 VLM requests in the 600 s window).
+# Memory split: as one-l4-embed-vlm-sidecar (embedding 0.12, VLM 0.40, LLM 0.75, started in that order; ~3.0 GiB free at the end).
+#   0.5 requests/s x ~1.5k tokens (1024 image + ~200 text + 300 answer) ~ 750 tokens/s of extra work, ~1000 image tokens of prefill + a ViT pass
+#   every 2 s on average.
+# Cost (estimate): 1 level-run ~12.5 min + 3 engine starts ~10 min + record / report / push ~5 min ~ 0.5 h; L4 ~ $1.1/h -> ~$0.55; cap 0.7 h.
+# Risks: as 25c (OOM at start, VLM flags unverified offline); the VLM's KV pool (~11k bf16 tokens ~ 8 requests of ~1.5k) may queue requests at
+#   0.5/s (sidecar1.server.log `#queue-req`): VLM TTFT up first, which is part of the answer, not a harness fault.
+name: one-l4-embed-vlm-sidecar-stress
+session_no: 25d
+question: Does a VLM sidecar at 0.5 requests/s (with the embedding sidecar at 0.2 calls/s) on the same L4 keep the LLM standard attainment at U=225 within 0.02 of 25a, with embedding p95 under 100 ms and VLM attainment at least 0.90?
+time_cap_h: 0.7
+steps: [record, validate, report, push]
+final_steps: [report, push]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256, "mem-fraction-static": 0.75}'
+  VALIDATE_REPEATS: '{"levels": [225], "seeds": [1]}'
+  VALIDATE_SIDECAR: '[{"kind": "embedding", "model": "qwen3-embedding-0.6b", "mem_fraction": 0.12, "rate_per_s": 0.2, "input_tokens": 512}, {"kind": "vlm", "model": "qwen3-vl-4b-fp8", "mem_fraction": 0.40, "rate_per_s": 0.5, "input_tokens": 200, "max_tokens": 300, "image_px": 1024}]'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""

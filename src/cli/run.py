@@ -23,10 +23,12 @@ Optional `search` keys of a fixed run with repeats (plan param VALIDATE_REPEATS,
                  (never levels/U=*: the base levels and the repeats stay apart); summary.parquet = mean per U;
                  deadline_stop ends the run cleanly (ok-partial) before a repeat that would not fit
 Optional `sidecars` (plan param VALIDATE_SIDECAR, note 26): [{kind, model | model_path, engine, engine_args,
-port, rate_per_s, input_tokens, limit_p95_ms}]: other models on the SAME GPU, started BEFORE the LLM engine
-(SGLang sizes its memory pool from the free memory at start) and stopped after it; logs sidecar<i>.server.log.
-During every measured level each sidecar gets its own load (kind embedding: open-loop Poisson /v1/embeddings,
-measure/adapters/sidecar.py) → levels/sidecar/<stem>.embed.json (sidecar i > 0: <stem>.embed<i>.json).
+port, rate_per_s, input_tokens, limit_p95_ms | max_tokens, image_px}]: other models on the SAME GPU, started
+BEFORE the LLM engine, in list order (SGLang sizes its memory pool from the free memory at start), and stopped
+after it; logs sidecar<i>.server.log. During every measured level each sidecar gets its own load
+(measure/adapters/sidecar.py): kind embedding = open-loop Poisson /v1/embeddings →
+levels/sidecar/<stem>.embed.json; kind vlm = open-loop Poisson streamed chat requests with one image →
+levels/sidecar/<stem>.vlm.json (the k-th sidecar of a kind, k > 0: <stem>.embed<k>.json / <stem>.vlm<k>.json).
 Without `sidecars` nothing of this runs (every earlier experiment).
 Every level json also has client_lag_p99_ms / client_lag_max_ms (event-loop lag of this load generator).
 Optional `search.workers` K (plan param VALIDATE_WORKERS; default 1 = one process, as every earlier run): the
@@ -62,6 +64,7 @@ from measure.domain.metrics import prefix_hit_share, summarize
 from measure.domain.repeats import rep_stem, repeat_jobs, repeat_users, summary_rows
 from measure.domain.search import CapacitySearch, SearchStop, level_estimate_s, stop_before_deadline
 from measure.domain.users import in_measure_window, run_users
+from measure.domain.vlm import vlm_summary
 from shared.config import CONFIG_DIR, load_slos, read_yaml
 from shared.types import SLO
 from workload.spec.domain.spec import WorkloadSpec
@@ -142,9 +145,28 @@ def _side_loads(sides: list[tuple[dict, Engine, list[str]]], seed: int):
     """One running load per sidecar during one level (an empty list without sidecars)."""
     with contextlib.ExitStack() as stack:
         yield [
-            stack.enter_context(LOADS[s["kind"]](eng.base_url, texts, s["rate_per_s"], seed + i))
+            stack.enter_context(
+                LOADS[s["kind"]](
+                    eng.base_url,
+                    texts,
+                    s["rate_per_s"],
+                    seed + i,
+                    **{k: s[k] for k in ("max_tokens", "image_px") if k in s},  # kind vlm
+                )
+            )
             for i, (s, eng, texts) in enumerate(sides)
         ]
+
+
+def _side_summary(spec: dict, calls: list, bounds: tuple) -> dict:
+    """levels/sidecar/<stem>.<kind>.json of one sidecar and level: the calls sent in the LLM's window."""
+    if spec["kind"] == "vlm":
+        out = vlm_summary(calls, *bounds)
+        keys = ("kind", "model", "rate_per_s", "input_tokens", "max_tokens", "image_px")
+    else:
+        out = embed_summary(calls, *bounds, spec.get("limit_p95_ms", EMBED_P95_LIMIT_MS))
+        keys = ("kind", "model", "rate_per_s", "input_tokens")
+    return out | {k: spec.get(k) for k in keys}
 
 
 def _slos(exp: dict) -> tuple[list[SLO], float]:
@@ -214,7 +236,7 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
                 log_path=run_dir / f"sidecar{i}.server.log",
                 overrides=s.get("engine_args"),
             ),
-            embed_texts(prompts, s["input_tokens"], seed=i),
+            embed_texts(prompts, s["input_tokens"], seed=i, klass="chat" if s["kind"] == "vlm" else "rag"),
         )
         for i, s in enumerate(exp.get("sidecars") or [])
     ]
@@ -263,14 +285,18 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
                 pl.DataFrame(gpu.rows).with_columns(pl.lit(users).alias("users")).write_parquet(
                     levels_dir / gpu_name
                 )
-            for i, ((side_spec, _, _), load) in enumerate(zip(sides, side_loads, strict=True)):
+            seen: dict[str, int] = {}  # kind → sidecars of that kind written so far (file suffix)
+            for (side_spec, _, _), load in zip(sides, side_loads, strict=True):
                 # own folder: the level globs (U=*.json, rep*_U=*.json, *.json) never see these files
                 (levels_dir / "sidecar").mkdir(exist_ok=True)
                 bounds = (window.get("window_start"), window.get("window_end"))
-                emb = embed_summary(load.calls, *bounds, side_spec.get("limit_p95_ms", EMBED_P95_LIMIT_MS))
-                emb |= {k: side_spec.get(k) for k in ("kind", "model", "rate_per_s", "input_tokens")}
-                (levels_dir / "sidecar" / f"{stem}.embed{i or ''}.json").write_text(
-                    json.dumps(emb | {"users": users, "seed": level_seed})
+                kind = side_spec["kind"]
+                k, seen[kind] = seen.get(kind, 0), seen.get(kind, 0) + 1
+                name = f"{stem}.{'vlm' if kind == 'vlm' else 'embed'}{k or ''}.json"
+                (levels_dir / "sidecar" / name).write_text(
+                    json.dumps(
+                        _side_summary(side_spec, load.calls, bounds) | {"users": users, "seed": level_seed}
+                    )
                 )
             s = summarize(records, slos, window_s=window["window_s"])
             save_level(records, path, window, users=users)

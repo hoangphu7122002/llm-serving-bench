@@ -1,0 +1,43 @@
+# Plan one-l4-embed-vlm-sidecar — DRAFT, NOT RUN. DO NOT run before the owner says so: do not start, schedule or `make dry` it for a session until then.
+# Can a THIRD model, a rarely used vision LLM (Qwen3-VL-4B-Instruct FP8, SGLang), join the LLM (SGLang FP8 + FP8 KV, chunk 256) and the
+#   embedding sidecar of 25a on ONE L4 without hurting the LLM? Embedding 0.2 calls/s as 25a; VLM 0.05 requests/s, each ONE synthetic 1024 x 1024
+#   image (1024 image tokens) + a 200-token text, 300 streamed answer tokens. 0.05/s is an ASSUMPTION (rare use): no published share of
+#   image-bearing requests was found for an internal assistant. Note 26.
+# BEFORE the run (CPU only, ~6 GB into the models Volume, ~2 min; the embedding model is there since 25a):
+#   MODAL_TOKEN_ID=... modal run scripts/vendors/modal/app.py::setup --models qwen3-vl-4b-fp8
+# Run (Modal, 1 x L4, detached):
+#   python scripts/vendors/modal/cli.py session --plan one-l4-embed-vlm-sidecar --session 25c --gpu L4 --hours 1.2
+# Baselines (NOT re-measured), U=225, 3 seeds: 24a LLM alone 0.906 +- 0.017; 25a LLM + embedding 0.904 +- 0.019 (embedding p95 54-63 ms).
+# Criteria (owner): LLM standard mean >= 0.884 (25a 0.904 - 0.02; read it against 25a's sd 0.019) AND embedding p95 <= 100 ms in every repeat
+#   AND VLM attainment (TTFT <= 2 s and TPOT <= 50 ms) >= 0.90 in every repeat (levels/sidecar/rep<seed>_U=225.{embed,vlm}.json). ~30 VLM
+#   requests per repeat (0.05/s x 600 s): one miss = 0.033, so read the VLM share with that grain.
+# Memory split (L4 ~22.5 GiB usable; SGLang 0.5.20 keeps (1 - mem-fraction-static) x the memory free at ITS start; start order = list order,
+#   the LLM last; 25a's 137k-token LLM pool = 0.75 x ~19.4 - 4.5 GB fits this rule):
+#   embedding 0.12 first: 0.12 x 22.5 ~ 2.7 GiB (1.2 GB weights + ~1 GB KV), leaves ~19.8 (~19.4 after its CUDA context).
+#   VLM 0.40 second: 0.40 x 19.4 ~ 7.8 GiB = ~6.0 GB weights (3.6 B FP8 + 1.2 B bf16 vision tower / embeddings) + 0.1 GB mm cache + ~1.7 GB bf16 KV
+#     (~11k tokens = ~8 requests of ~1.5k); leaves 0.60 x 19.4 ~ 11.6 (~11.0 after its context and CUDA graphs).
+#   LLM 0.75 last: 0.75 x 11.0 ~ 8.3 GiB = ~4.5 GB weights + ~3.7 GB FP8 KV (~50k tokens at 72 KiB/token, vs 137k in 25a). 25a used ~1% of its
+#     pool at U=225 (~1.4k tokens): the pool may shrink to ~20k tokens (10x that peak + one long request) before it can bind; 50k is safe.
+#   Free at the end: 22.5 x 0.88 x 0.60 x 0.25 ~ 3.0 GiB (share 0.132 >= 0.12, checked by plan_steps sidecar_settings) for the three processes'
+#     activations: the ViT on ~4k patches + a ~1.2k-token VLM prefill, the LLM's chunk-256 prefill and CUDA graphs.
+# Cost (estimate): 3 level-runs x ~12.5 min + 3 engine starts (the VLM heavier) ~10 min + record / report / push ~5 min ~ 1.0 h;
+#   L4 ~ $1.1/h -> ~$1.1-1.3; cap 1.2 h.
+# Risks: OOM at start from the 3-way split (the failed engine's log is the result: sidecar1.server.log = VLM); SGLang 0.5.20 VLM flags read from
+#   the wheel offline, not run (record checks mm-attention-backend / max-running-requests exist; a 3-minute smoke start would settle it); the
+#   VLM's ~1000-token image prefill + ViT share the SMs (time-slicing, no MPS) and may lift the LLM's TTFT first (strict / standard TTFT bound).
+name: one-l4-embed-vlm-sidecar
+session_no: 25c
+question: Do an embedding sidecar (0.2 calls/s) and a VLM sidecar (0.05 requests/s) on the same L4 keep the LLM standard attainment at U=225 within 0.02 of 25a, with embedding p95 under 100 ms and VLM attainment at least 0.90?
+time_cap_h: 1.2
+steps: [record, validate, report, push]
+final_steps: [report, push]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256, "mem-fraction-static": 0.75}'
+  VALIDATE_REPEATS: '{"levels": [225], "seeds": [1, 2, 3]}'
+  VALIDATE_SIDECAR: '[{"kind": "embedding", "model": "qwen3-embedding-0.6b", "mem_fraction": 0.12, "rate_per_s": 0.2, "input_tokens": 512}, {"kind": "vlm", "model": "qwen3-vl-4b-fp8", "mem_fraction": 0.40, "rate_per_s": 0.05, "input_tokens": 200, "max_tokens": 300, "image_px": 1024}]'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""

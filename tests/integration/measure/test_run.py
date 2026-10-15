@@ -279,3 +279,25 @@ def test_an_embedding_sidecar_starts_first_and_gets_a_poisson_load_in_every_repe
         emb = json.loads((run / "levels" / "sidecar" / f"rep{seed}_U=2.embed.json").read_text())
         assert emb["n"] > 0 and emb["n_failed"] == 0 and emb["verdict"] == "pass" and emb["seed"] == seed
         assert emb["p95_ms"] < 100 and emb["rate_per_s"] == 20.0
+
+
+def test_embedding_and_vlm_sidecars_write_one_file_each_per_repeat(tmp_path):
+    """kind vlm (note 26): streamed chat requests with one data-URL image (the fake engine rejects any other
+    image) → levels/sidecar/<stem>.vlm.json next to <stem>.embed.json."""
+    exp = _search_experiment(tmp_path, fixed=True, levels=[2], start=2, max_users=2, repeat_seeds=[1, 2])
+    cfg = yaml.safe_load(exp.read_text())
+    base = {"model_path": "-", "engine": cfg["engine"], "rate_per_s": 10.0}
+    emb = base | {"kind": "embedding", "model": "emb", "input_tokens": 16, "limit_p95_ms": 100.0}
+    vlm = base | {"kind": "vlm", "model": "vl", "input_tokens": 16, "max_tokens": 4, "image_px": 64}
+    cfg["sidecars"] = [emb, vlm]
+    exp.write_text(yaml.safe_dump(cfg))
+    run = Path(run_experiment(exp, argv=["x"])["run_dir"])
+    assert (run / "sidecar1.server.log").exists()
+    for seed in (1, 2):
+        side = run / "levels" / "sidecar"
+        assert json.loads((side / f"rep{seed}_U=2.embed.json").read_text())["verdict"] == "pass"
+        v = json.loads((side / f"rep{seed}_U=2.vlm.json").read_text())
+        assert v["kind"] == "vlm" and v["n"] > 0 and v["n_failed"] == 0 and v["seed"] == seed
+        assert v["ttft_p95_ms"] > 0 and v["tpot_p95_ms"] > 0 and v["attainment"] is not None
+        assert (v["max_tokens"], v["image_px"]) == (4, 64)
+    assert not list((run / "levels" / "sidecar").glob("*.embed1.json"))  # the k-th of a kind, not the i-th

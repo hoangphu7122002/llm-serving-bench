@@ -1,7 +1,8 @@
 """A stand-in serving engine for tests (a real process, like SGLang): GET /health and a streaming
 POST /v1/chat/completions (+ POST /v1/embeddings: a fixed vector after --prefill-s, the embedding sidecar of
-note 26). Decode slows down with the number of requests in flight, like a real
-memory-bound engine: step = decode_s × (1 + active / slowdown_at), so it has a finite capacity.
+note 26; chat content may hold image_url parts = the VLM sidecar, base64 data URLs only). Decode slows down
+with the number of requests in flight, like a real memory-bound engine: step = decode_s × (1 + active /
+slowdown_at), so it has a finite capacity.
 
 For the quality pack it also answers vLLM's POST /v1/completions (prompt_logprobs: 1 →
 choices[0].prompt_logprobs = [None, {token_id: {logprob, rank, decoded_token}}, …]; plain prompts → text)
@@ -115,6 +116,18 @@ def completions(body: dict) -> dict:
                 }
             )
     return {"choices": [{"index": 0, "text": "", "prompt_logprobs": out}]}
+
+
+def bad_image(messages: list) -> str:
+    """Why a chat request's image parts would fail on a VLM ("" = fine; text-only requests are fine):
+    each image_url must be a base64 PNG / JPEG data URL, as the VLM sidecar sends (note 26)."""
+    for m in messages:
+        for part in m.get("content") if isinstance(m.get("content"), list) else []:
+            if part.get("type") == "image_url":
+                url = (part.get("image_url") or {}).get("url", "")
+                if not url.startswith(("data:image/png;base64,", "data:image/jpeg;base64,")):
+                    return f"unsupported image url {url[:40]!r}"
+    return ""
 
 
 def chat_answer(prompt: str) -> str:
@@ -239,6 +252,8 @@ class H(BaseHTTPRequestHandler):
         if self.path == "/v1/embeddings":  # SGLang --is-embedding (sidecar, note 26): a fixed 8-dim vector
             time.sleep(a.prefill_s)
             return self._json({"data": [{"index": 0, "embedding": [0.125] * 8}], "usage": {}})
+        if bad := bad_image(body.get("messages") or []):  # VLM sidecar (note 26): image parts are data URLs
+            return self._json({"error": {"message": bad}}, 400)
         if self.path == "/generate":  # SGLang native API (quality pack)
             return self._json(generate(body))
         if self.path == "/v1/completions":  # vLLM raw completion (quality pack, --api vllm)
