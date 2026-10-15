@@ -1377,3 +1377,7 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 ## Step 103 — Fix: LLM mem fraction 0.75 -> 0.60 in the VLM sidecar plans (first 25c attempts: cancelled, then OOM) · note 26 (2026-10-15)
 
 - Attempt 1 cancelled ~3 min in (laptop sleep suspected, as 24a); attempt 2: the LLM started last at 0.75 ran out of memory in CUDA-graph capture (0.52 GiB free). Plans 25c / 25d now use 0.60 for the LLM; header arithmetic and the plan test updated. Embedding-only plans 25a / 25b unchanged (they ran).
+
+## Step 104 — Plans one-l4-embed-sidecar-2cps (25e) and -6cps (25f): where between 0.2 and 20 calls/s does the embedding sidecar start to hurt the LLM? · note 26 (2026-10-15)
+
+- Twins of 25b (U=225, seed 1) at 2 and 6 embedding calls/s (25x and 75x the ~0.08 calls/s of the trace mix); each ~$0.45 estimate, cap 0.6 h; meant for the main account's last ~$1.36, one run at a time (6 only if 2 passes). Not run when written; test added.
