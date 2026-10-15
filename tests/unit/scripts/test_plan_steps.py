@@ -1505,8 +1505,13 @@ def test_vlm_sidecar_plans_are_drafts_on_the_25a_config_with_both_sidecars():
         p = plan["params"]
         assert plan["session_no"] == session and plan["deadline_guard"]
         assert plan["steps"] == ["record", "validate", "report", "push"]
-        for key in ("VALIDATE_FROM", "VALIDATE_ENGINE_ARGS", "VALIDATION_MEASURE_S"):
+        for key in ("VALIDATE_FROM", "VALIDATION_MEASURE_S"):
             assert p[key] == ref["params"][key]  # the 25a LLM config
+        # same flags but the LLM share 0.60: 0.75 ran out of memory in the first 25c run (note 26)
+        assert json.loads(p["VALIDATE_ENGINE_ARGS"]) == {
+            **json.loads(ref["params"]["VALIDATE_ENGINE_ARGS"]),
+            "mem-fraction-static": 0.60,
+        }
         assert "VALIDATE_USERS" not in p and "VALIDATE_SEARCH" not in p
         assert json.loads(p["VALIDATE_REPEATS"]) == {"levels": [225], "seeds": seeds}
         exp, levels = steps.build_validation(

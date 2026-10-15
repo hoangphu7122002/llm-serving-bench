@@ -71,3 +71,4 @@ deleted; on GCP removed uv cache (9.2 GB), venv dir (8.7 GB, archive kept and ve
 | 2026-10-14 | Modal (backup) | L4 ×1 | ~0.7 | ~$0.7 (backup spend) | PARTIAL #24a one-l4-edge-seeds: cancelled after 40 min; U=225 3 seeds standard 0.906 ± 0.017, U=240 not run |
 | 2026-10-15 | Modal (backup) | L4 ×1 | ~0.7 | ~$0.9 (backup spend) | #25a one-l4-embed-sidecar (LLM + Qwen3-Embedding-0.6B sidecar, 0.2 calls/s, U=225, 3 seeds): LLM standard 0.904 ± 0.020, embedding p95 54-63 ms (note 26) |
 | 2026-10-15 | Modal (backup) | L4 ×1 | ~0.35 | ~$0.45 (backup spend) | #25b one-l4-embed-sidecar-stress (20 calls/s, seed 1): LLM standard 0.462, embedding p95 319 ms (note 26) |
+| 2026-10-15 | Modal (backup) | L4 ×1 | ~0.1 | ~$0.3 (backup spend) | FAILED #25c one-l4-embed-vlm-sidecar x2: cancelled after 3 min (laptop sleep suspected), then LLM OOM at CUDA-graph capture with mem fraction 0.75; no result (note 26) |
