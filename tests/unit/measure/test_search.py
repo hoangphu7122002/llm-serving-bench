@@ -158,3 +158,17 @@ def test_cached_levels_pass_the_deadline_guard_and_no_deadline_never_stops():
 def test_level_estimate_is_the_window_plus_warmup_plus_drain():
     assert level_estimate_s({"measure_s": 600}) == 780
     assert level_estimate_s({"measure_s": 600, "warmup_s": 60}) == 810
+
+
+def test_below_start_false_a_failing_start_ends_the_tier_without_probing_lower():
+    sys = FakeSystem({"standard": 30})
+    s = CapacitySearch(sys.measure, pass_ratio=0.9, start=50, max_users=1600, probe_below=False)
+    assert s.max_users("standard") == 0 and sys.measured == [50]
+    assert s.bracket["standard"] == {"pass": None, "fail": 50}
+
+
+def test_below_start_false_changes_nothing_when_the_start_passes():
+    a, b = FakeSystem({"standard": 230}), FakeSystem({"standard": 230})
+    found = CapacitySearch(a.measure, 0.9, start=50, max_users=1600, rel_tol=0.25).max_users("standard")
+    same = CapacitySearch(b.measure, 0.9, start=50, max_users=1600, rel_tol=0.25, probe_below=False)
+    assert same.max_users("standard") == found and a.measured == b.measured

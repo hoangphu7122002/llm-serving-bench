@@ -1,0 +1,12 @@
+# Image requests only: the whole load of a VLM pool capacity search (plans one-l4-vlm-capacity-*, note 28).
+# Each request = ONE synthetic 1024 x 1024 image (~1024 image tokens: Qwen3-VL, 32 px per token) + a 200-token text
+# (chat corpus), 300 answer tokens (ignore_eos), streamed. first_tok counts the TEXT only: the image is added by
+# the load generator for class `vlm` (measure/domain/vlm.py ImagePrompts), a new seeded image every request (no
+# multimodal cache hit). Same lengths as the VLM sidecar of note 26 (25c).
+# turns: 1 (single turn: no image history; a follow-up would resend the image = another full prefill).
+# think: the assistant-mix think time (trace fit, s6), so Little's law reads the same as the text plans.
+name: vlm-images
+classes:
+  vlm: {share: 1.0, first_tok: 200, out_tok: 300, turns: 1}
+turns: 1
+think: {median_s: 116, p90_s: 1567, max_s: 3600}

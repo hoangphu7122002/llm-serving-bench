@@ -301,3 +301,38 @@ def test_embedding_and_vlm_sidecars_write_one_file_each_per_repeat(tmp_path):
         assert v["ttft_p95_ms"] > 0 and v["tpot_p95_ms"] > 0 and v["attainment"] is not None
         assert (v["max_tokens"], v["image_px"]) == (4, 64)
     assert not list((run / "levels" / "sidecar").glob("*.embed1.json"))  # the k-th of a kind, not the i-th
+
+
+def test_an_image_workload_users_send_one_image_each_and_the_search_runs(tmp_path):
+    """Workload class `vlm` (note 28): every user request carries one data-URL image (the fake engine rejects
+    any other image and logs each image request) + text; the class's TTFT limit applies."""
+    exp = _search_experiment(tmp_path, start=2, max_users=4, tiers=["standard"], below_start=False)
+    cfg = yaml.safe_load(exp.read_text())
+    spec = tmp_path / "vlm.yaml"
+    spec.write_text(
+        "name: v\nclasses:\n  vlm: {share: 1.0, first_tok: 20, out_tok: 8, turns: 1}\nturns: 1\n"
+        "think: {fixed_s: 0}\n"
+    )
+    cfg["workload"] = str(spec)
+    cfg["slo_tiers"] = {"standard": {"ttft_s": 0.001, "tpot_s": 0.020, "ttft_by_class": {"vlm": 1.0}}}
+    exp.write_text(yaml.safe_dump(cfg))
+    out = run_experiment(exp, argv=["x"])
+    run = Path(out["run_dir"])
+    level = pl.read_parquet(run / "levels" / "U=2.parquet")
+    assert level.height > 0 and set(level["klass"]) == {"vlm"} and set(level["status"]) == {"ok"}
+    assert set(level["turn"]) == {0} and set(level["out_tok"]) == {8}
+    assert (run / "server.log").read_text().count("fake: image request") >= level.height
+    # passes only through the class limit (1 s; the tier's own 1 ms would fail every request)
+    assert json.loads((run / "levels" / "U=2.json").read_text())["attainment"]["standard"] >= 0.9
+    assert out["users"]["standard"] >= 2
+
+
+def test_a_failing_start_with_below_start_false_ends_the_search_without_probing_lower(tmp_path):
+    exp = _search_experiment(tmp_path, start=2, max_users=4, tiers=["standard"], below_start=False)
+    cfg = yaml.safe_load(exp.read_text())
+    cfg["slo_tiers"] = {"standard": {"ttft_s": 0.0001, "tpot_s": 0.0001}}  # nothing can pass
+    exp.write_text(yaml.safe_dump(cfg))
+    out = run_experiment(exp, argv=["x"])
+    meta = json.loads((Path(out["run_dir"]) / "metadata.json").read_text())
+    assert out["measured_now"] == [2] and out["users"] == {"standard": 0}
+    assert meta["bracket"] == {"standard": {"pass": None, "fail": 2}}
