@@ -1,0 +1,1 @@
+{"users": 350, "attainment": {"strict": 0.06727272727272728, "standard": 0.9945454545454545, "relaxed": 0.9981818181818182}, "n": 550, "n_failed": 0, "n_rejected": 0, "reject_rate": 0.0, "total_tps": 275.21354976095637, "window_s": 600.039497123, "prefix_hit": 0.0, "gpu": "sampled", "client_lag_p99_ms": 59.13, "client_lag_max_ms": 125.21, "seed": 3}

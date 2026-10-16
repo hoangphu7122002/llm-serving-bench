@@ -1,0 +1,37 @@
+name: g4-capacity-best-validate
+model: qwen3-vl-4b-fp8
+engine: sglang-default
+engine_args:
+  attention-backend: flashinfer
+  sampling-backend: flashinfer
+  enable-mixed-chunk: true
+  kv-cache-dtype: fp8_e4m3
+  mm-attention-backend: triton_attn
+  context-length: 8192
+  chunked-prefill-size: 2048
+  max-running-requests: 64
+  mem-fraction-static: 0.85
+workload: workloads/specs/vlm-images.yaml
+prompts: corpus
+sampling:
+  temperature: 0
+canary:
+  every_s: 30
+search:
+  start: 350
+  max_users: 350
+  warmup_s: 30
+  measure_s: 600.0
+  max_measure_s: 900.0
+  rel_tol: 0
+  fixed: true
+  levels:
+  - 350
+  repeat_seeds:
+  - 1
+  - 2
+  - 3
+  deadline_stop: true
+  stationary_start: true
+seed: 0
+winner: fp8

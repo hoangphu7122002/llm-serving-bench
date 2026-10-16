@@ -83,3 +83,5 @@ deleted; on GCP removed uv cache (9.2 GB), venv dir (8.7 GB, archive kept and ve
 | 2026-10-16 | Modal (backup) | L4 ×1 | ~0.6 | ~$0.9 (backup spend) | #27c one-l4-vlm-capacity-sglang (300-400, 2 workers): standard 0.958 at 350, 0.756 at 400 (note 28) |
 | 2026-10-16 | Modal (backup) | L4 ×1 | ~0.35 | ~$0.4 (backup spend) | #28a one-l4-embed-capacity-sglang: 59.8 calls/s at p95 82 ms, 36.6k tokens/s batch (note 29) |
 | 2026-10-16 | Modal (backup) | L4 ×1 | ~0.35 | ~$0.4 (backup spend) | #28b one-l4-embed-capacity-vllm: 68.8 calls/s at p95 60 ms, 33.9k tokens/s batch (note 29) |
+| 2026-10-16 | Modal (backup) | L4 ×1 | ~0.6 | ~$0.7 (backup spend) | #27d one-l4-vlm-seeds-sglang (images, U=350, 3 seeds): 0.971 +- 0.038 (note 28) |
+| 2026-10-16 | Modal (backup) | L4 ×1 | ~0.6 | ~$0.7 (backup spend) | #27e one-l4-vlm-seeds-vllm (images, U=300, 3 seeds): 1.000 +- 0.000 (note 28) |

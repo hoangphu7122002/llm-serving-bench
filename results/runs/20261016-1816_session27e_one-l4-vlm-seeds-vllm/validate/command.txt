@@ -1,0 +1,1 @@
+python -m cli.run /results/runs/20261016-1816_session27e_one-l4-vlm-seeds-vllm/configs/validation.yaml --run-dir /results/runs/20261016-1816_session27e_one-l4-vlm-seeds-vllm/validate
