@@ -1,0 +1,89 @@
+{
+  "reference": "",
+  "rows": [
+    {
+      "config": "validate",
+      "level": "rep1_U=350",
+      "klass": "all",
+      "n": 614,
+      "valid_pct": 99.3485342019544,
+      "repetitive_pct": 1.4657980456026058,
+      "agree_pct": null,
+      "divergence": null,
+      "pairs": 0,
+      "is_reference": false,
+      "canary_pct": 60.0,
+      "canary_n": 20
+    },
+    {
+      "config": "validate",
+      "level": "rep1_U=350",
+      "klass": "vlm",
+      "n": 614,
+      "valid_pct": 99.3485342019544,
+      "repetitive_pct": 1.4657980456026058,
+      "agree_pct": null,
+      "divergence": null,
+      "pairs": 0,
+      "is_reference": false,
+      "canary_pct": null,
+      "canary_n": 0
+    },
+    {
+      "config": "validate",
+      "level": "rep2_U=350",
+      "klass": "all",
+      "n": 650,
+      "valid_pct": 98.76923076923077,
+      "repetitive_pct": 0.9230769230769231,
+      "agree_pct": null,
+      "divergence": null,
+      "pairs": 0,
+      "is_reference": false,
+      "canary_pct": 35.0,
+      "canary_n": 20
+    },
+    {
+      "config": "validate",
+      "level": "rep2_U=350",
+      "klass": "vlm",
+      "n": 650,
+      "valid_pct": 98.76923076923077,
+      "repetitive_pct": 0.9230769230769231,
+      "agree_pct": null,
+      "divergence": null,
+      "pairs": 0,
+      "is_reference": false,
+      "canary_pct": null,
+      "canary_n": 0
+    },
+    {
+      "config": "validate",
+      "level": "rep3_U=350",
+      "klass": "all",
+      "n": 574,
+      "valid_pct": 99.4773519163763,
+      "repetitive_pct": 1.5679442508710801,
+      "agree_pct": null,
+      "divergence": null,
+      "pairs": 0,
+      "is_reference": false,
+      "canary_pct": 35.0,
+      "canary_n": 20
+    },
+    {
+      "config": "validate",
+      "level": "rep3_U=350",
+      "klass": "vlm",
+      "n": 574,
+      "valid_pct": 99.4773519163763,
+      "repetitive_pct": 1.5679442508710801,
+      "agree_pct": null,
+      "divergence": null,
+      "pairs": 0,
+      "is_reference": false,
+      "canary_pct": null,
+      "canary_n": 0
+    }
+  ]
+}

@@ -34,6 +34,7 @@ Source: levels/*.json of each run (no parquet needed); session = id of results/r
 | 27a | 1xL4 | sglang; fp8, kv fp8, chunk 2048, flashinfer, mixed, model qwen3-vl-4b-fp8 | 300 | - | 0.062 | 0.996 | 0.998 | n y y | 520 | 0 | 59.9 |
 | 27c | 1xL4 | sglang; fp8, kv fp8, chunk 2048, flashinfer, mixed, model qwen3-vl-4b-fp8 | 300 | - | 0.125 | 0.996 | 0.998 | n y y | 520 | 0 | 30.7 |
 | 27c | 1xL4 | sglang; fp8, kv fp8, chunk 2048, flashinfer, mixed, model qwen3-vl-4b-fp8 | 350 | - | 0.059 | 0.958 | 0.998 | n y y | 594 | 0 | 33.8 |
+| 27d | 1xL4 | sglang; fp8, kv fp8, chunk 2048, flashinfer, mixed, model qwen3-vl-4b-fp8 | 350 | 1,2,3 | 0.042 ± 0.023 | 0.971 ± 0.038 | 0.998 ± 0.002 | n y y | 585 | 1 | 64.1 |
 | 27a | 1xL4 | sglang; fp8, kv fp8, chunk 2048, flashinfer, mixed, model qwen3-vl-4b-fp8 | 400 | - | 0.006 | 0.648 | 0.996 | n n y | 707 | 0 | 61.4 |
 | 27c | 1xL4 | sglang; fp8, kv fp8, chunk 2048, flashinfer, mixed, model qwen3-vl-4b-fp8 | 400 | - | 0.013 | 0.756 | 0.996 | n n y | 709 | 1 | 32.6 |
 | 8a | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed | 150 | - | 0.752 | 0.898 | 0.952 | n n y | 294 | 0 | - |
@@ -95,6 +96,7 @@ Source: levels/*.json of each run (no parquet needed); session = id of results/r
 | 27b | 1xL4 | vllm; fp8, budget 2048, linear triton, model qwen3-vl-4b-fp8 | 100 | - | 0.903 | 1.000 | 1.000 | y y y | 195 | 0 | 35.6 |
 | 27b | 1xL4 | vllm; fp8, budget 2048, linear triton, model qwen3-vl-4b-fp8 | 200 | - | 0.235 | 1.000 | 1.000 | n y y | 388 | 0 | 55.0 |
 | 27b | 1xL4 | vllm; fp8, budget 2048, linear triton, model qwen3-vl-4b-fp8 | 300 | - | 0.042 | 1.000 | 1.000 | n y y | 520 | 0 | 60.0 |
+| 27e | 1xL4 | vllm; fp8, budget 2048, linear triton, model qwen3-vl-4b-fp8 | 300 | 1,2,3 | 0.096 ± 0.043 | 1.000 ± 0.000 | 1.000 ± 0.000 | n y y | 495 | 0 | 60.2 |
 | 27b | 1xL4 | vllm; fp8, budget 2048, linear triton, model qwen3-vl-4b-fp8 | 400 | - | 0.006 | 0.719 | 0.999 | n n y | 707 | 1 | 63.3 |
 | 7a | 1xL4 | vllm; fp8, budget 256 | 450 | - | 0.316 | 0.607 | 0.859 | n n n | 737 | 0 | - |
 | 8b | 1xL4 | vllm; fp8, budget 256, linear triton | 150 | - | 0.724 | 0.901 | 0.949 | n y y | 294 | 0 | - |
@@ -176,8 +178,10 @@ Source: levels/*.json of each run (no parquet needed); session = id of results/r
 
 Same GPUs, config and U measured in more than one session (standard tier; spread = run-to-run noise):
 - 1xL4 U=300 sglang; fp8, kv fp8, chunk 2048, flashinfer, mixed, model qwen3-vl-4b-fp8: 27a (1 seed) 0.996; 27c (1 seed) 0.996
+- 1xL4 U=350 sglang; fp8, kv fp8, chunk 2048, flashinfer, mixed, model qwen3-vl-4b-fp8: 27c (1 seed) 0.958; 27d (3 seeds) 0.971 ± 0.038
 - 1xL4 U=400 sglang; fp8, kv fp8, chunk 2048, flashinfer, mixed, model qwen3-vl-4b-fp8: 27a (1 seed) 0.648; 27c (1 seed) 0.756
 - 1xL4 U=225 sglang; fp8, kv fp8, chunk 256, flashinfer, mixed: 24a (3 seeds) 0.906 ± 0.017; 8a (1 seed) 0.956
+- 1xL4 U=300 vllm; fp8, budget 2048, linear triton, model qwen3-vl-4b-fp8: 27b (1 seed) 1.000; 27e (3 seeds) 1.000 ± 0.000
 - 2xL4 U=520 sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000: 15c (1 seed) 0.951; 15d (3 seeds) 0.931 ± 0.027
 - 2xL4 U=800 sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000: 15c (1 seed) 0.882; 15f (3 seeds) 0.894 ± 0.009
 - 4xL4 U=800 sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000: 18e (1 seed) 0.956; 18s (1 seed) 0.883

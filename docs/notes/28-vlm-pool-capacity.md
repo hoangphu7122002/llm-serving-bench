@@ -72,3 +72,14 @@ Cost (estimate): ~13 min per level x 4-5 levels + start ~5-9 min + report ~5 min
 - **Edge on SGLang: 350 users** (0.958 holds, 0.756 at 400, 1 seed, lag p99 31-34 ms with `VALIDATE_WORKERS=2`, below the 50 ms gate). 27a and 27b hit the deadline (`ok-partial`, bracket 300 / 400) and their lag at 200 users and above was 55-63 ms (above the gate: their TTFT is slightly pessimistic). vLLM (27b) holds 300 and fails 400 (0.719): same bracket, no better engine for images. Strict (TTFT <= 1 s) fails from 200 users.
 - 350 users = ~0.9-1 image request/s, ~20x the 0.05 request/s assumed for "rare use" (note 26); one GPU would be idle most of the time: supports the on-demand VLM pool.
 - Cost (estimate): 27a ~$1.1, 27b ~$1.1, 27c ~$0.9.
+
+## Results (2026-10-16): 3 seeds at the single-seed edges (27d SGLang U=350, 27e vLLM U=300), standard tier
+| engine | seed 1 | seed 2 | seed 3 | mean +- sd | mean - sd | client lag p99 |
+|---|---|---|---|---|---|---|
+| SGLang U=350 (27d) | 0.991 | 0.928 | 0.995 | 0.971 +- 0.038 | **0.933** | 59-64 ms |
+| vLLM U=300 (27e) | 1.000 | 1.000 | 1.000 | 1.000 +- 0.000 | **1.000** | 58-60 ms |
+- Both pass (>= 0.90 on mean - sd). SGLang 350 is now 3-seed backed; vLLM 300 is solid. Strict stays low (0.02-0.07 SGLang, 0.06-0.14 vLLM): VLM commits to standard / relaxed only.
+- The levels differ (350 vs 300): this is not an engine comparison. vLLM's edge lies between 300 (1.000 x 3) and 400 (0.719, 1 seed); not searched. SGLang 400 = 0.756 (27c).
+- Lag p99 58-64 ms is above the 50 ms gate (default load workers; 27c used 2): the numbers are slightly pessimistic.
+- Cost: ~0.6 h each ~ $0.7 each.
+

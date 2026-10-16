@@ -1441,3 +1441,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - `config/plans/one-l4-vlm-seeds-sglang.yaml` (U=350) and `one-l4-vlm-seeds-vllm.yaml` (U=300): 3 seeds each at the single-seed edges of 27c / 27b. Dry run passes; ~$0.9 each; not run yet.
 - Borrow / return handoff needs no GPU run: engine start from logs is 74-108 s (SGLang) / 125-195 s (vLLM), note 32.
+
+## Step 117 — Results: VLM image capacity with 3 seeds (27d, 27e) (2026-10-16)
+
+- SGLang U=350: 0.991 / 0.928 / 0.995 (0.971 +- 0.038, mean - sd 0.933): passes. vLLM U=300: 1.000 x 3. Client lag 58-64 ms (> 50 ms gate): slightly pessimistic. vLLM edge between 300 and 400 not searched.
+- Note 28, compute-log rows, light results of 27d / 27e.
+

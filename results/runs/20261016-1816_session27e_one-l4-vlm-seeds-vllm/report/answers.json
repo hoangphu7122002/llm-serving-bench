@@ -1,0 +1,89 @@
+{
+  "reference": "",
+  "rows": [
+    {
+      "config": "validate",
+      "level": "rep1_U=300",
+      "klass": "all",
+      "n": 494,
+      "valid_pct": 100.0,
+      "repetitive_pct": 1.214574898785425,
+      "agree_pct": null,
+      "divergence": null,
+      "pairs": 0,
+      "is_reference": false,
+      "canary_pct": 100.0,
+      "canary_n": 21
+    },
+    {
+      "config": "validate",
+      "level": "rep1_U=300",
+      "klass": "vlm",
+      "n": 494,
+      "valid_pct": 100.0,
+      "repetitive_pct": 1.214574898785425,
+      "agree_pct": null,
+      "divergence": null,
+      "pairs": 0,
+      "is_reference": false,
+      "canary_pct": null,
+      "canary_n": 0
+    },
+    {
+      "config": "validate",
+      "level": "rep2_U=300",
+      "klass": "all",
+      "n": 523,
+      "valid_pct": 100.0,
+      "repetitive_pct": 1.5296367112810707,
+      "agree_pct": null,
+      "divergence": null,
+      "pairs": 0,
+      "is_reference": false,
+      "canary_pct": 100.0,
+      "canary_n": 21
+    },
+    {
+      "config": "validate",
+      "level": "rep2_U=300",
+      "klass": "vlm",
+      "n": 523,
+      "valid_pct": 100.0,
+      "repetitive_pct": 1.5296367112810707,
+      "agree_pct": null,
+      "divergence": null,
+      "pairs": 0,
+      "is_reference": false,
+      "canary_pct": null,
+      "canary_n": 0
+    },
+    {
+      "config": "validate",
+      "level": "rep3_U=300",
+      "klass": "all",
+      "n": 531,
+      "valid_pct": 100.0,
+      "repetitive_pct": 1.3182674199623352,
+      "agree_pct": null,
+      "divergence": null,
+      "pairs": 0,
+      "is_reference": false,
+      "canary_pct": 100.0,
+      "canary_n": 21
+    },
+    {
+      "config": "validate",
+      "level": "rep3_U=300",
+      "klass": "vlm",
+      "n": 531,
+      "valid_pct": 100.0,
+      "repetitive_pct": 1.3182674199623352,
+      "agree_pct": null,
+      "divergence": null,
+      "pairs": 0,
+      "is_reference": false,
+      "canary_pct": null,
+      "canary_n": 0
+    }
+  ]
+}

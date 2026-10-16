@@ -1,0 +1,39 @@
+{
+  "git_commit": "640557edab629b89b1ce068b7b61b937befec0c4",
+  "git_dirty": false,
+  "host": "modal",
+  "python": "3.12.1",
+  "started_at": "2026-10-16T10:40:18+0000",
+  "experiment": "g4-capacity-best-validate",
+  "gpu": "L4",
+  "gpu_count": 1,
+  "platform": "modal",
+  "plan": "one-l4-vlm-seeds-sglang",
+  "data_version": "unknown",
+  "workers": 1,
+  "resumed": false,
+  "restarts": 0,
+  "status": "ok",
+  "finished_at": "2026-10-16T11:14:13+0000",
+  "users": {
+    "strict": 0,
+    "standard": 350,
+    "relaxed": 350
+  },
+  "repeats": {
+    "seeds": [
+      1,
+      2,
+      3
+    ],
+    "levels": [
+      350
+    ],
+    "done": [
+      "rep1_U=350",
+      "rep2_U=350",
+      "rep3_U=350"
+    ]
+  },
+  "stop_reason": null
+}
