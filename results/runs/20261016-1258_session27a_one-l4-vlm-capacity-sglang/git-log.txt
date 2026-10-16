@@ -1,0 +1,8 @@
+commit b34346482be3ddd50af6905aaf6612f5ae1d7cdb
+Merge: e7bcb8c 7629ad1
+Author: Nguyễn Đắc Hoàng Phú <74962711+hoangphu7122002@users.noreply.github.com>
+Date:   Fri Oct 16 12:58:01 2026 +0700
+
+    Merge pull request #144 from hoangphu7122002/feat/vlm-pool-capacity
+    
+    VLM pool capacity search: image workload class vlm + plans 27a (SGLang) / 27b (vLLM), DRAFT not run

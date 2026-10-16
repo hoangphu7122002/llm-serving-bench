@@ -58,7 +58,7 @@ Region B exists only as a paragraph in the report (disaster recovery, symbolic);
 | Service | Engine | Evidence | Open |
 |---|---|---|---|
 | LLM text | SGLang | best layout measured at 1 / 2 / 4 GPUs: standard holds at 225 / 640 / 1200 (3 seeds); length-aware routing +~2.8x over 1 GPU at 2 | vLLM looked better at 1 GPU in single seeds (U=225: 0.953, U=300: 0.912; 3 seeds at 320: 0.861 ± 0.045); no multi-replica run with vLLM |
-| VLM | vLLM | images: SGLang and vLLM hold standard at 300 users, fail at 400 (0.648 / 0.719, 27a / 27b; client lag 55-63 ms above 200 users, so the edge is only bracketed); text on the VL model: vLLM text-only 0.888 vs SGLang 0.605 (SGLang disables the prefill CUDA graph for multimodal models) | 27c pins 300-400; vLLM text is 1 seed |
+| VLM | vLLM | images: SGLang holds standard at 350 users (0.958) and fails at 400 (0.756; 27c, 2 load workers, lag 31-34 ms); vLLM holds 300 and fails 400 (0.719; 27b, lag 60 ms: bracket only); text on the VL model: vLLM text-only 0.888 vs SGLang 0.605 (SGLang disables the prefill CUDA graph for multimodal models) | vLLM text is 1 seed; vLLM images not pinned between 300 and 400 |
 | Embedding | vLLM or SGLang | alone on one L4: vLLM 68.8 calls/s at p95 60 ms, 33.9k tokens/s batch; SGLang 59.8 calls/s at p95 82 ms, 36.6k tokens/s batch | difference is small, one run each |
 
 ## 6. Measured numbers used

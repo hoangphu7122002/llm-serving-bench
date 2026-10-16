@@ -1,0 +1,8 @@
+commit e7bcb8c76a9f37ffd17624f8e9193dd72ecf611b
+Merge: 44b5e4e c8e7ae2
+Author: Nguyễn Đắc Hoàng Phú <74962711+hoangphu7122002@users.noreply.github.com>
+Date:   Fri Oct 16 12:11:50 2026 +0700
+
+    Merge pull request #143 from hoangphu7122002/plan/qwen3vl-text-fixes-26b-26c
+    
+    plans: Qwen3-VL text-only, SGLang tc_piecewise (26b) and vLLM text-only mode (26c)

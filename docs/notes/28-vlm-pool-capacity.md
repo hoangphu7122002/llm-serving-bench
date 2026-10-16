@@ -59,3 +59,16 @@ python scripts/vendors/modal/cli.py --account backup session --plan one-l4-vlm-c
 python scripts/vendors/modal/cli.py --account backup session --plan one-l4-vlm-capacity-vllm --session 27b --gpu L4 --hours 1.2
 ```
 Cost (estimate): ~13 min per level x 4-5 levels + start ~5-9 min + report ~5 min ≈ 1.0-1.2 h x $1.1/h ≈ $1.1-1.3 each.
+
+## Results (2026-10-16): VLM alone on one L4, image requests, standard tier (TTFT <= 2 s, TPOT <= 50 ms, think time as the trace)
+| users | SGLang 27a (client lag p99) | SGLang 27c (2 load workers, lag) | vLLM 27b (lag) |
+|---|---|---|---|
+| 50 | 0.989 (4 ms) | - | 1.000 (4 ms) |
+| 100 | 0.990 (37 ms) | - | 1.000 (36 ms) |
+| 200 | 0.995 (55 ms) | - | 1.000 (55 ms) |
+| 300 | 0.996 (60 ms) | **0.996** (31 ms) | 1.000 (60 ms) |
+| 350 | - | **0.958** (34 ms) | - |
+| 400 | 0.648 (61 ms) | **0.756** (33 ms) | 0.719 (63 ms) |
+- **Edge on SGLang: 350 users** (0.958 holds, 0.756 at 400, 1 seed, lag p99 31-34 ms with `VALIDATE_WORKERS=2`, below the 50 ms gate). 27a and 27b hit the deadline (`ok-partial`, bracket 300 / 400) and their lag at 200 users and above was 55-63 ms (above the gate: their TTFT is slightly pessimistic). vLLM (27b) holds 300 and fails 400 (0.719): same bracket, no better engine for images. Strict (TTFT <= 1 s) fails from 200 users.
+- 350 users = ~0.9-1 image request/s, ~20x the 0.05 request/s assumed for "rare use" (note 26); one GPU would be idle most of the time: supports the on-demand VLM pool.
+- Cost (estimate): 27a ~$1.1, 27b ~$1.1, 27c ~$0.9.

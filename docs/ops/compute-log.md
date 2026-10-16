@@ -76,3 +76,10 @@ deleted; on GCP removed uv cache (9.2 GB), venv dir (8.7 GB, archive kept and ve
 | 2026-10-15 | Modal (main) | L4 ×1 | ~0.3 | ~$0.3 (main spend) | #25e one-l4-embed-sidecar-2cps (embedding 2 calls/s, seed 1): LLM standard 0.858, embedding p95 81 ms (note 26) |
 | 2026-10-15 | Modal (main) | L4 ×1 | ~0.3 | ~$0.35 (main spend) | #25g one-l4-embed-sidecar-1cps (embedding 1 call/s, seed 1): LLM standard 0.870, embedding p95 73 ms (note 26) |
 | 2026-10-16 | Modal (backup) | L4 ×1 | ~0.6 | ~$0.6 (backup spend) | #26a one-l4-qwen3vl-text (Qwen3-VL-4B-FP8 on text requests, U=225, 3 seeds): standard 0.664 ± 0.069 vs 0.906 for the 4B; prefill CUDA graph off for multimodal (note 26) |
+| 2026-10-16 | Modal (backup) | L4 ×1 | ~0.1 | ~$0.1 (backup spend) | FAILED #26b one-l4-qwen3vl-text-piecewise: tc_piecewise prefill graph asserts with mixed chunk at start (note 26) |
+| 2026-10-16 | Modal (backup) | L4 ×1 | ~0.5 | ~$0.5 (backup spend) | #26c one-l4-qwen3vl-text-vllm (Qwen3-VL text-only, vLLM, U=225, seed 1): standard 0.888 (note 26) |
+| 2026-10-16 | Modal (backup) | L4 ×1 | ~1.0 | ~$1.1 (backup spend) | #27a one-l4-vlm-capacity-sglang (images): standard holds 300, fails 400, ok-partial (note 28) |
+| 2026-10-16 | Modal (backup) | L4 ×1 | ~1.0 | ~$1.1 (backup spend) | #27b one-l4-vlm-capacity-vllm (images): standard holds 300, fails 400, ok-partial (note 28) |
+| 2026-10-16 | Modal (backup) | L4 ×1 | ~0.6 | ~$0.9 (backup spend) | #27c one-l4-vlm-capacity-sglang (300-400, 2 workers): standard 0.958 at 350, 0.756 at 400 (note 28) |
+| 2026-10-16 | Modal (backup) | L4 ×1 | ~0.35 | ~$0.4 (backup spend) | #28a one-l4-embed-capacity-sglang: 59.8 calls/s at p95 82 ms, 36.6k tokens/s batch (note 29) |
+| 2026-10-16 | Modal (backup) | L4 ×1 | ~0.35 | ~$0.4 (backup spend) | #28b one-l4-embed-capacity-vllm: 68.8 calls/s at p95 60 ms, 33.9k tokens/s batch (note 29) |

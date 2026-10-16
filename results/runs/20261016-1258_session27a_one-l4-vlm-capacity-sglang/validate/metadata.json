@@ -1,0 +1,28 @@
+{
+  "git_commit": "b34346482be3ddd50af6905aaf6612f5ae1d7cdb",
+  "git_dirty": false,
+  "host": "modal",
+  "python": "3.12.1",
+  "started_at": "2026-10-16T05:59:53+0000",
+  "experiment": "g4-capacity-best-validate",
+  "gpu": "L4",
+  "gpu_count": 1,
+  "platform": "modal",
+  "plan": "one-l4-vlm-capacity-sglang",
+  "data_version": "unknown",
+  "workers": 1,
+  "resumed": false,
+  "restarts": 0,
+  "status": "ok-partial",
+  "finished_at": "2026-10-16T06:54:45+0000",
+  "users": {},
+  "bracket": {
+    "standard": {
+      "pass": 300,
+      "fail": 400
+    }
+  },
+  "stop_reason": "deadline: 7 min left, a level needs ~13",
+  "reused_levels": {},
+  "confirm": {}
+}

@@ -1,0 +1,8 @@
+commit 723f26849d9466c258a1948a716cf25c523c2660
+Merge: b343464 fa50c02
+Author: Nguyễn Đắc Hoàng Phú <74962711+hoangphu7122002@users.noreply.github.com>
+Date:   Fri Oct 16 13:59:32 2026 +0700
+
+    Merge pull request #145 from hoangphu7122002/feat/embed-capacity-probe
+    
+    feat: embedding capacity probe alone on one L4, plans 28a (SGLang) / 28b (vLLM)

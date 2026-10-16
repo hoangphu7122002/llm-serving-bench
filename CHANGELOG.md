@@ -1423,3 +1423,10 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 ## Step 113 — Note 31: system design v1 drawn as 13 Mermaid diagrams (2026-10-16)
 
 - `docs/notes/31-system-design-diagrams.md`: component architecture, normal chat request, queue / rate-limit / overload, gateway decision flow, replica lifecycle, controller loop, GPU allocation by K, VLM borrow and return, embedding query vs indexing paths, failure handling, rolling update, monitoring, symbolic DR. Numbers are those of note 30. All 13 blocks were rendered with mermaid-cli (no syntax error); layout was not reviewed on screen.
+
+## Step 114 — Results: VLM image capacity (27a, 27b, 27c), embedding alone (28a, 28b), Qwen3-VL text on vLLM (26c) and the SGLang prefill-graph fix attempt (26b) (2026-10-16)
+
+- VLM alone on 1 x L4, images: SGLang edge **350 users** (27c: 0.958 at 350, 0.756 at 400, lag 31-34 ms with 2 workers); 27a / 27b hit the deadline and their lag at 200+ users was 55-63 ms; vLLM holds 300, fails 400 (0.719).
+- Embedding alone (Qwen3-Embedding-0.6B): vLLM 68.8 single calls/s at p95 60 ms, SGLang 59.8 at 82 ms; batch saturation 33.9k (vLLM) vs 36.6k (SGLang) tokens/s: ~170x the trace-mix query load. Indexing 51 M tokens ~25 min on one GPU.
+- 26c: vLLM text-only mode serves Qwen3-VL text at 0.888 (1 seed) vs SGLang 0.605. 26b: `tc_piecewise` prefill graph is incompatible with mixed chunk (assert at start).
+- Note 28 / 29 / 26 results, note 30 numbers updated, light results, slo table (161 rows), compute-log rows.

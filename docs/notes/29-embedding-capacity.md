@@ -60,8 +60,14 @@ How each engine batches embeddings:
 
 | engine | single: calls/s at p95 <= 100 ms (C) | single: tokens/s there | batch: saturation tokens/s (C) | batch: chunks/s |
 |---|---|---|---|---|
-| SGLang (28a) | _tbd_ | _tbd_ | _tbd_ | _tbd_ |
-| vLLM (28b) | _tbd_ | _tbd_ | _tbd_ | _tbd_ |
+| SGLang (28a) | 59.8 (C=4, p95 82 ms) | 30,604 | 36,591 (C=64) | 71.5 |
+| vLLM (28b) | 68.8 (C=4, p95 60 ms) | 35,201 | 33,856 (C=32) | 66.1 |
+
+Results (2026-10-16, Qwen3-Embedding-0.6B alone on one L4, closed loop, one run each): both engines reach the same ceiling, ~36k tokens/s. Single 512-token queries: vLLM keeps p95 lower (60 vs 82 ms at C=4); SGLang saturates at 71 calls/s (p95 932 ms at C=64). Batch (32 x 512 tokens per call): SGLang +8% tokens/s (36.6k vs 33.9k), but no level meets p95 <= 100 ms (batch calls take seconds: 15.6 s to 28.9 s at saturation).
+- Trace-mix query load is ~0.08 calls/s at U=225 (~0.4 at U=1200 for a fleet): ~170x below the single-GPU capacity. The ~1 call/s ceiling when sharing a GPU with the LLM (note 26) comes from the LLM being hurt, not from the embedding model.
+- Indexing example (10,000 files x 10 chunks x 512 tokens = 51 M tokens): ~24-26 min on one GPU at ~34-36k tokens/s; sharing a GPU (~512 tokens/s per GPU at 1 call/s) it takes ~7 h on 4 GPUs.
+- Decision (note 30): query embedding stays on the shared path (K <= 3) with a rate guard; bulk indexing borrows one GPU off-peak.
+- Cost (estimate): ~$0.4 each.
 
 ## Assumptions to verify in a 3-minute smoke start on the GPU (not verifiable offline)
 - SGLang 0.5.20: `--max-prefill-tokens` bounds one embedding batch as described; a list `input` returns one vector per item

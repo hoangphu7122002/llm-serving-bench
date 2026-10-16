@@ -1,0 +1,34 @@
+[
+  {
+    "variant": "sglang",
+    "request": "batch",
+    "limit_p95_ms": 100,
+    "at_slo": null,
+    "saturation": {
+      "concurrency": 64,
+      "calls_per_s": 2.23,
+      "inputs_per_s": 71.5,
+      "tokens_per_s": 36591,
+      "p95_ms": 28850.0
+    }
+  },
+  {
+    "variant": "sglang",
+    "request": "single",
+    "limit_p95_ms": 100,
+    "at_slo": {
+      "concurrency": 4,
+      "calls_per_s": 59.77,
+      "inputs_per_s": 59.8,
+      "tokens_per_s": 30604,
+      "p95_ms": 82.4
+    },
+    "saturation": {
+      "concurrency": 64,
+      "calls_per_s": 71.17,
+      "inputs_per_s": 71.2,
+      "tokens_per_s": 36441,
+      "p95_ms": 931.5
+    }
+  }
+]
