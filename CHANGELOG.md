@@ -1430,3 +1430,8 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Embedding alone (Qwen3-Embedding-0.6B): vLLM 68.8 single calls/s at p95 60 ms, SGLang 59.8 at 82 ms; batch saturation 33.9k (vLLM) vs 36.6k (SGLang) tokens/s: ~170x the trace-mix query load. Indexing 51 M tokens ~25 min on one GPU.
 - 26c: vLLM text-only mode serves Qwen3-VL text at 0.888 (1 seed) vs SGLang 0.605. 26b: `tc_piecewise` prefill graph is incompatible with mixed chunk (assert at start).
 - Note 28 / 29 / 26 results, note 30 numbers updated, light results, slo table (161 rows), compute-log rows.
+
+## Step 116 — Plans 27d / 27e: VLM image capacity with 3 seeds (2026-10-16)
+
+- `config/plans/one-l4-vlm-seeds-sglang.yaml` (U=350) and `one-l4-vlm-seeds-vllm.yaml` (U=300): 3 seeds each at the single-seed edges of 27c / 27b. Dry run passes; ~$0.9 each; not run yet.
+- Borrow / return handoff needs no GPU run: engine start from logs is 74-108 s (SGLang) / 125-195 s (vLLM), note 32.
