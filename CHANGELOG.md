@@ -1451,3 +1451,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - Seven tests (SSE longevity, parallel streams, cold-start behaviour, scaler latency, replica choice, auth / RTT, real SGLang behind the wrapper) answer the open items of note 33; six run on CPU with a fake engine. Budget read from billing: main ~$0.75, backup ~$1.76; estimated ~$0.6 in total. Table of architecture changes per result. Plan only; code PR and run come after the merge.
 - `docs/notes/34-modal-spike-plan.md`, structure.md.
+
+## Step 120 — Code for the Modal spike (note 34): fake engine, Modal app, probes S1-S6 (2026-10-16)
+
+- `scripts/spike/modal_probe/`: `fake_engine.py` (raw ASGI SSE engine, TTFT / TPOT / start-up delay set per request or deploy), `app.py` (one Modal app per variant from env: `PROBE_VARIANT`, `PROBE_START_DELAY`, `PROBE_MIN`, `PROBE_MAX_INPUTS`, `PROBE_KIND=asgi|flash`; function timeout 3600 s), `client.py` (probes S1-S6, time caps, light JSON to `results/spike/`).
+- Unit tests run the engine and the client against each other in-process (no Modal). Nothing deployed or run yet; S7 (real SGLang) reuses the existing plan driver and is not in this PR.
+- Found while writing: the default Modal function timeout is 300 s (set to 3600 here, else S1 would measure the default); Flash needs `proxy_regions` and `target_inputs` instead of `max_inputs`.
