@@ -1575,3 +1575,23 @@ def test_one_l4_qwen3vl_text_is_the_24a_run_on_the_vl_weights():
         assert p[key] == b[key]  # the 24a config, only the model differs
     assert json.loads(p["VALIDATE_REPEATS"]) == {"levels": [225], "seeds": [1, 2, 3]}
     assert plan["session_no"] == "26a" and plan["deadline_guard"]
+
+
+def test_qwen3vl_text_fix_plans_change_only_the_engine_side_of_26a():
+    import json
+
+    root = Path(__file__).parents[3]
+    base = steps.load_plan("one-l4-qwen3vl-text")["params"]
+    for name, session in (("one-l4-qwen3vl-text-piecewise", "26b"), ("one-l4-qwen3vl-text-vllm", "26c")):
+        plan, text = steps.load_plan(name), (root / f"config/plans/{name}.yaml").read_text()
+        assert "DRAFT, NOT RUN" in text.splitlines()[0] and "DO NOT run before the owner says so" in text
+        p = plan["params"]
+        assert plan["session_no"] == session and plan["deadline_guard"]
+        assert p["VALIDATE_MODEL"] == base["VALIDATE_MODEL"] and p["VALIDATE_FROM"] == base["VALIDATE_FROM"]
+        assert json.loads(p["VALIDATE_REPEATS"]) == {"levels": [225], "seeds": [1]}
+    sg = json.loads(steps.load_plan("one-l4-qwen3vl-text-piecewise")["params"]["VALIDATE_ENGINE_ARGS"])
+    assert sg == {"chunked-prefill-size": 256, "cuda-graph-backend-prefill": "tc_piecewise"}
+    vl = steps.load_plan("one-l4-qwen3vl-text-vllm")["params"]
+    assert vl["VALIDATE_ENGINE"] == "vllm-default"
+    args = json.loads(vl["VALIDATE_ENGINE_ARGS"])
+    assert args["limit-mm-per-prompt.image"] == 0 and args["limit-mm-per-prompt.video"] == 0

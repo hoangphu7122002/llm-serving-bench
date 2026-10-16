@@ -1399,3 +1399,7 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - 25c (LLM + embedding + VLM on one GPU, 3 seeds): LLM standard 0.508 ± 0.028, VLM TPOT p95 58-61 ms misses 50 ms. The LLM's 28.8k-token KV pool was 98% used (queue 11). Correction: 25a's KV peak was 15-28k tokens, not ~1.4k (note 26 and the plan header fixed). The VLM leaves the LLM's GPU (owner).
 - 26a (Qwen3-VL-4B-FP8 on text requests): standard 0.664 ± 0.069 vs 0.906 for Qwen3-4B. Decode equal (22 ms/token); prefill -35%, TTFT 2.1x, because SGLang disables the prefill CUDA graph for multimodal models.
 - `scripts/analysis/slo_table.py`: the config label now names other models ("model qwen3-vl-4b-fp8", the 30B-A3B row) and sidecars ("+ embedding sidecar 0.2/s"); test added; table regenerated (147 rows). Light results for 25c, 25e, 25g, 26a; compute-log rows.
+
+## Step 109 — Plans one-l4-qwen3vl-text-piecewise (26b) and -vllm (26c): can the VL model's text prefill be fixed? (2026-10-16)
+
+- 26a: SGLang disables the prefill CUDA graph for multimodal models (prefill -35%, TTFT 2.1x, decode equal). 26b tries `--cuda-graph-backend-prefill tc_piecewise` (seed 1, ~$0.45); 26c serves the same model on vLLM 0.30.0 in its text-only mode (`limit-mm-per-prompt.image/video 0`, seed 1, ~$0.5). Not run when written; test added.
