@@ -1,0 +1,8 @@
+commit 59497155c8176d8788a0a3cc49b73dfca187c081
+Merge: c55713f d9bb66b
+Author: Nguyễn Đắc Hoàng Phú <74962711+hoangphu7122002@users.noreply.github.com>
+Date:   Thu Oct 15 21:42:01 2026 +0700
+
+    Merge pull request #138 from hoangphu7122002/plan/embed-break-point-25e-25f
+    
+    plan: embedding sidecar break point, 2 and 6 calls/s (25e, 25f), for the main account's last credit

@@ -1,0 +1,1 @@
+python -m cli.run /results/runs/20261015-2319_session25g_one-l4-embed-sidecar-1cps/configs/validation.yaml --run-dir /results/runs/20261015-2319_session25g_one-l4-embed-sidecar-1cps/validate

@@ -1,0 +1,8 @@
+commit 867e301cff79dbf829ae62161585e6376fee16e9
+Merge: 1475549 5e74209
+Author: Nguyễn Đắc Hoàng Phú <74962711+hoangphu7122002@users.noreply.github.com>
+Date:   Thu Oct 15 23:19:16 2026 +0700
+
+    Merge pull request #140 from hoangphu7122002/plan/embed-1cps-25g
+    
+    plan: embedding sidecar at 1 call/s (25g), main account

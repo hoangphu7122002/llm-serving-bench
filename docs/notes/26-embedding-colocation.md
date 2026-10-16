@@ -109,7 +109,7 @@ TOTAL, summed <= 0.90) was an approximation; with three processes the sum rule c
 - VLM 0.40 second: 0.40 × 19.4 ≈ 7.8 GiB = ~6.0 GB weights + 0.1 GB mm cache + ~1.7 GB bf16 KV (~11k tokens ≈ 8
   requests of ~1.5k); leaves ~11.6 (~11.0 after its context and CUDA graphs).
 - LLM 0.75 last: 0.75 × 11.0 ≈ 8.3 GiB = ~4.5 GB weights + ~3.7 GB FP8 KV ≈ **50k tokens** (72 KiB/token; 137k in 25a).
-  25a used ~1% of its pool at U=225 (~1.4k tokens); the pool may shrink to ~20k tokens (10x that peak + one long
+  [WRONG, corrected below: 25a used ~11-15% of its pool at U=225 = ~15-28k tokens] the pool may shrink to ~20k tokens (10x that peak + one long
   request) before it can bind, so 50k is safe — but check `max_total_num_tokens` in server.log.
 - Free at the end ≈ 22.5 × 0.88 × 0.60 × 0.25 ≈ 3.0 GiB for all three processes' activations (ViT on ~4k patches,
   the VLM's ~1.2k-token prefill, the LLM's chunk-256 prefill, CUDA graphs).
@@ -147,4 +147,46 @@ Setup as the plans: LLM Qwen3-4B FP8 (mem fraction 0.75) + Qwen3-Embedding-0.6B 
 ## First 25c attempts (2026-10-15): cancelled, then OOM at the LLM start; LLM share 0.75 -> 0.60
 - Attempt 1 (18:34 local): cancelled ("Received a cancellation signal", "Runner terminated") ~3 min into validate, before the LLM started. Same pattern as 24a (cancel 2 min after a laptop clamshell sleep, 00:23). Most likely the laptop slept and the `modal run` client disconnected; not confirmed by Modal. Both sidecars had started (embedding 13k-token pool, VLM 10k-token pool, /health 200). ~$0.15.
 - Attempt 2 (21:06 local, `caffeinate`): the LLM (started last at 0.75) died in CUDA-graph capture: `CUDA out of memory, tried to allocate 512 MiB`, 0.5 GiB free. Log: embedding 0.12 -> 18.6 GiB free, VLM 0.40 (weights 5.84 GB, pool 10k tokens) -> 11.0 free; the LLM saw 10.5 GiB at start, weights 4.3 GB, pool 3.56 GB (52k tokens), then only 0.52 GiB free: too little for the graph and activations of mixed chunk + flashinfer. The "keeps (1 - fraction) x free at its start" rule held for the pool (0.25 x 10.5 = 2.6 GiB reserve) but the real overhead after the pool was ~2.1 GiB, not ~0.
-- Fix: LLM share 0.60 (reserve 0.40 x 10.5 = 4.2 GiB, +1.6 GiB; pool ~2 GB = ~29k FP8 tokens, still ~20x the ~1.4k peak seen in 25a). The product of (1 - fraction) is 0.211 (>= 0.12). Embedding and VLM unchanged. ~$0.15 lost.
+- Fix: LLM share 0.60 (reserve 0.40 x 10.5 = 4.2 GiB, +1.6 GiB; pool ~2 GB = ~29k FP8 tokens, NOT enough: the real peak in 24a / 25a is 15-28k tokens, see the 25c result). The product of (1 - fraction) is 0.211 (>= 0.12). Embedding and VLM unchanged. ~$0.15 lost.
+
+## Results (2026-10-16): embedding rate ladder, a VLM on the LLM's GPU (25c), and a VLM on text-only requests (26a)
+All 1 x L4, SGLang best config, U=225. Baseline 24a (no sidecar): standard 0.906 ± 0.017 (seed 1: 0.889).
+
+**Embedding rate ladder (seed 1, standard of the LLM; embedding p95 must be <= 100 ms)**
+
+| embedding calls/s | LLM standard | vs 24a seed 1 | embedding p50 / p95 / p99 |
+|---|---|---|---|
+| 0 (24a) | 0.889 | - | - |
+| 0.2 (25a) | 0.882 | -0.007 | 48 / 54-63 / 59-221 ms |
+| 1 (25g) | 0.870 | -0.019 | 47 / 73 / 338 ms |
+| 2 (25e) | 0.858 | -0.031 | 47 / 81 / 604 ms |
+| 20 (25b) | 0.462 | -0.43 | 81 / 319 / 5876 ms |
+- The trace mix gives ~0.08 calls/s at U=225. The LLM loses ~0.02 at ~1 call/s (12x that) and collapses at 20/s. One seed per point (noise +-0.03): read the trend, not each point. Embedding p95 stays under 100 ms up to 2 calls/s.
+
+**25c: LLM + embedding (0.2/s) + VLM (0.05 req/s) on one GPU, 3 seeds (LLM mem fraction 0.60)**
+
+| | LLM standard | LLM strict | embedding p95 | VLM (TTFT <= 2 s, TPOT <= 50 ms) |
+|---|---|---|---|---|
+| 25a (no VLM) | 0.904 ± 0.020 | 0.631 | 54-63 ms | - |
+| 25c | **0.508 ± 0.028** | 0.246 | 69-76 ms (pass) | **fails**: TTFT p95 710-735 ms, TPOT p95 58-61 ms, attainment 0.25 / 0.32 / 0.18 |
+- The LLM's KV pool was only **28.8k tokens**; its log shows **98% used and a queue up to 11 requests**: the pool bound. The earlier claim that 25a peaked at ~1.4k tokens was wrong (the real peak in 24a / 25a / 25e / 25g is 11-15% of a 137-200k pool = 15-28k tokens). So the collapse mixes two causes: the shrunk KV pool and the VLM taking GPU time (about one VLM request decoding at any time at 0.05 req/s x ~15 s). 25c cannot separate them.
+- Decision (owner): the VLM leaves the LLM's GPU. The LLM keeps the embedding sidecar on every replica; the VLM becomes its own on-demand (cold-start) pool. A rerun of 25c at LLM fraction 0.70 was dropped.
+
+**26a: Qwen3-VL-4B-FP8 serving text-only requests (3 seeds, same config and load as 24a)**
+
+| model | standard | strict | relaxed |
+|---|---|---|---|
+| Qwen3-4B-Instruct-2507 (24a) | 0.906 ± 0.017 | 0.647 | 0.986 |
+| Qwen3-VL-4B-FP8 (26a) | **0.664 ± 0.069** (0.605 / 0.647 / 0.740) | 0.370 | 0.916 |
+- A VLM does not replace the text LLM here. Why (per-request logs of both runs; the prompts and outputs are identical: same input tokens, output p50 23 tokens):
+
+| | Qwen3-4B (24a) | Qwen3-VL-4B (26a) |
+|---|---|---|
+| decode, ms per token at 1 / 2 / 4 running | 22.2 / 23.9 / 34.1 | **22.1 / 22.9 / 31.8** (same) |
+| prefill throughput (batches >= 250 new tokens, median) | 5006 tok/s | **3263 tok/s (-35%)** |
+| TTFT p50 / p90 | 396 / 1411 ms | **825 / 2607 ms** (2.1x) |
+| TPOT p50 / p90 | 22.9 / 37.5 ms | 25.6 / **68.7 ms** |
+| KV pool, peak use | 137k, 14% | 165k, 14% (not the limit) |
+- Cause (SGLang log): "Breakable CUDA graph is incompatible with multimodal model; disabling prefill CUDA graph". SGLang switches the prefill CUDA graph off for any multimodal model, even for text-only requests. With chunked prefill 256 every chunk is a small batch, so the launch overhead is paid in full: prefill is 35% slower, queues build (TTFT 2x), and with mixed chunk the decode steps that share a batch with a prefill chunk slow down (TPOT p90 +83%). Decode alone is unchanged, so the weights (6.0 GB vs 4.5 GB) are not the cause.
+- Not tried (possible fixes): a larger prefill chunk (fewer, bigger batches, but worse TPOT), or loading the VL checkpoint's language model as a plain Qwen3 text model (graph back on; the weights are still a different model). Text quality of the VL model is not measured (public benchmarks only, note 27).
+- Cost (estimate): 25c ~$0.9, 25e ~$0.3, 25g ~$0.35, 26a ~$0.6.

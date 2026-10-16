@@ -1392,3 +1392,10 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 ## Step 107 — Plan one-l4-qwen3vl-text (26a): Qwen3-VL-4B-FP8 on text-only requests, 1 x L4, best config, U=225, 3 seeds (2026-10-16)
 
 - Question: can a VLM replace the text LLM (one model for text and images)? Same config and load as 24a (Qwen3-4B: standard 0.906 ± 0.017), only `VALIDATE_MODEL=qwen3-vl-4b-fp8`. ~$0.85 estimate, cap 1.2 h, backup account. Not run when written; test added. Text quality is not measured (public benchmarks only).
+
+## Step 108 — Results: embedding rate ladder (25e, 25g), VLM on the LLM's GPU (25c) and VLM on text-only requests (26a); table labels name the model and sidecars · note 26 (2026-10-16)
+
+- Embedding co-hosting: LLM standard (seed 1) 0.889 -> 0.882 (0.2 calls/s) -> 0.870 (1) -> 0.858 (2) -> 0.462 (20); embedding p95 73 / 81 ms at 1 / 2 calls/s. Safe ceiling ~1 call/s per GPU (~12x the trace mix).
+- 25c (LLM + embedding + VLM on one GPU, 3 seeds): LLM standard 0.508 ± 0.028, VLM TPOT p95 58-61 ms misses 50 ms. The LLM's 28.8k-token KV pool was 98% used (queue 11). Correction: 25a's KV peak was 15-28k tokens, not ~1.4k (note 26 and the plan header fixed). The VLM leaves the LLM's GPU (owner).
+- 26a (Qwen3-VL-4B-FP8 on text requests): standard 0.664 ± 0.069 vs 0.906 for Qwen3-4B. Decode equal (22 ms/token); prefill -35%, TTFT 2.1x, because SGLang disables the prefill CUDA graph for multimodal models.
+- `scripts/analysis/slo_table.py`: the config label now names other models ("model qwen3-vl-4b-fp8", the 30B-A3B row) and sidecars ("+ embedding sidecar 0.2/s"); test added; table regenerated (147 rows). Light results for 25c, 25e, 25g, 26a; compute-log rows.
