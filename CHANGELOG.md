@@ -1431,6 +1431,12 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - 26c: vLLM text-only mode serves Qwen3-VL text at 0.888 (1 seed) vs SGLang 0.605. 26b: `tc_piecewise` prefill graph is incompatible with mixed chunk (assert at start).
 - Note 28 / 29 / 26 results, note 30 numbers updated, light results, slo table (161 rows), compute-log rows.
 
+## Step 115 — Note 32: free analyses of existing logs (2026-10-16)
+
+- Replica cold start measured from logs: SGLang ~220-270 s, vLLM ~270-420 s (was assumed 3 min). `autoscale_sim.py` START_MIN 3 -> 4; spike violating minutes 4 -> 5.
+- 24a by prompt length: standard 0.92 / 0.94 / 0.79 for <1k / 1-3k / >=3k; strict 0.32 for >=3k. Little's law: ~2 requests in flight at U=225. KV peak 11% of 200k pool.
+- `docs/notes/32-free-log-analysis.md`, `docs/reports/autoscale-sim.md`, structure.md.
+
 ## Step 116 — Plans 27d / 27e: VLM image capacity with 3 seeds (2026-10-16)
 
 - `config/plans/one-l4-vlm-seeds-sglang.yaml` (U=350) and `one-l4-vlm-seeds-vllm.yaml` (U=300): 3 seeds each at the single-seed edges of 27c / 27b. Dry run passes; ~$0.9 each; not run yet.
