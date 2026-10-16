@@ -1457,3 +1457,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - `scripts/spike/modal_probe/`: `fake_engine.py` (raw ASGI SSE engine, TTFT / TPOT / start-up delay set per request or deploy), `app.py` (one Modal app per variant from env: `PROBE_VARIANT`, `PROBE_START_DELAY`, `PROBE_MIN`, `PROBE_MAX_INPUTS`, `PROBE_KIND=asgi|flash`; function timeout 3600 s), `client.py` (probes S1-S6, time caps, light JSON to `results/spike/`).
 - Unit tests run the engine and the client against each other in-process (no Modal). Nothing deployed or run yet; S7 (real SGLang) reuses the existing plan driver and is not in this PR.
 - Found while writing: the default Modal function timeout is 300 s (set to 3600 here, else S1 would measure the default); Flash needs `proxy_regions` and `target_inputs` instead of `max_inputs`.
+
+## Step 121 — Results: Modal spike S1-S6 on CPU with a fake engine (2026-10-17)
+
+- Streams of 30 min work; a cold request gets HTTP 303 after ~151 s and completes (200 after 246 s) when the client follows redirects; `min_containers` takes effect at once (delay = engine start-up); no affinity on a plain URL (200 calls: 159 / 41 over 2 containers); 100-1000 parallel streams show only client-side failures from the laptop, Modal adds containers gradually.
+- Bug fixed: `PROBE_*` env was not visible in the container (baked into the image now); `--follow` added to the client. Note 33 section 11 updated. Cost ~$0.25 (backup). S7 and parts of S2 / S5 / S6 not done.
+- `docs/notes/35-modal-spike-results.md`, `results/spike/`, compute-log row, structure.md.

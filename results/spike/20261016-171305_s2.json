@@ -1,0 +1,113 @@
+{
+  "probe": "s2",
+  "url": "https://hoangphu7122002ai--probe-s2-serve.us-east.modal.run",
+  "args": {
+    "probe": "s2",
+    "url": "https://hoangphu7122002ai--probe-s2-serve.us-east.modal.run",
+    "minutes": [
+      1,
+      5
+    ],
+    "levels": [
+      100,
+      300,
+      600,
+      1000
+    ],
+    "duration": 30.0,
+    "tokens": 60,
+    "tpot_ms": 30,
+    "calls": 100,
+    "cap": 600,
+    "app": "",
+    "account": null,
+    "target": 3
+  },
+  "result": {
+    "rows": [
+      {
+        "level": 100,
+        "calls": 939,
+        "ok": 939,
+        "failed": 0,
+        "status": {
+          "200": 939
+        },
+        "errors": [],
+        "ttft_s": {
+          "n": 939,
+          "mean": 1.4317,
+          "p50": 1.2726,
+          "p95": 1.8138,
+          "max": 4.4886
+        },
+        "containers": 2
+      },
+      {
+        "level": 300,
+        "calls": 2193,
+        "ok": 2191,
+        "failed": 2,
+        "status": {
+          "200": 2191,
+          "None": 2
+        },
+        "errors": [
+          "ConnectError: [Errno 8] nodename nor servname provided, or n"
+        ],
+        "ttft_s": {
+          "n": 2191,
+          "mean": 2.3499,
+          "p50": 1.976,
+          "p95": 5.0879,
+          "max": 13.2381
+        },
+        "containers": 5
+      },
+      {
+        "level": 600,
+        "calls": 2934,
+        "ok": 2812,
+        "failed": 122,
+        "status": {
+          "200": 2812,
+          "None": 122
+        },
+        "errors": [
+          "ConnectError: [Errno 8] nodename nor servname provided, or n",
+          "ConnectTimeout: "
+        ],
+        "ttft_s": {
+          "n": 2812,
+          "mean": 3.6786,
+          "p50": 2.6469,
+          "p95": 9.0503,
+          "max": 22.0668
+        },
+        "containers": 6
+      },
+      {
+        "level": 1000,
+        "calls": 3376,
+        "ok": 2948,
+        "failed": 428,
+        "status": {
+          "200": 2948,
+          "None": 428
+        },
+        "errors": [
+          "ConnectError: [Errno 8] nodename nor servname provided, or n",
+          "ConnectTimeout: "
+        ],
+        "ttft_s": {
+          "n": 2948,
+          "mean": 4.5571,
+          "p50": 3.3576,
+          "p95": 13.1065,
+          "max": 23.8265
+        },
+        "containers": 6
+      }
+    ]
+  }
+}
