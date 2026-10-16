@@ -1595,3 +1595,65 @@ def test_qwen3vl_text_fix_plans_change_only_the_engine_side_of_26a():
     assert vl["VALIDATE_ENGINE"] == "vllm-default"
     args = json.loads(vl["VALIDATE_ENGINE_ARGS"])
     assert args["limit-mm-per-prompt.image"] == 0 and args["limit-mm-per-prompt.video"] == 0
+
+
+# ---- VLM pool capacity search, image requests alone on one L4 (plans one-l4-vlm-capacity-*, note 28) ----
+
+
+def test_vlm_capacity_plans_search_the_image_workload_on_sglang_and_vllm():
+    import json
+
+    root = Path(__file__).parents[3]
+    for name, session in (("one-l4-vlm-capacity-sglang", "27a"), ("one-l4-vlm-capacity-vllm", "27b")):
+        plan, text = steps.load_plan(name), (root / f"config/plans/{name}.yaml").read_text()
+        assert "DRAFT, NOT RUN" in text.splitlines()[0] and "DO NOT run before the owner says so" in text
+        assert f"--plan {name} --session {session} --gpu L4 --hours 1.2" in text
+        assert ": " not in plan["question"]
+        assert plan["session_no"] == session and plan["deadline_guard"] and plan["time_cap_h"] == 1.2
+        assert plan["steps"] == ["record", "validate", "report", "push"]
+        p = plan["params"]
+        assert p["VALIDATE_MODEL"] == "qwen3-vl-4b-fp8"
+        assert p["VALIDATE_WORKLOAD"] == "workloads/specs/vlm-images.yaml"
+        assert not {"VALIDATE_USERS", "VALIDATE_REPEATS", "VALIDATE_SIDECAR", "VALIDATE_REPLICAS"} & set(p)
+        cfg = steps.search_settings(json.loads(p["VALIDATE_SEARCH"]), None)
+        assert (cfg["start"], cfg["max_users"], cfg["rel_tol"], cfg["tiers"]) == (
+            50,
+            1600,
+            0.25,
+            ["standard"],
+        )
+        assert cfg["below_start"] is False and cfg["deadline_stop"]
+    sg = json.loads(steps.load_plan("one-l4-vlm-capacity-sglang")["params"]["VALIDATE_ENGINE_ARGS"])
+    assert sg["mm-attention-backend"] == "triton_attn" and sg["context-length"] == 8192
+    assert "VALIDATE_ENGINE" not in steps.load_plan("one-l4-vlm-capacity-sglang")["params"]
+    vp = steps.load_plan("one-l4-vlm-capacity-vllm")["params"]
+    va = json.loads(vp["VALIDATE_ENGINE_ARGS"])
+    assert vp["VALIDATE_ENGINE"] == "vllm-default" and va["max-model-len"] == 8192
+    assert (va["limit-mm-per-prompt.image"], va["limit-mm-per-prompt.video"]) == (1, 0)  # dotted, as plan 26c
+
+
+def test_below_start_reaches_the_experiment_only_when_false():
+    base = {"start": 50, "max_users": 100}
+    assert "below_start" not in steps.search_settings(base)
+    assert "below_start" not in steps.search_settings({**base, "below_start": True})
+    assert steps.search_settings({**base, "below_start": False})["below_start"] is False
+
+
+def test_validate_workload_replaces_the_experiment_workload_and_is_checked():
+    lit = {**TEMPLATE, "workload": "workloads/specs/assistant-mix.yaml"}
+    search = {"start": 50, "max_users": 1600, "below_start": False}
+    exp, levels = steps.build_validation(
+        lit, CAP450, search=search, model="qwen3-vl-4b-fp8", workload="workloads/specs/vlm-images.yaml"
+    )
+    assert exp["workload"] == "workloads/specs/vlm-images.yaml" and exp["model"] == "qwen3-vl-4b-fp8"
+    assert levels == [50] and exp["search"]["below_start"] is False
+    assert steps.build_validation(lit, CAP450, search=search)[0]["workload"] == lit["workload"]  # unset
+    with pytest.raises(ValueError, match="VALIDATE_WORKLOAD"):
+        steps.build_validation(lit, CAP450, search=search, workload="workloads/specs/missing.yaml")
+
+
+def test_dry_workload_keeps_the_classes_and_fixes_a_short_think_time():
+    root = Path(__file__).parents[3]
+    dry = steps.dry_workload((root / "workloads/specs/vlm-images.yaml").read_text())
+    assert dry["think"] == {"fixed_s": steps.DRY_THINK_S} and list(dry["classes"]) == ["vlm"]
+    assert dry["classes"]["vlm"]["out_tok"] == steps.DRY_OUT_TOK and dry["classes"]["vlm"]["first_tok"] == 200

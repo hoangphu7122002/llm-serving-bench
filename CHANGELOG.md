@@ -1403,3 +1403,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 ## Step 109 — Plans one-l4-qwen3vl-text-piecewise (26b) and -vllm (26c): can the VL model's text prefill be fixed? (2026-10-16)
 
 - 26a: SGLang disables the prefill CUDA graph for multimodal models (prefill -35%, TTFT 2.1x, decode equal). 26b tries `--cuda-graph-backend-prefill tc_piecewise` (seed 1, ~$0.45); 26c serves the same model on vLLM 0.30.0 in its text-only mode (`limit-mm-per-prompt.image/video 0`, seed 1, ~$0.5). Not run when written; test added.
+
+## Step 110 — Plans one-l4-vlm-capacity-sglang (27a) and -vllm (27b): capacity search of a VLM pool serving image requests alone on one L4 · note 28 (2026-10-16)
+
+- New workload class `vlm` (`workloads/specs/vlm-images.yaml`): the simulated users themselves send one synthetic 1024 px image (~1024 tokens) + 200 text tokens, 300 answer tokens, single turn, trace think time (`measure/domain/vlm.py` ImagePrompts; text classes unchanged). SLO class `vlm` = TTFT x2 like rag / code (standard 2 s / 50 ms).
+- Plan param `VALIDATE_WORKLOAD` (swaps the reused config's workload; dry run: think 0.2 s, 8 answer tokens) and `VALIDATE_SEARCH` key `"below_start": false` (a failing start ends the search at 0, no probe of U = 1). Inline `slo_tiers` now keep `ttft_by_class`.
+- Plans 27a (SGLang best config + triton_attn, chunk 2048, 64 running, mem 0.85) and 27b (vLLM, triton GEMMs, 2048-token budget, one image per prompt): search 50 -> 1600, rel_tol 0.25, standard, 1 seed, ~$1.1-1.3 each, cap 1.2 h, backup account. DRAFT, NOT RUN; dry runs pass; tests added.

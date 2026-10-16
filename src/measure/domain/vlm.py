@@ -8,6 +8,10 @@ meeting the VLM SLO (TTFT <= 2 s and TPOT <= 50 ms) against the owner's bar (>= 
 
 The image is built in memory (stdlib zlib, no Pillow): a mosaic of 32 x 32-pixel tiles whose colours come
 from a seed, so every request carries different pixels (no multimodal cache hit) at the same token count.
+
+A VLM POOL (workload class `vlm`, workloads/specs/vlm-images.yaml, note 28): the simulated users themselves
+send image requests in the closed loop (measure/domain/users.py); ImagePrompts turns a `vlm` message into the
+same image + text content, the image seeded from the user's own rng (deterministic per seed, new pixels each).
 """
 
 from __future__ import annotations
@@ -26,6 +30,11 @@ VLM_PASS_SHARE = 0.90
 # Qwen3-VL: patch 16 x spatial merge 2 (HF preprocessor_config.json) → one vision token per 32 x 32 px
 PIXELS_PER_TOKEN = 32
 TILE = 32
+VLM_CLASS = (
+    "vlm"  # the workload class whose requests carry an image (config/slo.yaml: TTFT x2 like rag / code)
+)
+IMAGE_PX = 1024  # 1024 x 1024 → 1024 image tokens
+TEXT_KIND = "chat"  # the text part of an image request: chat corpus text (the sidecar's choice too)
 
 
 def image_tokens(width: int, height: int, px_per_token: int = PIXELS_PER_TOKEN) -> int:
@@ -63,6 +72,22 @@ def vlm_messages(text: str, png: bytes) -> list[dict]:
             "content": [{"type": "image_url", "image_url": {"url": url}}, {"type": "text", "text": text}],
         }
     ]
+
+
+class ImagePrompts:
+    """The load's prompt builder for a workload with class `vlm`: message("vlm", n_tok, rng) = OpenAI content
+    parts [image_url (a new seeded mosaic, base64 PNG data URL), text of n_tok tokens]; every other class is
+    passed to `inner` unchanged (its text path and rng use stay as they were). n_tok counts the text only."""
+
+    def __init__(self, inner, image_px: int = IMAGE_PX):
+        self.inner, self.image_px = inner, image_px
+
+    def message(self, kind: str, n_tok: int, rng: random.Random):
+        if kind != VLM_CLASS:
+            return self.inner.message(kind, n_tok, rng)
+        text = self.inner.message(TEXT_KIND, n_tok, rng)
+        png = mosaic_png(self.image_px, rng.getrandbits(32))  # ~10 ms on a laptop core, in the user's loop
+        return vlm_messages(text, png)[0]["content"]
 
 
 def vlm_summary(

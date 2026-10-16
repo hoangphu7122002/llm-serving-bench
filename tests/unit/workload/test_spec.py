@@ -87,3 +87,17 @@ def test_lognormal_think_time_loads_from_yaml_and_needs_an_rng():
 def test_lognormal_think_time_needs_both_median_and_p90():
     with pytest.raises(ValueError, match="together"):
         ThinkTime(median_s=103)
+
+
+def test_vlm_images_spec_is_one_single_turn_image_class_with_the_trace_think_time():
+    from pathlib import Path
+
+    root = Path(__file__).parents[3] / "workloads" / "specs"
+    vlm = WorkloadSpec.from_yaml((root / "vlm-images.yaml").read_text())
+    mix = WorkloadSpec.from_yaml((root / "assistant-mix.yaml").read_text())
+    (c,) = vlm.classes
+    rng = random.Random(0)
+    got = (c.name, c.share, c.first_tok.sample(rng), c.out_tok.sample(rng), c.turns.sample(rng))
+    assert got == ("vlm", 1.0, 200, 300, 1) and vlm.turns.sample(rng) == 1
+    assert vlm.think == mix.think
+    assert [x.name for x in mix.classes] == ["chat", "rag", "code"]  # the text workload is unchanged

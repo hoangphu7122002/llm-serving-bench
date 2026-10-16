@@ -21,3 +21,13 @@ def test_tiers_can_set_per_class_ttft(tmp_path):
     )
     (standard,), _ = load_slos(tmp_path / "slo.yaml")
     assert standard.ttft_for("rag") == 2.0 and standard.ttft_for("chat") == 1.0
+
+
+def test_the_repo_slo_gives_class_vlm_twice_the_ttft_like_rag_and_code():
+    slos, ratio = load_slos()
+    by = {s.name: s for s in slos}
+    assert ratio == 0.90
+    for tier, ttft, tpot in (("strict", 0.5, 0.030), ("standard", 1.0, 0.050), ("relaxed", 2.0, 0.100)):
+        s = by[tier]
+        assert (s.ttft_s, s.tpot_s, s.ttft_for("chat")) == (ttft, tpot, ttft)
+        assert s.ttft_for("vlm") == s.ttft_for("rag") == s.ttft_for("code") == 2 * ttft

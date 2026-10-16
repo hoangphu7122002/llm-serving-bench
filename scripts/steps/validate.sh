@@ -42,6 +42,10 @@
 #           sidecar_settings). Dry run: the fake engine answers /v1/embeddings. Kind "vlm" (plans one-l4-embed-vlm-sidecar*):
 #           a vision LLM; Poisson streamed chat requests with one synthetic image → levels/sidecar/<stem>.vlm.json
 #           (TTFT / TPOT p50/p95, attainment vs TTFT <= 2 s and TPOT <= 50 ms, verdict at >= 0.90).
+#           VALIDATE_WORKLOAD=workloads/specs/vlm-images.yaml (plans one-l4-vlm-capacity-*, note 28): a workload spec
+#           replacing the reused config's; class `vlm` = the users themselves send image requests (one synthetic
+#           image + text each, SLO TTFT x2 like rag / code). A dry run fixes its think time at 0.2 s (dry-workload).
+#           VALIDATE_SEARCH "below_start": false: a failing `start` ends the search at 0 (no probe of U = 1).
 # Outputs:  configs/validation.yaml · $SESSION_DIR/validate/{summary.parquet, levels/U=<U>.json, …}
 # Read it:  fixed levels (one engine start), users start mid-think (stationary_start). levels/U=<U>.json "attainment" per tier:
 #           standard ≥ 0.90 → the prediction holds; clearly lower → the open question for the report (think-time model
@@ -78,6 +82,10 @@ ENGINE_KIND=sglang
 [ -n "${VALIDATE_ENGINE:-}" ] && ENGINE_KIND="$(steps engine-kind "$VALIDATE_ENGINE")"
 engine_python "$ENGINE_KIND"
 validate_source
+WORKLOAD="${VALIDATE_WORKLOAD:-}"
+if [ -n "$WORKLOAD" ] && [ "$DRY" = 1 ]; then  # the fake engine: same classes, think time 0.2 s (a 1 s window)
+  WORKLOAD="$(steps dry-workload "$WORKLOAD" --out "$SESSION_DIR/configs/workload.dry.yaml")"
+fi
 ENGINE_FLAG=""
 if [ -n "${VALIDATE_ENGINE:-}" ]; then
   if [ "$DRY" = 1 ]; then log "DRY: the fake engine stands in for $VALIDATE_ENGINE"; else ENGINE_FLAG="$VALIDATE_ENGINE"; fi
@@ -89,7 +97,7 @@ steps validate --capacity-json "$SRC/$BEST/capacity.json" \
   ${ENGINE_FLAG:+--engine "$ENGINE_FLAG"} ${VALIDATE_SEARCH:+--search "$VALIDATE_SEARCH"} \
   ${VALIDATE_REPEATS:+--repeats "$VALIDATE_REPEATS"} ${VALIDATE_REPLICAS:+--replicas "$VALIDATE_REPLICAS"} \
   ${VALIDATE_WORKERS:+--workers "$VALIDATE_WORKERS"} ${VALIDATE_MODEL:+--model "$VALIDATE_MODEL"} \
-  ${VALIDATE_SIDECAR:+--sidecar "$VALIDATE_SIDECAR"} \
+  ${VALIDATE_SIDECAR:+--sidecar "$VALIDATE_SIDECAR"} ${WORKLOAD:+--workload "$WORKLOAD"} \
   ${VALIDATE_LORA:+--lora "$VALIDATE_LORA" --lora-root "$LORA_ROOT" --lora-kind "$ENGINE_KIND"} ${BASE_FILE:+--base "$BASE_FILE"}
 export BENCH_DEADLINE_MARGIN_S="${PLAN_MARGIN_S:-600}"  # VALIDATE_SEARCH starts no level later than SESSION_DEADLINE - this
 cli run "$SESSION_DIR/configs/validation.yaml" --run-dir "$SESSION_DIR/validate"

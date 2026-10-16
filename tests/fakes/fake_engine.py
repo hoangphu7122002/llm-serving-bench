@@ -130,6 +130,14 @@ def bad_image(messages: list) -> str:
     return ""
 
 
+def has_image(messages: list) -> bool:
+    return any(
+        part.get("type") == "image_url"
+        for m in messages
+        for part in (m.get("content") if isinstance(m.get("content"), list) else [])
+    )
+
+
 def chat_answer(prompt: str) -> str:
     noisy = _spoiled(prompt)
     if m := re.search(r"The secret code is (\S+)\.", prompt):
@@ -254,6 +262,10 @@ class H(BaseHTTPRequestHandler):
             return self._json({"data": [{"index": 0, "embedding": [0.125] * 8}], "usage": {}})
         if bad := bad_image(body.get("messages") or []):  # VLM sidecar (note 26): image parts are data URLs
             return self._json({"error": {"message": bad}}, 400)
+        if has_image(
+            body.get("messages") or []
+        ):  # tests read server.log: the images really arrived (note 28)
+            print("fake: image request", flush=True)
         if self.path == "/generate":  # SGLang native API (quality pack)
             return self._json(generate(body))
         if self.path == "/v1/completions":  # vLLM raw completion (quality pack, --api vllm)

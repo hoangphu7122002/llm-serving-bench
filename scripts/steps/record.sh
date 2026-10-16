@@ -37,6 +37,10 @@ FLAGS="attention-backend sampling-backend kv-cache-dtype mem-fraction-static chu
 [ -n "${VALIDATE_SIDECAR:-}" ] && FLAGS="$FLAGS is-embedding disable-radix-cache context-length"
 # a VLM sidecar too (SIDECAR_VLM_FLAGS; plans one-l4-embed-vlm-sidecar*)
 case "${VALIDATE_SIDECAR:-}" in *'"vlm"'*) FLAGS="$FLAGS mm-attention-backend max-running-requests" ;; esac
+# a VLM pool on SGLang (VALIDATE_WORKLOAD with images, plan one-l4-vlm-capacity-sglang, note 28)
+if [ -n "${VALIDATE_WORKLOAD:-}" ] && [ -z "${VALIDATE_ENGINE:-}" ]; then
+  FLAGS="$FLAGS mm-attention-backend max-running-requests context-length"
+fi
 for flag in $FLAGS; do
   grep -q -- "--$flag" "$SESSION_DIR/sglang-help.txt" || { echo "flag --$flag missing in this sglang"; exit 1; }
 done

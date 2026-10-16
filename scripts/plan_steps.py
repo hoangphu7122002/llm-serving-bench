@@ -12,6 +12,7 @@ Same helpers, same logic; only the names that collided got a suffix. One command
   quality-vllm quality-check · label-kind · reuse --skip · quality --only    (another engine's quality)
   lora-*       lora-preflight · lora-base FILE · lora-spec JSON   (FP8 + LoRA preflight, bf16 fallback)
   dry run      dry-configs --out DIR   fake-engine experiments (every plan's params) as shell exports
+               dry-workload SPEC --out FILE   VALIDATE_WORKLOAD with a fixed short think time (note 28)
   engine       engine-kind PRESET                        → sglang | vllm | trtllm (which venv to stage)
   smoke        smoke --engine P --models a,b --out DIR · smoke-ok FILE   (plan trtllm-l4-screen, note 22)
   best case    best-case-engines SPEC_JSON               → "<name> <kind>" per entry of BEST_CASE
@@ -214,7 +215,7 @@ def lora_base_shell(verdict: dict) -> str:
     return f"{out}\nLORA_USERS={int(users)}" if users else out
 
 
-SEARCH_KEYS = {"start", "max_users", "rel_tol", "tiers", "known", "confirm"}
+SEARCH_KEYS = {"start", "max_users", "rel_tol", "tiers", "known", "confirm", "below_start"}
 
 
 def search_settings(spec: dict, clamp: int | None = None) -> dict:
@@ -228,6 +229,8 @@ def search_settings(spec: dict, clamp: int | None = None) -> dict:
       known    {"450": {"strict": .., "standard": .., "relaxed": ..}}: levels measured in an EARLIER run (same
                config, same hardware): never measured again, listed as `reused_levels` in metadata.
       confirm    true: measure each final passing U once more (other seed), report whether it agrees.
+      below_start  false: a failing `start` ends the tier at 0 (bracket fail = start) instead of probing U = 1
+                 and bisecting below it (~10 min, note 16 §9.1); default true (every earlier plan).
     `clamp` (dry run only): max_users = clamp, start = clamp / 4, known levels above it dropped."""
     bad = set(spec) - SEARCH_KEYS
     if bad:
@@ -254,7 +257,26 @@ def search_settings(spec: dict, clamp: int | None = None) -> dict:
         out["known"] = {str(u): a for u, a in sorted(known.items())}
     if spec.get("confirm"):
         out["confirm"] = True
+    if spec.get("below_start", True) is False:
+        out["below_start"] = False
     return out
+
+
+DRY_THINK_S = (
+    0.2  # the dry run's think time (gpu_session_watch.write_dry_run_configs): a ~1 s window sees requests
+)
+DRY_OUT_TOK = (
+    8  # the dry run's answer length (as the dry experiments): 300 fake tokens outlast the 1 s window
+)
+
+
+def dry_workload(spec_text: str) -> dict:
+    """VALIDATE_WORKLOAD for the fake engine: the same classes and prompts, think time fixed at DRY_THINK_S
+    and answers of DRY_OUT_TOK tokens (the real minutes of think time and long answers leave the 1 s dry
+    window empty)."""
+    spec = yaml.safe_load(spec_text)
+    classes = {name: {**c, "out_tok": DRY_OUT_TOK} for name, c in spec["classes"].items()}
+    return {**spec, "classes": classes, "think": {"fixed_s": DRY_THINK_S}}
 
 
 REPEAT_KEYS = {"levels", "seeds"}
@@ -423,6 +445,7 @@ def build_validation(
     workers: int | None = None,
     model: str | None = None,
     sidecar: dict | list | None = None,
+    workload: str | None = None,
 ) -> tuple[dict, list[int]]:
     """Runs at given user counts with the REAL think time, exactly those levels (`fixed`; a plain search would
     go on below a failing U), users starting in steady state (`stationary_start`), one engine start. Default:
@@ -455,7 +478,10 @@ def build_validation(
     weights are swapped for it (note 23, MoE); the engine flags stay (merge `engine_args` for tp / ep).
 
     `sidecar` = VALIDATE_SIDECAR (one object or a list; note 26): other models on the same GPU, each with its
-    own load during every level → experiment `sidecars:` (see sidecar_settings). Unset = nothing changes."""
+    own load during every level → experiment `sidecars:` (see sidecar_settings). Unset = nothing changes.
+
+    `workload` = VALIDATE_WORKLOAD (a workload spec path, e.g. workloads/specs/vlm-images.yaml, note 28):
+    replaces the reused experiment's `workload:` (class `vlm` = image requests). Unset = unchanged."""
     if search and users:
         raise ValueError("VALIDATE_USERS and VALIDATE_SEARCH cannot be combined")
     if repeats and (search or users):
@@ -468,6 +494,16 @@ def build_validation(
             raise ValueError(f"VALIDATE_MODEL: unknown model {model!r} (config/models.yaml)")
         if "model_path" not in experiment:  # a literal model_path (dry run, tests) stays, as in apply_base
             experiment = {**experiment, "model": model}
+    if workload:
+        from workload.spec.domain.spec import WorkloadSpec
+
+        path = (
+            Path(workload) if Path(workload).is_absolute() else Path(__file__).resolve().parents[1] / workload
+        )
+        if not path.is_file():
+            raise ValueError(f"VALIDATE_WORKLOAD: no workload spec at {workload!r}")
+        WorkloadSpec.from_yaml(path.read_text())  # a bad spec fails here, on the laptop
+        experiment = {**experiment, "workload": workload}
     row = next(t for t in capacity["tiers"] if t["tier"] == tier)
     levels = sorted(set(users or [int(round(row["users_mean_z"]))]))
     if max_users:  # dry-run guard: the fake engine's R is tiny, so Little's U would be huge
@@ -1611,7 +1647,8 @@ def main(argv: list[str] | None = None) -> None:
     v.add_argument(
         "--search",
         help='VALIDATE_SEARCH JSON: find the max U: {"start": 1350, "max_users": 4096, "rel_tol": 0.05, '
-        '"tiers": ["standard", "relaxed"], "known": {"450": {"standard": 1.0}}, "confirm": true}',
+        '"tiers": ["standard", "relaxed"], "known": {"450": {"standard": 1.0}}, "confirm": true, '
+        '"below_start": false}',
     )
     v.add_argument(
         "--repeats",
@@ -1640,6 +1677,14 @@ def main(argv: list[str] | None = None) -> None:
         help='VALIDATE_SIDECAR JSON (object or list), other models on the same GPU: {"model": '
         '"qwen3-embedding-0.6b", "mem_fraction": 0.12, "rate_per_s": 2.0, "input_tokens": 512}',
     )
+    v.add_argument(
+        "--workload", help="VALIDATE_WORKLOAD: a workload spec replacing the experiment's (note 28)"
+    )
+    dw = sub.add_parser(
+        "dry-workload", help="VALIDATE_WORKLOAD for the fake engine: think time fixed (dry run)"
+    )
+    dw.add_argument("spec", type=Path)
+    dw.add_argument("--out", type=Path, required=True)
     lp = sub.add_parser("lora-preflight", help="FP8 + LoRA answers? else the next base → lora-base.json")
     lp.add_argument("--experiment", type=Path, required=True)
     lp.add_argument("--engine-args", help="flags merged over the experiment's (JSON), as in validate")
@@ -1797,12 +1842,16 @@ def main(argv: list[str] | None = None) -> None:
             a.workers,
             a.model,
             json.loads(a.sidecar) if a.sidecar else None,
+            a.workload,
         )
         if levels[-1] <= 0:
             sys.exit("predicted U is 0: nothing to validate")
         a.out.write_text(yaml.safe_dump(exp, sort_keys=False))
         print(",".join(map(str, levels)))
 
+    elif a.cmd == "dry-workload":
+        a.out.write_text(yaml.safe_dump(dry_workload(a.spec.read_text()), sort_keys=False))
+        print(a.out)
     elif a.cmd == "best-case-engines":
         from measure.domain.best_case import parse_spec
 

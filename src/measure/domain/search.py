@@ -4,7 +4,9 @@ Assumes attainment falls as U grows. Doubles U until a tier fails, then binary-s
 Every measured load level is cached and reused by all SLO tiers (each measurement costs GPU minutes).
 
 Optional (all off by default): `known` pre-fills the cache with levels measured in an EARLIER run (never
-measured again, listed in `reused`); `measure` may raise SearchStop (no time left): the search ends cleanly
+measured again, listed in `reused`); probe_below=False: a failing `start` ends the tier at 0 with bracket
+{pass: None, fail: start} instead of probing U = 1 and bisecting below it (note 16 §9.1: ~10 min lost when the
+start was simply too high; note 28); `measure` may raise SearchStop (no time left): the search ends cleanly
 and `bracket` says, per tier, the largest passing U and the smallest failing U seen so far.
 """
 
@@ -29,12 +31,14 @@ class CapacitySearch:
         max_users: int = 1024,
         rel_tol: float = 0.05,
         known: dict[int, dict[str, float]] | None = None,
+        probe_below: bool = True,
     ):
         self._measure = measure
         self.rel_tol = rel_tol  # stop bisecting when the gap is within this fraction of the passing U
         self.pass_ratio = pass_ratio
         self.start = start
         self.max_users_cap = max_users
+        self.probe_below = probe_below
         self.results: dict[int, dict[str, float]] = {}  # U → attainment per tier (resumable input/output)
         self.known = {int(u): dict(a) for u, a in (known or {}).items()}  # levels of an earlier run
         self.results.update(self.known)
@@ -96,6 +100,8 @@ class CapacitySearch:
             else:
                 hi = u
                 self._mark(tier, lo, hi)
+        if lo == 0 and hi > 1 and not self.probe_below:  # the start failed: capacity < start, no search below
+            return 0
         if lo == 0 and hi > 1:  # the start already failed: search below it
             below = [k for k, a in self.known.items() if k < hi and a[tier] >= self.pass_ratio]
             if below:  # a passing level of the earlier run is as good as probing U = 1 (and costs nothing)

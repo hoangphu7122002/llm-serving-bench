@@ -70,3 +70,74 @@ def test_slow_or_failed_requests_count_against_the_share_and_the_window_cuts():
     assert vlm_summary(recs, window_start=0, window_end=8)["verdict"] == "pass"  # the 2 misses sent at 8, 9
     assert vlm_summary([_rec(0, 0, 0, status="503")])["verdict"] == "no-data"
     assert vlm_summary([])["attainment"] is None
+
+
+# ---- VLM pool: workload class `vlm`, the users themselves send images (note 28) ----
+
+
+class _Words:
+    def message(self, kind, n_tok, rng):
+        rng.random()  # consumes the rng like PromptBuilder does
+        return " ".join([kind] * n_tok)
+
+
+def test_image_prompts_build_one_image_plus_text_for_class_vlm():
+    import random
+
+    from measure.domain.vlm import ImagePrompts
+
+    image, text = ImagePrompts(_Words(), image_px=64).message("vlm", 5, random.Random(1))
+    assert image["type"] == "image_url" and text == {"type": "text", "text": "chat chat chat chat chat"}
+    png = base64.b64decode(image["image_url"]["url"].removeprefix("data:image/png;base64,"))
+    assert _png_size_and_pixels(png)[:2] == (64, 64)
+
+
+def test_image_prompts_are_deterministic_per_seed_and_new_per_request():
+    import random
+
+    from measure.domain.vlm import ImagePrompts
+
+    p = ImagePrompts(_Words(), image_px=64)
+    a, b = random.Random(7), random.Random(7)
+    first = [p.message("vlm", 3, a)[0]["image_url"]["url"] for _ in range(3)]
+    again = [p.message("vlm", 3, b)[0]["image_url"]["url"] for _ in range(3)]
+    assert first == again and len(set(first)) == 3
+
+
+def test_image_prompts_leave_every_text_class_and_its_rng_use_unchanged():
+    import random
+
+    from measure.domain.vlm import ImagePrompts
+
+    a, b = random.Random(3), random.Random(3)
+    for kind in ("chat", "rag", "code"):
+        assert ImagePrompts(_Words()).message(kind, 4, a) == _Words().message(kind, 4, b)
+    assert a.random() == b.random()
+
+
+def test_users_of_an_image_workload_send_one_single_turn_image_request_per_visit():
+    import asyncio
+    import time
+
+    from measure.domain.users import run_users
+    from measure.domain.vlm import ImagePrompts
+    from workload.spec.domain.spec import WorkloadSpec
+
+    spec = WorkloadSpec.from_yaml(
+        "name: v\nclasses:\n  vlm: {share: 1.0, first_tok: 6, out_tok: 300, turns: 1}\nturns: 1\n"
+        "think: {fixed_s: 0.01}\n"
+    )
+    sent = []
+
+    async def send(messages, max_tokens, adapter):
+        sent.append((list(messages), max_tokens))  # the loop appends the answer to the same list
+        t = time.perf_counter()
+        return RequestRecord(t, (t, t + 0.01), in_tok=0, status="ok"), "a"
+
+    recs = asyncio.run(
+        run_users(2, spec, ImagePrompts(_Words(), image_px=64), send, 0.0, 0.1, start_spread_s=0.0)
+    )
+    assert sent and all(len(m) == 1 and m[0]["role"] == "user" for m, _ in sent)  # no history
+    assert all([p["type"] for p in m[0]["content"]] == ["image_url", "text"] for m, _ in sent)
+    assert {mt for _, mt in sent} == {300}
+    assert {(r.klass, r.turn, r.out_tok, r.in_tok) for r in recs} == {("vlm", 0, 300, 6)}

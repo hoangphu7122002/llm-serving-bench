@@ -17,6 +17,7 @@ Optional `search` keys of a find-the-maximum run (plan param VALIDATE_SEARCH, sc
   deadline_stop  before a NEW level SESSION_DEADLINE - margin must leave room for it, else the search stops:
                  status "ok-partial" + bracket {tier: {pass, fail}} in metadata; summary + report still made
   confirm        re-measure each final passing U once more (other seed): levels/confirm_U=<n>.*
+  below_start    false: a failing `start` ends the tier at 0 (bracket fail = start), no probe of U = 1
 Optional `search` keys of a fixed run with repeats (plan param VALIDATE_REPEATS, plan final-l4-*):
   fixed, levels  the Us to measure (ascending), one engine start
   repeat_seeds   [1, 2, 3]: every U once per seed (another request stream each): levels/rep<seed>_U=<n>.*
@@ -30,6 +31,9 @@ after it; logs sidecar<i>.server.log. During every measured level each sidecar g
 levels/sidecar/<stem>.embed.json; kind vlm = open-loop Poisson streamed chat requests with one image →
 levels/sidecar/<stem>.vlm.json (the k-th sidecar of a kind, k > 0: <stem>.embed<k>.json / <stem>.vlm<k>.json).
 Without `sidecars` nothing of this runs (every earlier experiment).
+A workload with class `vlm` (workloads/specs/vlm-images.yaml, note 28): the users themselves send image
+requests (one seeded synthetic image + the class's text each, measure/domain/vlm.py ImagePrompts); in_tok of
+those records counts the text tokens only (+ ~1024 image tokens each). Other workloads: unchanged.
 Every level json also has client_lag_p99_ms / client_lag_max_ms (event-loop lag of this load generator).
 Optional `search.workers` K (plan param VALIDATE_WORKERS; default 1 = one process, as every earlier run): the
 U users run in K spawned processes (user i → process i % K, measure/adapters/workers.py), same users, same
@@ -64,7 +68,7 @@ from measure.domain.metrics import prefix_hit_share, summarize
 from measure.domain.repeats import rep_stem, repeat_jobs, repeat_users, summary_rows
 from measure.domain.search import CapacitySearch, SearchStop, level_estimate_s, stop_before_deadline
 from measure.domain.users import in_measure_window, run_users
-from measure.domain.vlm import vlm_summary
+from measure.domain.vlm import VLM_CLASS, ImagePrompts, vlm_summary
 from shared.config import CONFIG_DIR, load_slos, read_yaml
 from shared.types import SLO
 from workload.spec.domain.spec import WorkloadSpec
@@ -79,7 +83,16 @@ class WordPrompts:
         return " ".join([kind] * n_tok)
 
 
-def _prompts(exp: dict, model_entry: dict | None):
+def _prompts(exp: dict, model_entry: dict | None, spec: WorkloadSpec | None = None):
+    """The load's prompt builder; a workload with class `vlm` (image requests, note 28) gets ImagePrompts
+    around it (that class only: every other class's text is built exactly as before)."""
+    prompts = _text_prompts(exp, model_entry)
+    if spec is not None and any(c.name == VLM_CLASS for c in spec.classes):
+        return ImagePrompts(prompts)
+    return prompts
+
+
+def _text_prompts(exp: dict, model_entry: dict | None):
     if exp.get("prompts", "corpus") == "words":
         return WordPrompts()
     from workload.corpus.adapters import load_corpus
@@ -171,7 +184,10 @@ def _side_summary(spec: dict, calls: list, bounds: tuple) -> dict:
 
 def _slos(exp: dict) -> tuple[list[SLO], float]:
     if "slo_tiers" in exp:
-        return [SLO(n, t["ttft_s"], t["tpot_s"]) for n, t in exp["slo_tiers"].items()], exp["pass_ratio"]
+        return [
+            SLO(n, t["ttft_s"], t["tpot_s"], tuple(sorted(t.get("ttft_by_class", {}).items())))
+            for n, t in exp["slo_tiers"].items()
+        ], exp["pass_ratio"]
     slos, ratio = load_slos()
     return slos, exp.get("pass_ratio", ratio)
 
@@ -201,7 +217,7 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
     # BENCH_RESULTS_DIR: dry runs / tests keep runs.csv and default run dirs out of the repo's results/
     results = Path(exp.get("results_dir") or os.environ.get("BENCH_RESULTS_DIR") or ROOT / "results")
     run_dir = run_dir or results / exp["name"] / time.strftime("%Y%m%d-%H%M%S")
-    prompts = _prompts(exp, model_entry)
+    prompts = _prompts(exp, model_entry, spec)
     load_workers = int(search_cfg.get("workers") or 1)
     if load_workers < 1:
         raise ValueError(f"search.workers must be >= 1, got {load_workers}")
@@ -394,6 +410,7 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
                     max_users=search_cfg.get("max_users", 1024),
                     rel_tol=search_cfg.get("rel_tol", 0.05),
                     known={int(u): a for u, a in (search_cfg.get("known") or {}).items()},
+                    probe_below=search_cfg.get("below_start", True),
                 )
                 users, stop_reason = search.search(searched)
                 if search_cfg.get("confirm") and stop_reason is None:
