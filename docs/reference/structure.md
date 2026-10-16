@@ -127,7 +127,7 @@ llm-serving-bench/
     ├── reports/                # generated result tables: results-slo-table.md (scripts/analysis/slo_table.py) · session3-overview.md
     ├── ops/                    # runbook-gpu-session.md · plans/<plan>.md · compute-log.md
     ├── notes/                  # learning journal: 01 env · 02 verl · 03 spike · 04 baseline · 05 techniques · 06 GPU #3 · 07 GPU #4/#4c ·
-    │                           #   … · 15 final 1xL4 · 16 two-L4 design (+ img/) · … · 27 model selection method · 28 VLM pool capacity · 29 embedding capacity · 30 system design v1
+    │                           #   … · 15 final 1xL4 · 16 two-L4 design (+ img/) · … · 27 model selection method · 28 VLM pool capacity · 29 embedding capacity · 30 system design v1 · 31 system design diagrams
     └── course/                 # (planned) report ↔ course-criteria mapping, slides
 ```
 
