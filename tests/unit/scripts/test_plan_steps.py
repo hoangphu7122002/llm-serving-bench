@@ -1657,3 +1657,51 @@ def test_dry_workload_keeps_the_classes_and_fixes_a_short_think_time():
     dry = steps.dry_workload((root / "workloads/specs/vlm-images.yaml").read_text())
     assert dry["think"] == {"fixed_s": steps.DRY_THINK_S} and list(dry["classes"]) == ["vlm"]
     assert dry["classes"]["vlm"]["out_tok"] == steps.DRY_OUT_TOK and dry["classes"]["vlm"]["first_tok"] == 200
+
+
+# ---- embedding capacity alone on one L4 (plans one-l4-embed-capacity-*, PROBE_MODE embedding, note 29) ----
+
+
+def test_embed_capacity_plans_probe_the_embedding_model_alone_on_sglang_and_vllm():
+    import yaml
+
+    root = Path(__file__).parents[3]
+    for name, session in (("one-l4-embed-capacity-sglang", "28a"), ("one-l4-embed-capacity-vllm", "28b")):
+        plan, text = steps.load_plan(name), (root / f"config/plans/{name}.yaml").read_text()
+        assert "DRAFT, NOT RUN" in text.splitlines()[0] and "DO NOT run before the owner says so" in text
+        assert f"--account backup session --plan {name} --session {session} --gpu L4 --hours 0.6" in text
+        assert ": " not in plan["question"]
+        assert plan["session_no"] == session and plan["deadline_guard"] and plan["time_cap_h"] == 0.6
+        assert plan["steps"] == ["record", "probe", "report", "push"] and plan["dry_skip"] == ["record"]
+        p = plan["params"]
+        assert p["PROBE_MODE"] == "embedding"
+        exp = yaml.safe_load((root / p["PROBE_EXP"]).read_text())
+        assert exp["model"] == "qwen3-embedding-0.6b" and exp["probe"]["concurrency"] == [
+            1,
+            2,
+            4,
+            8,
+            16,
+            32,
+            64,
+            128,
+            256,
+        ]
+        req = exp["embed"]["requests"]
+        assert (req["single"]["inputs"], req["single"]["tokens"]) == (1, 512)
+        assert (req["batch"]["inputs"], req["batch"]["tokens"]) == (32, 512)
+        assert exp["embed"]["limit_p95_ms"] == 100
+        n_levels = len(exp["probe"]["concurrency"]) + len(req["batch"]["concurrency"])
+        level_s = exp["probe"]["warmup_s"] + exp["probe"]["max_measure_s"]
+        assert n_levels * level_s < 20 * 60  # the whole ladder < 20 min
+    sg = yaml.safe_load((root / "config/experiments/embed-capacity-sglang.yaml").read_text())
+    (args,) = sg["variants"].values()
+    assert sg["engine"] == "sglang-default" and args["is-embedding"] and args["disable-radix-cache"]
+    assert args["context-length"] == 2048 and args["max-prefill-tokens"] >= 32 * 513
+    assert "PROBE_ENGINE" not in steps.load_plan("one-l4-embed-capacity-sglang")["params"]
+    assert steps.load_plan("one-l4-embed-capacity-vllm")["params"]["PROBE_ENGINE"] == "vllm"
+    vl = yaml.safe_load((root / "config/experiments/embed-capacity-vllm.yaml").read_text())
+    (va,) = vl["variants"].values()
+    assert vl["engine"] == "vllm-default" and (va["runner"], va["convert"]) == ("pooling", "embed")
+    assert va["enable-prefix-caching"] is False and va["no-enable-prefix-caching"] is True
+    assert va["max-model-len"] == 2048 and va["max-num-batched-tokens"] >= 32 * 513

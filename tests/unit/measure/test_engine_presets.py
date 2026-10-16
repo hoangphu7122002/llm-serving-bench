@@ -73,3 +73,16 @@ def test_trtllm_engine_args_override_flags_and_deep_merge_options():
 def test_trtllm_without_options_passes_no_options_file():
     cmd = build_command({"kind": "trtllm", "args": {"max_num_tokens": 8}}, "p", "m", 1)
     assert "--extra_llm_api_options" not in cmd and cmd[-2:] == ["--max_num_tokens", "8"]
+
+
+def test_vllm_embedding_probe_variant_builds_a_pooling_server_without_prefix_cache():
+    root = Path(__file__).parents[3]
+    exp = yaml.safe_load((root / "config/experiments/embed-capacity-vllm.yaml").read_text())
+    (args,) = exp["variants"].values()
+    cmd = build_command(
+        _preset("vllm-default"), python="/v/bin/python", model_path="/m/e", port=8000, overrides=args
+    )
+    flags = " ".join(cmd)
+    assert "--runner pooling --convert embed" in flags and "--kv-cache-dtype auto" in flags
+    assert "--no-enable-prefix-caching" in cmd and "--enable-prefix-caching" not in cmd
+    assert "--enable-prompt-tokens-details" not in cmd and "--served-model-name default" in flags

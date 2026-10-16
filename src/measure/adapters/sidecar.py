@@ -12,11 +12,15 @@ kind "embedding": open-loop Poisson POST /v1/embeddings (SGLang --is-embedding).
 kind "vlm" (a rarely used vision LLM, plans one-l4-embed-vlm-sidecar*): open-loop Poisson streamed chat
 completions, each with ONE synthetic image + a short text (measure/domain/vlm.py), timed by the LLM's own
 stream_chat → `calls` are RequestRecords (vlm_summary). LOADS maps a kind to its load class (same interface).
+
+embed_closed_loop: the embedding probe (PROBE_MODE embedding, note 29): the embedding model ALONE, a level of
+a closed-loop ladder of C clients (cli.probe --embedding).
 """
 
 from __future__ import annotations
 
 import asyncio
+import itertools
 import random
 import threading
 import time
@@ -24,7 +28,7 @@ import time
 import httpx
 
 from measure.adapters.client import stream_chat
-from measure.domain.embed import poisson_times
+from measure.domain.embed import poisson_times, request_inputs
 from measure.domain.vlm import mosaic_png, vlm_messages
 
 TEXT_POOL = (
@@ -32,6 +36,7 @@ TEXT_POOL = (
 )
 CALL_TIMEOUT_S = 30.0
 VLM_TIMEOUT_S = 120.0  # one VLM answer: ~1000 image tokens of prefill + 300 streamed tokens
+PROBE_TIMEOUT_S = 120.0  # embedding probe: a batch call queued behind C - 1 others at the top of the ladder
 
 
 def embed_texts(prompts, n_tok: int, seed: int = 0, n: int = TEXT_POOL, klass: str = "rag") -> list[str]:
@@ -42,16 +47,61 @@ def embed_texts(prompts, n_tok: int, seed: int = 0, n: int = TEXT_POOL, klass: s
     return [prompts.message(klass, n_tok, rng) for _ in range(n)]
 
 
-async def embed_call(http: httpx.AsyncClient, text: str, model: str = "default") -> dict:
-    """One /v1/embeddings call → {t_send (perf_counter s), latency_s, status}; errors never raise."""
+async def embed_call(http: httpx.AsyncClient, text: str | list[str], model: str = "default") -> dict:
+    """One /v1/embeddings call → {t_send (perf_counter s), latency_s, status}; errors never raise.
+    `text` a list = one call embedding every item (ok only with one vector per item)."""
     t = time.perf_counter()
+    want = len(text) if isinstance(text, list) else 1
     try:
         r = await http.post("/v1/embeddings", json={"model": model, "input": text})
         data = r.json().get("data") if r.status_code == 200 else None
-        status = "ok" if data and data[0].get("embedding") else f"http_{r.status_code}"
+        ok = data and len(data) == want and all(d.get("embedding") for d in data)
+        status = "ok" if ok else f"http_{r.status_code}"
     except (httpx.HTTPError, ValueError) as e:
         status = type(e).__name__
     return {"t_send": t, "latency_s": time.perf_counter() - t, "status": status}
+
+
+async def embed_closed_loop(
+    base_url: str,
+    concurrency: int,
+    texts: list[str],
+    inputs: int,
+    warmup_s: float,
+    measure_s: float,
+    min_requests: int = 0,
+    max_measure_s: float | None = None,
+    start_spread_s: float = 0.0,
+    timeout_s: float = PROBE_TIMEOUT_S,
+) -> tuple[list[dict], dict]:
+    """One level of the embedding probe (PROBE_MODE embedding, note 29): `concurrency` clients, each sends its
+    next call (`inputs` texts, measure/domain/embed.py request_inputs) as soon as the last returned.
+    The window [warmup_s, warmup_s + measure_s] is extended until min_requests calls ENDED in it, up to
+    max_measure_s (default 4 x measure_s). → (every call, {window_start, window_end, window_s})."""
+    calls: list[dict] = []
+    stop = asyncio.Event()
+    ids = itertools.count()
+    limits = httpx.Limits(max_connections=concurrency + 8, max_keepalive_connections=concurrency + 8)
+    async with httpx.AsyncClient(base_url=base_url, limits=limits, timeout=timeout_s) as http:
+
+        async def client(k: int) -> None:
+            await asyncio.sleep(start_spread_s * k / concurrency)
+            while not stop.is_set():
+                calls.append(await embed_call(http, request_inputs(texts, inputs, next(ids))))
+
+        tasks = [asyncio.create_task(client(k)) for k in range(concurrency)]
+        start = time.perf_counter() + warmup_s
+        cap = max_measure_s if max_measure_s is not None else 4 * measure_s
+        await asyncio.sleep(warmup_s + measure_s)
+        while (
+            sum(c["t_send"] + c["latency_s"] >= start for c in calls) < min_requests
+            and time.perf_counter() - start < cap
+        ):
+            await asyncio.sleep(0.05)
+        end = time.perf_counter()
+        stop.set()
+        await asyncio.gather(*tasks)  # calls in flight finish (they end after the window: not counted)
+    return calls, {"window_start": start, "window_end": end, "window_s": end - start}
 
 
 class EmbedLoad:

@@ -7,7 +7,7 @@ from pathlib import Path
 import polars as pl
 import yaml
 
-from cli.probe import run_probe
+from cli.probe import run_embed_probe, run_probe
 
 FAKE_ENGINE = str(Path(__file__).parents[2] / "fakes" / "fake_engine.py")
 
@@ -126,3 +126,36 @@ def test_variant_concurrency_and_sampling_override_and_the_deadline_skips(tmp_pa
     with pytest.raises(SystemExit, match="no level measured"):
         run_probe(exp_path, argv=["x"], run_dir=tmp_path / "late", deadline=time.time() + 60, variant_min=5)
     assert not (tmp_path / "late" / "probe.parquet").exists()
+
+
+def test_embedding_probe_ladders_single_and_batch_calls_and_derives_the_capacity(tmp_path):
+    exp_path = probe_yaml(tmp_path)
+    exp = yaml.safe_load(exp_path.read_text())
+    exp["probe"] = {"concurrency": [1, 4], "warmup_s": 0.2, "measure_s": 0.8, "start_spread_s": 0.05}
+    exp["embed"] = {
+        "limit_p95_ms": 100,
+        "requests": {
+            "single": {"inputs": 1, "tokens": 16},
+            "batch": {"inputs": 4, "tokens": 16, "concurrency": [2]},
+        },
+    }
+    exp["variants"] = {"fast": {"prefill-s": "0.005"}}
+    exp_path.write_text(yaml.safe_dump(exp))
+    out = run_embed_probe(exp_path, argv=["x"])
+    run = Path(out["run_dir"])
+    df = pl.read_parquet(run / "embed.parquet")
+    assert sorted(zip(df["request"], df["concurrency"], strict=True)) == [
+        ("batch", 2),
+        ("single", 1),
+        ("single", 4),
+    ]
+    assert (df["n_failed"] == 0).all() and (df["n"] > 0).all()  # the fake answers one vector per input
+    rate = {(r, c): x for r, c, x in zip(df["request"], df["concurrency"], df["calls_per_s"], strict=True)}
+    assert rate[("single", 4)] > 2 * rate[("single", 1)]  # 4 clients in flight, served in parallel
+    batch = df.filter(pl.col("request") == "batch").row(0, named=True)
+    assert abs(batch["inputs_per_s"] - 4 * batch["calls_per_s"]) < 0.1
+    cap = {c["request"]: c for c in json.loads((run / "embed-capacity.json").read_text())}
+    assert cap["single"]["at_slo"]["concurrency"] == 4 and cap["batch"]["saturation"]["concurrency"] == 2
+    assert len(json.loads((run / "probe.json").read_text())) == 3
+    assert (run / "levels" / "fast_single_C=4.parquet").exists() and (run / "fast.server.log").exists()
+    assert run_embed_probe(exp_path, argv=["x"], run_dir=run)["measured_now"] == []  # resumable

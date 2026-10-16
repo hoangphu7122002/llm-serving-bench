@@ -41,6 +41,10 @@ case "${VALIDATE_SIDECAR:-}" in *'"vlm"'*) FLAGS="$FLAGS mm-attention-backend ma
 if [ -n "${VALIDATE_WORKLOAD:-}" ] && [ -z "${VALIDATE_ENGINE:-}" ]; then
   FLAGS="$FLAGS mm-attention-backend max-running-requests context-length"
 fi
+# the embedding capacity probe on SGLang (PROBE_MODE embedding, plan one-l4-embed-capacity-sglang, note 29)
+if [ "${PROBE_MODE:-}" = embedding ] && [ "${PROBE_ENGINE:-sglang}" = sglang ]; then
+  FLAGS="$FLAGS is-embedding disable-radix-cache context-length max-running-requests max-prefill-tokens"
+fi
 for flag in $FLAGS; do
   grep -q -- "--$flag" "$SESSION_DIR/sglang-help.txt" || { echo "flag --$flag missing in this sglang"; exit 1; }
 done
