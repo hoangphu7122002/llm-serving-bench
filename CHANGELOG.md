@@ -1447,3 +1447,8 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - SGLang U=350: 0.991 / 0.928 / 0.995 (0.971 +- 0.038, mean - sd 0.933): passes. vLLM U=300: 1.000 x 3. Client lag 58-64 ms (> 50 ms gate): slightly pessimistic. vLLM edge between 300 and 400 not searched.
 - Note 28, compute-log rows, light results of 27d / 27e.
 
+## Step 120 — Code for the Modal spike (note 34): fake engine, Modal app, probes S1-S6 (2026-10-16)
+
+- `scripts/spike/modal_probe/`: `fake_engine.py` (raw ASGI SSE engine, TTFT / TPOT / start-up delay set per request or deploy), `app.py` (one Modal app per variant from env: `PROBE_VARIANT`, `PROBE_START_DELAY`, `PROBE_MIN`, `PROBE_MAX_INPUTS`, `PROBE_KIND=asgi|flash`; function timeout 3600 s), `client.py` (probes S1-S6, time caps, light JSON to `results/spike/`).
+- Unit tests run the engine and the client against each other in-process (no Modal). Nothing deployed or run yet; S7 (real SGLang) reuses the existing plan driver and is not in this PR.
+- Found while writing: the default Modal function timeout is 300 s (set to 3600 here, else S1 would measure the default); Flash needs `proxy_regions` and `target_inputs` instead of `max_inputs`.
