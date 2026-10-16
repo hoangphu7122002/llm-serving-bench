@@ -1447,3 +1447,7 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - SGLang U=350: 0.991 / 0.928 / 0.995 (0.971 +- 0.038, mean - sd 0.933): passes. vLLM U=300: 1.000 x 3. Client lag 58-64 ms (> 50 ms gate): slightly pessimistic. vLLM edge between 300 and 400 not searched.
 - Note 28, compute-log rows, light results of 27d / 27e.
 
+## Step 118 — Plan 27f: vLLM VLM images at U=350, 3 seeds (2026-10-16)
+
+- `config/plans/one-l4-vlm-seeds-vllm-350.yaml`: same level as SGLang 27d, to compare engines at equal load. Dry run passes; ~$0.7; not run yet.
+

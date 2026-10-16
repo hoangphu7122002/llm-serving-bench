@@ -1,0 +1,22 @@
+# Plan one-l4-vlm-seeds-vllm-350 — DRAFT, NOT RUN. Do not run before the owner says so.
+# 3 seeds at the same level as SGLang 27d (350), to compare engines at equal load. Same engine args and workload as one-l4-vlm-capacity-vllm.
+# Run: python scripts/vendors/modal/cli.py --account backup session --plan one-l4-vlm-seeds-vllm-350 --session 27f --gpu L4 --hours 1.0
+# Cost ~3 x 13 min + start ~5 min ~ 0.75 h ~ $0.9. Pass = mean - sd >= 0.90 over the 3 seeds.
+name: one-l4-vlm-seeds-vllm-350
+session_no: 27f
+question: Does vLLM hold 350 one-image users at standard (TTFT 2 s, TPOT 50 ms) with 3 seeds (mean - sd >= 0.90) alone on one L4?
+time_cap_h: 1.0
+steps: [validate, report, push]
+final_steps: [report, push]
+dry_skip: []
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_MODEL: qwen3-vl-4b-fp8
+  VALIDATE_WORKLOAD: workloads/specs/vlm-images.yaml
+  VALIDATE_ENGINE: vllm-default
+  VALIDATE_ENGINE_ARGS: '{"linear-backend": "triton", "max-model-len": 8192, "max-num-batched-tokens": 2048, "max-num-seqs": 64, "limit-mm-per-prompt.image": 1, "limit-mm-per-prompt.video": 0}'
+  VALIDATE_REPEATS: '{"levels": [350], "seeds": [1, 2, 3]}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""
