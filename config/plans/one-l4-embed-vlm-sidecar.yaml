@@ -17,8 +17,8 @@
 #   VLM 0.40 second: 0.40 x 19.4 ~ 7.8 GiB = ~6.0 GB weights (3.6 B FP8 + 1.2 B bf16 vision tower / embeddings) + 0.1 GB mm cache + ~1.7 GB bf16 KV
 #     (~11k tokens = ~8 requests of ~1.5k); leaves 0.60 x 19.4 ~ 11.6 (~11.0 after its context and CUDA graphs).
 #   LLM 0.60 last (0.75 FAILED, first 25c run: only 0.52 GiB free after its pool, the 512 MiB CUDA-graph / activation allocation hit OOM): it keeps 0.40 x 10.5 ~ 4.2 GiB free
-#     (+1.6 GiB vs 0.75), pool ~2 GB FP8 KV (~29k tokens at 72 KiB/token, vs 137k in 25a). 25a used ~1% of its
-#     pool at U=225 (~1.4k tokens): the pool may shrink to ~20k tokens (10x that peak + one long request) before it can bind; 50k is safe.
+#     (+1.6 GiB vs 0.75), pool ~2 GB FP8 KV (~29k tokens at 72 KiB/token, vs 137k in 25a). 25a used ~11-15% of its
+#     137k pool at U=225 (15-28k tokens, NOT ~1.4k as first written): a 29k pool binds (25c: 98% used, queue 11); keep >= ~45k.
 #   Free at the end: 22.5 x 0.88 x 0.60 x 0.40 ~ 4.7 GiB (share 0.211 >= 0.12, checked by plan_steps sidecar_settings) for the three processes'
 #     activations: the ViT on ~4k patches + a ~1.2k-token VLM prefill, the LLM's chunk-256 prefill and CUDA graphs.
 # Cost (estimate): 3 level-runs x ~12.5 min + 3 engine starts (the VLM heavier) ~10 min + record / report / push ~5 min ~ 1.0 h;

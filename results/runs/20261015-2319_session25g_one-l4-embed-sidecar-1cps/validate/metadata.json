@@ -1,0 +1,58 @@
+{
+  "git_commit": "867e301cff79dbf829ae62161585e6376fee16e9",
+  "git_dirty": false,
+  "host": "modal",
+  "python": "3.12.1",
+  "started_at": "2026-10-15T16:20:35+0000",
+  "experiment": "g4-capacity-best-validate",
+  "gpu": "L4",
+  "gpu_count": 1,
+  "platform": "modal",
+  "plan": "one-l4-embed-sidecar-1cps",
+  "data_version": "unknown",
+  "workers": 1,
+  "resumed": false,
+  "restarts": 0,
+  "sidecar_cmds": [
+    [
+      "/opt/sglang/bin/python",
+      "-m",
+      "sglang.launch_server",
+      "--model-path",
+      "/models/qwen3-embedding-0.6b",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "44729",
+      "--attention-backend",
+      "triton",
+      "--sampling-backend",
+      "pytorch",
+      "--is-embedding",
+      "--disable-radix-cache",
+      "--context-length",
+      "2048",
+      "--mem-fraction-static",
+      "0.12"
+    ]
+  ],
+  "status": "ok",
+  "finished_at": "2026-10-15T16:34:35+0000",
+  "users": {
+    "strict": 0,
+    "standard": 0,
+    "relaxed": 225
+  },
+  "repeats": {
+    "seeds": [
+      1
+    ],
+    "levels": [
+      225
+    ],
+    "done": [
+      "rep1_U=225"
+    ]
+  },
+  "stop_reason": null
+}

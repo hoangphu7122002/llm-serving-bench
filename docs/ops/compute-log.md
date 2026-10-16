@@ -72,3 +72,7 @@ deleted; on GCP removed uv cache (9.2 GB), venv dir (8.7 GB, archive kept and ve
 | 2026-10-15 | Modal (backup) | L4 ×1 | ~0.7 | ~$0.9 (backup spend) | #25a one-l4-embed-sidecar (LLM + Qwen3-Embedding-0.6B sidecar, 0.2 calls/s, U=225, 3 seeds): LLM standard 0.904 ± 0.020, embedding p95 54-63 ms (note 26) |
 | 2026-10-15 | Modal (backup) | L4 ×1 | ~0.35 | ~$0.45 (backup spend) | #25b one-l4-embed-sidecar-stress (20 calls/s, seed 1): LLM standard 0.462, embedding p95 319 ms (note 26) |
 | 2026-10-15 | Modal (backup) | L4 ×1 | ~0.1 | ~$0.3 (backup spend) | FAILED #25c one-l4-embed-vlm-sidecar x2: cancelled after 3 min (laptop sleep suspected), then LLM OOM at CUDA-graph capture with mem fraction 0.75; no result (note 26) |
+| 2026-10-15 | Modal (backup) | L4 ×1 | ~0.6 | ~$0.9 (backup spend) | #25c one-l4-embed-vlm-sidecar (LLM + embedding + VLM on one GPU, LLM fraction 0.60, 3 seeds, spawned): LLM standard 0.508 ± 0.028, VLM TPOT p95 58-61 ms (note 26) |
+| 2026-10-15 | Modal (main) | L4 ×1 | ~0.3 | ~$0.3 (main spend) | #25e one-l4-embed-sidecar-2cps (embedding 2 calls/s, seed 1): LLM standard 0.858, embedding p95 81 ms (note 26) |
+| 2026-10-15 | Modal (main) | L4 ×1 | ~0.3 | ~$0.35 (main spend) | #25g one-l4-embed-sidecar-1cps (embedding 1 call/s, seed 1): LLM standard 0.870, embedding p95 73 ms (note 26) |
+| 2026-10-16 | Modal (backup) | L4 ×1 | ~0.6 | ~$0.6 (backup spend) | #26a one-l4-qwen3vl-text (Qwen3-VL-4B-FP8 on text requests, U=225, 3 seeds): standard 0.664 ± 0.069 vs 0.906 for the 4B; prefill CUDA graph off for multimodal (note 26) |

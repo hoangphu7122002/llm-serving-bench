@@ -147,6 +147,13 @@ def config_label(cfg: dict) -> tuple[str, str]:
             parts.append(f"replicas {pol}")
     if "tp-size" in a:
         parts.append(f"TP={a['tp-size']}")
+    model = cfg.get("model", "")
+    if model and not model.startswith(("qwen3-4b", "qwen3-0.6b")):
+        parts.append(
+            f"model {model}"
+        )  # other weights (30B-A3B, the VL model): rows must not look like the 4B
+    for sc in cfg.get("sidecars") or []:  # models sharing the GPU with the LLM (note 26)
+        parts.append(f"+ {sc.get('kind')} sidecar {sc.get('rate_per_s')}/s")
     return ", ".join(parts), eng
 
 

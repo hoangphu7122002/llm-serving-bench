@@ -1,0 +1,8 @@
+commit 6365cd35a38d1a313d612d1dbb3df6475d879a3e
+Merge: 867e301 4bb7369
+Author: Nguyễn Đắc Hoàng Phú <74962711+hoangphu7122002@users.noreply.github.com>
+Date:   Fri Oct 16 00:05:51 2026 +0700
+
+    Merge pull request #141 from hoangphu7122002/plan/one-l4-qwen3vl-text
+    
+    plan: Qwen3-VL-4B-FP8 on text-only requests, 1xL4 best config (26a)

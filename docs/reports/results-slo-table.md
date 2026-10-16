@@ -30,8 +30,6 @@ Source: levels/*.json of each run (no parquet needed); session = id of results/r
 | 4g | 1xL4 | sglang; fp8, kv fp8, chunk 1024, flashinfer, mixed | 450 | - | 0.498 | 0.818 | 0.931 | n n y | 741 | 0 | - |
 | 8a | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed | 150 | - | 0.752 | 0.898 | 0.952 | n n y | 294 | 0 | - |
 | 24a | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed | 225 | 1,2,3 | 0.647 ± 0.008 | 0.906 ± 0.017 | 0.986 ± 0.012 | n n y | 373 | 0 | 6.8 |
-| 25a | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed | 225 | 1,2,3 | 0.631 ± 0.022 | 0.904 ± 0.020 | 0.982 ± 0.017 | n n y | 373 | 0 | 9.3 |
-| 25b | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed | 225 | 1 | 0.086 | 0.462 | 0.816 | n n n | 418 | 1 | 11.2 |
 | 8a | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed | 225 | - | 0.717 | 0.956 | 1.000 | n y y | 343 | 0 | - |
 | 12a | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed | 260 | 1,2,3 | 0.599 ± 0.009 | 0.886 ± 0.021 | 0.973 ± 0.020 | n n y | 468 | 1 | 15.2 |
 | 4e | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed | 300 | - | 0.587 | 0.860 | 0.931 | n n y | 523 | 0 | - |
@@ -40,6 +38,11 @@ Source: levels/*.json of each run (no parquet needed); session = id of results/r
 | 8a | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed | 600 | - | 0.198 | 0.521 | 0.872 | n n n | 943 | 0 | - |
 | 8a | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed | 750 | - | 0.045 | 0.140 | 0.327 | n n n | 1188 | 0 | - |
 | 8a | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed | 900 | - | 0.001 | 0.009 | 0.042 | n n n | 1305 | 0 | - |
+| 25a | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, + embedding sidecar 0.2/s | 225 | 1,2,3 | 0.631 ± 0.022 | 0.904 ± 0.020 | 0.982 ± 0.017 | n n y | 373 | 0 | 9.3 |
+| 25c | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, + embedding sidecar 0.2/s, + vlm sidecar 0.05/s | 225 | 1,2,3 | 0.246 ± 0.004 | 0.508 ± 0.028 | 0.844 ± 0.042 | n n n | 371 | 0 | 5.7 |
+| 25g | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, + embedding sidecar 1.0/s | 225 | 1 | 0.621 | 0.870 | 0.962 | n n y | 422 | 0 | 10.0 |
+| 25e | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, + embedding sidecar 2.0/s | 225 | 1 | 0.581 | 0.858 | 0.955 | n n y | 422 | 0 | 7.5 |
+| 25b | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, + embedding sidecar 20.0/s | 225 | 1 | 0.086 | 0.462 | 0.816 | n n n | 418 | 1 | 11.2 |
 | 6b | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, LoRA n1 r16 zipf slots 2 | 450 | - | 0.293 | 0.650 | 0.877 | n n n | 741 | 0 | - |
 | 13a | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, LoRA n16 r16 zipf slots 8 | 150 | - | 0.674 | 0.870 | 0.950 | n n y | 301 | 0 | 2.2 |
 | 13a | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, LoRA n16 r16 zipf slots 8 | 225 | - | 0.665 | 0.925 | 1.000 | n y y | 346 | 0 | 2.2 |
@@ -55,6 +58,7 @@ Source: levels/*.json of each run (no parquet needed); session = id of results/r
 | 6f | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, LoRA n64 r16 uniform slots 8 | 450 | - | 0.223 | 0.560 | 0.818 | n n n | 762 | 0 | - |
 | 6d | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, LoRA n64 r16 zipf slots 8 | 450 | - | 0.258 | 0.644 | 0.858 | n n n | 741 | 0 | - |
 | 4h | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, compile | 450 | - | 0.414 | 0.746 | 0.904 | n n y | 739 | 0 | - |
+| 26a | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, model qwen3-vl-4b-fp8 | 225 | 1,2,3 | 0.370 ± 0.055 | 0.664 ± 0.069 | 0.916 ± 0.022 | n n n | 372 | 0 | 4.4 |
 | 4i | 1xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, schedule lpm | 450 | - | 0.407 | 0.785 | 0.918 | n n y | 740 | 0 | - |
 | 4f | 1xL4 | sglang; fp8, kv fp8, chunk 512, flashinfer, mixed | 450 | - | 0.462 | 0.799 | 0.934 | n n y | 742 | 0 | - |
 | 4/capacity-best | 1xL4 | sglang; fp8, kv fp8, flashinfer, mixed | 1 | - | 0.978 | 1.000 | 1.000 | y y y | 90 | 0 | - |
@@ -120,12 +124,12 @@ Source: levels/*.json of each run (no parquet needed); session = id of results/r
 | 16e | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, PD 1 prefill + 1 decode (prefill chunk 2048) | 520 | 1 | 0.360 | 0.617 | 0.833 | n n n | 885 | 0 | 24.8 |
 | 16e | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, PD 1 prefill + 1 decode (prefill chunk 2048) | 800 | 1 | 0.000 | 0.000 | 0.000 | n n n | 1153 | 1 | 34.1 |
 | 16e | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, PD 1 prefill + 1 decode (prefill chunk 2048) | 1100 | 1 | 0.000 | 0.000 | 0.000 | n n n | 1171 | 0 | 35.3 |
-| 23b | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, TP=2 | 1 | - | 0.000 | 0.000 | 0.000 | n n n | 0 | 0 | 1.2 |
-| 23b | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, TP=2 | 160 | - | 0.421 | 0.669 | 0.890 | n n n | 290 | 0 | 2.8 |
 | 15b | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, TP=2 | 400 | 1 | 0.606 | 0.880 | 0.929 | n n y | 759 | 0 | 23.7 |
 | 15b | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, TP=2 | 520 | 1 | 0.621 | 0.872 | 0.984 | n n y | 889 | 0 | 23.0 |
 | 15b | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, TP=2 | 800 | 1 | 0.284 | 0.641 | 0.881 | n n n | 1311 | 0 | 42.0 |
 | 15b | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, TP=2 | 1100 | 1 | 0.000 | 0.000 | 0.000 | n n n | 1581 | 0 | 47.8 |
+| 23b | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, TP=2, model qwen3-30b-a3b-fp8 | 1 | - | 0.000 | 0.000 | 0.000 | n n n | 0 | 0 | 1.2 |
+| 23b | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, TP=2, model qwen3-30b-a3b-fp8 | 160 | - | 0.421 | 0.669 | 0.890 | n n n | 290 | 0 | 2.8 |
 | 15c | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000 | 400 | 1 | 0.722 | 0.916 | 0.946 | n y y | 760 | 0 | 16.1 |
 | 15c | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000 | 520 | 1 | 0.724 | 0.951 | 0.994 | n y y | 889 | 0 | 19.0 |
 | 15d | 2xL4 | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000 | 520 | 1,2,3 | 0.693 ± 0.038 | 0.931 ± 0.027 | 0.981 ± 0.022 | n y y | 875 | 0 | 25.7 |
@@ -157,7 +161,7 @@ Source: levels/*.json of each run (no parquet needed); session = id of results/r
 - every number quoted in notes 10 / 15 / 16 (tables listed in the script) matches the table at 3 decimals.
 
 Same GPUs, config and U measured in more than one session (standard tier; spread = run-to-run noise):
-- 1xL4 U=225 sglang; fp8, kv fp8, chunk 256, flashinfer, mixed: 24a (3 seeds) 0.906 ± 0.017; 25a (3 seeds) 0.904 ± 0.020; 25b (1 seed) 0.462; 8a (1 seed) 0.956
+- 1xL4 U=225 sglang; fp8, kv fp8, chunk 256, flashinfer, mixed: 24a (3 seeds) 0.906 ± 0.017; 8a (1 seed) 0.956
 - 2xL4 U=520 sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000: 15c (1 seed) 0.951; 15d (3 seeds) 0.931 ± 0.027
 - 2xL4 U=800 sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000: 15c (1 seed) 0.882; 15f (3 seeds) 0.894 ± 0.009
 - 4xL4 U=800 sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000: 18e (1 seed) 0.956; 18s (1 seed) 0.883
@@ -172,6 +176,6 @@ Readings to check:
 - non-monotonic standard (1xL4; sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, LoRA n16 r16 zipf slots 8): 13a U=150 0.870 < 13a U=225 0.925 (higher load scores higher; the notes read this as noise).
 - non-monotonic standard (1xL4; sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, LoRA n16 r64 zipf slots 8): 13b U=150 0.847 < 13b U=225 0.882 (higher load scores higher; the notes read this as noise).
 - non-monotonic standard (1xL4; vllm; fp8, budget 256, linear triton): 8b U=150 0.901 < 8b U=225 0.953 (higher load scores higher; the notes read this as noise).
-- non-monotonic standard (2xL4; sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, TP=2): 23b U=1 0.000 < 23b U=160 0.669 (higher load scores higher; the notes read this as noise).
+- non-monotonic standard (2xL4; sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, TP=2, model qwen3-30b-a3b-fp8): 23b U=1 0.000 < 23b U=160 0.669 (higher load scores higher; the notes read this as noise).
 - non-monotonic standard (2xL4; sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000): 15c U=400 0.916 < 15c U=520 0.951 (higher load scores higher; the notes read this as noise).
 - non-monotonic standard (2xL4; sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas round_robin): 15a U=400 0.895 < 15a U=520 0.921 (higher load scores higher; the notes read this as noise).

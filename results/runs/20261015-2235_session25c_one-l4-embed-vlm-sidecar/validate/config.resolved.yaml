@@ -1,0 +1,62 @@
+name: g4-capacity-best-validate
+model: qwen3-4b-fp8
+engine: sglang-default
+engine_args:
+  attention-backend: flashinfer
+  sampling-backend: flashinfer
+  enable-mixed-chunk: true
+  kv-cache-dtype: fp8_e4m3
+  chunked-prefill-size: 256
+  mem-fraction-static: 0.6
+workload: workloads/specs/assistant-mix.yaml
+prompts: corpus
+sampling:
+  temperature: 0
+canary:
+  every_s: 30
+search:
+  start: 225
+  max_users: 225
+  warmup_s: 30
+  measure_s: 600.0
+  max_measure_s: 900.0
+  rel_tol: 0
+  fixed: true
+  levels:
+  - 225
+  repeat_seeds:
+  - 1
+  - 2
+  - 3
+  deadline_stop: true
+  stationary_start: true
+seed: 0
+winner: fp8
+sidecars:
+- kind: embedding
+  model: qwen3-embedding-0.6b
+  engine: sglang-default
+  engine_args:
+    is-embedding: true
+    disable-radix-cache: true
+    context-length: 2048
+    mem-fraction-static: 0.12
+  port: 0
+  rate_per_s: 0.2
+  input_tokens: 512
+  limit_p95_ms: 100.0
+- kind: vlm
+  model: qwen3-vl-4b-fp8
+  engine: sglang-default
+  engine_args:
+    disable-radix-cache: true
+    context-length: 8192
+    mm-attention-backend: triton_attn
+    max-running-requests: 16
+    mem-fraction-static: 0.4
+  port: 0
+  rate_per_s: 0.05
+  input_tokens: 200
+  limit_p95_ms: 100.0
+  max_tokens: 300
+  image_px: 1024

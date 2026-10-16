@@ -80,3 +80,16 @@ def test_cross_check_reports_a_quoted_number_that_differs():
         rows[0][t] = {"mean": v, "sd": None, "per_seed": [v], "pass": True}
     out = "\n".join(st.cross_check(rows))
     assert "15c U=520 standard" in out and "0.951" in out  # note 16 quotes 0.951, the fixture says 0.900
+
+
+def test_config_label_names_other_models_and_sidecars():
+    base = {"engine": "sglang-default", "model": "qwen3-4b-fp8", "engine_args": {}}
+    assert "model" not in st.config_label(base)[0] and "sidecar" not in st.config_label(base)[0]
+    vl = {**base, "model": "qwen3-vl-4b-fp8"}
+    assert "model qwen3-vl-4b-fp8" in st.config_label(vl)[0]
+    side = {
+        **base,
+        "sidecars": [{"kind": "embedding", "rate_per_s": 0.2}, {"kind": "vlm", "rate_per_s": 0.05}],
+    }
+    label = st.config_label(side)[0]
+    assert "+ embedding sidecar 0.2/s" in label and "+ vlm sidecar 0.05/s" in label

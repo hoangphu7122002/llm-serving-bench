@@ -1,0 +1,1 @@
+{"n": 612, "n_failed": 0, "p50_ms": 47.309073000036506, "p95_ms": 72.93714100000801, "p99_ms": 338.0966640500155, "limit_p95_ms": 100.0, "verdict": "pass", "kind": "embedding", "model": "qwen3-embedding-0.6b", "rate_per_s": 1.0, "input_tokens": 512, "users": 225, "seed": 1}
