@@ -1,6 +1,6 @@
 # 25 — Design: an auto-scaling serving endpoint (LLM + VLM + embedding) on Modal L4 (2026-10-15)
 
-Decided with the owner (grilling, one question at a time). Inputs: edges of notes 15 / 16 / 18 (1 / 2 / 4 x L4), note 24 (Modal), note 08 (LoRA), note 22 (TRT-LLM).
+**Superseded by [note 30](30-system-design-v1.md) where they differ (fixed fleet of K GPUs, VLM borrows a GPU, container per service).** Decided with the owner (grilling, one question at a time). Inputs: edges of notes 15 / 16 / 18 (1 / 2 / 4 x L4), note 24 (Modal), note 08 (LoRA), note 22 (TRT-LLM).
 
 ## 1. Requirements
 - SLO promised: **standard** (TTFT 1 s / TPOT 50 ms, pass >= 0.90). Strict never passes on any layout (ceiling ~0.71); relaxed is the fallback tier.
