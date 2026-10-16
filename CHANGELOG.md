@@ -1430,3 +1430,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Embedding alone (Qwen3-Embedding-0.6B): vLLM 68.8 single calls/s at p95 60 ms, SGLang 59.8 at 82 ms; batch saturation 33.9k (vLLM) vs 36.6k (SGLang) tokens/s: ~170x the trace-mix query load. Indexing 51 M tokens ~25 min on one GPU.
 - 26c: vLLM text-only mode serves Qwen3-VL text at 0.888 (1 seed) vs SGLang 0.605. 26b: `tc_piecewise` prefill graph is incompatible with mixed chunk (assert at start).
 - Note 28 / 29 / 26 results, note 30 numbers updated, light results, slo table (161 rows), compute-log rows.
+
+## Step 115 — Note 32: free analyses of existing logs (2026-10-16)
+
+- Replica cold start measured from logs: SGLang ~220-270 s, vLLM ~270-420 s (was assumed 3 min). `autoscale_sim.py` START_MIN 3 -> 4; spike violating minutes 4 -> 5.
+- 24a by prompt length: standard 0.92 / 0.94 / 0.79 for <1k / 1-3k / >=3k; strict 0.32 for >=3k. Little's law: ~2 requests in flight at U=225. KV peak 11% of 200k pool.
+- `docs/notes/32-free-log-analysis.md`, `docs/reports/autoscale-sim.md`, structure.md.
