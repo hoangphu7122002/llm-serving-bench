@@ -568,3 +568,35 @@ def test_without_the_resume_flag_the_driver_behaves_as_before(tmp_path):
     st = (session / "steps.txt").read_text().splitlines()
     assert st[1].startswith("validate ok")  # begin() skipped it via .done and the driver logged it, as before
     assert not any(x.startswith("resume") for x in st)
+
+
+# ---- plans one-l4-embed-capacity-sglang / -vllm (PROBE_MODE embedding, note 29) -----------------------
+def test_embed_capacity_plans_dry_run_the_embedding_ladder_and_report_it(tmp_path):
+    watch = load_script("vendors/lightning/gpu_session_watch")
+    env = watch.write_dry_run_configs(tmp_path / "cfg")
+    for plan in ("one-l4-embed-capacity-sglang", "one-l4-embed-capacity-vllm"):
+        session = tmp_path / plan
+        p = subprocess.run(
+            ["bash", str(ROOT / "scripts" / "run_plan.sh"), plan],
+            env={
+                **os.environ,
+                **env,
+                "DRY": "1",
+                "SESSION_DIR": str(session),
+                "SESSION_LOG": str(tmp_path / f"{plan}.log"),
+                "PYTHON_CMD": sys.executable,
+            },
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        assert p.returncode == 0, p.stdout + p.stderr
+        assert (session / "DONE").exists() and not (session / "FAILED").exists()
+        rows = json.loads((session / "probe" / "probe.json").read_text())
+        ok = [r for r in rows if r["status"] == "ok"]
+        assert {r["request"] for r in ok} == {"single", "batch"} and all(r["n_failed"] == 0 for r in ok)
+        assert {r["variant"] for r in rows if r["status"] == "failed"} == {"broken"}  # the probe went on
+        cap = json.loads((session / "probe" / "embed-capacity.json").read_text())
+        assert {(c["variant"], c["request"]) for c in cap} >= {("fast", "single"), ("fast", "batch")}
+        report = (session / "report" / "report.md").read_text()
+        assert "## Embedding probe" in report and "saturation" in report

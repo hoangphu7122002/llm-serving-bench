@@ -49,6 +49,22 @@ PROBE_COLS = [
     "stall_pct",
     "att_standard",
 ]
+EMBED_PROBE_COLS = [  # PROBE_MODE embedding (note 29)
+    "variant",
+    "request",
+    "concurrency",
+    "status",
+    "n",
+    "n_failed",
+    "calls_per_s",
+    "inputs_per_s",
+    "tokens_per_s",
+    "p50_ms",
+    "p95_ms",
+    "p99_ms",
+    "max_ms",
+    "window_s",
+]
 PANELS = [
     ("tpot_p50_ms", "TPOT p50 (ms)"),
     ("itl_p99_ms", "ITL p99 (ms)"),
@@ -256,6 +272,31 @@ def _levels_section(vdir: Path) -> list[str]:
     return out
 
 
+def _embed_probe_section(pdir: Path) -> list[str]:
+    """PROBE_MODE embedding (note 29): the ladder table + capacity at the query SLO and saturation."""
+    df = pl.read_parquet(pdir / "embed.parquet").sort("variant", "request", "concurrency")
+    cols = [c for c in EMBED_PROBE_COLS if c in df.columns]
+    out = ["## Embedding probe (alone on the GPU, closed loop)", md_table(cols, df.select(cols).rows())]
+    for c in _json(pdir / "embed-capacity.json") or []:
+        slo, sat = c["at_slo"], c["saturation"]
+        at = (
+            f"{slo['calls_per_s']} calls/s, {slo['tokens_per_s']} tokens/s at C = {slo['concurrency']} "
+            f"(p95 {slo['p95_ms']} ms)"
+            if slo
+            else "no level"
+        )
+        top = (
+            f"{sat['tokens_per_s']} tokens/s, {sat['inputs_per_s']} inputs/s at C = {sat['concurrency']}"
+            if sat
+            else "no level"
+        )
+        out.append(
+            f"- `{c['variant']}` {c['request']}: p95 <= {c['limit_p95_ms']:g} ms, 0 failed: {at}; "
+            f"saturation: {top}"
+        )
+    return out
+
+
 def build_report(session: Path) -> Path:
     """Write <session>/report/report.md (+ fig_probe.png) from whatever steps finished; return its path."""
     out = session / "report"
@@ -285,6 +326,8 @@ def build_report(session: Path) -> Path:
         probe_figure(
             df.filter(pl.col("status") == "ok") if "status" in df.columns else df, out / "fig_probe.png"
         )
+    elif (session / "probe" / "embed.parquet").exists():
+        parts += _embed_probe_section(session / "probe")
     else:
         parts.append("## Probe (F6): not run")
 

@@ -257,9 +257,11 @@ class H(BaseHTTPRequestHandler):
             return self._json({"choices": [{"index": 0, "message": {"role": "assistant", "content": "t0"}}]})
         if served is not None and body.get("model", "default") not in served:
             return self._json({"error": {"message": f"The model `{body['model']}` does not exist."}}, 404)
-        if self.path == "/v1/embeddings":  # SGLang --is-embedding (sidecar, note 26): a fixed 8-dim vector
-            time.sleep(a.prefill_s)
-            return self._json({"data": [{"index": 0, "embedding": [0.125] * 8}], "usage": {}})
+        if self.path == "/v1/embeddings":  # SGLang --is-embedding (sidecar note 26, probe note 29): a fixed
+            time.sleep(a.prefill_s)  # 8-dim vector per input (a list input = a batch of inputs)
+            inputs = body["input"] if isinstance(body.get("input"), list) else [body.get("input")]
+            data = [{"index": i, "embedding": [0.125] * 8} for i in range(len(inputs))]
+            return self._json({"data": data, "usage": {}})
         if bad := bad_image(body.get("messages") or []):  # VLM sidecar (note 26): image parts are data URLs
             return self._json({"error": {"message": bad}}, 400)
         if has_image(

@@ -44,6 +44,7 @@ llm-serving-bench/
 │   │                           #     + domain/embed.py · adapters/sidecar.py: a sidecar model on the LLM's GPU and its
 │   │                           #     open-loop embedding load (VALIDATE_SIDECAR, off by default; note 26)
 │   │                           #     + domain/vlm.py: the VLM sidecar's synthetic image request, TTFT/TPOT stats, SLO verdict
+│   │                           #     + embedding capacity probe alone on a GPU (PROBE_MODE embedding, note 29): domain/embed.py ladder stats
 │   ├── quality/                #   ④ guardrail: domain/{compare,gsm8k,tasks,score,load_checks}.py ·
 │   │                           #     adapters/{logprobs,gsm8k_data,pack}.py — quality pack: docs/ops/quality-pack.md
 │   ├── report/                 #   ⑤ one page per GPU session: domain.py (tables, verdicts) · adapters.py (figure, md)
@@ -126,7 +127,7 @@ llm-serving-bench/
     ├── reports/                # generated result tables: results-slo-table.md (scripts/analysis/slo_table.py) · session3-overview.md
     ├── ops/                    # runbook-gpu-session.md · plans/<plan>.md · compute-log.md
     ├── notes/                  # learning journal: 01 env · 02 verl · 03 spike · 04 baseline · 05 techniques · 06 GPU #3 · 07 GPU #4/#4c ·
-    │                           #   … · 15 final 1xL4 · 16 two-L4 design (+ img/) · … · 27 model selection method · 28 VLM pool capacity
+    │                           #   … · 15 final 1xL4 · 16 two-L4 design (+ img/) · … · 27 model selection method · 28 VLM pool capacity · 29 embedding capacity
     └── course/                 # (planned) report ↔ course-criteria mapping, slides
 ```
 

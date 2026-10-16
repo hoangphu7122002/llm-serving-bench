@@ -69,3 +69,83 @@ def embed_summary(
         "limit_p95_ms": limit_ms,
         "verdict": verdict,
     }
+
+
+# ---- embedding capacity probe (PROBE_MODE embedding, note 29): the embedding model ALONE on its GPU -------
+# Closed loop: C clients, each sends its next /v1/embeddings call as soon as the last one returns. A request
+# mode fixes the shape of one call: `inputs` texts of `tokens` tokens each (single = query, batch = indexing).
+
+EMBED_REQUESTS = {"single": {"inputs": 1, "tokens": 512}, "batch": {"inputs": 32, "tokens": 512}}
+
+
+def request_modes(cfg: dict | None) -> dict[str, dict]:
+    """`embed.requests` of a probe experiment → {name: {inputs, tokens, concurrency}}, checked; unset =
+    EMBED_REQUESTS. `concurrency` = the mode's own ladder (None = the probe's)."""
+    out = {}
+    for name, m in (cfg or EMBED_REQUESTS).items():
+        inputs, tokens = int(m.get("inputs", 1)), int(m.get("tokens", 512))
+        if inputs < 1 or tokens < 1:
+            raise ValueError(f"embed request {name}: inputs and tokens must be >= 1, got {inputs}, {tokens}")
+        out[name] = {"inputs": inputs, "tokens": tokens, "concurrency": m.get("concurrency")}
+    return out
+
+
+def request_inputs(texts: list[str], inputs: int, i: int) -> list[str]:
+    """The texts of call i: `inputs` consecutive texts of the pool, wrapping (call i+1 goes on after i)."""
+    return [texts[(i * inputs + k) % len(texts)] for k in range(inputs)]
+
+
+def ladder_stats(calls: list[dict], window_start: float, window_end: float, inputs: int, tokens: int) -> dict:
+    """One ladder level. calls = [{t_send, latency_s, status}]; a call counts when it ENDS inside
+    [window_start, window_end) (closed loop: throughput = completions per second). Rates and percentiles over
+    the ok calls; tokens/s = ok calls x inputs x tokens (the requested length, not the server's count)."""
+    window_s = window_end - window_start
+    inside = [c for c in calls if window_start <= c["t_send"] + c["latency_s"] < window_end]
+    ok = [c["latency_s"] * 1000 for c in inside if c["status"] == "ok"]
+    rate = len(ok) / window_s if window_s > 0 else 0.0
+    r1 = lambda x: None if x is None else round(x, 1)  # noqa: E731
+    return {
+        "n": len(inside),
+        "n_failed": len(inside) - len(ok),
+        "calls_per_s": round(rate, 2),
+        "inputs_per_s": round(rate * inputs, 1),
+        "tokens_per_s": round(rate * inputs * tokens),
+        "p50_ms": r1(_pct(ok, 0.50)),
+        "p95_ms": r1(_pct(ok, 0.95)),
+        "p99_ms": r1(_pct(ok, 0.99)),
+        "max_ms": r1(max(ok) if ok else None),
+        "window_s": round(window_s, 1),
+    }
+
+
+def _pick(row: dict) -> dict:
+    return {k: row[k] for k in ("concurrency", "calls_per_s", "inputs_per_s", "tokens_per_s", "p95_ms")}
+
+
+def capacity_at_slo(rows: list[dict], limit_ms: float = EMBED_P95_LIMIT_MS) -> dict | None:
+    """The level with the most calls/s among the ok levels with p95 <= limit_ms and 0 failed calls (rows of
+    ONE variant x request mode); None = no level meets the limit."""
+    good = [
+        r
+        for r in rows
+        if r.get("status", "ok") == "ok" and r["n"] and not r["n_failed"] and r["p95_ms"] <= limit_ms
+    ]
+    return _pick(max(good, key=lambda r: r["calls_per_s"])) if good else None
+
+
+def saturation(rows: list[dict]) -> dict | None:
+    """The level with the most tokens/s over all ok levels, whatever the latency: the throughput ceiling."""
+    good = [r for r in rows if r.get("status", "ok") == "ok" and r["n"] and r["n"] > r["n_failed"]]
+    return _pick(max(good, key=lambda r: r["tokens_per_s"])) if good else None
+
+
+def embed_capacity(rows: list[dict], limit_ms: float = EMBED_P95_LIMIT_MS) -> list[dict]:
+    """Per (variant, request mode): capacity at the query SLO + saturation (probe/embed-capacity.json)."""
+    out = []
+    for v, q in sorted({(r["variant"], r["request"]) for r in rows}):
+        mine = [r for r in rows if (r["variant"], r["request"]) == (v, q)]
+        at_slo, sat = capacity_at_slo(mine, limit_ms), saturation(mine)
+        out.append(
+            {"variant": v, "request": q, "limit_p95_ms": limit_ms, "at_slo": at_slo, "saturation": sat}
+        )
+    return out
