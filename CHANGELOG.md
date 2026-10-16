@@ -1419,3 +1419,7 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - One region, fixed fleet of K x L4 given by the company, Modal only for measuring. Decisions: bounded queue T = 30 s then 503 + Retry-After (relaxed when the fleet is full), fair-share rate limit with two classes, scale rules (in-flight > 70% of the edge or queue wait > 5 s up; 10 min quiet down), symbolic DR with N+1, VLM borrows a GPU for K >= 3, bulk indexing borrows a GPU off-peak, SLO attainment measured at the gateway, health / retry / rolling update, one container and the best-measured engine per service (LLM SGLang, VLM vLLM, embedding vLLM or SGLang).
 - Client contract (429 / 503 / SSE status frames), measured numbers with their runs, what is not measured. Note 25 marked superseded where they differ; structure.md updated.
+
+## Step 113 — Note 31: system design v1 drawn as 13 Mermaid diagrams (2026-10-16)
+
+- `docs/notes/31-system-design-diagrams.md`: component architecture, normal chat request, queue / rate-limit / overload, gateway decision flow, replica lifecycle, controller loop, GPU allocation by K, VLM borrow and return, embedding query vs indexing paths, failure handling, rolling update, monitoring, symbolic DR. Numbers are those of note 30. All 13 blocks were rendered with mermaid-cli (no syntax error); layout was not reviewed on screen.
