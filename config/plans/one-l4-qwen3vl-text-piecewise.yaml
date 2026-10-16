@@ -1,0 +1,26 @@
+# Plan one-l4-qwen3vl-text-piecewise — DRAFT, NOT RUN. DO NOT run before the owner says so: do not start, schedule or `make dry` it for a session until then.
+# 26a (Qwen3-VL-4B-FP8, text-only, SGLang best config, U=225, 3 seeds): standard 0.664 ± 0.069 vs 0.906 for the 4B. Cause (log): SGLang disables the prefill CUDA graph for
+#   multimodal models ("Breakable CUDA graph is incompatible with multimodal model"); prefill 3263 vs 5006 tok/s, TTFT 2.1x, decode unchanged (note 26).
+# This run: the same, but `--cuda-graph-backend-prefill tc_piecewise` (the flag has the choices full | breakable | tc_piecewise | disabled in this SGLang). Does another prefill graph backend
+#   start with the VL model, and does it bring prefill / TTFT back to the 4B's? Seed 1 only (24a seed 1: standard 0.889; 26a seed 1: 0.605).
+# Run (Modal, 1 x L4, backup account; the VL weights are in its Volume; spawned, the laptop may sleep):
+#   python scripts/vendors/modal/cli.py --account backup session --plan one-l4-qwen3vl-text-piecewise --session 26b --gpu L4 --hours 0.8
+# Reading: server.log must NOT say "disabling prefill CUDA graph" and must capture a prefill graph; then compare standard, TTFT p50, prefill tok/s with 24a / 26a seed 1.
+# Cost (estimate): engine start (+ torch.compile for tc_piecewise, a few min) + 1 level ~12.5 min ~ 0.4 h x $1.1/h ~ $0.45; cap 0.8 h.
+# Risks: tc_piecewise may not support the multimodal model class (the start then fails in minutes, ~$0.1; the answer is "no"); a long compile.
+name: one-l4-qwen3vl-text-piecewise
+session_no: 26b
+question: Does SGLang with the tc_piecewise prefill CUDA graph bring Qwen3-VL-4B-FP8 text-only prefill and standard attainment back to the 4B's at U=225?
+time_cap_h: 0.8
+steps: [record, validate, report, push]
+final_steps: [report, push]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_MODEL: qwen3-vl-4b-fp8
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256, "cuda-graph-backend-prefill": "tc_piecewise"}'
+  VALIDATE_REPEATS: '{"levels": [225], "seeds": [1]}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""
