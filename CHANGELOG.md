@@ -1447,3 +1447,7 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - SGLang U=350: 0.991 / 0.928 / 0.995 (0.971 +- 0.038, mean - sd 0.933): passes. vLLM U=300: 1.000 x 3. Client lag 58-64 ms (> 50 ms gate): slightly pessimistic. vLLM edge between 300 and 400 not searched.
 - Note 28, compute-log rows, light results of 27d / 27e.
 
+## Step 119 — Note 34: plan for a Modal spike before building the proxy (2026-10-16)
+
+- Seven tests (SSE longevity, parallel streams, cold-start behaviour, scaler latency, replica choice, auth / RTT, real SGLang behind the wrapper) answer the open items of note 33; six run on CPU with a fake engine. Budget read from billing: main ~$0.75, backup ~$1.76; estimated ~$0.6 in total. Table of architecture changes per result. Plan only; code PR and run come after the merge.
+- `docs/notes/34-modal-spike-plan.md`, structure.md.
