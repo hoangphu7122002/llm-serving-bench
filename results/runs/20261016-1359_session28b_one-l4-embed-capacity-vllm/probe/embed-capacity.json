@@ -1,0 +1,34 @@
+[
+  {
+    "variant": "vllm",
+    "request": "batch",
+    "limit_p95_ms": 100,
+    "at_slo": null,
+    "saturation": {
+      "concurrency": 32,
+      "calls_per_s": 2.07,
+      "inputs_per_s": 66.1,
+      "tokens_per_s": 33856,
+      "p95_ms": 15590.4
+    }
+  },
+  {
+    "variant": "vllm",
+    "request": "single",
+    "limit_p95_ms": 100,
+    "at_slo": {
+      "concurrency": 4,
+      "calls_per_s": 68.75,
+      "inputs_per_s": 68.8,
+      "tokens_per_s": 35201,
+      "p95_ms": 60.5
+    },
+    "saturation": {
+      "concurrency": 4,
+      "calls_per_s": 68.75,
+      "inputs_per_s": 68.8,
+      "tokens_per_s": 35201,
+      "p95_ms": 60.5
+    }
+  }
+]

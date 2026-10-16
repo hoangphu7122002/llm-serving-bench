@@ -1,0 +1,11 @@
+{
+  "git_commit": "723f26849d9466c258a1948a716cf25c523c2660",
+  "git_dirty": false,
+  "host": "modal",
+  "python": "3.12.1",
+  "started_at": "2026-10-16T07:02:27+0000",
+  "experiment": "embed-capacity-vllm",
+  "gpu": "L4",
+  "platform": "modal",
+  "plan": "one-l4-embed-capacity-vllm"
+}

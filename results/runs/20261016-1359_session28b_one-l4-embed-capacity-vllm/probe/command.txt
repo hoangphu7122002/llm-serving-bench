@@ -1,0 +1,1 @@
+python -m cli.probe config/experiments/embed-capacity-vllm.yaml --embedding --run-dir /results/runs/20261016-1359_session28b_one-l4-embed-capacity-vllm/probe --deadline 1792135982

@@ -1,0 +1,1 @@
+python -m cli.probe config/experiments/embed-capacity-sglang.yaml --embedding --run-dir /results/runs/20261016-1425_session28a_one-l4-embed-capacity-sglang/probe --deadline 1792141739

@@ -1,0 +1,1 @@
+python -m cli.run /results/runs/20261016-1555_session27c_one-l4-vlm-capacity-sglang/configs/validation.yaml --run-dir /results/runs/20261016-1555_session27c_one-l4-vlm-capacity-sglang/validate
