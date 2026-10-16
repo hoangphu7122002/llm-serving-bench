@@ -1,6 +1,7 @@
 # 30 — System design v1: a serving endpoint (LLM + embedding + VLM) on a fixed fleet of K x L4 (2026-10-16)
 
 Decided with the owner in a grilling session (one question at a time). Supersedes note 25 where they differ (note 25 assumed Modal autoscaling and a VLM on the LLM's GPU).
+Extended by [note 33](33-system-design-v2-proxy.md) (stateless proxy, shared Redis queue, Batch API, event-driven scaling; replaces the gateway / controller / queue parts below).
 Diagrams of this design (architecture, request flows, lifecycle, scaling loop, failure handling): [note 31](31-system-design-diagrams.md).
 Scope: **one region**. The company will hand over **K L4 GPUs (K unknown)**; Modal is only the place where we measure the best configuration. Sizing for a given K is done when the company gives K and a user target.
 
