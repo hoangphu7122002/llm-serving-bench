@@ -5,6 +5,7 @@ Swapping a vendor = writing another adapter and changing one line in an app's co
 """
 
 from core.ports.admission import Admission
+from core.ports.blobs import BlobStore
 from core.ports.clock import Clock
 from core.ports.identity import KeyStore
 from core.ports.ratelimit import UsageStore
@@ -13,4 +14,14 @@ from core.ports.tasks import TaskQueue
 from core.ports.telemetry import Telemetry
 from core.ports.upstream import Upstream
 
-__all__ = ["Admission", "Clock", "KeyStore", "Scaler", "TaskQueue", "Telemetry", "UsageStore", "Upstream"]
+__all__ = [
+    "Admission",
+    "BlobStore",
+    "Clock",
+    "KeyStore",
+    "Scaler",
+    "TaskQueue",
+    "Telemetry",
+    "UsageStore",
+    "Upstream",
+]

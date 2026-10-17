@@ -24,7 +24,17 @@ class PoolConfig:
 
 
 @dataclass(frozen=True)
+class StateConfig:
+    """Where the state shared by gateway copies lives: `memory` (one copy) or `redis`."""
+
+    backend: str
+    redis_url: str | None = None
+
+
+@dataclass(frozen=True)
 class GatewayConfig:
+    state: StateConfig
+    telemetry: str  # memory | prometheus
     settings: GatewaySettings
     keys: dict[str, Principal]
     pools: dict[str, PoolConfig]
@@ -36,7 +46,7 @@ class GatewayConfig:
 
     @classmethod
     def from_dict(cls, raw: dict) -> GatewayConfig:
-        for required in ("keys", "routes", "pools"):
+        for required in ("keys", "routes", "pools", "state"):
             if not raw.get(required):
                 raise ConfigError(f"'{required}' is required and has no default")
         keys = {
@@ -48,6 +58,14 @@ class GatewayConfig:
             )
             for k, v in raw["keys"].items()
         }
+        st = raw["state"]
+        if st.get("backend") not in ("memory", "redis"):
+            raise ConfigError("state.backend must be 'memory' or 'redis' and has no default")
+        if st["backend"] == "redis" and not st.get("redis_url"):
+            raise ConfigError("state.redis_url is required when state.backend is 'redis'")
+        telemetry = raw.get("telemetry", "memory")
+        if telemetry not in ("memory", "prometheus"):
+            raise ConfigError("telemetry must be 'memory' or 'prometheus'")
         pools = {n: PoolConfig(p["url"], int(p["max_in_flight"])) for n, p in raw["pools"].items()}
         routes = {m: ModelRoute(model=m, **r) for m, r in raw["routes"].items()}
         for route in routes.values():
@@ -59,4 +77,11 @@ class GatewayConfig:
             weights[p.department] = p.weight
         knobs = {k: raw[k] for k in ("queue_timeout_s", "status_after_s", "rate_capacity") if k in raw}
         settings = GatewaySettings(routes=routes, weights=weights, **knobs)
-        return cls(settings, keys, pools, dict(raw.get("upstream_headers") or {}))
+        return cls(
+            StateConfig(st["backend"], st.get("redis_url")),
+            telemetry,
+            settings,
+            keys,
+            pools,
+            dict(raw.get("upstream_headers") or {}),
+        )

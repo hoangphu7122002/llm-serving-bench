@@ -21,6 +21,7 @@ write code, comments, commits and docs in English.
 3. **A port is a small `Protocol`** in `core/ports/`. A new vendor = a new adapter file, never an `if vendor ==`.
 4. **Operator knobs have no defaults in code** (keys, routes, pools): a missing one fails at start
    (`apps/gateway/config.py`).
-5. **Every adapter has a unit test without the vendor** (a fake client or module is injected).
+5. **Every adapter passes the contract test of its port** (`tests/contract/`) with the vendor faked (fakeredis,
+   moto, an injected client); a port without a contract test is not finished.
 6. Gateway copies are stateless: anything that must be shared goes behind a port (`Admission`, `UsageStore`).
 7. `make test` and `make lint` pass before a PR; `docs/structure.md` is updated with the layout.

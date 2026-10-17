@@ -29,8 +29,8 @@ class InMemoryTaskQueue:
     async def ack(self, queue: str, receipt: str) -> None:
         self._inflight.get(queue, {}).pop(receipt, None)
 
-    async def dead_letter(self, queue: str, receipt: str, reason: str) -> None:
-        task, _ = self._inflight.get(queue, {}).pop(receipt)
+    async def dead_letter(self, queue: str, receipt: str, task: Mapping, reason: str) -> None:
+        self._inflight.get(queue, {}).pop(receipt, None)
         self.dead.setdefault(queue, []).append((task, reason))
 
     async def redeliver(self, queue: str) -> None:

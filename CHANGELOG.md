@@ -1479,3 +1479,10 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - A new project folder (the benchmark code is untouched) in the layout of the owner's servant repo: `core/` (standard library only; one folder per concept: routing, ratelimit, admission, slo, scaling, batch, gateway, ports), `adapters/` (the only place a vendor SDK is imported), `apps/` (composition roots). Logic in small classes (`Router`, `FairShareLimiter`, `SlotLedger`, `ScalingPolicy`, `RetryPolicy`, `GatewayService`, ...).
 - Working today: the gateway (auth, fair share, slot queue with deadline, SSE status frames, stream relay, TTFT / TPOT, `/metrics`) with in-memory adapters, `HttpUpstream` (follows Modal's 303), `ModalScaler`, a fake pool for `make dev`. Planned: Redis admission, SQS tasks, scaler and batch apps. 55 tests; the architecture test forbids vendor SDKs outside `adapters/` and proves it rejects violations. ADR 0001-0004.
+
+## Step 126 — `endpoint/` adapters: Redis, SQS, S3, AWS scaler, Prometheus, wired into the gateway (2026-10-17)
+
+- Adapters (the only place vendor SDKs live): `redis_admission` (slots + queue shared by gateway copies, one Lua script per operation reproducing `SlotLedger`), `redis_usage`, `sqs_tasks` (+ `<queue>-dlq`), `s3_blobs`, `aws_scaler` (one Auto Scaling Group per pool), `prometheus_telemetry`; memory `blobs`. New port `BlobStore`.
+- The gateway picks them by config (`state.backend: memory | redis` with no default, `telemetry: memory | prometheus`); capacity of the config is written at startup (FastAPI lifespan).
+- Core changes the adapters forced: `UsageStore` became async, `Admission` gained `renew` (a long stream must renew its lease or the slot is given away; the gate renews every 30 s) and `stats`, `TaskQueue.dead_letter` takes the task (SQS cannot read a message by its receipt).
+- 84 tests; new `tests/contract/` runs one spec per port against every adapter (fakeredis with Lua, moto); ADR-0005.

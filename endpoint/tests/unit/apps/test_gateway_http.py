@@ -12,6 +12,7 @@ from apps.gateway.entrypoint import build
 RAW = {
     "queue_timeout_s": 0.3,
     "status_after_s": 0.05,
+    "state": {"backend": "memory"},
     "keys": {"sk-test": {"department": "sales", "status_frames": True}, "sk-plain": {"department": "ops"}},
     "routes": {"llm": {"pool_short": "short", "pool_long": "long"}},
     "pools": {
@@ -56,10 +57,13 @@ def test_opted_in_key_gets_status_events_and_an_in_stream_error_when_the_wait_en
 
 
 def test_health_and_metrics():
-    app = build(GatewayConfig.from_dict(RAW), fake=True).build()
+    http = build(GatewayConfig.from_dict(RAW), fake=True)
 
     async def go():
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+        await http.startup()
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=http.build()), base_url="http://t"
+        ) as c:
             await c.post("/v1/chat/completions", json=BODY, headers={"authorization": "Bearer sk-test"})
             return (await c.get("/health")).json(), (await c.get("/metrics")).text
 
@@ -75,3 +79,33 @@ def test_config_has_no_defaults_for_what_the_operator_must_decide():
     bad = {**RAW, "routes": {"llm": {"pool_short": "nope"}}}
     with pytest.raises(ConfigError, match="not in 'pools'"):
         GatewayConfig.from_dict(bad)
+
+
+def test_state_backend_has_no_default_and_redis_needs_a_url():
+    no_state = {k: v for k, v in RAW.items() if k != "state"}
+    with pytest.raises(ConfigError, match="state"):
+        GatewayConfig.from_dict(no_state)
+    with pytest.raises(ConfigError, match="redis_url"):
+        GatewayConfig.from_dict({**RAW, "state": {"backend": "redis"}})
+    with pytest.raises(ConfigError, match="backend"):
+        GatewayConfig.from_dict({**RAW, "state": {"backend": "etcd"}})
+
+
+def test_the_gateway_runs_on_the_redis_backend_with_prometheus_metrics():
+    import fakeredis
+
+    raw = {**RAW, "state": {"backend": "redis", "redis_url": "redis://unused"}, "telemetry": "prometheus"}
+    http = build(GatewayConfig.from_dict(raw), fake=True, redis_client=fakeredis.FakeAsyncRedis())
+
+    async def go():
+        await http.startup()  # writes the slots of the config into Redis
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=http.build()), base_url="http://t"
+        ) as c:
+            r = await c.post("/v1/chat/completions", json=BODY, headers={"authorization": "Bearer sk-test"})
+            return r, (await c.get("/metrics")).text
+
+    r, metrics = asyncio.run(go())
+    assert r.status_code == 200 and r.text.count("data: ") == 3
+    assert 'gateway_requests_total{department="sales",pool="short",status="200"} 1.0' in metrics
+    assert 'pool_in_flight{pool="short"} 0' in metrics

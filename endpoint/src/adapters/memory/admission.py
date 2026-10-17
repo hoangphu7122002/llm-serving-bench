@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 
 from core.admission.ledger import SlotLedger
+from core.admission.stats import PoolStats
 from core.admission.ticket import Ticket
 from core.ports import Clock
 
@@ -40,6 +41,9 @@ class InMemoryAdmission:
         self._events.pop(ticket.id, None)
         return True
 
+    async def renew(self, ticket: Ticket) -> None:
+        self.ledger(ticket.pool).renew(ticket.id, self.clock.now())
+
     async def release(self, ticket: Ticket) -> None:
         self._wake(self.ledger(ticket.pool).release(ticket.id, self.clock.now()))
         self._events.pop(ticket.id, None)
@@ -50,6 +54,11 @@ class InMemoryAdmission:
 
     async def set_capacity(self, pool: str, slots: int) -> None:
         self._wake(self.ledger(pool).set_capacity(slots, self.clock.now()))
+
+    async def stats(self, pool: str) -> PoolStats:
+        ledger, now = self.ledger(pool), self.clock.now()
+        self._wake(ledger.expire(now).granted)
+        return PoolStats(ledger.in_flight, ledger.capacity, ledger.depth, ledger.oldest_wait_s(now))
 
     def _wake(self, granted: list[Ticket]) -> None:
         for t in granted:

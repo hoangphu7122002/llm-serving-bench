@@ -13,7 +13,7 @@ client ──► apps/gateway (HTTP, SSE) ──► core/gateway (the use case) 
 | Folder | What | May import |
 |---|---|---|
 | [`src/core/`](src/core) | the rules: routing, fair share, slot ledger, SLO, scaling, batch policy, the gateway use case, and the **ports** | standard library only |
-| [`src/adapters/`](src/adapters) | everything that touches the outside: HTTP to a pool, Modal scaler, in-memory stores, (planned) Redis, SQS, S3, AWS | core + any library |
+| [`src/adapters/`](src/adapters) | everything that touches the outside: HTTP to a pool, Redis, SQS, S3, Modal and AWS scalers, Prometheus, in-memory stores | core + any library |
 | [`src/apps/`](src/apps) | the entrypoints that choose adapters and start something: `gateway` (today), `scaler`, `batch_api`, `batch_worker` (planned) | core + adapters |
 
 **No vendor lock-in** means: a vendor SDK (`modal`, `boto3`, `redis`, ...) appears only inside `src/adapters/`;
@@ -21,7 +21,8 @@ client ──► apps/gateway (HTTP, SSE) ──► core/gateway (the use case) 
 in the composition root, not a change in `core/`.
 
 ```bash
-make test    # 55 tests, ~2 s
+make setup   # once: a .venv with the test dependencies
+make test    # 84 tests, ~4 s
 make dev     # a gateway on :8080 answering from a fake pool
 curl -N localhost:8080/v1/chat/completions -H 'Authorization: Bearer sk-dev-sales' \
      -d '{"model":"qwen3-4b","stream":true,"messages":[{"role":"user","content":"hi"}]}'
