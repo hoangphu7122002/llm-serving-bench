@@ -1474,3 +1474,8 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - Measures the delta between SGLang on localhost and through the Modal URL (TTFT, TPOT at 8-48 streams of 500/150 tokens and 4-12 of 3000/150), ~$0.3-0.4 of GPU; not a capacity search. `s7_app.py` (1 x L4, benchmark image and Volumes, hard stop 3000 s), probe `s7` in `client.py` (+ TPOT), `remote_client.py --probe s7`, driver `s7_run.py` (credit check, always stops the app). 6 unit tests, no Modal. Stacked on PR #156. Not run yet.
 - `docs/notes/37-s7-plan.md`, structure.md.
+
+## Step 125 — `endpoint/`: the serving endpoint codebase, layers core · adapters · apps (2026-10-17)
+
+- A new project folder (the benchmark code is untouched) in the layout of the owner's servant repo: `core/` (standard library only; one folder per concept: routing, ratelimit, admission, slo, scaling, batch, gateway, ports), `adapters/` (the only place a vendor SDK is imported), `apps/` (composition roots). Logic in small classes (`Router`, `FairShareLimiter`, `SlotLedger`, `ScalingPolicy`, `RetryPolicy`, `GatewayService`, ...).
+- Working today: the gateway (auth, fair share, slot queue with deadline, SSE status frames, stream relay, TTFT / TPOT, `/metrics`) with in-memory adapters, `HttpUpstream` (follows Modal's 303), `ModalScaler`, a fake pool for `make dev`. Planned: Redis admission, SQS tasks, scaler and batch apps. 55 tests; the architecture test forbids vendor SDKs outside `adapters/` and proves it rejects violations. ADR 0001-0004.
