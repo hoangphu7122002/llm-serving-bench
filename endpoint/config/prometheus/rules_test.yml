@@ -1,0 +1,45 @@
+rule_files: [rules.yml]
+evaluation_interval: 15s
+tests:
+  - name: queue waits make PoolOverload fire after 1 min
+    interval: 15s
+    input_series:
+      - {series: 'pool_oldest_wait_seconds{pool="llm-short"}', values: "0x4 8x20"}
+      - {series: 'pool_in_flight{pool="llm-short"}', values: "10x30"}
+      - {series: 'pool_capacity{pool="llm-short"}', values: "64x30"}
+    alert_rule_test:
+      - {eval_time: 1m, alertname: PoolOverload, exp_alerts: []}
+      - eval_time: 3m
+        alertname: PoolOverload
+        exp_alerts:
+          - exp_labels: {pool: llm-short, signal: overload}
+            exp_annotations: {summary: "llm-short: queue waits > 5 s or in-flight > 70% of capacity for 1 min"}
+  - name: high load without waiting is also overload
+    interval: 15s
+    input_series:
+      - {series: 'pool_oldest_wait_seconds{pool="llm-long"}', values: "0x30"}
+      - {series: 'pool_in_flight{pool="llm-long"}', values: "7x30"}
+      - {series: 'pool_capacity{pool="llm-long"}', values: "8x30"}
+      - {series: 'pool_queue_depth{pool="llm-long"}', values: "0x30"}
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: PoolOverload
+        exp_alerts:
+          - exp_labels: {pool: llm-long, signal: overload}
+            exp_annotations: {summary: "llm-long: queue waits > 5 s or in-flight > 70% of capacity for 1 min"}
+  - name: a quiet pool is idle only after 10 min, and a pool with no capacity never is
+    interval: 1m
+    input_series:
+      - {series: 'pool_queue_depth{pool="embed"}', values: "0x30"}
+      - {series: 'pool_in_flight{pool="embed"}', values: "1x30"}
+      - {series: 'pool_capacity{pool="embed"}', values: "32x30"}
+      - {series: 'pool_queue_depth{pool="vlm"}', values: "0x30"}
+      - {series: 'pool_in_flight{pool="vlm"}', values: "0x30"}
+      - {series: 'pool_capacity{pool="vlm"}', values: "0x30"}
+    alert_rule_test:
+      - {eval_time: 5m, alertname: PoolIdle, exp_alerts: []}
+      - eval_time: 12m
+        alertname: PoolIdle
+        exp_alerts:
+          - exp_labels: {pool: embed, signal: idle}
+            exp_annotations: {summary: "embed: empty queue and under 10% in-flight for 10 min"}

@@ -27,5 +27,9 @@ run:  ## the gateway against the pools in CONFIG (default config/example.yaml)
 
 integration:  ## contract tests against real Redis + LocalStack (needs Docker); stops them after
 	docker compose up -d --wait redis localstack
-	ENDPOINT_REDIS_URL=redis://localhost:6379/15 ENDPOINT_AWS_URL=http://localhost:4566 $(PY) -m pytest -q tests/contract; \
+	ENDPOINT_REDIS_URL=redis://localhost:6379/15 ENDPOINT_AWS_URL=http://localhost:4566 $(PY) -m pytest -q tests/contract tests/unit/apps/test_scaler_redis.py; \
 	  code=$$?; docker compose down; exit $$code
+
+rules:  ## check and unit-test the Prometheus alert rules + Alertmanager config (needs Docker)
+	cd config/prometheus && docker run --rm -v "$$PWD":/c -w /c --entrypoint promtool prom/prometheus:v2.55.1 test rules rules_test.yml
+	cd config/prometheus && docker run --rm -v "$$PWD":/c --entrypoint amtool prom/alertmanager:v0.27.0 check-config /c/alertmanager.yml

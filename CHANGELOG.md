@@ -1486,3 +1486,12 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - The gateway picks them by config (`state.backend: memory | redis` with no default, `telemetry: memory | prometheus`); capacity of the config is written at startup (FastAPI lifespan).
 - Core changes the adapters forced: `UsageStore` became async, `Admission` gained `renew` (a long stream must renew its lease or the slot is given away; the gate renews every 30 s) and `stats`, `TaskQueue.dead_letter` takes the task (SQS cannot read a message by its receipt).
 - 84 tests; new `tests/contract/` runs one spec per port against every adapter (fakeredis with Lua, moto); ADR-0005.
+
+## Step 127 — `endpoint/`: Redis and LocalStack in CI-style runs, and the scaler app (2026-10-17)
+
+- `docker-compose.yml` (Redis 7.4, LocalStack 3.8) + `make integration`: the contract tests also run against the real servers (39/39 pass first time: Lua scripts, SQS DLQ, S3 behave like the fakes). PRs #160 and #161.
+- `apps/scaler`: Alertmanager webhook (`POST /alerts`, labels `pool` + `signal`) -> `ScalerService` -> platform (`modal` | `aws` | `memory`) and a reconcile loop that writes `capacity = ready replicas x slots` into the shared Redis. Idempotent (a repeated alert never scales twice), cooldowns (up 120 s, down 600 s), slots taken away before a replica goes, `WarmSchedule` floor before peak hours.
+- The gateway can leave capacity to the scaler (`state.capacity_owner: scaler`, needs redis) and exports `pool_capacity`.
+- `config/prometheus/`: PoolOverload (wait > 5 s or in-flight > 70% for 1 min) and PoolIdle (empty queue, < 10% for 10 min) with promtool unit tests (`make rules`), Alertmanager grouped by pool + signal so N gateway copies scale once.
+- Not verified: the whole loop (Prometheus -> Alertmanager -> scaler -> Modal) with real containers; `ModalScaler.ready_replicas` may count a starting container.
+

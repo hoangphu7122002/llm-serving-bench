@@ -7,6 +7,9 @@ a network, a GPU or a vendor account.
 endpoint/
 ├── AGENTS.md · CLAUDE.md · README.md · GLOSSARY.md · Makefile · pyproject.toml
 ├── config/example.yaml            operator config of the gateway (keys, routes, pools; no defaults in code)
+├── config/scaler.example.yaml     operator config of the scaler (pools, min/max, schedule)
+├── config/prometheus/             rules.yml (PoolOverload / PoolIdle) + rules_test.yml · alertmanager.yml · prometheus.yml
+├── docker-compose.yml             Redis + LocalStack for `make integration`
 ├── docs/                          structure.md (this) · adr/NNNN-*.md
 ├── src/                           PYTHONPATH=src
 │   ├── core/                      THE RULES. Standard library only. One folder per concept.
@@ -16,7 +19,8 @@ endpoint/
 │   │   ├── ratelimit/             FairShareLimiter (work-conserving fair share, hard cap)
 │   │   ├── admission/             Ticket · Priority · SlotLedger (slots, queue, leases, expiry)
 │   │   ├── slo/                   Tier · AttainmentWindow
-│   │   ├── scaling/               PoolState · ScaleRules · ScalingPolicy (overload / idle -> replicas)
+│   │   ├── scaling/               PoolState · ScaleRules · ScalingPolicy (overload / idle -> replicas) ·
+│   │   │                          ScalerService (alerts + reconcile, cooldowns, capacity) · WarmSchedule (floor before a peak)
 │   │   ├── batch/                 BatchLifecycle (status machine) · RetryPolicy (retry, dead-letter, permanent)
 │   │   ├── telemetry/             RequestRecord
 │   │   ├── gateway/               the use case: GatewayService · QueueGate · StreamRelay · frames · settings
@@ -37,13 +41,14 @@ endpoint/
 │   └── apps/                      THE ENTRYPOINTS. Choose adapters, start something.
 │       ├── gateway/               app.py (HTTP, SSE, lifespan) · sse.py · config.py (state.backend, telemetry) ·
 │       │                          entrypoint.py (composition root: memory or redis state, memory or prometheus telemetry)
-│       └── (planned)              scaler/ (Alertmanager webhook -> ScalingPolicy -> Scaler) · batch_api/ · batch_worker/
-│                                  (core has their rules: ScalingPolicy, BatchLifecycle, RetryPolicy; ports and adapters are done)
+│       ├── scaler/                app.py (POST /alerts = Alertmanager webhook, /state, reconcile loop) · config.py ·
+│       │                          entrypoint.py (platform modal | aws | memory, state memory | redis)
+│       └── (planned)              batch_api/ · batch_worker/ (core has their rules: BatchLifecycle, RetryPolicy)
 └── tests/
     ├── unit/{core,adapters,apps}/ pure and fast (no network, no vendor)
     ├── contract/                  one spec per port, run against EVERY adapter: Admission (memory, redis) ·
     │                              UsageStore · TaskQueue (memory, SQS) · BlobStore (memory, S3); vendors are faked
-    │                              (fakeredis, moto)
+    │                              (fakeredis, moto) and, with `make integration`, real (Redis, LocalStack)
     ├── conftest.py                dummy AWS credentials: a test never reaches a real account
     ├── fakes/                     fake_clock.py
     └── test_architecture.py       enforces the layers and proves the checker rejects violations
