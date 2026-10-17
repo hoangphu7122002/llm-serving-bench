@@ -1495,3 +1495,10 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - `config/prometheus/`: PoolOverload (wait > 5 s or in-flight > 70% for 1 min) and PoolIdle (empty queue, < 10% for 10 min) with promtool unit tests (`make rules`), Alertmanager grouped by pool + signal so N gateway copies scale once.
 - Not verified: the whole loop (Prometheus -> Alertmanager -> scaler -> Modal) with real containers; `ModalScaler.ready_replicas` may count a starting container.
 
+## Step 128 — `endpoint/`: Batch API and batch worker (2026-10-17)
+
+- `apps/batch_api`: OpenAI-style `POST /v1/files`, `POST /v1/batches`, `GET /v1/batches/{id}`, `POST .../cancel`, `GET /v1/files/{id}/content` (a department sees only its own files and batches; 404 otherwise). Validation fails the batch before anything is queued (not JSON, duplicate `custom_id`, wrong url, no `body.model`).
+- `apps/batch_worker`: pulls tasks from SQS, calls the gateway with the department key and `X-Priority: batch` (so batch uses spare capacity only), stores one result blob per task, counts it once (`BatchStore.record`, idempotent), retries 408/429/5xx with full-jitter backoff, dead-letters after 4 attempts (counted failed), keeps permanent errors (4xx) in `errors.jsonl`; the worker that records the last task assembles `output.jsonl` / `errors.jsonl`. Cancel and the 24 h expiry stop work; late tasks are dropped.
+- New ports `BatchStore` (memory, Redis with Lua CAS) and `GatewayClient` (HTTP). New contract spec `test_batches_contract.py` (also on real Redis, with 20 concurrent records).
+- Limits of v1: a worker that dies between FINALIZING and COMPLETED leaves the batch stuck (no sweeper yet); redrive of the DLQ = a new batch; state in Redis (14 days), not Postgres.
+

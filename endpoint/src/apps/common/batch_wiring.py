@@ -1,0 +1,45 @@
+"""Chooses the adapters of the batch state, queue and files from a BatchConfig. Shared by both batch apps,
+so the API and the workers cannot disagree about where things live."""
+
+from __future__ import annotations
+
+from adapters.memory.batches import InMemoryBatchStore
+from adapters.memory.blobs import InMemoryBlobStore
+from adapters.memory.tasks import InMemoryTaskQueue
+from apps.common.batch_config import BatchConfig
+
+
+def _aws_kwargs(section: dict) -> dict:
+    return {
+        k: v
+        for k, v in (("endpoint_url", section.get("endpoint_url")), ("region_name", section.get("region")))
+        if v
+    }
+
+
+def build_store(config: BatchConfig, redis_client=None):
+    if config.redis_url or redis_client is not None:
+        from adapters.redis_batches import RedisBatchStore
+
+        return (
+            RedisBatchStore(redis_client)
+            if redis_client is not None
+            else RedisBatchStore.from_url(config.redis_url)
+        )
+    return InMemoryBatchStore()
+
+
+def build_tasks(config: BatchConfig):
+    if config.tasks["backend"] == "sqs":
+        from adapters.sqs_tasks import SqsTaskQueue
+
+        return SqsTaskQueue(**_aws_kwargs(config.tasks))
+    return InMemoryTaskQueue()
+
+
+def build_blobs(config: BatchConfig):
+    if config.blobs["backend"] == "s3":
+        from adapters.s3_blobs import S3BlobStore
+
+        return S3BlobStore(config.blobs["bucket"], **_aws_kwargs(config.blobs))
+    return InMemoryBlobStore()

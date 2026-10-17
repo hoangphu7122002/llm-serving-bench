@@ -13,3 +13,11 @@ class UpstreamError(Exception):
     def __init__(self, message: str, status: int | None = None):
         super().__init__(message)
         self.status = status
+
+
+class NotFound(Exception):
+    """A file or batch that does not exist, or belongs to another department (the same answer on purpose)."""
+
+
+class InvalidRequest(Exception):
+    """The caller's request cannot be accepted as it is; the message says what to fix."""
