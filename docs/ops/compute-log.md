@@ -85,3 +85,5 @@ deleted; on GCP removed uv cache (9.2 GB), venv dir (8.7 GB, archive kept and ve
 | 2026-10-16 | Modal (backup) | L4 ×1 | ~0.35 | ~$0.4 (backup spend) | #28b one-l4-embed-capacity-vllm: 68.8 calls/s at p95 60 ms, 33.9k tokens/s batch (note 29) |
 | 2026-10-16 | Modal (backup) | L4 ×1 | ~0.6 | ~$0.7 (backup spend) | #27d one-l4-vlm-seeds-sglang (images, U=350, 3 seeds): 0.971 +- 0.038 (note 28) |
 | 2026-10-16 | Modal (backup) | L4 ×1 | ~0.6 | ~$0.7 (backup spend) | #27e one-l4-vlm-seeds-vllm (images, U=300, 3 seeds): 1.000 +- 0.000 (note 28) |
+| 2026-10-17 | Modal (backup) | CPU 1 core x several apps | ~1.0 | ~$0.25 (backup spend) | #spike S1-S6 (note 35): fake engine, SSE 30 min ok, 303 after 151 s on a cold pool, min_containers immediate |
+| 2026-10-17 | Modal (backup) | CPU several apps | ~1.0 | ~$0.4 (backup spend) | #spike part 2 (note 36): in-region S2/S5/S6, scaledown 60 s -> 126 s, 300 s -> 354 s; Flash deployed, not measured |

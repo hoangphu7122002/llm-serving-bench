@@ -1,0 +1,70 @@
+{
+  "probe": "s1",
+  "url": "https://hoangphu7122002ai--probe-s1-serve.us-east.modal.run",
+  "args": {
+    "probe": "s1",
+    "url": "https://hoangphu7122002ai--probe-s1-serve.us-east.modal.run",
+    "minutes": [
+      1.0,
+      5.0,
+      15.0,
+      30.0
+    ],
+    "levels": [
+      100,
+      300
+    ],
+    "duration": 30,
+    "tokens": 60,
+    "tpot_ms": 30,
+    "calls": 100,
+    "cap": 600,
+    "app": "",
+    "account": null,
+    "target": 3
+  },
+  "result": {
+    "runs": [
+      {
+        "minutes": 1.0,
+        "ok": true,
+        "status": 200,
+        "ttft_s": 4.2434510418679565,
+        "total_s": 63.56225762492977,
+        "tokens": 60,
+        "ended": "done",
+        "container": "ta-01M52V0PN0Z9DTEZVVM2N0GNSR"
+      },
+      {
+        "minutes": 5.0,
+        "ok": true,
+        "status": 200,
+        "ttft_s": 2.0544736669398844,
+        "total_s": 301.7324467499275,
+        "tokens": 300,
+        "ended": "done",
+        "container": "ta-01M52V0PN0Z9DTEZVVM2N0GNSR"
+      },
+      {
+        "minutes": 15.0,
+        "ok": true,
+        "status": 200,
+        "ttft_s": 1.8315189590211958,
+        "total_s": 902.2957394171972,
+        "tokens": 900,
+        "ended": "done",
+        "container": "ta-01M52V0PN0Z9DTEZVVM2N0GNSR"
+      },
+      {
+        "minutes": 30.0,
+        "ok": true,
+        "status": 200,
+        "ttft_s": 1.717998957959935,
+        "total_s": 1688.1326739168726,
+        "tokens": 1800,
+        "ended": "done",
+        "container": "ta-01M52VKRT12BGWYTJ52AZ3EA5R"
+      }
+    ]
+  }
+}

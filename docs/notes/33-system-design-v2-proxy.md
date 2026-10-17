@@ -50,7 +50,7 @@ The dispatcher does not call Modal. It grants permission to call and counts slot
  wait over T -> remove ticket -> 503;  gateway dies -> lease TTL frees the slot
 ```
 - Implemented as a few Lua scripts called by the gateways, not as a separate process. A service is added only if fair share per department needs it.
-- Containers still starting (cold start ~4 min, note 32) are not in `capacity`, so requests wait in the queue instead of piling onto Modal.
+- Containers still starting (cold start ~4 min, note 32) are not in `capacity` (the scaler writes it when the container answers, note 35), so requests wait in the queue instead of piling onto Modal.
 
 ## 5. Batch API (OpenAI style)
 - `POST /v1/files` (jsonl), `POST /v1/batches`, `GET /v1/batches/{id}`, `GET /v1/files/{id}/content`. Window 24 h. States: `validating -> in_progress -> finalizing -> completed | failed | expired | cancelled`, with `request_counts`.
@@ -104,7 +104,8 @@ The dispatcher does not call Modal. It grants permission to call and counts slot
 | LiteLLM, Envoy AI Gateway | auth, limits, relay, metrics | no queue with deadline, no fair share, no SLO attainment: the three gaps filled by own code |
 Sources: NVIDIA Dynamo architecture docs, Ray Serve LLM docs, Modal examples, LiteLLM docs (read 2026-10-16). Class names and versions change between releases: pin versions.
 
-## 11. Not verified (spike before building much)
+## 11. Not verified (spike before building much; results in [note 35](35-modal-spike-results.md))
+Spike 2026-10-17: SSE streams of 30 min work (items 1); a cold request is held and completes if the client follows the 303 sent after ~150 s (item 2); `min_containers` changes take effect at once, the delay is the engine start-up (item 3); a plain URL gives no replica choice (item 4). Items 5 and 6 are still open.
 1. Modal web endpoint: longest SSE stream, request timeout, hundreds of parallel connections to one URL.
 2. What the client sees when a request arrives at a container that is still starting.
 3. How fast `min_containers` can be changed from the SDK.

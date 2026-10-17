@@ -29,7 +29,9 @@ KIND = env("PROBE_KIND", "asgi")
 image = (
     modal.Image.debian_slim(python_version="3.12")
     .pip_install("uvicorn==0.34.0")
-    .add_local_file(HERE / "fake_engine.py", "/root/fake_engine.py")
+    # the container imports this file again without the deploy-time environment: bake PROBE_* into the image
+    .env({k: v for k, v in os.environ.items() if k.startswith("PROBE_")})
+    .add_local_file(HERE / "fake_engine.py", "/root/fake_engine.py")  # local files last
 )
 app = modal.App(f"probe-{VARIANT}", image=image)
 

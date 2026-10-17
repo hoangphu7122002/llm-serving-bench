@@ -1457,3 +1457,15 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - `scripts/spike/modal_probe/`: `fake_engine.py` (raw ASGI SSE engine, TTFT / TPOT / start-up delay set per request or deploy), `app.py` (one Modal app per variant from env: `PROBE_VARIANT`, `PROBE_START_DELAY`, `PROBE_MIN`, `PROBE_MAX_INPUTS`, `PROBE_KIND=asgi|flash`; function timeout 3600 s), `client.py` (probes S1-S6, time caps, light JSON to `results/spike/`).
 - Unit tests run the engine and the client against each other in-process (no Modal). Nothing deployed or run yet; S7 (real SGLang) reuses the existing plan driver and is not in this PR.
 - Found while writing: the default Modal function timeout is 300 s (set to 3600 here, else S1 would measure the default); Flash needs `proxy_regions` and `target_inputs` instead of `max_inputs`.
+
+## Step 121 — Results: Modal spike S1-S6 on CPU with a fake engine (2026-10-17)
+
+- Streams of 30 min work; a cold request gets HTTP 303 after ~151 s and completes (200 after 246 s) when the client follows redirects; `min_containers` takes effect at once (delay = engine start-up); no affinity on a plain URL (200 calls: 159 / 41 over 2 containers); 100-1000 parallel streams show only client-side failures from the laptop, Modal adds containers gradually.
+- Bug fixed: `PROBE_*` env was not visible in the container (baked into the image now); `--follow` added to the client. Note 33 section 11 updated. Cost ~$0.25 (backup). S7 and parts of S2 / S5 / S6 not done.
+- `docs/notes/35-modal-spike-results.md`, `results/spike/`, compute-log row, structure.md.
+
+## Step 122 — Results: Modal spike, in-region probes and scale-down time (2026-10-17)
+
+- From a container in the same region: 100-1000 streams fail <= 0.3% (laptop: 13%); TTFT grows 0.7 -> 10 s because Modal queues without priority; `/health` RTT p50 0.28 s, first token at TTFT 0 p50 0.16 s (entry overhead of a web endpoint); `scaledown_window` 60 / 300 / 600 / 1200 s -> gone after 126 / 354 / 662 / 1268 s (window + ~55-68 s); entry overhead 0.16-0.5 s varies between runs; Flash (old decorator) answered 502, not measured.
+- Architecture notes: keep in-flight below ready capacity (our queue, not Modal's), through-Modal edges to be measured (S7), VLM window ~540 s. Flash deployed but not measured; run cut when the laptop shut down, all apps stopped by hand.
+- `docs/notes/36-modal-spike-in-region.md`, `scripts/spike/modal_probe/remote_client.py`, `results/spike/*-remote.json`, compute-log row.

@@ -1,0 +1,35 @@
+{
+  "probe": "s3",
+  "url": "https://hoangphu7122002ai--probe-s3b-serve.us-east.modal.run",
+  "args": {
+    "probe": "s3",
+    "url": "https://hoangphu7122002ai--probe-s3b-serve.us-east.modal.run",
+    "minutes": [
+      1,
+      5
+    ],
+    "levels": [
+      100,
+      300
+    ],
+    "duration": 30,
+    "tokens": 60,
+    "tpot_ms": 30,
+    "calls": 100,
+    "cap": 120.0,
+    "follow": false,
+    "app": "",
+    "account": null,
+    "target": 3
+  },
+  "result": {
+    "ok": true,
+    "status": 200,
+    "ttft_s": 2.2497576670721173,
+    "total_s": 2.49778616707772,
+    "tokens": 8,
+    "ended": "done",
+    "container": "ta-01M52VFFC9130JMBS0QAH50ATR",
+    "waited_s": 2.5
+  }
+}

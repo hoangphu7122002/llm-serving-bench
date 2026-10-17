@@ -19,7 +19,8 @@ from pathlib import Path
 
 import httpx
 
-ROOT = Path(__file__).resolve().parents[3]
+_P = Path(__file__).resolve().parents
+ROOT = _P[3] if len(_P) > 3 else Path("/tmp")
 OUT = ROOT / "results" / "spike"
 
 
@@ -77,10 +78,15 @@ async def stream_once(
     return r
 
 
+FOLLOW = False  # --follow: follow redirects (Modal answers a request older than ~150 s with 303)
+
+
 def client(timeout_s: float, limits: int = 2000) -> httpx.AsyncClient:
     t = httpx.Timeout(timeout_s, connect=30.0)
     return httpx.AsyncClient(
-        timeout=t, limits=httpx.Limits(max_connections=limits, max_keepalive_connections=limits)
+        follow_redirects=FOLLOW,
+        timeout=t,
+        limits=httpx.Limits(max_connections=limits, max_keepalive_connections=limits),
     )
 
 
@@ -215,6 +221,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--tpot-ms", type=float, default=30)
     ap.add_argument("--calls", type=int, default=100)
     ap.add_argument("--cap", type=float, default=600, help="time cap in seconds (s3, s4)")
+    ap.add_argument("--follow", action="store_true", help="follow redirects (303 after ~150 s on Modal)")
     ap.add_argument("--app", default="")
     ap.add_argument("--account", default=None)
     ap.add_argument("--target", type=int, default=3)
@@ -222,6 +229,8 @@ def main(argv: list[str] | None = None) -> int:
         "--header", action="append", default=[], help="KEY=VALUE, e.g. Modal-Key=... (S6 proxy auth)"
     )
     a = ap.parse_args(argv)
+    global FOLLOW
+    FOLLOW = a.follow
     url = a.url.rstrip("/")
     headers = dict(h.split("=", 1) for h in a.header) or None
     runs = {

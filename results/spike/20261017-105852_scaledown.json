@@ -1,0 +1,14 @@
+{
+  "600": {
+    "deploy_ok": true,
+    "deploy_tail": null,
+    "first_status": 200,
+    "idle_to_gone_s": 661.8
+  },
+  "1200": {
+    "deploy_ok": true,
+    "deploy_tail": null,
+    "first_status": 200,
+    "idle_to_gone_s": 1267.6
+  }
+}

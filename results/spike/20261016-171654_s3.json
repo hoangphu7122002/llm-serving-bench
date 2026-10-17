@@ -1,0 +1,34 @@
+{
+  "probe": "s3",
+  "url": "https://hoangphu7122002ai--probe-s3a-serve.us-east.modal.run",
+  "args": {
+    "probe": "s3",
+    "url": "https://hoangphu7122002ai--probe-s3a-serve.us-east.modal.run",
+    "minutes": [
+      1,
+      5
+    ],
+    "levels": [
+      100,
+      300
+    ],
+    "duration": 30,
+    "tokens": 60,
+    "tpot_ms": 30,
+    "calls": 100,
+    "cap": 600.0,
+    "app": "",
+    "account": null,
+    "target": 3
+  },
+  "result": {
+    "ok": false,
+    "status": 303,
+    "ttft_s": null,
+    "total_s": null,
+    "tokens": 0,
+    "ended": "error",
+    "error": "",
+    "waited_s": 150.9
+  }
+}

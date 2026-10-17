@@ -1,0 +1,57 @@
+{
+  "probe": "s2",
+  "where": "modal us-east container",
+  "url": "https://hoangphu7122002ai--probe-ab-flash-flash.us-east.modal.direct",
+  "result": {
+    "rows": [
+      {
+        "level": 100,
+        "calls": 6255,
+        "ok": 0,
+        "failed": 6255,
+        "status": {
+          "503": 6255
+        },
+        "errors": [
+          "{\"error\":\"no upstreams available\"}"
+        ],
+        "ttft_s": {
+          "n": 0
+        },
+        "containers": 0
+      },
+      {
+        "level": 300,
+        "calls": 7627,
+        "ok": 0,
+        "failed": 7627,
+        "status": {
+          "503": 7627
+        },
+        "errors": [
+          "{\"error\":\"no upstreams available\"}"
+        ],
+        "ttft_s": {
+          "n": 0
+        },
+        "containers": 0
+      },
+      {
+        "level": 600,
+        "calls": 8389,
+        "ok": 0,
+        "failed": 8389,
+        "status": {
+          "503": 8389
+        },
+        "errors": [
+          "{\"error\":\"no upstreams available\"}"
+        ],
+        "ttft_s": {
+          "n": 0
+        },
+        "containers": 0
+      }
+    ]
+  }
+}
