@@ -1509,3 +1509,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Found while wiring: with a platform that starts at 0 replicas the scaler never told it the minimum; the first `reconcile` now sets `max(min_replicas, schedule floor)`. Host ports are 18080 / 18081 / 18090 because 8080 was taken by another project.
 - Not verified: scale-down in the stack (idle needs 10 min quiet), Modal / AWS platforms (no credit), the stuck-FINALIZING case.
 
+## Step 130 — `endpoint/`: failure checks on the stack, all pass (2026-10-17)
+
+- `scripts/chaos.py` (`make chaos`) on the Compose stack, 4/4 PASS: (1) scale down: after a load capacity 4 -> 8 -> 4 once the pool is idle (idle rule 90 s, `down_quiet_s` 60 s in the stack config); (2) a restarting gateway keeps the capacity the scaler wrote (`capacity_owner: scaler`); (3) a batch of 12 completes 12/12 after the worker is killed mid-batch (unacked tasks come back after the visibility timeout, 30 s in the stack); (4) engine stopped: tasks retry, 2 land in `batch-tasks-dlq` after 4 attempts, the batch ends `completed` with 2 failed.
+- `tasks.visibility_timeout_s` is now a config key of the batch apps (default stays 300 s).
+- Still open: Modal / AWS platforms (no credit), a batch stuck in FINALIZING (no sweeper), through-Modal capacity edges.
+

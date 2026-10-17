@@ -1,5 +1,5 @@
 state: {backend: redis, redis_url: "redis://redis:6379/1"}
-tasks: {backend: sqs, endpoint_url: "http://localstack:4566", region: us-east-1}
+tasks: {backend: sqs, endpoint_url: "http://localstack:4566", region: us-east-1, visibility_timeout_s: 30}
 blobs: {backend: s3, bucket: llm-batches, endpoint_url: "http://localstack:4566", region: us-east-1}
 keys:
   sk-dev-sales:   {department: sales}
