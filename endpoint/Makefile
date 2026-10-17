@@ -24,3 +24,8 @@ dev:  ## the gateway on :8080 with a fake pool (no engine, no GPU)
 
 run:  ## the gateway against the pools in CONFIG (default config/example.yaml)
 	PYTHONPATH=src $(PY) -m apps.gateway.entrypoint --config $(or $(CONFIG),config/example.yaml)
+
+integration:  ## contract tests against real Redis + LocalStack (needs Docker); stops them after
+	docker compose up -d --wait redis localstack
+	ENDPOINT_REDIS_URL=redis://localhost:6379/15 ENDPOINT_AWS_URL=http://localhost:4566 $(PY) -m pytest -q tests/contract; \
+	  code=$$?; docker compose down; exit $$code

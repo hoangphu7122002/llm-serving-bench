@@ -6,18 +6,21 @@ import asyncio
 import fakeredis
 import pytest
 from fake_clock import FakeClock
+from integration import real_redis
 
 from adapters.memory.admission import InMemoryAdmission
 from adapters.redis_admission import RedisAdmission
 from core.admission.ticket import Priority, Ticket
 
 
-@pytest.fixture(params=["memory", "redis"])
+@pytest.fixture(params=["memory", "redis", "real-redis"])
 def env(request):
     clock = FakeClock(1_000_000.0)
     if request.param == "memory":
         return InMemoryAdmission(clock, lease_ttl_s=10), clock
-    return RedisAdmission(fakeredis.FakeAsyncRedis(), clock, lease_ttl_s=10), clock
+    if request.param == "redis":
+        return RedisAdmission(fakeredis.FakeAsyncRedis(), clock, lease_ttl_s=10), clock
+    return RedisAdmission(real_redis(), clock, lease_ttl_s=10), clock
 
 
 def ticket(clock, i, pool="p", prio=Priority.CHAT, deadline_s=30.0, at=None):

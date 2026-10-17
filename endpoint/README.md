@@ -22,7 +22,8 @@ in the composition root, not a change in `core/`.
 
 ```bash
 make setup   # once: a .venv with the test dependencies
-make test    # 84 tests, ~4 s
+make test    # 84 tests + 13 skipped (real-server cases), ~4 s, no Docker
+make integration  # same contract tests against real Redis + LocalStack (needs Docker), ~30 s
 make dev     # a gateway on :8080 answering from a fake pool
 curl -N localhost:8080/v1/chat/completions -H 'Authorization: Bearer sk-dev-sales' \
      -d '{"model":"qwen3-4b","stream":true,"messages":[{"role":"user","content":"hi"}]}'
