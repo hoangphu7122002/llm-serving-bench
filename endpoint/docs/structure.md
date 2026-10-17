@@ -10,7 +10,10 @@ endpoint/
 ├── config/scaler.example.yaml     operator config of the scaler (pools, min/max, schedule)
 ├── config/batch.example.yaml      operator config of the Batch API and workers (state, SQS, S3, keys)
 ├── config/prometheus/             rules.yml (PoolOverload / PoolIdle) + rules_test.yml · alertmanager.yml · prometheus.yml
-├── docker-compose.yml             Redis + LocalStack for `make integration`
+├── docker-compose.yml             `make integration`: Redis + LocalStack · `make stack` (profile stack): the whole endpoint
+├── Dockerfile                     one image for every app; the command picks which
+├── config/compose/                the stack's configs (gateway, scaler, batch, short-`for:` rules, Prometheus, Alertmanager)
+├── scripts/smoke.py               end to end on the stack: chat, embeddings, batch, overload -> scaler (`make e2e`)
 ├── docs/                          structure.md (this) · adr/NNNN-*.md
 ├── src/                           PYTHONPATH=src
 │   ├── core/                      THE RULES. Standard library only. One folder per concept.
@@ -47,6 +50,7 @@ endpoint/
 │       │                          entrypoint.py (composition root: memory or redis state, memory or prometheus telemetry)
 │       ├── scaler/                app.py (POST /alerts = Alertmanager webhook, /state, reconcile loop) · config.py ·
 │       │                          entrypoint.py (platform modal | aws | memory, state memory | redis)
+│       ├── fake_engine/           an OpenAI-compatible engine with set TTFT / TPOT (the stack's pool, no GPU)
 │       ├── batch_api/             app.py (OpenAI-style /v1/files, /v1/batches, cancel) · entrypoint.py
 │       ├── batch_worker/          runner.py (N coroutines pulling tasks) · entrypoint.py
 │       └── common/                batch_config.py · batch_wiring.py (state, queue, files chosen once for both apps)

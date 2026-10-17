@@ -53,6 +53,7 @@ class ScalerService:
         self._target: dict[str, int] = {}
         self._changed_at: dict[str, float] = {}
         self._busy_at: dict[str, float] = {}
+        self._started: set[str] = set()
         self._lock = asyncio.Lock()
         self.history: list[Outcome] = []
 
@@ -77,12 +78,18 @@ class ScalerService:
             return await self._apply(pool, signal, state, target, reason)
 
     async def reconcile(self) -> list[Outcome]:
-        """Capacity = ready replicas x slots each; warm floor from the schedule."""
+        """Capacity = ready replicas x slots each; warm floor from the schedule. The first call also tells the
+        platform the starting count (at least `min_replicas`), so the scaler owns the minimum."""
         out = []
         async with self._lock:
             for pool in self.policies:
                 state = await self._observe(pool)
                 floor = self.schedule.floor(pool, self.clock.now())
+                if pool not in self._started:  # first look: the platform is told the replicas we believe in
+                    self._started.add(pool)
+                    await self.scaler.set_replicas(pool, max(state.replicas_target, floor))
+                    self._target[pool] = max(state.replicas_target, floor)
+                    state = await self._observe(pool)
                 if floor > state.replicas_target:
                     out.append(await self._apply(pool, "schedule", state, floor, "warm before peak"))
                 else:
