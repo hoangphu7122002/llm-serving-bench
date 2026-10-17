@@ -21,20 +21,30 @@ endpoint/
 │   │   ├── telemetry/             RequestRecord
 │   │   ├── gateway/               the use case: GatewayService · QueueGate · StreamRelay · frames · settings
 │   │   └── ports/                 Protocols: Clock · KeyStore · UsageStore · Admission · Upstream · Telemetry ·
-│   │                              Scaler · TaskQueue
+│   │                              Scaler · TaskQueue · BlobStore
 │   ├── adapters/                  THE OUTSIDE. Implements ports. The only place a vendor SDK is imported.
 │   │   ├── http_upstream.py       any OpenAI-compatible URL (Modal, a VM, Kubernetes): follows Modal's 303
-│   │   ├── modal_scaler.py        Modal: min_containers, runner count            [vendor: modal]
+│   │   ├── redis_admission.py     slots + queue shared by all gateway copies (Lua = SlotLedger rules)  [redis]
+│   │   ├── redis_usage.py         fair-share usage window shared by all copies                         [redis]
+│   │   ├── sqs_tasks.py           durable batch tasks + `<queue>-dlq`                                  [boto3]
+│   │   ├── s3_blobs.py            batch files (S3, MinIO, LocalStack)                                  [boto3]
+│   │   ├── modal_scaler.py        Modal: min_containers, runner count                                  [modal]
+│   │   ├── aws_scaler.py          one Auto Scaling Group per pool                                      [boto3]
+│   │   ├── prometheus_telemetry.py counters + TTFT / TPOT / queue-wait histograms                      [prometheus]
 │   │   ├── fake_upstream.py       an engine-less pool for dev and tests
 │   │   ├── system_clock.py
-│   │   ├── memory/                keys · usage · admission · telemetry · tasks · scaler: one process, no I/O
-│   │   └── (planned)              redis_admission.py (Lua on the SlotLedger rules) · sqs_tasks.py · s3_blobs.py ·
-│   │                              aws_scaler.py · prometheus_telemetry.py   [vendors: redis, boto3, prometheus]
+│   │   └── memory/                keys · usage · admission · telemetry · tasks · blobs · scaler: one process, no I/O
 │   └── apps/                      THE ENTRYPOINTS. Choose adapters, start something.
-│       ├── gateway/               app.py (HTTP, SSE) · sse.py · config.py · entrypoint.py (composition root)
+│       ├── gateway/               app.py (HTTP, SSE, lifespan) · sse.py · config.py (state.backend, telemetry) ·
+│       │                          entrypoint.py (composition root: memory or redis state, memory or prometheus telemetry)
 │       └── (planned)              scaler/ (Alertmanager webhook -> ScalingPolicy -> Scaler) · batch_api/ · batch_worker/
+│                                  (core has their rules: ScalingPolicy, BatchLifecycle, RetryPolicy; ports and adapters are done)
 └── tests/
     ├── unit/{core,adapters,apps}/ pure and fast (no network, no vendor)
+    ├── contract/                  one spec per port, run against EVERY adapter: Admission (memory, redis) ·
+    │                              UsageStore · TaskQueue (memory, SQS) · BlobStore (memory, S3); vendors are faked
+    │                              (fakeredis, moto)
+    ├── conftest.py                dummy AWS credentials: a test never reaches a real account
     ├── fakes/                     fake_clock.py
     └── test_architecture.py       enforces the layers and proves the checker rejects violations
 ```
@@ -56,6 +66,11 @@ apps/gateway/app.py  POST /v1/chat/completions  (Bearer key, X-Priority)
        KeyStore.lookup ─► Router.pool_for ─► FairShareLimiter.decide ─► QueueGate.enter / wait_slice
        ─► StreamRelay.run ─► Upstream.stream (adapters/http_upstream) ─► frames ─► Telemetry.record
 ```
+
+## Contract tests
+A port is specified once, in `tests/contract/`, and every adapter must pass the same cases. `SlotLedger` is the reference
+for `Admission`: the in-memory adapter wraps it and the Redis adapter reproduces it in Lua. A new adapter for a port
+is accepted when it joins the parametrised fixture of that port and the whole file passes.
 
 ## Adding a vendor
 1. Find the port in `core/ports/` it implements (or add a small one, with an ADR if it changes the design).
