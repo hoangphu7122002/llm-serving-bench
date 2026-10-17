@@ -14,10 +14,10 @@ test:  ## unit + contract tests + architecture rules
 	$(PY) -m pytest -q
 
 lint:  ## ruff check + format check
-	$(PY) -m ruff check src tests && $(PY) -m ruff format --check src tests
+	$(PY) -m ruff check src tests scripts && $(PY) -m ruff format --check src tests scripts
 
 fmt:  ## ruff format
-	$(PY) -m ruff format src tests
+	$(PY) -m ruff format src tests scripts
 
 dev:  ## the gateway on :8080 with a fake pool (no engine, no GPU)
 	PYTHONPATH=src $(PY) -m apps.gateway.entrypoint --config config/example.yaml --fake
@@ -32,4 +32,19 @@ integration:  ## contract tests against real Redis + LocalStack (needs Docker); 
 
 rules:  ## check and unit-test the Prometheus alert rules + Alertmanager config (needs Docker)
 	cd config/prometheus && docker run --rm -v "$$PWD":/c -w /c --entrypoint promtool prom/prometheus:v2.55.1 test rules rules_test.yml
+	cd config/compose && docker run --rm -v "$$PWD":/c -w /c --entrypoint promtool prom/prometheus:v2.55.1 check rules rules.yml
 	cd config/prometheus && docker run --rm -v "$$PWD":/c --entrypoint amtool prom/alertmanager:v0.27.0 check-config /c/alertmanager.yml
+
+stack:  ## the whole endpoint on a fake engine, in Docker (gateway :18080, Batch API :18081, scaler :18090, Prometheus :9090)
+	docker compose --profile stack build fake-engine
+	docker compose --profile stack up -d --wait
+
+stack-down:  ## stop the stack and remove its containers
+	docker compose --profile stack down
+
+e2e:  ## start the stack, run scripts/smoke.py against it, stop it (needs Docker; ~3 min)
+	docker compose --profile stack build fake-engine
+	docker compose --profile stack up -d --wait
+	$(PY) scripts/smoke.py; code=$$?; \
+	  if [ $$code -ne 0 ]; then docker compose --profile stack logs --tail=40 gateway scaler batch-worker; fi; \
+	  docker compose --profile stack down; exit $$code

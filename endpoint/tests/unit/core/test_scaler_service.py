@@ -95,6 +95,9 @@ def test_schedule_warms_before_the_peak_and_is_a_floor_for_idle():
     peak = datetime(2026, 10, 19, 9, 0, tzinfo=tz).timestamp()  # a Monday
     window = WarmWindow("p", 3, ("mon",), "08:30", "18:00", "Asia/Ho_Chi_Minh")
     svc, adm, scaler, clock = make(WarmSchedule([window]), ready=1)
+    clock.t = peak - 24 * 3600  # Sunday: no floor, the first look sets the minimum
+    run(svc.reconcile())
+    assert scaler.target == {"p": 1}
     clock.t = peak
     out = run(svc.reconcile())
     assert [(o.signal, o.target) for o in out] == [("schedule", 3)]
@@ -107,3 +110,11 @@ def test_schedule_warms_before_the_peak_and_is_a_floor_for_idle():
     assert (
         WarmSchedule([window]).floor("p", datetime(2026, 10, 20, 9, 0, tzinfo=tz).timestamp()) == 0
     )  # Tuesday
+
+
+def test_first_reconcile_tells_the_platform_the_minimum():
+    svc, adm, scaler, clock = make(ready=0)
+    run(svc.reconcile())
+    assert scaler.target == {"p": 1}  # min_replicas
+    run(svc.reconcile())  # only once
+    assert svc.history == []

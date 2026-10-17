@@ -1502,3 +1502,10 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - New ports `BatchStore` (memory, Redis with Lua CAS) and `GatewayClient` (HTTP). New contract spec `test_batches_contract.py` (also on real Redis, with 20 concurrent records).
 - Limits of v1: a worker that dies between FINALIZING and COMPLETED leaves the batch stuck (no sweeper yet); redrive of the DLQ = a new batch; state in Redis (14 days), not Postgres.
 
+## Step 129 — `endpoint/`: the whole stack in Docker Compose, checked end to end on a fake engine (2026-10-17)
+
+- `make stack`: Redis, LocalStack (SQS, S3 + bucket), fake engine (`apps/fake_engine`, SSE / JSON with set TTFT and TPOT), gateway (`capacity_owner: scaler`, Prometheus metrics), scaler (fake platform, short cooldowns), Batch API, batch worker, Prometheus, Alertmanager; one `Dockerfile`; configs in `config/compose/` (same rules as `config/prometheus/` with shorter `for:`).
+- `scripts/smoke.py` (`make e2e`) **passes on the first full run**: scaler gives `llm-short` 4 slots; chat stream, embeddings; batch of 5 through SQS -> worker -> gateway -> S3 completes; 30 long chats on 4 slots make `PoolOverload` fire, Alertmanager call the scaler and capacity grow 4 -> 8 (28/30 answered 200, 2 waited past 30 s -> 503 by design).
+- Found while wiring: with a platform that starts at 0 replicas the scaler never told it the minimum; the first `reconcile` now sets `max(min_replicas, schedule floor)`. Host ports are 18080 / 18081 / 18090 because 8080 was taken by another project.
+- Not verified: scale-down in the stack (idle needs 10 min quiet), Modal / AWS platforms (no credit), the stuck-FINALIZING case.
+

@@ -1,0 +1,10 @@
+# Scaler in the Docker Compose stack: a fake platform whose replicas answer at once. Short cooldowns for a demo.
+platform: memory
+state: {backend: redis, redis_url: "redis://redis:6379/0"}
+reconcile_interval_s: 3
+cooldown_up_s: 20
+cooldown_down_s: 60
+pools:
+  llm-short: {min_replicas: 1, max_replicas: 4, max_inflight_per_replica: 4}
+  llm-long:  {min_replicas: 1, max_replicas: 2, max_inflight_per_replica: 4}
+  embed:     {min_replicas: 1, max_replicas: 2, max_inflight_per_replica: 4}

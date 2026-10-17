@@ -23,6 +23,8 @@ in the composition root, not a change in `core/`.
 ```bash
 make setup   # once: a .venv with the test dependencies
 make test    # 84 tests + 13 skipped (real-server cases), ~4 s, no Docker
+make stack        # the whole endpoint in Docker on a fake engine (gateway :18080, Batch API :18081, scaler :18090)
+make e2e          # stack + scripts/smoke.py + stack down (~3 min)
 make rules        # promtool test of the alert rules + amtool check of Alertmanager (needs Docker)
 make integration  # same contract tests against real Redis + LocalStack (needs Docker), ~30 s
 make dev     # a gateway on :8080 answering from a fake pool
