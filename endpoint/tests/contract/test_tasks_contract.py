@@ -5,13 +5,13 @@ import json
 
 import boto3
 import pytest
-from moto import mock_aws
+from integration import aws, delete_all_queues, localstack_kwargs
 
 from adapters.memory.tasks import InMemoryTaskQueue
 from adapters.sqs_tasks import SqsTaskQueue
 
 
-@pytest.fixture(params=["memory", "sqs"])
+@pytest.fixture(params=["memory", "sqs", "localstack-sqs"])
 def env(request):
     if request.param == "memory":
         q = InMemoryTaskQueue()
@@ -21,8 +21,9 @@ def env(request):
 
         yield q, dlq, q.redeliver
         return
-    with mock_aws():
-        client = boto3.client("sqs")
+    with aws(request.param.startswith("localstack")):
+        client = boto3.client("sqs", **localstack_kwargs(request.param.startswith("localstack")))
+        delete_all_queues(client)
         q = SqsTaskQueue(client, visibility_timeout_s=0)  # 0: an unacked message is visible again at once
 
         async def dlq(queue):

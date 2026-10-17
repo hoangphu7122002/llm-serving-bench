@@ -4,16 +4,19 @@ import asyncio
 
 import fakeredis
 import pytest
+from integration import real_redis
 
 from adapters.memory.usage import InMemoryUsageStore
 from adapters.redis_usage import RedisUsageStore
 
 
-@pytest.fixture(params=["memory", "redis"])
+@pytest.fixture(params=["memory", "redis", "real-redis"])
 def store(request):
     if request.param == "memory":
         return InMemoryUsageStore(window_s=10)
-    return RedisUsageStore(fakeredis.FakeAsyncRedis(), window_s=10)
+    if request.param == "redis":
+        return RedisUsageStore(fakeredis.FakeAsyncRedis(), window_s=10)
+    return RedisUsageStore(real_redis(), window_s=10)
 
 
 def test_window_slides_and_departments_are_separate(store):
