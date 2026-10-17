@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
@@ -16,11 +17,26 @@ PATHS = ("/v1/chat/completions", "/v1/embeddings")
 
 
 class GatewayHttp:
-    def __init__(self, service: GatewayService, metrics_text: Callable[[], str] = lambda: ""):
-        self.service, self.metrics_text = service, metrics_text
+    def __init__(
+        self,
+        service: GatewayService,
+        metrics_text: Callable[[], Awaitable[str]] | None = None,
+        on_startup: Callable[[], Awaitable[None]] | None = None,
+    ):
+        self.service, self.metrics_text, self.on_startup = service, metrics_text, on_startup
+
+    async def startup(self) -> None:
+        """What runs once before serving: the slots the config grants until a scaler takes over."""
+        if self.on_startup:
+            await self.on_startup()
 
     def build(self) -> FastAPI:
-        app = FastAPI(title="llm-endpoint gateway")
+        @asynccontextmanager
+        async def lifespan(_: FastAPI):
+            await self.startup()
+            yield
+
+        app = FastAPI(title="llm-endpoint gateway", lifespan=lifespan)
         for path in PATHS:
             app.add_api_route(path, self._endpoint(path), methods=["POST"])
         app.add_api_route("/health", self.health, methods=["GET"])
@@ -63,4 +79,4 @@ class GatewayHttp:
         return {"ok": True}
 
     async def metrics(self):
-        return PlainTextResponse(self.metrics_text())
+        return PlainTextResponse(await self.metrics_text() if self.metrics_text else "")

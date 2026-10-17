@@ -11,6 +11,8 @@ modal = ["modal==1.6.1"]  # adapters/modal_scaler.py
 aws = ["boto3>=1.35"]     # planned: adapters/sqs_*, s3_*, aws_scaler
 redis = ["redis>=5"]      # planned: adapters/redis_*
 dev = ["ruff>=0.6", "pytest>=8"]
+test-adapters = ["fakeredis[lua]>=2.26", "moto[sqs,s3,autoscaling,ec2]>=5"]  # contract tests of the adapters
+observability = ["prometheus-client>=0.20"]  # adapters/prometheus_telemetry.py
 
 [tool.ruff]
 line-length = 110
@@ -19,6 +21,9 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/adapters/redis_admission.py" = ["E501"]  # the Lua scripts keep one statement per line
 
 [tool.pytest.ini_options]
 pythonpath = ["src", "tests/fakes"]

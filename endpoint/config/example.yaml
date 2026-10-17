@@ -1,6 +1,10 @@
 # Example operator config of the gateway. Every key below has no default in code: say what you mean.
 queue_timeout_s: 30        # T: the longest wait in our queue before 503 + Retry-After
 rate_capacity: 600         # requests per window the fleet absorbs (the fair-share pie)
+state:                     # where the state shared by gateway copies lives (no default)
+  backend: memory          # memory: one gateway copy | redis: shared (then set redis_url)
+  # redis_url: redis://localhost:6379/0
+telemetry: memory          # memory | prometheus
 keys:                      # api key -> department; weight = share of the fair share; status_frames = SSE status events
   sk-dev-sales:    {department: sales,    weight: 1.0, status_frames: true}
   sk-dev-support:  {department: support,  weight: 1.0}

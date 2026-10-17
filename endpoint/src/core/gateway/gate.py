@@ -15,8 +15,14 @@ class Wait(Enum):
 
 
 class QueueGate:
-    def __init__(self, admission: Admission, clock: Clock, slice_s: float):
-        self.admission, self.clock, self.slice_s = admission, clock, slice_s
+    def __init__(self, admission: Admission, clock: Clock, slice_s: float, renew_every_s: float = 30.0):
+        self.admission, self.clock, self.slice_s, self.renew_every_s = (
+            admission,
+            clock,
+            slice_s,
+            renew_every_s,
+        )
+        self._renewed: dict[str, float] = {}
 
     async def enter(self, ticket: Ticket) -> bool:
         return await self.admission.acquire(ticket)
@@ -31,6 +37,14 @@ class QueueGate:
             return Wait.GRANTED
         return Wait.STILL_WAITING
 
+    async def keepalive(self, ticket: Ticket) -> None:
+        """Called while the stream runs; renews the lease at most every `renew_every_s`."""
+        now = self.clock.now()
+        if now - self._renewed.setdefault(ticket.id, now) >= self.renew_every_s:
+            self._renewed[ticket.id] = now
+            await self.admission.renew(ticket)
+
     async def leave(self, ticket: Ticket) -> None:
         """Always called at the end, also on a client disconnect: gives the slot back."""
+        self._renewed.pop(ticket.id, None)
         await self.admission.release(ticket)

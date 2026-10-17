@@ -19,16 +19,29 @@ from adapters.memory.admission import InMemoryAdmission
 from adapters.memory.keys import InMemoryKeyStore
 from adapters.memory.telemetry import InMemoryTelemetry
 from adapters.memory.usage import InMemoryUsageStore
+from adapters.prometheus_telemetry import PrometheusTelemetry
+from adapters.redis_admission import RedisAdmission
+from adapters.redis_usage import RedisUsageStore
 from adapters.system_clock import SystemClock
 from apps.gateway.app import GatewayHttp
 from apps.gateway.config import GatewayConfig
 from core.gateway.service import GatewayService
 
 
-def build(config: GatewayConfig, fake: bool = False) -> GatewayHttp:
+def build(config: GatewayConfig, fake: bool = False, redis_client=None) -> GatewayHttp:
+    """`redis_client` lets a test inject a fake Redis; else the adapters use `state.redis_url`."""
     clock = SystemClock()
-    admission = InMemoryAdmission(clock, {n: p.max_in_flight for n, p in config.pools.items()})
-    telemetry = InMemoryTelemetry()
+    if config.state.backend == "redis":
+        if redis_client is not None:
+            admission, usage = RedisAdmission(redis_client, clock), RedisUsageStore(redis_client)
+        else:
+            admission = RedisAdmission.from_url(config.state.redis_url, clock)
+            usage = RedisUsageStore.from_url(config.state.redis_url)
+    else:
+        admission = InMemoryAdmission(clock)
+        usage = InMemoryUsageStore()
+    capacity = {n: p.max_in_flight for n, p in config.pools.items()}  # until a scaler writes it
+    telemetry = PrometheusTelemetry() if config.telemetry == "prometheus" else InMemoryTelemetry()
     upstream = (
         FakeUpstream()
         if fake
@@ -36,7 +49,7 @@ def build(config: GatewayConfig, fake: bool = False) -> GatewayHttp:
     )
     service = GatewayService(
         keys=InMemoryKeyStore(config.keys),
-        usage=InMemoryUsageStore(),
+        usage=usage,
         admission=admission,
         upstream=upstream,
         telemetry=telemetry,
@@ -44,23 +57,34 @@ def build(config: GatewayConfig, fake: bool = False) -> GatewayHttp:
         settings=config.settings,
     )
 
-    def metrics_text() -> str:
+    async def metrics_text() -> str:
         now = clock.now()
-        lines = [f"requests_total {len(telemetry.records)}"]
+        if isinstance(telemetry, PrometheusTelemetry):
+            lines = [telemetry.render().decode().rstrip()]
+        else:
+            lines = [f"requests_total {len(telemetry.records)}"]
         for pool in config.pools:
-            ledger = admission.ledger(pool)
+            st = await admission.stats(pool)
             lines += [
-                f'pool_in_flight{{pool="{pool}"}} {ledger.in_flight}',
-                f'pool_queue_depth{{pool="{pool}"}} {ledger.depth}',
-                f'pool_oldest_wait_seconds{{pool="{pool}"}} {ledger.oldest_wait_s(now):.3f}',
+                f'pool_in_flight{{pool="{pool}"}} {st.in_flight}',
+                f'pool_queue_depth{{pool="{pool}"}} {st.depth}',
+                f'pool_oldest_wait_seconds{{pool="{pool}"}} {st.oldest_wait_s:.3f}',
             ]
             for tier in ("strict", "standard", "relaxed"):
-                a = telemetry.attainment(pool, tier, now)
+                a = (
+                    None
+                    if isinstance(telemetry, PrometheusTelemetry)
+                    else telemetry.attainment(pool, tier, now)
+                )
                 if a is not None:
                     lines.append(f'slo_attainment{{pool="{pool}",tier="{tier}"}} {a:.4f}')
         return "\n".join(lines) + "\n"
 
-    return GatewayHttp(service, metrics_text)
+    async def startup() -> None:
+        for pool, slots in capacity.items():
+            await admission.set_capacity(pool, slots)
+
+    return GatewayHttp(service, metrics_text, startup)
 
 
 def main() -> None:

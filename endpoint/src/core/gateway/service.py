@@ -55,11 +55,13 @@ class GatewayService:
         except UnknownModel:
             yield Rejected(404, f"unknown model {body.get('model')!r}")
             return
-        verdict = self.limiter.decide(principal.department, self.usage.snapshot(now), weight=principal.weight)
+        verdict = self.limiter.decide(
+            principal.department, await self.usage.snapshot(now), weight=principal.weight
+        )
         if not verdict.allowed:
             yield Rejected(429, verdict.reason, verdict.retry_after_s)
             return
-        self.usage.add(principal.department, 1.0, now)
+        await self.usage.add(principal.department, 1.0, now)
 
         s = self.settings
         ticket = Ticket(uuid.uuid4().hex, pool, priority, principal.department, now, now + s.queue_timeout_s)
@@ -84,6 +86,7 @@ class GatewayService:
                 yield Status("running")
             timing = Timing()
             async for frame in self.relay.run(pool, path, body, timing):
+                await self.gate.keepalive(ticket)
                 yield frame
             ttft = None if timing.first_s is None else queue_wait + timing.first_s
             self._record(ticket, timing.status, queue_wait, ttft, timing.tpot_s)

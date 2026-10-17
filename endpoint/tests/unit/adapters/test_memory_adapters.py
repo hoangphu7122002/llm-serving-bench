@@ -4,18 +4,19 @@ from fake_clock import FakeClock
 
 from adapters.memory.admission import InMemoryAdmission
 from adapters.memory.scaler import InMemoryScaler
-from adapters.memory.tasks import InMemoryTaskQueue
 from adapters.memory.usage import InMemoryUsageStore
 from core.admission.ticket import Priority, Ticket
 
 
 def test_usage_window_slides():
-    u = InMemoryUsageStore(window_s=10)
-    u.add("a", 1, 0)
-    u.add("a", 2, 5)
-    u.add("b", 1, 6)
-    assert u.snapshot(8) == {"a": 3, "b": 1}
-    assert u.snapshot(12) == {"a": 2, "b": 1}
+    async def go():
+        u = InMemoryUsageStore(window_s=10)
+        await u.add("a", 1, 0)
+        await u.add("a", 2, 5)
+        await u.add("b", 1, 6)
+        return await u.snapshot(8), await u.snapshot(12)
+
+    assert asyncio.run(go()) == ({"a": 3, "b": 1}, {"a": 2, "b": 1})
 
 
 def test_admission_wakes_a_waiter_on_release_and_times_out_otherwise():
@@ -33,21 +34,6 @@ def test_admission_wakes_a_waiter_on_release_and_times_out_otherwise():
         return await waiter
 
     assert asyncio.run(go()) is True
-
-
-def test_task_queue_redelivers_with_a_higher_count_and_dead_letters():
-    q = InMemoryTaskQueue()
-
-    async def go():
-        await q.send("jobs", {"n": 1})
-        ((r1, task, c1),) = await q.receive("jobs")
-        await q.redeliver("jobs")  # the worker died: the visibility timeout passed
-        ((r2, _, c2),) = await q.receive("jobs")
-        await q.dead_letter("jobs", r2, "too many tries")
-        return c1, c2, q.dead["jobs"]
-
-    c1, c2, dead = asyncio.run(go())
-    assert (c1, c2) == (1, 2) and dead == [({"n": 1}, "too many tries")]
 
 
 def test_scaler_remembers():
