@@ -13,21 +13,26 @@ from adapters.system_clock import SystemClock
 from apps.batch_worker.runner import WorkerLoop
 from apps.common.batch_config import BatchConfig
 from apps.common.batch_wiring import build_blobs, build_store, build_tasks
+from core.batch.sweeper import BatchSweeper
 from core.batch.worker import BatchWorker
 
 
 def build(
     config: BatchConfig, store=None, tasks=None, blobs=None, gateway=None, redis_client=None
 ) -> WorkerLoop:
+    clock = SystemClock()
+    store = store or build_store(config, clock, redis_client)
+    blobs = blobs or build_blobs(config)
     worker = BatchWorker(
         tasks or build_tasks(config),
-        blobs or build_blobs(config),
-        store or build_store(config, redis_client),
+        blobs,
+        store,
         gateway or HttpGatewayClient(config.gateway_url, config.department_keys),
-        SystemClock(),
+        clock,
         config.retry,
     )
-    return WorkerLoop(worker, config.concurrency, config.poll_interval_s)
+    sweeper = BatchSweeper(store, worker.finalizer, clock, config.stale_s)
+    return WorkerLoop(worker, config.concurrency, config.poll_interval_s, sweeper, config.sweep_interval_s)
 
 
 def main() -> None:

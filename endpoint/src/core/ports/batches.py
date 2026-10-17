@@ -25,3 +25,12 @@ class BatchStore(Protocol):
     async def set_outputs(
         self, batch_id: str, output_file_id: str | None, error_file_id: str | None
     ) -> None: ...
+
+    async def list_active(self) -> list[Batch]:
+        """Batches that are not in a terminal state (the sweeper's worklist)."""
+        ...
+
+    async def claim_stale(self, batch_id: str, status: BatchStatus, older_than_s: float) -> bool:
+        """True for exactly one caller when the batch is in `status` and untouched for `older_than_s`; the
+        claim refreshes `updated_at`, so the next caller must wait that long again."""
+        ...

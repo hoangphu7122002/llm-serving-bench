@@ -11,6 +11,7 @@ from adapters.http_gateway_client import HttpGatewayClient
 from adapters.memory.batches import InMemoryBatchStore
 from adapters.memory.blobs import InMemoryBlobStore
 from adapters.memory.tasks import InMemoryTaskQueue
+from adapters.system_clock import SystemClock
 from apps.batch_api.entrypoint import build as build_api
 from apps.batch_worker.entrypoint import build as build_worker
 from apps.common.batch_config import BatchConfig, ConfigError
@@ -29,7 +30,7 @@ H = {"Authorization": "Bearer sk-sales"}
 
 
 def test_openai_style_flow_upload_create_poll_download():
-    store, blobs, tasks = InMemoryBatchStore(), InMemoryBlobStore(), InMemoryTaskQueue()
+    store, blobs, tasks = InMemoryBatchStore(SystemClock()), InMemoryBlobStore(), InMemoryTaskQueue()
     api = build_api(BatchConfig.from_dict(RAW, "api"), store, tasks, blobs).build()
     loop = build_worker(BatchConfig.from_dict(RAW, "worker"), store, tasks, blobs, FakeGateway())
 

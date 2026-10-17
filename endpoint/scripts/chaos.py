@@ -5,8 +5,10 @@ Each check says PASS or FAIL; the exit code is the number of failures.
   2 gateway restart   capacity written by the scaler survives a restarting gateway
   3 worker killed     a batch still completes when the worker dies mid-batch (task comes back after visibility timeout)
   4 engine down       tasks retry, land in the DLQ after 4 attempts, the batch ends with them counted failed
+  5 stuck batch       a batch left in FINALIZING (a worker died writing files) is completed by the sweeper
 
-    python scripts/chaos.py          # the stack must be up (make stack)
+    python scripts/chaos.py                # the stack must be up (make stack)
+    python scripts/chaos.py stuck_batch    # only the named checks
 """
 
 import asyncio
@@ -18,6 +20,7 @@ import time
 
 import boto3
 import httpx
+import redis
 
 GW, BATCH, SCALER = "http://localhost:18080", "http://localhost:18081", "http://localhost:18090"
 KEY = {"Authorization": "Bearer sk-dev-sales"}
@@ -155,11 +158,34 @@ async def engine_down(c):
     )
 
 
+async def stuck_batch(c):
+    b = await submit(c, 3, model="qwen3-embedding-0.6b", path="/v1/embeddings")
+    done = await finished(c, b["id"], 60)
+    r = redis.Redis.from_url(
+        "redis://localhost:6379/1"
+    )  # the batch state, as a worker that died would leave it
+    r.hset(
+        f"batch:{b['id']}",
+        mapping={"status": "finalizing", "output_file_id": "", "updated_at": time.time() - 3600},
+    )
+    r.sadd("batches:active", b["id"])
+    again = await finished(c, b["id"], 90)
+    ok = bool(done and again and again["status"] == "completed" and again["output_file_id"])
+    record(
+        "stuck batch",
+        ok,
+        f"forced back to finalizing, sweeper -> {again and again['status']}, output {again and again['output_file_id']}",
+    )
+
+
 async def main():
     async with httpx.AsyncClient(timeout=120) as c:
         if not await wait_for(lambda: _up(c), 60, every_s=2):
             sys.exit("the stack is not up: make stack")
-        for check in (scale_down, gateway_restart, worker_killed, engine_down):
+        checks = {
+            f.__name__: f for f in (scale_down, gateway_restart, worker_killed, engine_down, stuck_batch)
+        }
+        for check in [checks[n] for n in sys.argv[1:]] or checks.values():
             try:
                 await check(c)
             except Exception as e:  # a check that crashes is a failure, the others still run

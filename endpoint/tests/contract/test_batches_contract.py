@@ -4,6 +4,7 @@ import asyncio
 
 import fakeredis
 import pytest
+from fake_clock import FakeClock
 from integration import real_redis
 
 from adapters.memory.batches import InMemoryBatchStore
@@ -14,9 +15,13 @@ from core.batch.model import Batch
 
 @pytest.fixture(params=["memory", "redis", "real-redis"])
 def store(request):
+    clock = FakeClock(1_000_000.0)
     if request.param == "memory":
-        return InMemoryBatchStore()
-    return RedisBatchStore(fakeredis.FakeAsyncRedis() if request.param == "redis" else real_redis())
+        s = InMemoryBatchStore(clock)
+    else:
+        s = RedisBatchStore(fakeredis.FakeAsyncRedis() if request.param == "redis" else real_redis(), clock)
+    s.test_clock = clock
+    return s
 
 
 def batch(**kw):
@@ -36,7 +41,7 @@ def test_roundtrip(store):
         await store.put(batch())
         return await store.get("b1")
 
-    assert run(go()) == batch()
+    assert run(go()) == batch(updated_at=1_000_000.0)  # the store stamps updated_at
 
 
 def test_transition_is_compare_and_set(store):
@@ -81,3 +86,39 @@ def test_set_outputs(store):
 
     b = run(go())
     assert (b.output_file_id, b.error_file_id) == ("file-o", None)
+
+
+def test_list_active_leaves_out_terminal_batches(store):
+    async def go():
+        await store.put(batch(id="a"))
+        await store.put(batch(id="b"))
+        await store.put(batch(id="c", status=BatchStatus.FINALIZING))
+        await store.transition("b", BatchStatus.IN_PROGRESS, BatchStatus.CANCELLED)
+        return sorted(x.id for x in await store.list_active())
+
+    assert run(go()) == ["a", "c"]
+
+
+def test_claim_stale_goes_to_one_caller_and_only_when_untouched(store):
+    async def go():
+        await store.put(batch())
+        early = await store.claim_stale("b1", BatchStatus.IN_PROGRESS, 60)  # just written
+        store.test_clock.advance(61)
+        wrong = await store.claim_stale("b1", BatchStatus.FINALIZING, 60)  # not in that status
+        first = await store.claim_stale("b1", BatchStatus.IN_PROGRESS, 60)
+        second = await store.claim_stale("b1", BatchStatus.IN_PROGRESS, 60)  # claim refreshed updated_at
+        store.test_clock.advance(61)
+        return early, wrong, first, second, await store.claim_stale("b1", BatchStatus.IN_PROGRESS, 60)
+
+    assert run(go()) == (False, False, True, False, True)
+
+
+def test_counting_a_task_counts_as_activity(store):
+    async def go():
+        await store.put(batch())
+        store.test_clock.advance(50)
+        await store.record("b1", 0, True)
+        store.test_clock.advance(50)
+        return await store.claim_stale("b1", BatchStatus.IN_PROGRESS, 60)
+
+    assert run(go()) is False

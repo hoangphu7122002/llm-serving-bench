@@ -18,4 +18,6 @@ worker:                      # batch workers: call the gateway at batch priority
   department_keys: {sales: sk-dev-sales, support: sk-dev-support}   # a batch counts on its department's fair share
   concurrency: 8
   poll_interval_s: 1
+  sweep_interval_s: 60       # the sweeper expires, finalizes and recovers stuck batches
+  stale_s: 300               # a batch untouched this long counts as stuck
   retry: {max_attempts: 4, base_s: 2, cap_s: 60}

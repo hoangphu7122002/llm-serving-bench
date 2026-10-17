@@ -17,16 +17,16 @@ def _aws_kwargs(section: dict) -> dict:
     }
 
 
-def build_store(config: BatchConfig, redis_client=None):
+def build_store(config: BatchConfig, clock, redis_client=None):
     if config.redis_url or redis_client is not None:
         from adapters.redis_batches import RedisBatchStore
 
         return (
-            RedisBatchStore(redis_client)
+            RedisBatchStore(redis_client, clock)
             if redis_client is not None
-            else RedisBatchStore.from_url(config.redis_url)
+            else RedisBatchStore.from_url(config.redis_url, clock)
         )
-    return InMemoryBatchStore()
+    return InMemoryBatchStore(clock)
 
 
 def build_tasks(config: BatchConfig):
