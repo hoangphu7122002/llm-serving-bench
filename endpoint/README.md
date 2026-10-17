@@ -23,6 +23,7 @@ in the composition root, not a change in `core/`.
 ```bash
 make setup   # once: a .venv with the test dependencies
 make test    # 84 tests + 13 skipped (real-server cases), ~4 s, no Docker
+make rules        # promtool test of the alert rules + amtool check of Alertmanager (needs Docker)
 make integration  # same contract tests against real Redis + LocalStack (needs Docker), ~30 s
 make dev     # a gateway on :8080 answering from a fake pool
 curl -N localhost:8080/v1/chat/completions -H 'Authorization: Bearer sk-dev-sales' \

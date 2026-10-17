@@ -67,6 +67,7 @@ def build(config: GatewayConfig, fake: bool = False, redis_client=None) -> Gatew
             st = await admission.stats(pool)
             lines += [
                 f'pool_in_flight{{pool="{pool}"}} {st.in_flight}',
+                f'pool_capacity{{pool="{pool}"}} {st.capacity}',
                 f'pool_queue_depth{{pool="{pool}"}} {st.depth}',
                 f'pool_oldest_wait_seconds{{pool="{pool}"}} {st.oldest_wait_s:.3f}',
             ]
@@ -81,6 +82,8 @@ def build(config: GatewayConfig, fake: bool = False, redis_client=None) -> Gatew
         return "\n".join(lines) + "\n"
 
     async def startup() -> None:
+        if config.state.capacity_owner == "scaler":
+            return  # the scaler writes capacity; a restarting gateway must not reset it
         for pool, slots in capacity.items():
             await admission.set_capacity(pool, slots)
 

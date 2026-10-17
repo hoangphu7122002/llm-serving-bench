@@ -1,0 +1,13 @@
+# Alerts go to the scaler's webhook. Same pool + signal = one group: N gateway copies do not scale N times.
+# repeat_interval re-sends a still-firing alert: that is how 'idle' removes one replica per cooldown.
+route:
+  receiver: scaler
+  group_by: [pool, signal]
+  group_wait: 0s
+  group_interval: 30s
+  repeat_interval: 2m
+receivers:
+  - name: scaler
+    webhook_configs:
+      - url: http://scaler:8090/alerts
+        send_resolved: false
