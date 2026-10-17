@@ -19,7 +19,8 @@ from pathlib import Path
 
 import httpx
 
-ROOT = Path(__file__).resolve().parents[3]
+_P = Path(__file__).resolve().parents
+ROOT = _P[3] if len(_P) > 3 else Path("/tmp")
 OUT = ROOT / "results" / "spike"
 
 

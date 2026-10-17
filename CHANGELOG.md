@@ -1463,3 +1463,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Streams of 30 min work; a cold request gets HTTP 303 after ~151 s and completes (200 after 246 s) when the client follows redirects; `min_containers` takes effect at once (delay = engine start-up); no affinity on a plain URL (200 calls: 159 / 41 over 2 containers); 100-1000 parallel streams show only client-side failures from the laptop, Modal adds containers gradually.
 - Bug fixed: `PROBE_*` env was not visible in the container (baked into the image now); `--follow` added to the client. Note 33 section 11 updated. Cost ~$0.25 (backup). S7 and parts of S2 / S5 / S6 not done.
 - `docs/notes/35-modal-spike-results.md`, `results/spike/`, compute-log row, structure.md.
+
+## Step 122 — Results: Modal spike, in-region probes and scale-down time (2026-10-17)
+
+- From a container in the same region: 100-1000 streams fail <= 0.3% (laptop: 13%); TTFT grows 0.7 -> 10 s because Modal queues without priority; `/health` RTT p50 0.28 s, first token at TTFT 0 p50 0.16 s (entry overhead of a web endpoint); `scaledown_window` 60 s -> gone after 126 s, 300 s -> after 354 s.
+- Architecture notes: keep in-flight below ready capacity (our queue, not Modal's), through-Modal edges to be measured (S7), VLM window ~540 s. Flash deployed but not measured; run cut when the laptop shut down, all apps stopped by hand.
+- `docs/notes/36-modal-spike-in-region.md`, `scripts/spike/modal_probe/remote_client.py`, `results/spike/*-remote.json`, compute-log row.
