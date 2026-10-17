@@ -48,3 +48,6 @@ e2e:  ## start the stack, run scripts/smoke.py against it, stop it (needs Docker
 	$(PY) scripts/smoke.py; code=$$?; \
 	  if [ $$code -ne 0 ]; then docker compose --profile stack logs --tail=40 gateway scaler batch-worker; fi; \
 	  docker compose --profile stack down; exit $$code
+
+chaos:  ## failure checks on the stack: scale down, gateway restart, worker killed, engine down (stack up; ~8 min)
+	$(PY) scripts/chaos.py

@@ -33,7 +33,9 @@ def build_tasks(config: BatchConfig):
     if config.tasks["backend"] == "sqs":
         from adapters.sqs_tasks import SqsTaskQueue
 
-        return SqsTaskQueue(**_aws_kwargs(config.tasks))
+        vis = config.tasks.get("visibility_timeout_s")  # how long a task a dead worker held stays hidden
+        extra = {"visibility_timeout_s": int(vis)} if vis else {}
+        return SqsTaskQueue(**extra, **_aws_kwargs(config.tasks))
     return InMemoryTaskQueue()
 
 
