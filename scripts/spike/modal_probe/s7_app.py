@@ -63,7 +63,10 @@ class Engine:
         cmd = [SGLANG_PY, "-m", "sglang.launch_server", "--model-path", MODEL, "--host", "0.0.0.0"]
         cmd += ["--port", str(PORT), *ENGINE_ARGS]
         self.log = open("/tmp/sglang.log", "w")
-        self.proc = subprocess.Popen(cmd, stdout=self.log, stderr=subprocess.STDOUT)
+        # the venv bin/ (ninja, nvcc wrappers) must be on PATH: flashinfer JIT-compiles by calling them
+        # and we start the venv python directly (the benchmark does the same, measure/adapters/engine.py)
+        env = {**os.environ, "PATH": f"{Path(SGLANG_PY).parent}{os.pathsep}{os.environ.get('PATH', '')}"}
+        self.proc = subprocess.Popen(cmd, stdout=self.log, stderr=subprocess.STDOUT, env=env)
         t0 = time.time()
         while time.time() - t0 < 900:
             if self.proc.poll() is not None:
