@@ -1,0 +1,17 @@
+# Example operator config of the gateway. Every key below has no default in code: say what you mean.
+queue_timeout_s: 30        # T: the longest wait in our queue before 503 + Retry-After
+rate_capacity: 600         # requests per window the fleet absorbs (the fair-share pie)
+keys:                      # api key -> department; weight = share of the fair share; status_frames = SSE status events
+  sk-dev-sales:    {department: sales,    weight: 1.0, status_frames: true}
+  sk-dev-support:  {department: support,  weight: 1.0}
+routes:                    # model name -> pool(s); a model with pool_long is split by prompt length
+  qwen3-4b:
+    pool_short: llm-short
+    pool_long: llm-long
+    long_threshold_tokens: 3000
+  qwen3-embedding-0.6b:
+    pool_short: embed
+pools:                     # pool -> where it answers, and the slots granted at start (a scaler may change them)
+  llm-short: {url: "http://127.0.0.1:9001", max_in_flight: 32}
+  llm-long:  {url: "http://127.0.0.1:9002", max_in_flight: 8}
+  embed:     {url: "http://127.0.0.1:9003", max_in_flight: 32}
