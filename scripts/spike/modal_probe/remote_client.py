@@ -24,12 +24,22 @@ app = modal.App("probe-remote-client", image=image)
 
 
 @app.function(cpu=2.0, memory=1024, timeout=1800, region="us-east")
-def run(probe: str, url: str, levels: list[int], duration: float, calls: int) -> dict:
+def run(
+    probe: str,
+    url: str,
+    levels: list[int],
+    duration: float,
+    calls: int,
+    in_tokens: int = 500,
+    out_tokens: int = 150,
+) -> dict:
     sys.path.insert(0, "/root")
     import client
 
     if probe == "s2":
         return asyncio.run(client.s2(url, levels, duration, 60, 30))
+    if probe == "s7":
+        return asyncio.run(client.s7(url, levels, duration, in_tokens, out_tokens))
     if probe == "s6":
         return asyncio.run(client.s6(url, calls, None))
     if probe == "s5":
@@ -38,8 +48,18 @@ def run(probe: str, url: str, levels: list[int], duration: float, calls: int) ->
 
 
 @app.local_entrypoint()
-def main(probe: str, url: str, levels: str = "100,300", duration: float = 30, calls: int = 100):
-    out = run.remote(probe, url.rstrip("/"), [int(x) for x in levels.split(",")], duration, calls)
+def main(
+    probe: str,
+    url: str,
+    levels: str = "100,300",
+    duration: float = 30,
+    calls: int = 100,
+    in_tokens: int = 500,
+    out_tokens: int = 150,
+):
+    out = run.remote(
+        probe, url.rstrip("/"), [int(x) for x in levels.split(",")], duration, calls, in_tokens, out_tokens
+    )
     sys.path.insert(0, str(HERE))
     import client
 

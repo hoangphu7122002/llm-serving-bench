@@ -60,3 +60,25 @@ def test_stream_shape_and_client_parse(monkeypatch):
 def test_chunk_is_valid_sse_json():
     line = fake.chunk(0, "x").decode()
     assert line.startswith("data: ") and json.loads(line[6:])["choices"][0]["delta"]["content"] == "x"
+
+
+def test_s7_probe_against_fake_engine(monkeypatch):
+    transport = httpx.ASGITransport(app=fake.app)
+    monkeypatch.setattr(
+        probe,
+        "client",
+        lambda timeout_s, limits=0: httpx.AsyncClient(transport=transport, base_url="http://t"),
+    )
+    out = asyncio.run(probe.s7("http://t", [2], 0.3, 40, 6))
+    row = out["rows"][0]
+    assert row["level"] == 2 and row["ok"] == row["calls"] > 0 and row["failed"] == 0
+    assert row["ttft_s"]["n"] == row["ok"] and row["tpot_s"]["n"] == row["ok"]
+
+
+def test_real_body_is_unique_per_request_and_sized():
+    import random
+
+    rng = random.Random(1)
+    a, b = probe.real_body(100, 20, rng), probe.real_body(100, 20, rng)
+    assert a["messages"][0]["content"] != b["messages"][0]["content"]  # a unique head: no prefix-cache hit
+    assert a["max_tokens"] == 20 and a["stream"] is True and len(a["messages"][0]["content"].split()) > 70
