@@ -51,7 +51,7 @@ app = modal.App("probe-s7", image=bench.image)
     cpu=bench.CPU,
     memory=bench.MEMORY_MB,
     volumes=bench.GPU_VOLUMES,
-    timeout=3000,  # hard stop of the paid container
+    timeout=1500,  # hard stop of the paid container
     min_containers=int(os.environ.get("S7_MIN", "0")),
     max_containers=1,
     scaledown_window=120,

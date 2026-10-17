@@ -1474,3 +1474,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - Measures the delta between SGLang on localhost and through the Modal URL (TTFT, TPOT at 8-48 streams of 500/150 tokens and 4-12 of 3000/150), ~$0.3-0.4 of GPU; not a capacity search. `s7_app.py` (1 x L4, benchmark image and Volumes, hard stop 3000 s), probe `s7` in `client.py` (+ TPOT), `remote_client.py --probe s7`, driver `s7_run.py` (credit check, always stops the app). 6 unit tests, no Modal. Stacked on PR #156. Not run yet.
 - `docs/notes/37-s7-plan.md`, structure.md.
+
+## Step 124 — Results: S7, the real SGLang engine behind a Modal web endpoint (2026-10-17)
+
+- TPOT through Modal = direct (25-52 ms, no overhead). TTFT: +0.13 s at p50 with the GPU in the caller's region, +0.2-0.5 s when it is not (GPU landed in eu-south in one run, us-east in the other); p95 overhead +0.1-0.8 s, noisy. Engine bends between 24 and 48 streams of 500/150 tokens. Decision: pin the GPU region of every pool; edges of note 30 are an upper bound through Modal.
+- Bugs found: PATH without the venv bin (flashinfer JIT could not find ninja: container restart loop, ~$0.3 lost), a driver that printed 300 characters and crashed before saving (now saves after each step, wall limit, hard stop 1500 s), a commit during the deploy that broke the upload (do not touch git while deploying).
+- `docs/notes/38-s7-results.md`, `results/spike/*_s7*.json`, compute-log rows. Credit left: backup ~$0.49, main ~$0.40.

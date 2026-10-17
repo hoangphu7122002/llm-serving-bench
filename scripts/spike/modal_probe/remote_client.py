@@ -65,4 +65,4 @@ def main(
 
     data = {"probe": probe, "where": "modal us-east container", "url": url, "result": out}
     print(f"saved {client.save(probe + '-remote', data)}")
-    print(json.dumps(out)[:600])
+    print("RESULT_JSON " + json.dumps(out))  # the whole result (the driver s7_run.py reads this line)
