@@ -1469,3 +1469,8 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - From a container in the same region: 100-1000 streams fail <= 0.3% (laptop: 13%); TTFT grows 0.7 -> 10 s because Modal queues without priority; `/health` RTT p50 0.28 s, first token at TTFT 0 p50 0.16 s (entry overhead of a web endpoint); `scaledown_window` 60 / 300 / 600 / 1200 s -> gone after 126 / 354 / 662 / 1268 s (window + ~55-68 s); entry overhead 0.16-0.5 s varies between runs; Flash (old decorator) answered 502, not measured.
 - Architecture notes: keep in-flight below ready capacity (our queue, not Modal's), through-Modal edges to be measured (S7), VLM window ~540 s. Flash deployed but not measured; run cut when the laptop shut down, all apps stopped by hand.
 - `docs/notes/36-modal-spike-in-region.md`, `scripts/spike/modal_probe/remote_client.py`, `results/spike/*-remote.json`, compute-log row.
+
+## Step 123 — Plan and code for S7: the real engine behind a Modal web endpoint (2026-10-17)
+
+- Measures the delta between SGLang on localhost and through the Modal URL (TTFT, TPOT at 8-48 streams of 500/150 tokens and 4-12 of 3000/150), ~$0.3-0.4 of GPU; not a capacity search. `s7_app.py` (1 x L4, benchmark image and Volumes, hard stop 3000 s), probe `s7` in `client.py` (+ TPOT), `remote_client.py --probe s7`, driver `s7_run.py` (credit check, always stops the app). 6 unit tests, no Modal. Stacked on PR #156. Not run yet.
+- `docs/notes/37-s7-plan.md`, structure.md.

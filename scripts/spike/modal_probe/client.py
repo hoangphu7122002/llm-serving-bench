@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import statistics
 import time
 from datetime import UTC, datetime
@@ -44,10 +45,16 @@ def summarize(xs: list[float]) -> dict:
 
 
 async def stream_once(
-    client: httpx.AsyncClient, url: str, *, max_tokens=16, ttft_ms=200, tpot_ms=30, headers=None
+    client: httpx.AsyncClient, url: str, *, max_tokens=16, ttft_ms=200, tpot_ms=30, headers=None, body=None
 ) -> dict:
     """One streamed chat call. `ended`: done (got [DONE]) | cut (stream stopped early) | error."""
-    body = {"model": "fake", "stream": True, "max_tokens": max_tokens, "ttft_ms": ttft_ms, "tpot_ms": tpot_ms}
+    body = body or {
+        "model": "fake",
+        "stream": True,
+        "max_tokens": max_tokens,
+        "ttft_ms": ttft_ms,
+        "tpot_ms": tpot_ms,
+    }
     t0 = time.perf_counter()
     r: dict = {"ok": False, "status": None, "ttft_s": None, "total_s": None, "tokens": 0, "ended": "error"}
     try:
@@ -75,6 +82,8 @@ async def stream_once(
         r["ended"] = "cut" if r["tokens"] else "error"
     r["total_s"] = time.perf_counter() - t0
     r["ok"] = r["ended"] == "done"
+    if r["ok"] and r["ttft_s"] is not None and r["tokens"] > 1:
+        r["tpot_s"] = (r["total_s"] - r["ttft_s"]) / (r["tokens"] - 1)  # mean gap between content chunks
     return r
 
 
@@ -203,6 +212,67 @@ async def s4(url: str, app: str, account: str | None, target: int, cap_s: float)
     return {"update_call_s": round(call_s, 2), "target": target, "seconds_to_n_containers": first_at}
 
 
+WORDS = "alpha river stone cloud engine paper window garden signal market planet orange silver".split()
+
+
+def real_body(in_tokens: int, out_tokens: int, rng) -> dict:
+    """An OpenAI chat body for a real engine: a unique head (no prefix-cache hit) and ~in_tokens of filler."""
+    head = f"Request {rng.getrandbits(48):x}. Summarize the following notes in one short paragraph. "
+    filler = " ".join(rng.choice(WORDS) for _ in range(int(in_tokens * 0.75)))
+    return {
+        "model": "default",
+        "stream": True,
+        "temperature": 0,
+        "max_tokens": out_tokens,
+        "messages": [{"role": "user", "content": head + filler}],
+    }
+
+
+async def s7(url: str, levels: list[int], duration_s: float, in_tokens: int, out_tokens: int) -> dict:
+    """S7: closed-loop streams against a REAL engine, `level` in flight for `duration_s`: TTFT and TPOT.
+    Run once against the engine on localhost (inside its container) and once through the Modal URL."""
+    import random
+
+    rng = random.Random(7)
+    out = []
+    async with client(timeout_s=300) as c:
+        for level in levels:
+            stop = time.perf_counter() + duration_s
+            results: list[dict] = []
+
+            async def worker(stop=stop, results=results):
+                while time.perf_counter() < stop:
+                    body = real_body(in_tokens, out_tokens, rng)
+                    results.append(await stream_once(c, url, body=body))
+
+            await asyncio.gather(*(worker() for _ in range(level)))
+            ok = [r for r in results if r["ok"]]
+            row = {
+                "level": level,
+                "in_tokens": in_tokens,
+                "out_tokens": out_tokens,
+                "calls": len(results),
+                "ok": len(ok),
+                "failed": len(results) - len(ok),
+                "errors": sorted(
+                    {
+                        r.get("error", r.get("status") and str(r["status"]) or "")[:60]
+                        for r in results
+                        if not r["ok"]
+                    }
+                )[:5],
+                "ttft_s": summarize([r["ttft_s"] for r in ok if r["ttft_s"] is not None]),
+                "tpot_s": summarize([r["tpot_s"] for r in ok if "tpot_s" in r]),
+            }
+            out.append(row)
+            t, p = row["ttft_s"], row["tpot_s"]
+            print(
+                f"[s7] {level}: {row['ok']}/{row['calls']} ok, ttft p50 {t.get('p50')} p95 {t.get('p95')}, "
+                f"tpot p95 {p.get('p95')}"
+            )
+    return {"rows": out}
+
+
 def save(name: str, data: dict) -> Path:
     OUT.mkdir(parents=True, exist_ok=True)
     p = OUT / f"{datetime.now(UTC):%Y%m%d-%H%M%S}_{name}.json"
@@ -212,7 +282,7 @@ def save(name: str, data: dict) -> Path:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("probe", choices=["s1", "s2", "s3", "s4", "s5", "s6"])
+    ap.add_argument("probe", choices=["s1", "s2", "s3", "s4", "s5", "s6", "s7"])
     ap.add_argument("--url", required=True, help="base URL of the deployed probe, no trailing slash")
     ap.add_argument("--minutes", type=float, nargs="+", default=[1, 5])
     ap.add_argument("--levels", type=int, nargs="+", default=[100, 300])
@@ -220,6 +290,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--tokens", type=int, default=60)
     ap.add_argument("--tpot-ms", type=float, default=30)
     ap.add_argument("--calls", type=int, default=100)
+    ap.add_argument("--in-tokens", type=int, default=500, help="s7 prompt size")
+    ap.add_argument("--out-tokens", type=int, default=150, help="s7 answer size")
     ap.add_argument("--cap", type=float, default=600, help="time cap in seconds (s3, s4)")
     ap.add_argument("--follow", action="store_true", help="follow redirects (303 after ~150 s on Modal)")
     ap.add_argument("--app", default="")
@@ -240,10 +312,13 @@ def main(argv: list[str] | None = None) -> int:
         "s4": lambda: s4(url, a.app, a.account, a.target, a.cap),
         "s5": lambda: s5(url, a.calls),
         "s6": lambda: s6(url, a.calls, headers),
+        "s7": lambda: s7(url, a.levels, a.duration, a.in_tokens, a.out_tokens),
     }
     data = {"probe": a.probe, "url": url, "args": {k: v for k, v in vars(a).items() if k != "header"}}
     data["result"] = asyncio.run(runs[a.probe]())
-    print(f"saved {save(a.probe, data)}")
+    print("RESULT_JSON " + json.dumps(data["result"]))  # read by the Modal wrapper (s7_app.direct)
+    if not os.environ.get("PROBE_NO_SAVE"):
+        print(f"saved {save(a.probe, data)}")
     return 0
 
 
