@@ -1,0 +1,21 @@
+# Example operator config of the Batch API and the batch workers (both read this file).
+state:                       # batch status and counts, shared by API copies and workers (no default)
+  backend: redis             # memory: one process only
+  redis_url: redis://localhost:6379/1
+tasks:                       # durable task queue; each queue gets <name>-dlq (no default)
+  backend: sqs               # memory | sqs
+  endpoint_url: http://localhost:4566   # LocalStack; remove for AWS
+  region: us-east-1
+blobs:                       # input / output / errors files (no default)
+  backend: s3                # memory | s3
+  bucket: llm-batches
+  endpoint_url: http://localhost:4566
+keys:                        # Batch API: api key -> department (same keys as the gateway)
+  sk-dev-sales:   {department: sales}
+  sk-dev-support: {department: support}
+worker:                      # batch workers: call the gateway at batch priority
+  gateway_url: http://localhost:8080
+  department_keys: {sales: sk-dev-sales, support: sk-dev-support}   # a batch counts on its department's fair share
+  concurrency: 8
+  poll_interval_s: 1
+  retry: {max_attempts: 4, base_s: 2, cap_s: 60}

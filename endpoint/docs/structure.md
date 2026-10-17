@@ -8,6 +8,7 @@ endpoint/
 ├── AGENTS.md · CLAUDE.md · README.md · GLOSSARY.md · Makefile · pyproject.toml
 ├── config/example.yaml            operator config of the gateway (keys, routes, pools; no defaults in code)
 ├── config/scaler.example.yaml     operator config of the scaler (pools, min/max, schedule)
+├── config/batch.example.yaml      operator config of the Batch API and workers (state, SQS, S3, keys)
 ├── config/prometheus/             rules.yml (PoolOverload / PoolIdle) + rules_test.yml · alertmanager.yml · prometheus.yml
 ├── docker-compose.yml             Redis + LocalStack for `make integration`
 ├── docs/                          structure.md (this) · adr/NNNN-*.md
@@ -21,17 +22,20 @@ endpoint/
 │   │   ├── slo/                   Tier · AttainmentWindow
 │   │   ├── scaling/               PoolState · ScaleRules · ScalingPolicy (overload / idle -> replicas) ·
 │   │   │                          ScalerService (alerts + reconcile, cooldowns, capacity) · WarmSchedule (floor before a peak)
-│   │   ├── batch/                 BatchLifecycle (status machine) · RetryPolicy (retry, dead-letter, permanent)
+│   │   ├── batch/                 BatchService (files, create, get, cancel) · BatchWorker (call gateway, retry, DLQ,
+│   │   │                          finalize) · BatchFiles · Batch · BatchLifecycle · RetryPolicy
 │   │   ├── telemetry/             RequestRecord
 │   │   ├── gateway/               the use case: GatewayService · QueueGate · StreamRelay · frames · settings
 │   │   └── ports/                 Protocols: Clock · KeyStore · UsageStore · Admission · Upstream · Telemetry ·
-│   │                              Scaler · TaskQueue · BlobStore
+│   │                              Scaler · TaskQueue · BlobStore · BatchStore · GatewayClient
 │   ├── adapters/                  THE OUTSIDE. Implements ports. The only place a vendor SDK is imported.
 │   │   ├── http_upstream.py       any OpenAI-compatible URL (Modal, a VM, Kubernetes): follows Modal's 303
 │   │   ├── redis_admission.py     slots + queue shared by all gateway copies (Lua = SlotLedger rules)  [redis]
 │   │   ├── redis_usage.py         fair-share usage window shared by all copies                         [redis]
 │   │   ├── sqs_tasks.py           durable batch tasks + `<queue>-dlq`                                  [boto3]
 │   │   ├── s3_blobs.py            batch files (S3, MinIO, LocalStack)                                  [boto3]
+│   │   ├── redis_batches.py       batch status + counts, atomic (Lua), shared by API copies and workers  [redis]
+│   │   ├── http_gateway_client.py a worker calls the gateway with a department key and X-Priority: batch
 │   │   ├── modal_scaler.py        Modal: min_containers, runner count                                  [modal]
 │   │   ├── aws_scaler.py          one Auto Scaling Group per pool                                      [boto3]
 │   │   ├── prometheus_telemetry.py counters + TTFT / TPOT / queue-wait histograms                      [prometheus]
@@ -43,11 +47,13 @@ endpoint/
 │       │                          entrypoint.py (composition root: memory or redis state, memory or prometheus telemetry)
 │       ├── scaler/                app.py (POST /alerts = Alertmanager webhook, /state, reconcile loop) · config.py ·
 │       │                          entrypoint.py (platform modal | aws | memory, state memory | redis)
-│       └── (planned)              batch_api/ · batch_worker/ (core has their rules: BatchLifecycle, RetryPolicy)
+│       ├── batch_api/             app.py (OpenAI-style /v1/files, /v1/batches, cancel) · entrypoint.py
+│       ├── batch_worker/          runner.py (N coroutines pulling tasks) · entrypoint.py
+│       └── common/                batch_config.py · batch_wiring.py (state, queue, files chosen once for both apps)
 └── tests/
     ├── unit/{core,adapters,apps}/ pure and fast (no network, no vendor)
     ├── contract/                  one spec per port, run against EVERY adapter: Admission (memory, redis) ·
-    │                              UsageStore · TaskQueue (memory, SQS) · BlobStore (memory, S3); vendors are faked
+    │                              UsageStore · BatchStore (memory, redis) · TaskQueue (memory, SQS) · BlobStore (memory, S3); vendors are faked
     │                              (fakeredis, moto) and, with `make integration`, real (Redis, LocalStack)
     ├── conftest.py                dummy AWS credentials: a test never reaches a real account
     ├── fakes/                     fake_clock.py
