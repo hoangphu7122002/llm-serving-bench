@@ -21,9 +21,9 @@ def apps_to_stop(apps: list[dict]) -> list[str]:
     """App ids of the endpoint's live apps; anything else in the workspace is left alone."""
     stopped = {"stopped", "stopping"}
     return [
-        a["App ID"]
+        a["app_id"]
         for a in apps
-        if str(a.get("Description", "")).startswith(PREFIX) and str(a.get("State", "")).lower() not in stopped
+        if str(a.get("description", "")).startswith(PREFIX) and str(a.get("state", "")).lower() not in stopped
     ]
 
 
@@ -43,7 +43,7 @@ def main() -> None:
     print(f"{'would stop' if args.dry_run else 'stopping'} {len(ids)} app(s): {ids}")
     if not args.dry_run:
         for app_id in ids:
-            subprocess.run(["modal", "app", "stop", app_id], check=True)  # noqa: S603, S607
+            subprocess.run(["modal", "app", "stop", "-y", app_id], check=True)  # noqa: S603, S607
 
 
 if __name__ == "__main__":
