@@ -1,0 +1,12 @@
+# Scheduled scaler of the serverless stack: a fake platform whose replicas answer at once, pools start at 0.
+platform: memory
+state: {backend: dynamo, table: llmep-admission, region_name: us-east-1, endpoint_url: "http://dynamodb:8000"}
+reconcile_interval_s: 2
+cooldown_up_s: 10
+cooldown_down_s: 60
+overload_for_s: 6
+refused_window_s: 10
+pools:
+  llm-short: {min_replicas: 0, max_replicas: 4, max_inflight_per_replica: 4, down_quiet_s: 60}
+  llm-long:  {min_replicas: 0, max_replicas: 2, max_inflight_per_replica: 4, down_quiet_s: 60}
+  embed:     {min_replicas: 0, max_replicas: 2, max_inflight_per_replica: 4, down_quiet_s: 60}

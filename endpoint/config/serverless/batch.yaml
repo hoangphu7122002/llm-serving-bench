@@ -1,0 +1,15 @@
+# Batch API and worker of the serverless stack: state in DynamoDB, tasks in SQS, files in S3 (LocalStack).
+state: {backend: dynamo, table: llmep-batches, region_name: us-east-1, endpoint_url: "http://dynamodb:8000"}
+tasks: {backend: sqs, endpoint_url: "http://localstack:4566", region: us-east-1, visibility_timeout_s: 30}
+blobs: {backend: s3, bucket: llm-batches, endpoint_url: "http://localstack:4566", region: us-east-1}
+keys:
+  sk-dev-sales:   {department: sales}
+  sk-dev-support: {department: support}
+worker:
+  gateway_url: http://gateway:8080
+  department_keys: {sales: sk-dev-sales, support: sk-dev-support}
+  concurrency: 4
+  poll_interval_s: 1
+  sweep_interval_s: 5
+  stale_s: 20
+  retry: {max_attempts: 6, base_s: 2, cap_s: 20}
