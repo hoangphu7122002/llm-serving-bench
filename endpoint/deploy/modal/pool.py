@@ -19,7 +19,9 @@ Operator knobs have no defaults: a missing env var fails at deploy time.
 from __future__ import annotations
 
 import os
+import socket
 import subprocess
+import time
 from pathlib import Path
 
 import modal
@@ -72,6 +74,12 @@ models = modal.Volume.from_name("bench-models")
 app = modal.App(f"llmep-{POOL}")
 
 
+def _port_open() -> bool:
+    with socket.socket() as sock:
+        sock.settimeout(1)
+        return sock.connect_ex(("127.0.0.1", PORT)) == 0
+
+
 def server_cmd() -> list[str]:
     """The two backends of config/engines/sglang-default.yaml (no nvcc/JIT); slots bound running requests."""
     return [
@@ -101,14 +109,19 @@ def server_cmd() -> list[str]:
 class Serve:
     @modal.enter()
     def start(self):
-        self.proc = subprocess.Popen(server_cmd())  # noqa: S603 (fixed argv)
+        # the venv's bin dir holds ninja, which SGLang calls to JIT-compile its kernels
+        env = {**os.environ, "PATH": f"{os.path.dirname(PY)}:{os.environ['PATH']}"}
+        self.proc = subprocess.Popen(server_cmd(), env=env)  # noqa: S603 (fixed argv)
+        while not _port_open():  # a dead engine must fail the container, not leave it idle
+            if self.proc.poll() is not None:
+                raise RuntimeError(f"sglang exited with code {self.proc.returncode}")
+            time.sleep(2)
 
 
 @app.local_entrypoint()
 def check():
     """Needs a deployed pool. One replica up, wait for /health, one chat, then back to 0 replicas."""
     import json
-    import time
     import urllib.error
     import urllib.request
 
