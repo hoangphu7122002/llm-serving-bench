@@ -1545,3 +1545,10 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - New Modal workspace `ngocle-31211022553`: secret `hf`, Volumes `bench-models` / `bench-results` / `bench-cache`, qwen3-4b downloaded on CPU. No GPU spent yet.
 - Dry run on the fake Compose stack (slots 4): B, C, D, E, G, H PASS; A and F skip by design. Two script bugs found and fixed first: a load that ends in waves lets in-flight dip under 70% and resets the overload alert (now N steady workers), and one `/metrics` read hit a connection the gateway had just closed (now retried 3 times).
 - Not verified: the pool has never run; A and F have only been exercised as skips.
+
+## Step 134 — `endpoint/`: `DynamoAdmission`, the no-queue slot ledger for the serverless gateway (2026-10-18)
+
+- `adapters/dynamo_admission.py`: Admission port on one DynamoDB item per pool (`capacity`, `version`, `leases`). Every change is a compare-and-set on `version`, so gateway copies never grant more than `capacity`. No waiting queue: a full pool answers False at once, `wait` only re-tries for `timeout_s`. `batch_reserve` keeps slots for chat. Leases lapse by expiry, `renew` extends.
+- Refusals are counted per minute (`refused_since`): with no queue and no replica there is no load to see, so the scaler needs it to scale from 0.
+- Contract test on moto (slot cases, batch reserve, bounded wait, 20 concurrent acquires over 4 copies grant exactly 5, refusal window at capacity 0). The queue cases of the Admission contract do not apply. `test-adapters` extra gets `moto[dynamodb]`.
+- Not verified: the real gateway loop with `wait` returning False quickly; nothing created on AWS.
