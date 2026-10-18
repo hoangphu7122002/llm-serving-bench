@@ -109,3 +109,21 @@ def test_state_survives_a_new_service_so_the_cooldown_still_holds():
     clock.advance(10)  # a second process (new service object, same stored state): inside the cooldown
     out = run(service().tick(refused))
     assert not any(o.applied for o in out) and scaler.target["p"] == 1
+
+
+def test_a_platform_error_does_not_stop_the_tick_and_the_next_tick_retries():
+    service, adm, scaler, clock, refused = make(ready=0, refusals={"n": 1})
+    svc = service()
+    calls = {"n": 0}
+    real = scaler.ready_replicas
+
+    async def flaky(pool):
+        calls["n"] += 1
+        if calls["n"] <= 2:
+            raise RuntimeError("modal unavailable")
+        return await real(pool)
+
+    scaler.ready_replicas = flaky
+    assert run(svc.tick(refused)) == [] and "p" not in scaler.target  # nothing applied, nothing raised
+    out = run(svc.tick(refused))
+    assert scaler.target["p"] == 1 and any(o.applied for o in out)

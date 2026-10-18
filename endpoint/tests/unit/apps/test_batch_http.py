@@ -112,3 +112,21 @@ def test_gateway_client_sends_department_key_and_batch_priority_and_maps_failure
         and seen["h"]["authorization"] == "Bearer sk-sales"
     )
     assert no_key[0] == 401 and dead[0] is None  # None = transport trouble: the worker retries it
+
+
+def test_dynamo_batch_state_needs_a_table_and_builds_the_store():
+    from apps.common.batch_config import BatchConfig, ConfigError
+    from apps.common.batch_wiring import build_store
+
+    raw = {
+        "state": {"backend": "dynamo"},
+        "tasks": {"backend": "memory"},
+        "blobs": {"backend": "memory"},
+        "keys": {"sk-test": {"department": "sales"}},
+    }
+    with pytest.raises(ConfigError, match="state.table"):
+        BatchConfig.from_dict(raw, "api")
+    raw["state"] = {"backend": "dynamo", "table": "llmep-batches", "region_name": "ap-southeast-1"}
+    cfg = BatchConfig.from_dict(raw, "api")
+    assert cfg.dynamo == {"table": "llmep-batches", "region_name": "ap-southeast-1"}
+    assert type(build_store(cfg, clock=None)).__name__ == "DynamoBatchStore"

@@ -13,6 +13,7 @@ Idempotent: the same alert twice asks the platform for the same count once. Down
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 
@@ -24,6 +25,8 @@ from core.scaling.policy import ScalingPolicy
 from core.scaling.rules import PoolState
 from core.scaling.schedule import WarmSchedule
 from core.scaling.state import RamScalerState
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -111,11 +114,18 @@ class ScalerService:
     async def tick(self, refused: Callable[[str, float], Awaitable[int]] | None = None) -> list[Outcome]:
         """One scheduled look. `refused(pool, window_s)` counts requests turned away for lack of a slot: with
         no waiting queue and no replica there is no load to see, so a refusal is itself an overload."""
-        out = await self.reconcile()
+        out: list[Outcome] = []
+        try:
+            out += await self.reconcile()
+        except Exception:  # the platform is down or slow: keep looking at the load, retry at the next tick
+            log.exception("scaler tick: reconcile failed")
         for pool in self.policies:
-            signal, n = await self._alert(pool, refused)
-            if signal:
-                out.append(await self.handle(pool, signal, n))
+            try:
+                signal, n = await self._alert(pool, refused)
+                if signal:
+                    out.append(await self.handle(pool, signal, n))
+            except Exception:
+                log.exception("scaler tick: pool %s failed", pool)
         return out
 
     async def _alert(self, pool: str, refused) -> tuple[str | None, int]:

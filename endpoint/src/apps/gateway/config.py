@@ -25,11 +25,12 @@ class PoolConfig:
 
 @dataclass(frozen=True)
 class StateConfig:
-    """Where the state shared by gateway copies lives: `memory` (one copy) or `redis`."""
+    """Where the state shared by gateway copies lives: `memory` (one copy), `redis` or `dynamo`."""
 
     backend: str
     redis_url: str | None = None
     capacity_owner: str = "gateway"  # gateway: writes max_in_flight at start | scaler: leaves capacity alone
+    dynamo: dict | None = None  # backend 'dynamo': {table, batch_reserve?, region_name?, endpoint_url?}
 
 
 @dataclass(frozen=True)
@@ -60,15 +61,17 @@ class GatewayConfig:
             for k, v in raw["keys"].items()
         }
         st = raw["state"]
-        if st.get("backend") not in ("memory", "redis"):
-            raise ConfigError("state.backend must be 'memory' or 'redis' and has no default")
+        if st.get("backend") not in ("memory", "redis", "dynamo"):
+            raise ConfigError("state.backend must be 'memory', 'redis' or 'dynamo' and has no default")
+        if st["backend"] == "dynamo" and not st.get("table"):
+            raise ConfigError("state.table is required when state.backend is 'dynamo'")
         if st["backend"] == "redis" and not st.get("redis_url"):
             raise ConfigError("state.redis_url is required when state.backend is 'redis'")
         owner = st.get("capacity_owner", "gateway")
         if owner not in ("gateway", "scaler"):
             raise ConfigError("state.capacity_owner must be 'gateway' or 'scaler'")
-        if owner == "scaler" and st["backend"] != "redis":
-            raise ConfigError("state.capacity_owner 'scaler' needs state.backend 'redis' (shared capacity)")
+        if owner == "scaler" and st["backend"] == "memory":
+            raise ConfigError("state.capacity_owner 'scaler' needs a shared state.backend (redis or dynamo)")
         telemetry = raw.get("telemetry", "memory")
         if telemetry not in ("memory", "prometheus"):
             raise ConfigError("telemetry must be 'memory' or 'prometheus'")
@@ -84,7 +87,12 @@ class GatewayConfig:
         knobs = {k: raw[k] for k in ("queue_timeout_s", "status_after_s", "rate_capacity") if k in raw}
         settings = GatewaySettings(routes=routes, weights=weights, **knobs)
         return cls(
-            StateConfig(st["backend"], st.get("redis_url"), owner),
+            StateConfig(
+                st["backend"],
+                st.get("redis_url"),
+                owner,
+                {k: v for k, v in st.items() if k != "backend"} if st["backend"] == "dynamo" else None,
+            ),
             telemetry,
             settings,
             keys,

@@ -2,8 +2,8 @@
 
     python -m apps.gateway.entrypoint --config config/example.yaml          # real pools over HTTP
     python -m apps.gateway.entrypoint --config config/example.yaml --fake   # no engine, no GPU (make dev)
-Moving a pool to another platform changes the URL in the config, not this file; a shared Redis queue or
-SQS would replace the in-memory adapters here.
+Moving a pool to another platform changes the URL in the config, not this file. state.backend picks the
+shared state: memory (one copy), redis (queue, fair share) or dynamo (serverless: no waiting queue).
 """
 
 from __future__ import annotations
@@ -37,6 +37,16 @@ def build(config: GatewayConfig, fake: bool = False, redis_client=None) -> Gatew
         else:
             admission = RedisAdmission.from_url(config.state.redis_url, clock)
             usage = RedisUsageStore.from_url(config.state.redis_url)
+    elif config.state.backend == "dynamo":
+        from adapters.dynamo_admission import DynamoAdmission
+        from adapters.dynamo_usage import DynamoUsageStore
+
+        d = config.state.dynamo
+        kw = {k: v for k, v in d.items() if k in ("region_name", "endpoint_url")}
+        admission = DynamoAdmission(
+            clock, table_name=d["table"], batch_reserve=int(d.get("batch_reserve", 0)), **kw
+        )
+        usage = DynamoUsageStore(admission.table)  # same table: the keys do not overlap
     else:
         admission = InMemoryAdmission(clock)
         usage = InMemoryUsageStore()
