@@ -1562,3 +1562,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Refusals are counted per minute (`refused_since`): with no queue and no replica there is no load to see, so the scaler needs it to scale from 0.
 - Contract test on moto (slot cases, batch reserve, bounded wait, 20 concurrent acquires over 4 copies grant exactly 5, refusal window at capacity 0). The queue cases of the Admission contract do not apply. `test-adapters` extra gets `moto[dynamodb]`.
 - Not verified: the real gateway loop with `wait` returning False quickly; nothing created on AWS.
+
+## Step 136 — `endpoint/`: `DynamoBatchStore`, batch state on DynamoDB (2026-10-18)
+
+- `adapters/dynamo_batches.py`: BatchStore port, one item per batch + one small item per finished task. `transition` / `claim_stale` are conditional updates. `record` is one transaction (finished-task item must not exist + counter bump), so a redelivered task counts as nothing; a transaction conflict is retried with backoff, only a failed condition means "already counted". Non-terminal batches carry `active`; `list_active` scans for it (the table holds jobs, not requests). TTL attribute `ttl` (14 days).
+- The shared BatchStore contract test now also runs on moto (`dynamo`): 24 pass. moto's in-process backend is not thread-safe, so the fixture serializes its calls; real DynamoDB does not need that.
+- Not verified: contention on a real table (moto never conflicts); `list_active` scan cost at large table size.

@@ -1,27 +1,58 @@
-"""The BatchStore port against the in-memory and the Redis adapter (fake and real)."""
+"""The BatchStore port against the in-memory, the Redis (fake and real) and the DynamoDB (moto) adapter."""
 
 import asyncio
+import threading
 
+import boto3
 import fakeredis
 import pytest
 from fake_clock import FakeClock
 from integration import real_redis
+from moto import mock_aws
 
+from adapters.dynamo_batches import DynamoBatchStore
 from adapters.memory.batches import InMemoryBatchStore
 from adapters.redis_batches import RedisBatchStore
 from core.batch.lifecycle import BatchStatus
 from core.batch.model import Batch
 
 
-@pytest.fixture(params=["memory", "redis", "real-redis"])
-def store(request):
+@pytest.fixture
+def moto_one_at_a_time(monkeypatch):
+    """moto's in-process backend is not thread-safe; the store calls boto3 from worker threads at once."""
+    from moto.core.botocore_stubber import BotocoreStubber  # noqa: PLC0415
+
+    lock, call = threading.Lock(), BotocoreStubber.__call__
+
+    def locked(self, *a, **kw):
+        with lock:
+            return call(self, *a, **kw)
+
+    monkeypatch.setattr(BotocoreStubber, "__call__", locked)
+
+
+@pytest.fixture(params=["memory", "redis", "real-redis", "dynamo"])
+def store(request, moto_one_at_a_time):
     clock = FakeClock(1_000_000.0)
+    if request.param == "dynamo":
+        with mock_aws():
+            db = boto3.resource("dynamodb", region_name="us-east-1")
+            db.create_table(
+                TableName="llmep-batches",
+                KeySchema=[{"AttributeName": "pk", "KeyType": "HASH"}],
+                AttributeDefinitions=[{"AttributeName": "pk", "AttributeType": "S"}],
+                BillingMode="PAY_PER_REQUEST",
+            )
+            s = DynamoBatchStore(clock, table=db.Table("llmep-batches"))
+            s.test_clock = clock
+            yield s
+        return
     if request.param == "memory":
         s = InMemoryBatchStore(clock)
     else:
         s = RedisBatchStore(fakeredis.FakeAsyncRedis() if request.param == "redis" else real_redis(), clock)
     s.test_clock = clock
-    return s
+    yield s
 
 
 def batch(**kw):
