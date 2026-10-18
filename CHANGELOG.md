@@ -1515,3 +1515,10 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - `tasks.visibility_timeout_s` is now a config key of the batch apps (default stays 300 s).
 - Still open: Modal / AWS platforms (no credit), a batch stuck in FINALIZING (no sweeper), through-Modal capacity edges.
 
+
+## Step 131 — `endpoint/`: Modal pool app and the stop-everything guard (2026-10-18)
+
+- Plan for the real-GPU check (30 USD of Modal credit, L4 only, no region pin because latency is not under test): cases A cold start, B overload 1->2, C burst 1->4, D idle 4->0, E warm schedule, F kill a container, G gateway restart with 3 replicas, H batch of 200 on the real pool; B, D, F, A first. Each case has a pass condition read from the scaler `/state`, Modal and the chat results; the laptop Compose stack runs the gateway side, and only the pool is on Modal. Each GPU session is approved one batch at a time.
+- `endpoint/deploy/modal/pool.py`: app `llmep-<pool>`, function `serve`, SGLang on 1 L4, weights from the Volume `bench-models`, `min_containers=0` (the scaler raises it), `max_containers=4` as a hard ceiling, `scaledown_window=60 s`, `max-running-requests` = slots per replica. Knobs come from `LLMEP_*` env vars; `LLMEP_POOL` has no default.
+- `endpoint/deploy/modal/down.py`: stops every live app whose name starts with `llmep-` (nothing else in the workspace), `--after-hours N` as a session deadline, `--dry-run`. Unit-tested on the selection.
+- Not verified: the pool has not run yet (image build, cold start, `/health` path), and the JSON field names of `modal app list --json` are assumed (the workspace had no apps to read).

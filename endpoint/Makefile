@@ -14,10 +14,10 @@ test:  ## unit + contract tests + architecture rules
 	$(PY) -m pytest -q
 
 lint:  ## ruff check + format check
-	$(PY) -m ruff check src tests scripts && $(PY) -m ruff format --check src tests scripts
+	$(PY) -m ruff check src tests scripts deploy && $(PY) -m ruff format --check src tests scripts deploy
 
 fmt:  ## ruff format
-	$(PY) -m ruff format src tests scripts
+	$(PY) -m ruff format src tests scripts deploy
 
 dev:  ## the gateway on :8080 with a fake pool (no engine, no GPU)
 	PYTHONPATH=src $(PY) -m apps.gateway.entrypoint --config config/example.yaml --fake
