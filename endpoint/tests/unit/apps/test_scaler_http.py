@@ -64,3 +64,14 @@ def test_config_requires_what_an_operator_must_decide():
 def test_example_config_loads():
     c = ScalerConfig.from_file("config/scaler.example.yaml")
     assert c.platform == "modal" and set(c.pools) == {"llm-short", "llm-long", "embed"} and c.windows
+
+
+def test_dynamo_state_needs_a_table_and_keeps_the_rest_for_the_adapter():
+    with pytest.raises(ConfigError, match="state.table"):
+        ScalerConfig.from_dict({**RAW, "state": {"backend": "dynamo"}})
+    cfg = ScalerConfig.from_dict(
+        {**RAW, "state": {"backend": "dynamo", "table": "llmep-admission", "region_name": "ap-southeast-1"}}
+    )
+    assert (
+        cfg.dynamo == {"table": "llmep-admission", "region_name": "ap-southeast-1"} and cfg.redis_url is None
+    )

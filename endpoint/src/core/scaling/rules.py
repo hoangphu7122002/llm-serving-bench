@@ -15,6 +15,7 @@ class PoolState:
     queue_depth: int
     oldest_wait_s: float
     quiet_for_s: float  # time with an empty queue and little traffic
+    refused: int = 0  # requests turned away for lack of a slot just now (a pool at 0 replicas shows no load)
 
 
 @dataclass(frozen=True)
