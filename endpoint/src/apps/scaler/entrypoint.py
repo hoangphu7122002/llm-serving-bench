@@ -1,8 +1,9 @@
 """Composition root of the scaler: chooses the platform adapter and the state adapter.
 
     python -m apps.scaler.entrypoint --config config/scaler.example.yaml
-The scaler writes `capacity` into the same Redis the gateways read, so state.backend must be `redis`
-for any real run (`memory` only works inside one process, as in tests).
+The scaler writes `capacity` into the same store the gateways read, so state.backend must be `redis` or
+`dynamo` for any real run (`memory` only works inside one process, as in tests). With `dynamo` its own memory
+(cooldowns, hysteresis) is kept there too, so `run_tick` can be a new process every minute.
 """
 
 from __future__ import annotations
@@ -25,7 +26,15 @@ from core.scaling.service import ScalerService
 
 def build_service(config: ScalerConfig, admission=None, scaler=None) -> ScalerService:
     """`admission` / `scaler` let a test inject; else they come from the config."""
-    clock = SystemClock()
+    clock, state = SystemClock(), None
+    if config.dynamo:
+        from adapters.dynamo_admission import DynamoAdmission
+        from adapters.dynamo_scaler_state import DynamoScalerState
+
+        kw = {k: v for k, v in config.dynamo.items() if k in ("region_name", "endpoint_url")}
+        state = DynamoScalerState(table_name=config.dynamo["table"], **kw)
+        if admission is None:
+            admission = DynamoAdmission(clock, table=state.table)
     if admission is None:
         admission = (
             RedisAdmission.from_url(config.redis_url, clock) if config.redis_url else InMemoryAdmission(clock)
@@ -43,7 +52,16 @@ def build_service(config: ScalerConfig, admission=None, scaler=None) -> ScalerSe
         else:
             scaler = InMemoryScaler(instant=True)
     policies = {n: ScalingPolicy(p.rules) for n, p in config.pools.items()}
-    return ScalerService(policies, scaler, admission, clock, WarmSchedule(config.windows), config.settings)
+    return ScalerService(
+        policies, scaler, admission, clock, WarmSchedule(config.windows), config.settings, state
+    )
+
+
+async def run_tick(config: ScalerConfig, service: ScalerService | None = None) -> list:
+    """One scheduled look (what the scheduled Lambda runs): reconcile, raise the alerts, scale."""
+    service = service or build_service(config)
+    refused = getattr(service.admission, "refused_since", None)  # only a no-queue ledger counts refusals
+    return await service.tick(refused)
 
 
 def build(config: ScalerConfig, admission=None, scaler=None) -> ScalerHttp:

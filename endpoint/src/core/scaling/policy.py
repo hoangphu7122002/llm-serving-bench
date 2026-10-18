@@ -23,7 +23,7 @@ class ScalingPolicy:
             if state.replicas_ready < cur:
                 return ScaleDecision(cur, "a replica is still starting")  # do not stack starts
             loaded = state.capacity and state.in_flight >= r.up_load_fraction * state.capacity
-            if loaded or state.oldest_wait_s >= r.up_wait_s:
+            if loaded or state.refused or state.oldest_wait_s >= r.up_wait_s:
                 return ScaleDecision(min(r.max_replicas, cur + r.step), "overload")
             return ScaleDecision(cur, "alert without load")
         if signal == "idle":

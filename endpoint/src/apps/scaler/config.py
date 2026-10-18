@@ -33,6 +33,7 @@ class ScalerConfig:
     windows: list[WarmWindow]
     settings: ScalerSettings
     reconcile_interval_s: float
+    dynamo: dict | None = None  # state.backend 'dynamo': {"table": ..., "region_name"?, "endpoint_url"?}
 
     @classmethod
     def from_file(cls, path: str | Path) -> ScalerConfig:
@@ -46,8 +47,10 @@ class ScalerConfig:
         if raw["platform"] not in ("modal", "aws", "memory"):
             raise ConfigError("platform must be 'modal', 'aws' or 'memory'")
         st = raw["state"]
-        if st.get("backend") not in ("memory", "redis"):
-            raise ConfigError("state.backend must be 'memory' or 'redis' and has no default")
+        if st.get("backend") not in ("memory", "redis", "dynamo"):
+            raise ConfigError("state.backend must be 'memory', 'redis' or 'dynamo' and has no default")
+        if st["backend"] == "dynamo" and not st.get("table"):
+            raise ConfigError("state.table is required when state.backend is 'dynamo'")
         if st["backend"] == "redis" and not st.get("redis_url"):
             raise ConfigError("state.redis_url is required when state.backend is 'redis'")
         pools: dict[str, PoolScale] = {}
@@ -81,7 +84,8 @@ class ScalerConfig:
             windows.append(
                 WarmWindow(w["pool"], int(w["replicas"]), tuple(w["days"]), w["from"], w["to"], w["tz"])
             )
-        knobs = {k: raw[k] for k in ("cooldown_up_s", "cooldown_down_s", "busy_fraction") if k in raw}
+        keys = ("cooldown_up_s", "cooldown_down_s", "busy_fraction", "overload_for_s", "idle_fraction")
+        knobs = {k: raw[k] for k in (*keys, "refused_window_s") if k in raw}
         return cls(
             redis_url=st.get("redis_url") if st["backend"] == "redis" else None,
             platform=raw["platform"],
@@ -89,4 +93,5 @@ class ScalerConfig:
             windows=windows,
             settings=ScalerSettings(**knobs),
             reconcile_interval_s=float(raw.get("reconcile_interval_s", 10)),
+            dynamo={k: v for k, v in st.items() if k != "backend"} if st["backend"] == "dynamo" else None,
         )
