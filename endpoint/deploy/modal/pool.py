@@ -33,8 +33,13 @@ SLOTS = int(os.environ.get("LLMEP_SLOTS", "8"))  # = max_inflight_per_replica of
 SCALEDOWN_S = int(os.environ.get("LLMEP_SCALEDOWN_S", "60"))
 PORT = 30000
 CPU, MEMORY_MB = 4.0, 16384  # like the runner of the earlier sessions (scripts/vendors/modal/app.py)
+# only the laptop needs the file (it is baked into the image at deploy); in the container this
+# module sits at /root/pool.py and has no repo around it
+_HERE = Path(__file__).resolve()
 REQUIREMENTS = (
-    Path(__file__).resolve().parents[3] / "scripts" / "vendors" / "modal" / "sglang-requirements.txt"
+    _HERE.parents[3] / "scripts" / "vendors" / "modal" / "sglang-requirements.txt"
+    if len(_HERE.parents) > 3
+    else _HERE
 )
 PY = "/opt/sglang/bin/python"
 
@@ -120,6 +125,9 @@ def check():
                 ).read()
                 break
             except (urllib.error.URLError, TimeoutError) as e:
+                errors = server.stats().container_error_count
+                if errors >= 3:  # a crash loop never turns healthy; stop paying for it
+                    raise SystemExit(f"containers keep failing ({errors} errors): {e}") from e
                 if time.time() - t0 > 15 * 60:
                     raise SystemExit(f"not healthy after 15 min: {e}") from e
                 time.sleep(10)
