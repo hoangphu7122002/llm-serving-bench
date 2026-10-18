@@ -8,7 +8,7 @@ spec.loader.exec_module(down)
 
 
 def app(app_id, name, state):
-    return {"App ID": app_id, "Description": name, "State": state}
+    return {"app_id": app_id, "description": name, "state": state}
 
 
 def test_only_live_endpoint_apps_are_stopped():
