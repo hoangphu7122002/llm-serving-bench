@@ -11,7 +11,7 @@ modal = ["modal==1.6.1"]  # adapters/modal_scaler.py
 aws = ["boto3>=1.35"]     # planned: adapters/sqs_*, s3_*, aws_scaler
 redis = ["redis>=5"]      # planned: adapters/redis_*
 dev = ["ruff>=0.6", "pytest>=8"]
-test-adapters = ["fakeredis[lua]>=2.26", "moto[sqs,s3,autoscaling,ec2]>=5"]  # contract tests of the adapters
+test-adapters = ["fakeredis[lua]>=2.26", "moto[sqs,s3,autoscaling,ec2,dynamodb]>=5"]  # contract tests of the adapters
 observability = ["prometheus-client>=0.20"]  # adapters/prometheus_telemetry.py
 
 [tool.ruff]
