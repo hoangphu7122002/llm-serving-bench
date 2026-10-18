@@ -8,7 +8,7 @@ help:  ## list the commands
 setup:  ## create .venv with everything the tests need (gateway, redis, aws, prometheus, fakes)
 	uv venv .venv --python 3.12
 	uv pip install --python .venv/bin/python "fastapi>=0.115" "uvicorn>=0.30" "httpx>=0.27" "pyyaml>=6" \
-	  pytest ruff "redis>=5" boto3 prometheus-client python-multipart "fakeredis[lua]>=2.26" "moto[sqs,s3,autoscaling,ec2]>=5"
+	  pytest ruff "redis>=5" boto3 prometheus-client python-multipart "modal==1.6.1" "fakeredis[lua]>=2.26" "moto[sqs,s3,autoscaling,ec2]>=5"
 
 test:  ## unit + contract tests + architecture rules
 	$(PY) -m pytest -q
@@ -51,3 +51,9 @@ e2e:  ## start the stack, run scripts/smoke.py against it, stop it (needs Docker
 
 chaos:  ## failure checks on the stack: scale down, gateway restart, worker killed, engine down (stack up; ~8 min)
 	$(PY) scripts/chaos.py
+
+modal-up:  ## the endpoint on the laptop with its pool on Modal (needs .env.modal and the pool deployed); Ctrl-C stops
+	$(PY) scripts/modal_stack.py
+
+modal-down:  ## stop every llmep-* app on Modal
+	$(PY) deploy/modal/down.py
