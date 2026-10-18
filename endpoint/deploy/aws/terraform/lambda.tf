@@ -189,6 +189,7 @@ resource "aws_lambda_event_source_mapping" "worker" {
   event_source_arn        = aws_sqs_queue.tasks.arn
   function_name           = aws_lambda_function.fn["worker"].arn
   batch_size              = 1
+  enabled                 = var.worker_trigger_enabled # false: SQS is not polled, tasks wait in the queue
   function_response_types = ["ReportBatchItemFailures"]
   scaling_config {
     maximum_concurrency = var.worker_concurrency

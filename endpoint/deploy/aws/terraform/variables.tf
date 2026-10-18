@@ -86,3 +86,9 @@ variable "sweeper_schedule_enabled" {
   type        = bool
   default     = true
 }
+
+variable "worker_trigger_enabled" {
+  description = "false: the worker is not triggered by the queue (the trigger polls SQS all day). Tasks wait in the queue up to its retention."
+  type        = bool
+  default     = true
+}
