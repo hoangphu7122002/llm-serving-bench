@@ -1,0 +1,15 @@
+# Batch API and worker on the laptop: LocalStack for SQS / S3, the laptop gateway for the calls.
+state: {backend: redis, redis_url: "redis://localhost:6379/1"}
+tasks: {backend: sqs, endpoint_url: "http://localhost:4566", region: us-east-1, visibility_timeout_s: 120}
+blobs: {backend: s3, bucket: llm-batches, endpoint_url: "http://localhost:4566", region: us-east-1}
+keys:
+  sk-dev-sales:   {department: sales}
+  sk-dev-support: {department: support}
+worker:
+  gateway_url: http://localhost:18080
+  department_keys: {sales: sk-dev-sales, support: sk-dev-support}
+  concurrency: 8
+  poll_interval_s: 1
+  sweep_interval_s: 30
+  stale_s: 300
+  retry: {max_attempts: 4, base_s: 5, cap_s: 60}

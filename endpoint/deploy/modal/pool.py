@@ -1,10 +1,17 @@
 """One GPU pool of the endpoint on Modal: SGLang on one L4 per replica, scaled by the scaler (not by Modal).
 
-    LLMEP_POOL=llm-short modal deploy deploy/modal/pool.py     # app "llmep-llm-short", function "serve"
-    modal run deploy/modal/pool.py::check                       # health + one chat, then stops (~1 GPU-min)
+    LLMEP_POOL=llm-short modal deploy deploy/modal/pool.py     # app "llmep-llm-short", server "serve"
+    LLMEP_POOL=llm-short modal run deploy/modal/pool.py::check # one replica up, health + one chat, back to 0
 
-The scaler writes `min_containers` (adapters/modal_scaler.py); `max_containers` here is the hard ceiling that
-holds even if the scaler misbehaves. Weights come from the Volume `bench-models` (filled once by
+The pool needs a Proxy Auth Token (`requires_proxy_auth`); `check` reads MODAL_PROXY_KEY and
+MODAL_PROXY_SECRET from the environment (`set -a; . ./.env.modal; set +a`).
+Without the token nobody but you can spend your GPU.
+
+A Modal Server, not a Function: no request queue (the gateway has one; no container means 503).
+`target_concurrency=0` turns Modal's own load-based scaling off, so the scaler alone sets the replica count
+(`min_containers`, adapters/modal_scaler.py). `max_containers` is the hard ceiling that holds even if the
+scaler misbehaves; `max_concurrency` = slots per replica is a second guard.
+Weights come from the Volume `bench-models` (filled once by
 scripts/vendors/modal/app.py::setup), so a cold start loads from the Volume, not from HuggingFace.
 Operator knobs have no defaults: a missing env var fails at deploy time.
 """
@@ -22,9 +29,10 @@ MODEL = os.environ.get("LLMEP_MODEL", "qwen3-4b")  # the name clients send (gate
 MODEL_DIR = os.environ.get("LLMEP_MODEL_DIR", "qwen3-4b-instruct-2507")  # folder inside the Volume
 GPU = os.environ.get("LLMEP_GPU", "L4")
 MAX_CONTAINERS = int(os.environ.get("LLMEP_MAX_CONTAINERS", "4"))  # hard ceiling, whatever the scaler asks
-SLOTS = int(os.environ.get("LLMEP_SLOTS", "32"))  # = max_inflight_per_replica of the scaler pool
+SLOTS = int(os.environ.get("LLMEP_SLOTS", "8"))  # = max_inflight_per_replica of the scaler pool
 SCALEDOWN_S = int(os.environ.get("LLMEP_SCALEDOWN_S", "60"))
 PORT = 30000
+CPU, MEMORY_MB = 4.0, 16384  # like the runner of the earlier sessions (scripts/vendors/modal/app.py)
 REQUIREMENTS = (
     Path(__file__).resolve().parents[3] / "scripts" / "vendors" / "modal" / "sglang-requirements.txt"
 )
@@ -57,31 +65,58 @@ def server_cmd() -> list[str]:
     ]  # fmt: skip
 
 
-@app.function(
+@app.server(
+    name="serve",
+    port=PORT,
     image=image,
     gpu=GPU,
+    cpu=CPU,
+    memory=MEMORY_MB,
     volumes={"/models": models},
+    target_concurrency=0,  # 0 = Modal's load-based autoscaling off: the scaler decides
+    max_concurrency=SLOTS,  # over this a container refuses the request
     min_containers=0,  # the scaler raises it
     max_containers=MAX_CONTAINERS,
     scaledown_window=SCALEDOWN_S,
-    timeout=60 * 60,
+    startup_timeout=15 * 60,  # SGLang can take more than 5 minutes to load (modal-examples #1553)
 )
-@modal.concurrent(max_inputs=SLOTS)
-@modal.web_server(PORT, startup_timeout=15 * 60)
-def serve():
-    subprocess.Popen(server_cmd())  # noqa: S603 (fixed argv)
+class Serve:
+    @modal.enter()
+    def start(self):
+        self.proc = subprocess.Popen(server_cmd())  # noqa: S603 (fixed argv)
 
 
 @app.local_entrypoint()
 def check():
-    """Start one replica, wait for /health, send one chat, print the answer."""
+    """Needs a deployed pool. One replica up, wait for /health, one chat, then back to 0 replicas."""
     import json
+    import time
+    import urllib.error
     import urllib.request
 
-    url = serve.get_web_url()
-    urllib.request.urlopen(f"{url}/health", timeout=15 * 60).read()
-    body = json.dumps({"model": MODEL, "messages": [{"role": "user", "content": "Say hi"}], "max_tokens": 8})
-    req = urllib.request.Request(
-        f"{url}/v1/chat/completions", body.encode(), {"Content-Type": "application/json"}
-    )
-    print(json.loads(urllib.request.urlopen(req, timeout=120).read())["choices"][0]["message"]["content"])
+    server = modal.Server.from_name(f"llmep-{POOL}", "serve")
+    url = server.get_url()
+    auth = {"Modal-Key": os.environ["MODAL_PROXY_KEY"], "Modal-Secret": os.environ["MODAL_PROXY_SECRET"]}
+    server.update_autoscaler(min_containers=1)
+    try:
+        t0 = time.time()
+        while True:
+            try:
+                urllib.request.urlopen(
+                    urllib.request.Request(f"{url}/health", headers=auth), timeout=30
+                ).read()
+                break
+            except (urllib.error.URLError, TimeoutError) as e:
+                if time.time() - t0 > 15 * 60:
+                    raise SystemExit(f"not healthy after 15 min: {e}") from e
+                time.sleep(10)
+        print(f"healthy after {time.time() - t0:.0f} s")
+        body = json.dumps(
+            {"model": MODEL, "messages": [{"role": "user", "content": "Say hi"}], "max_tokens": 8}
+        )
+        req = urllib.request.Request(
+            f"{url}/v1/chat/completions", body.encode(), {"Content-Type": "application/json", **auth}
+        )
+        print(json.loads(urllib.request.urlopen(req, timeout=120).read())["choices"][0]["message"]["content"])
+    finally:
+        server.update_autoscaler(min_containers=0)
