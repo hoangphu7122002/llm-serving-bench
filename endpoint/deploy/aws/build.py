@@ -5,7 +5,7 @@
   app.zip          src/ (the same code the Compose stack runs) + config/
   deps-web.zip     layer for the gateway and the Batch API: fastapi, uvicorn, httpx, pyyaml, multipart,
                    prometheus-client
-  deps-scaler.zip  layer for the scaler: the Modal SDK + pyyaml + fastapi, uvicorn (its module imports the HTTP face)
+  deps-scaler.zip  layer for the scaler: the Modal SDK + pyyaml + fastapi, uvicorn (the module imports them)
 boto3 is not packaged: the Python runtime has it. Wheels are fetched for the Lambda platform (manylinux,
 Python 3.12), not for this machine. A function must stay under 250 MB unzipped, layers included.
 """
