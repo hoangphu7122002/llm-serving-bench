@@ -40,9 +40,15 @@ class Ctx:
         self.restart_cmd = args.restart_cmd
 
     async def capacity(self) -> float:
-        m = re.search(
-            rf'^pool_capacity{{pool="{POOL}"}} (\S+)', (await self.c.get(f"{GW}/metrics")).text, re.M
-        )
+        for attempt in range(3):  # a keep-alive connection the gateway just closed: ask again
+            try:
+                text = (await self.c.get(f"{GW}/metrics")).text
+                break
+            except httpx.TransportError:
+                if attempt == 2:
+                    raise
+                await asyncio.sleep(1)
+        m = re.search(rf'^pool_capacity{{pool="{POOL}"}} (\S+)', text, re.M)
         return float(m.group(1)) if m else -1
 
     def ready(self) -> int | None:
@@ -68,6 +74,27 @@ class Ctx:
 
     async def load(self, n: int, tokens: int = 128) -> list[int]:
         return list(await asyncio.gather(*(self.chat(tokens) for _ in range(n))))
+
+
+async def sustain(ctx: Ctx, n: int, target: float, timeout_s: float) -> tuple[float, list[int]]:
+    """n workers that keep chatting until capacity reaches target: a steady load, because the overload alert
+    needs it to last (waves that end together let in-flight dip under the threshold and reset the alert)."""
+    codes: list[int] = []
+    done = asyncio.Event()
+
+    async def worker():
+        while not done.is_set():
+            codes.append(await ctx.chat(128))
+
+    workers = [asyncio.create_task(worker()) for _ in range(n)]
+    t0 = time.time()
+    cap = await ctx.capacity()
+    while cap < target and time.time() - t0 < timeout_s:
+        await asyncio.sleep(5)
+        cap = await ctx.capacity()
+    done.set()
+    await asyncio.gather(*workers)
+    return cap, codes
 
 
 async def wait_for(check, timeout_s: float, every_s: float = 5.0):
@@ -128,12 +155,11 @@ async def cold_start(ctx: Ctx):
 
 async def overload_one_to_two(ctx: Ctx):
     cap0 = await ctx.capacity()
-    codes = await ctx.load(int(ctx.slots * 1.5))
-    got = await grew_to(ctx, 2 * ctx.slots, 10 * 60)
+    got, codes = await sustain(ctx, int(ctx.slots * 1.5), cap0 + ctx.slots, 10 * 60)
     record(
         "B overload 1->2",
-        bool(got) and ok_rate(codes) >= 0.8,
-        f"capacity {cap0:g} -> {got}, 200s {ok_rate(codes):.0%}",
+        got >= cap0 + ctx.slots and ok_rate(codes) >= 0.8,
+        f"capacity {cap0:g} -> {got:g} (one more replica = +{ctx.slots}), 200s {ok_rate(codes):.0%} of {len(codes)}",
     )
 
 
@@ -146,10 +172,9 @@ async def burst_one_to_four(ctx: Ctx):
             await asyncio.sleep(5)
 
     w = asyncio.create_task(watch())
-    codes = await ctx.load(ctx.slots * 5)
-    got = await grew_to(ctx, 4 * ctx.slots, 10 * 60)
+    got, codes = await sustain(ctx, ctx.slots * 5, 4 * ctx.slots, 15 * 60)
     w.cancel()
-    record("C burst 1->4", bool(got) and max(peak, default=0) <= 4 * ctx.slots,
+    record("C burst 1->4", got >= 4 * ctx.slots and max(peak, default=0) <= 4 * ctx.slots,
            f"capacity peak {max(peak, default=0):g} (ceiling {4 * ctx.slots}), 200s {ok_rate(codes):.0%}")  # fmt: skip
 
 

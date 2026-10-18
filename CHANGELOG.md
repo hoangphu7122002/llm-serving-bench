@@ -1543,4 +1543,5 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - `scripts/modal_check.py --target fake|modal --slots N [A..H]`: the eight cases of Step 132, each PASS/FAIL with the exit code = failures; a sampler checks capacity <= ready replicas x slots while a case runs (modal only). `--target fake` runs the logic on the Compose stack (A and F skip: the fake pool never sits at 0 and has no containers to kill).
 - Fix in `deploy/modal/pool.py`: the Volume folder is `qwen3-4b-instruct-2507` (`LLMEP_MODEL_DIR`); clients still send `qwen3-4b`. The merged version pointed at a folder that does not exist.
 - New Modal workspace `ngocle-31211022553`: secret `hf`, Volumes `bench-models` / `bench-results` / `bench-cache`, qwen3-4b downloaded on CPU. No GPU spent yet.
-- Not verified: the dry run on the fake stack had not finished when this was written; the pool has never run.
+- Dry run on the fake Compose stack (slots 4): B, C, D, E, G, H PASS; A and F skip by design. Two script bugs found and fixed first: a load that ends in waves lets in-flight dip under 70% and resets the overload alert (now N steady workers), and one `/metrics` read hit a connection the gateway had just closed (now retried 3 times).
+- Not verified: the pool has never run; A and F have only been exercised as skips.
