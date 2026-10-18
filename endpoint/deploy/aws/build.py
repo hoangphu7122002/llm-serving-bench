@@ -2,7 +2,8 @@
 
     python deploy/aws/build.py [--out build/aws] [--arch x86_64|arm64]
 
-  app.zip          src/ (the same code the Compose stack runs) + config/
+  app.zip          the code of src/ at the root (the same code the Compose stack runs) + the two run scripts
+                   the Web Adapter starts; settings come from a config layer Terraform renders, not from here
   deps-web.zip     layer for the gateway and the Batch API: fastapi, uvicorn, httpx, pyyaml, multipart,
                    prometheus-client
   deps-scaler.zip  layer for the scaler: the Modal SDK + pyyaml + fastapi, uvicorn (the module imports them)
@@ -75,8 +76,9 @@ def main() -> int:
 
     stage = out / "app"
     shutil.rmtree(stage, ignore_errors=True)
-    shutil.copytree(ROOT / "src", stage / "src", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-    shutil.copytree(ROOT / "config", stage / "config")
+    shutil.copytree(ROOT / "src", stage, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    for script in (ROOT / "deploy" / "aws" / "lambda").glob("*.sh"):
+        shutil.copy2(script, stage / script.name)  # keeps the executable bit
     zip_dir(stage, out / "app.zip")
     sizes = {"app": unzipped_mb(out / "app.zip")}
     for name, reqs in LAYERS.items():

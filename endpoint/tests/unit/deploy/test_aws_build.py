@@ -22,3 +22,15 @@ def test_a_zip_keeps_the_sources_and_drops_bytecode(tmp_path):
 def test_the_scaler_layer_carries_the_modal_sdk_and_the_web_layer_does_not():
     assert any(r.startswith("modal==") for r in build.LAYERS["deps-scaler"])
     assert not any(r.startswith("modal") for r in build.LAYERS["deps-web"])  # the gateway never imports it
+
+
+def test_the_run_scripts_keep_their_executable_bit_in_the_zip(tmp_path):
+    src = tmp_path / "src"
+    src.mkdir()
+    script = src / "run.sh"
+    script.write_text("#!/bin/sh\n")
+    script.chmod(0o755)
+    dest = tmp_path / "out.zip"
+    build.zip_dir(src, dest)
+    mode = zipfile.ZipFile(dest).getinfo("run.sh").external_attr >> 16
+    assert mode & 0o111  # the Web Adapter starts the handler as a program

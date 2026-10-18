@@ -40,6 +40,10 @@ def build_tasks(config: BatchConfig):
 
         vis = config.tasks.get("visibility_timeout_s")  # how long a task a dead worker held stays hidden
         extra = {"visibility_timeout_s": int(vis)} if vis else {}
+        extra["name_prefix"] = str(
+            config.tasks.get("name_prefix", "")
+        )  # cloud queues are named llmep-<queue>
+        extra["create_missing"] = bool(config.tasks.get("create_missing", True))  # false: Terraform made them
         return SqsTaskQueue(**extra, **_aws_kwargs(config.tasks))
     return InMemoryTaskQueue()
 

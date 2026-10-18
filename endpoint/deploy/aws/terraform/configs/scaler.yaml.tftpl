@@ -1,0 +1,10 @@
+# Rendered by Terraform. Scheduled scaler: state in DynamoDB, the pool on Modal (target = app/function).
+platform: modal
+state: {backend: dynamo, table: ${table}, region_name: ${region}}
+reconcile_interval_s: 5
+cooldown_up_s: 60
+cooldown_down_s: 300
+overload_for_s: 30
+refused_window_s: 60
+pools:
+  llm-short: {target: ${target}, min_replicas: 0, max_replicas: ${max_replicas}, max_inflight_per_replica: ${slots}, down_quiet_s: 300}

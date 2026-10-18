@@ -74,3 +74,30 @@ def test_dead_letter_moves_the_task_with_its_reason_and_empties_the_queue(env):
 
     left, dead = asyncio.run(go())
     assert left == [] and dead == [({"n": 3}, "4 attempts, last status 503")]
+
+
+def test_a_prefixed_queue_made_elsewhere_is_only_looked_up_never_created():
+    from moto import mock_aws
+
+    with mock_aws():
+        client = boto3.client("sqs", region_name="us-east-1")
+        made = client.create_queue(QueueName="llmep-jobs")["QueueUrl"]  # what Terraform would create
+        client.create_queue(QueueName="llmep-jobs-dlq")
+        q = SqsTaskQueue(client, name_prefix="llmep-", create_missing=False)
+
+        async def go():
+            await q.send("jobs", {"n": 1})
+            ((receipt, task, _),) = await q.receive("jobs")
+            await q.dead_letter("jobs", receipt, task, "boom")
+            return task
+
+        assert asyncio.run(go()) == {"n": 1}
+        dlq = client.get_queue_url(QueueName="llmep-jobs-dlq")["QueueUrl"]
+        assert client.receive_message(QueueUrl=dlq)["Messages"][0]["Body"] == '{"n": 1}'
+        assert [u for u in client.list_queues()["QueueUrls"]] == [made, dlq] or len(
+            client.list_queues()["QueueUrls"]
+        ) == 2
+
+        missing = SqsTaskQueue(client, name_prefix="llmep-", create_missing=False)
+        with pytest.raises(client.exceptions.QueueDoesNotExist):
+            asyncio.run(missing.send("nope", {}))
