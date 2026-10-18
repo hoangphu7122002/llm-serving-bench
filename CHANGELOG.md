@@ -1555,3 +1555,16 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Decision (with the user): keep SQS and S3 for the batch queue and files. Modal `Queue` has only put / get / iterate: `get` removes the item at once, so a worker that dies loses the task; there is no ack, visibility timeout, attempt count or dead-letter queue. Modal `Dict` has no Lua or sorted sets, so it cannot be the admission state. GPU pool and weights stay on Modal.
 - Pool settings for the checks: 8 slots per replica (`LLMEP_SLOTS=8`, same in `config/modal/scaler.tmpl.yaml`), min 0, max 4, cooldowns 20 s up / 60 s down. Run `modal_check.py --target modal --slots 8`.
 - Tests: `ModalScaler` against a fake `modal.Server`; the templates render to valid YAML and pass the gateway, scaler and batch config loaders. `make modal-up` and the pool have not run (they need the proxy token and the first GPU session). To verify there: that Modal adds no container on its own, that the container count is right while a replica starts, and what a request gets when no container exists.
+
+## Step 135 — `endpoint/`: `DynamoAdmission`, the no-queue slot ledger for the serverless gateway (2026-10-18)
+
+- `adapters/dynamo_admission.py`: Admission port on one DynamoDB item per pool (`capacity`, `version`, `leases`). Every change is a compare-and-set on `version`, so gateway copies never grant more than `capacity`. No waiting queue: a full pool answers False at once, `wait` only re-tries for `timeout_s`. `batch_reserve` keeps slots for chat. Leases lapse by expiry, `renew` extends.
+- Refusals are counted per minute (`refused_since`): with no queue and no replica there is no load to see, so the scaler needs it to scale from 0.
+- Contract test on moto (slot cases, batch reserve, bounded wait, 20 concurrent acquires over 4 copies grant exactly 5, refusal window at capacity 0). The queue cases of the Admission contract do not apply. `test-adapters` extra gets `moto[dynamodb]`.
+- Not verified: the real gateway loop with `wait` returning False quickly; nothing created on AWS.
+
+## Step 136 — `endpoint/`: `DynamoBatchStore`, batch state on DynamoDB (2026-10-18)
+
+- `adapters/dynamo_batches.py`: BatchStore port, one item per batch + one small item per finished task. `transition` / `claim_stale` are conditional updates. `record` is one transaction (finished-task item must not exist + counter bump), so a redelivered task counts as nothing; a transaction conflict is retried with backoff, only a failed condition means "already counted". Non-terminal batches carry `active`; `list_active` scans for it (the table holds jobs, not requests). TTL attribute `ttl` (14 days).
+- The shared BatchStore contract test now also runs on moto (`dynamo`): 24 pass. moto's in-process backend is not thread-safe, so the fixture serializes its calls; real DynamoDB does not need that.
+- Not verified: contention on a real table (moto never conflicts); `list_active` scan cost at large table size.
