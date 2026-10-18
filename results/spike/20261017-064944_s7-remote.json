@@ -1,0 +1,82 @@
+{
+  "probe": "s7",
+  "where": "modal us-east container",
+  "url": "https://hoangphu7122002ai--probe-s7-engine-serve.us-east.modal.run",
+  "result": {
+    "rows": [
+      {
+        "level": 8,
+        "in_tokens": 500,
+        "out_tokens": 150,
+        "calls": 163,
+        "ok": 163,
+        "failed": 0,
+        "errors": [],
+        "ttft_s": {
+          "n": 163,
+          "mean": 0.2766,
+          "p50": 0.2514,
+          "p95": 0.4123,
+          "max": 0.7381
+        },
+        "tpot_s": {
+          "n": 163,
+          "mean": 0.0249,
+          "p50": 0.025,
+          "p95": 0.0255,
+          "max": 0.026
+        }
+      },
+      {
+        "level": 24,
+        "in_tokens": 500,
+        "out_tokens": 150,
+        "calls": 369,
+        "ok": 368,
+        "failed": 1,
+        "errors": [
+          "ReadTimeout: "
+        ],
+        "ttft_s": {
+          "n": 368,
+          "mean": 0.4409,
+          "p50": 0.3875,
+          "p95": 0.6538,
+          "max": 1.9026
+        },
+        "tpot_s": {
+          "n": 368,
+          "mean": 0.0317,
+          "p50": 0.032,
+          "p95": 0.0329,
+          "max": 0.0334
+        }
+      },
+      {
+        "level": 48,
+        "in_tokens": 500,
+        "out_tokens": 150,
+        "calls": 518,
+        "ok": 517,
+        "failed": 1,
+        "errors": [
+          "ReadTimeout: "
+        ],
+        "ttft_s": {
+          "n": 517,
+          "mean": 1.1583,
+          "p50": 1.0708,
+          "p95": 1.8901,
+          "max": 4.114
+        },
+        "tpot_s": {
+          "n": 517,
+          "mean": 0.0413,
+          "p50": 0.0416,
+          "p95": 0.0451,
+          "max": 0.0476
+        }
+      }
+    ]
+  }
+}

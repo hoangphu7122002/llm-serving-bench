@@ -51,7 +51,7 @@ app = modal.App("probe-s7", image=bench.image)
     cpu=bench.CPU,
     memory=bench.MEMORY_MB,
     volumes=bench.GPU_VOLUMES,
-    timeout=3000,  # hard stop of the paid container
+    timeout=1500,  # hard stop of the paid container
     min_containers=int(os.environ.get("S7_MIN", "0")),
     max_containers=1,
     scaledown_window=120,
@@ -63,7 +63,10 @@ class Engine:
         cmd = [SGLANG_PY, "-m", "sglang.launch_server", "--model-path", MODEL, "--host", "0.0.0.0"]
         cmd += ["--port", str(PORT), *ENGINE_ARGS]
         self.log = open("/tmp/sglang.log", "w")
-        self.proc = subprocess.Popen(cmd, stdout=self.log, stderr=subprocess.STDOUT)
+        # the venv bin/ (ninja, nvcc wrappers) must be on PATH: flashinfer JIT-compiles by calling them
+        # and we start the venv python directly (the benchmark does the same, measure/adapters/engine.py)
+        env = {**os.environ, "PATH": f"{Path(SGLANG_PY).parent}{os.pathsep}{os.environ.get('PATH', '')}"}
+        self.proc = subprocess.Popen(cmd, stdout=self.log, stderr=subprocess.STDOUT, env=env)
         t0 = time.time()
         while time.time() - t0 < 900:
             if self.proc.poll() is not None:

@@ -105,7 +105,7 @@ The dispatcher does not call Modal. It grants permission to call and counts slot
 Sources: NVIDIA Dynamo architecture docs, Ray Serve LLM docs, Modal examples, LiteLLM docs (read 2026-10-16). Class names and versions change between releases: pin versions.
 
 ## 11. Not verified (spike before building much; results in [note 35](35-modal-spike-results.md))
-Spike 2026-10-17: SSE streams of 30 min work (items 1); a cold request is held and completes if the client follows the 303 sent after ~150 s (item 2); `min_containers` changes take effect at once, the delay is the engine start-up (item 3); a plain URL gives no replica choice (item 4). Items 5 and 6 are still open.
+Spike 2026-10-17: SSE streams of 30 min work (items 1); a cold request is held and completes if the client follows the 303 sent after ~150 s (item 2); `min_containers` changes take effect at once, the delay is the engine start-up (item 3); a plain URL gives no replica choice (item 4). Items 5 and 6 are still open. S7 ([note 38](38-s7-results.md)): the real engine through Modal has the same TPOT and +0.13 s TTFT (same region) to +0.5 s (cross region); pin the GPU region.
 1. Modal web endpoint: longest SSE stream, request timeout, hundreds of parallel connections to one URL.
 2. What the client sees when a request arrives at a container that is still starting.
 3. How fast `min_containers` can be changed from the SDK.

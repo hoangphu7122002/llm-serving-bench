@@ -12,6 +12,7 @@ import argparse
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -57,6 +58,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--account", default="backup")
     ap.add_argument("--duration", type=float, default=60)
+    ap.add_argument("--max-minutes", type=float, default=25, help="wall limit; the app is stopped after it")
     a = ap.parse_args()
     acc = {x.name: x for x in accounts.accounts(accounts.load_env())}[a.account]
     spent = accounts.month_spend(acc)
@@ -65,6 +67,11 @@ def main() -> int:
         print("[s7] not enough credit left (> $29.3 of $30 spent): stop")
         return 2
     out: dict = {"account": a.account, "mixes": []}
+    d = ROOT / "results" / "spike"
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / f"{datetime.now(UTC):%Y%m%d-%H%M%S}_s7.json"
+    signal.signal(signal.SIGALRM, lambda *_: (_ for _ in ()).throw(TimeoutError("wall limit")))
+    signal.alarm(int(a.max_minutes * 60))  # a hard wall limit: the finally below stops the app
     try:
         p = sh(acc, "deploy", str(HERE / "s7_app.py"), env={"S7_MIN": "1"}, timeout=900)
         urls = re.findall(r"https://[^\s']*modal\.(?:run|direct)", p.stdout + p.stderr)
@@ -92,25 +99,25 @@ def main() -> int:
         eng = modal.Cls.from_name("probe-s7", "Engine")()
         for in_tok, out_tok, levels in MIXES:
             direct = eng.direct.remote(levels, a.duration, in_tok, out_tok)
-            print(f"[s7] direct {in_tok}/{out_tok}: {json.dumps(direct)[:300]}")
+            out["mixes"].append({"in": in_tok, "out": out_tok, "direct": direct})
+            f.write_text(json.dumps(out, indent=2) + "\n")
+            print(f"[s7] direct {in_tok}/{out_tok}: {json.dumps(direct)}")
             r = sh(
                 acc, "run", str(HERE / "remote_client.py"), "--probe", "s7", "--url", url,
                 "--levels", ",".join(map(str, levels)), "--duration", str(a.duration),
                 "--in-tokens", str(in_tok), "--out-tokens", str(out_tok),
             )  # fmt: skip
-            line = [ln for ln in r.stdout.splitlines() if ln.startswith('{"rows"')]
-            via = json.loads(line[-1]) if line else {"rows": [], "error": (r.stdout + r.stderr)[-800:]}
-            print(f"[s7] via modal {in_tok}/{out_tok}: {json.dumps(via)[:300]}")
-            out["mixes"].append({"in": in_tok, "out": out_tok, "direct": direct, "via_modal": via})
+            line = [ln for ln in r.stdout.splitlines() if ln.startswith("RESULT_JSON ")]
+            via = json.loads(line[-1][12:]) if line else {"rows": [], "error": (r.stdout + r.stderr)[-800:]}
+            print(f"[s7] via modal {in_tok}/{out_tok}: {json.dumps(via)}")
+            out["mixes"][-1]["via_modal"] = via
             if via["rows"]:
                 out["mixes"][-1]["overhead"] = overhead(direct, via)
+            f.write_text(json.dumps(out, indent=2) + "\n")
         return 0
     finally:
         sh(acc, "app", "stop", "--yes", "probe-s7")
         print("[s7] app stopped")
-        d = ROOT / "results" / "spike"
-        d.mkdir(parents=True, exist_ok=True)
-        f = d / f"{datetime.now(UTC):%Y%m%d-%H%M%S}_s7.json"
         f.write_text(json.dumps(out, indent=2) + "\n")
         print(f"[s7] saved {f}")
 
