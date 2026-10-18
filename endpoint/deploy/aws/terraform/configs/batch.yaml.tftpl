@@ -1,0 +1,19 @@
+# Rendered by Terraform. Batch API and worker: DynamoDB state, the SQS queue and S3 bucket Terraform made.
+state: {backend: dynamo, table: ${table}, region_name: ${region}}
+tasks: {backend: sqs, region: ${region}, name_prefix: "llmep-", create_missing: false}
+blobs: {backend: s3, bucket: ${bucket}, region: ${region}}
+keys:
+%{ for key, dept in api_keys ~}
+  ${key}: {department: ${dept}}
+%{ endfor ~}
+worker:
+  gateway_url: ${gateway_url}
+  department_keys:
+%{ for dept, key in worker_keys ~}
+    ${dept}: ${key}
+%{ endfor ~}
+  concurrency: 1
+  poll_interval_s: 1
+  sweep_interval_s: 60
+  stale_s: 300
+  retry: {max_attempts: 6, base_s: 15, cap_s: 300}
