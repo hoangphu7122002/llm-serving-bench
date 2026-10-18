@@ -200,8 +200,8 @@ resource "aws_cloudwatch_event_rule" "every_minute" {
   for_each            = toset(["sweeper", "scaler"])
   name                = "llmep-${each.key}-every-minute"
   schedule_expression = "rate(1 minute)"
-  # the scaler is the one that can start a GPU: switched off between checks (var.scaler_schedule_enabled)
-  state = each.key == "scaler" && !var.scaler_schedule_enabled ? "DISABLED" : "ENABLED"
+  # switched off between checks: the scaler can start a GPU, the sweeper reads the tables once a minute
+  state = (each.key == "scaler" ? var.scaler_schedule_enabled : var.sweeper_schedule_enabled) ? "ENABLED" : "DISABLED"
 }
 
 resource "aws_cloudwatch_event_target" "every_minute" {

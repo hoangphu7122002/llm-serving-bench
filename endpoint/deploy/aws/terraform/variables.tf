@@ -80,3 +80,9 @@ variable "scaler_schedule_enabled" {
   type        = bool
   default     = true
 }
+
+variable "sweeper_schedule_enabled" {
+  description = "false: stuck batches are not looked for every minute (nothing is lost, the sweeper catches up when it is on again)."
+  type        = bool
+  default     = true
+}
