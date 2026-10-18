@@ -7,7 +7,8 @@ beyond that reserve. Arrival order and priority among waiters are NOT kept; the 
 contract do not apply, the slot cases do (tests/contract/test_dynamo_admission.py).
 
 One item per pool: {pk: "pool#<pool>", capacity, version, leases: {ticket id: expiry}}. Every change is a
-compare-and-set on `version`, so concurrent copies never grant more than `capacity`.
+compare-and-set on `version`, so concurrent copies never grant more than `capacity`. A refusal is counted per
+minute (`refused_since`): with no queue and no replica there is no load to see, so the scaler needs it.
 """
 
 from __future__ import annotations
@@ -96,6 +97,12 @@ class DynamoAdmission:
     # --- Admission port ------------------------------------------------------------------------------------
 
     async def acquire(self, ticket: Ticket) -> bool:
+        granted = await self._try(ticket)
+        if not granted:
+            await asyncio.to_thread(self._count_refusal, ticket.pool)
+        return granted
+
+    async def _try(self, ticket: Ticket) -> bool:
         def take(capacity, live, now):
             if ticket.id in live:
                 return None, capacity, True
@@ -110,7 +117,7 @@ class DynamoAdmission:
         loop = asyncio.get_running_loop()
         end = loop.time() + timeout_s
         while True:
-            if await self.acquire(ticket):
+            if await self._try(ticket):
                 return True
             left = end - loop.time()
             if left <= 0:
@@ -138,6 +145,27 @@ class DynamoAdmission:
 
     async def set_capacity(self, pool: str, slots: int) -> None:
         await asyncio.to_thread(self._change, pool, lambda capacity, live, now: (live, slots, None))
+
+    def _count_refusal(self, pool: str) -> None:
+        """One more request refused for lack of a slot, in this minute's bucket (expires by TTL)."""
+        now = self.clock.now()
+        self.table.update_item(
+            Key={"pk": f"refused#{pool}#{int(now // 60)}"},
+            UpdateExpression="ADD n :one SET expires_at = :ttl",
+            ExpressionAttributeValues={":one": 1, ":ttl": int(now) + 3600},
+        )
+
+    async def refused_since(self, pool: str, window_s: float) -> int:
+        """Requests refused in the last `window_s`: the scale-from-zero signal (a pool at 0 shows no load)."""
+
+        def read() -> int:
+            now, total = self.clock.now(), 0
+            for minute in range(int((now - window_s) // 60), int(now // 60) + 1):
+                item = self.table.get_item(Key={"pk": f"refused#{pool}#{minute}"}, ConsistentRead=True)
+                total += int(item.get("Item", {}).get("n", 0))
+            return total
+
+        return await asyncio.to_thread(read)
 
     async def stats(self, pool: str) -> PoolStats:
         def read(capacity, live, now):

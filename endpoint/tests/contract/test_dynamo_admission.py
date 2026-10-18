@@ -165,3 +165,18 @@ def test_concurrent_copies_never_grant_more_than_capacity(env):
 
     granted, in_flight = run(go())
     assert (granted, in_flight) == (5, 5)
+
+
+def test_refusals_are_counted_per_window_even_with_capacity_zero(env):
+    make, clock = env
+    adm = make()
+
+    async def go():
+        assert not await adm.acquire(ticket(clock, "a"))  # no capacity at all: a pool at 0 replicas
+        assert not await adm.acquire(ticket(clock, "b"))
+        assert await adm.refused_since("p", 60) == 2
+        clock.advance(600)
+        assert not await adm.acquire(ticket(clock, "c"))
+        return await adm.refused_since("p", 60), await adm.refused_since("p", 900)
+
+    assert run(go()) == (1, 3)
