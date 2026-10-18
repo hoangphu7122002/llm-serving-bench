@@ -1,0 +1,21 @@
+# Gateway of the serverless stack: the app the Lambda serves, here under uvicorn. State in DynamoDB, no waiting queue.
+queue_timeout_s: 0          # a full pool (or a pool at 0 replicas) answers 503 + Retry-After at once
+rate_capacity: 600
+state:
+  backend: dynamo
+  table: llmep-admission
+  region_name: us-east-1
+  endpoint_url: "http://dynamodb:8000"
+  capacity_owner: scaler    # the scheduled scaler writes capacity
+  batch_reserve: 1          # a batch task needs a free slot beyond one reserved for chat
+telemetry: memory
+keys:
+  sk-dev-sales:   {department: sales,   weight: 1.0}
+  sk-dev-support: {department: support, weight: 1.0}
+routes:
+  qwen3-4b: {pool_short: llm-short, pool_long: llm-long, long_threshold_tokens: 3000}
+  qwen3-embedding-0.6b: {pool_short: embed}
+pools:                      # every pool answers from the same fake engine here
+  llm-short: {url: "http://fake-engine:9000", max_in_flight: 4}
+  llm-long:  {url: "http://fake-engine:9000", max_in_flight: 4}
+  embed:     {url: "http://fake-engine:9000", max_in_flight: 4}
