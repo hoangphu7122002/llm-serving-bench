@@ -23,6 +23,7 @@ class Batch:
     error_file_id: str | None = None
     errors: tuple[str, ...] = ()  # why validation failed
     metadata: dict = field(default_factory=dict)
+    updated_at: float = 0.0  # last status change or counted task: what the sweeper reads to see a stuck batch
 
     def counts(self) -> dict:
         return {"total": self.total, "completed": self.completed, "failed": self.failed}

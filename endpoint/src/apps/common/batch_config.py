@@ -26,6 +26,8 @@ class BatchConfig:
     department_keys: dict[str, str] = field(default_factory=dict)  # worker: department -> api key
     concurrency: int = 8
     poll_interval_s: float = 1.0
+    sweep_interval_s: float = 60.0  # how often the worker looks for stuck batches
+    stale_s: float = 300.0  # a batch untouched this long is stuck (must exceed one finalize)
     retry: RetryPolicy = field(default_factory=RetryPolicy)
 
     @classmethod
@@ -76,5 +78,7 @@ class BatchConfig:
             department_keys=dept_keys,
             concurrency=int(w.get("concurrency", 8)),
             poll_interval_s=float(w.get("poll_interval_s", 1.0)),
+            sweep_interval_s=float(w.get("sweep_interval_s", 60.0)),
+            stale_s=float(w.get("stale_s", 300.0)),
             retry=RetryPolicy(**retry),
         )

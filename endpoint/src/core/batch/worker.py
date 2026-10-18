@@ -12,6 +12,7 @@ import json
 from collections.abc import Mapping
 
 from core.batch.files import BatchFiles
+from core.batch.finalizer import BatchFinalizer
 from core.batch.lifecycle import BatchLifecycle, BatchStatus
 from core.batch.model import Batch
 from core.batch.retry import DeadLetter, Permanent, Retry, RetryPolicy
@@ -35,6 +36,7 @@ class BatchWorker:
     ):
         self.tasks, self.blobs, self.store, self.gateway, self.clock = tasks, blobs, store, gateway, clock
         self.files = BatchFiles(blobs, clock)
+        self.finalizer = BatchFinalizer(store, blobs, self.files)
         self.policy = policy or RetryPolicy()
         self.lifecycle = BatchLifecycle()
 
@@ -89,22 +91,4 @@ class BatchWorker:
         if receipt is not None:
             await self.tasks.ack(TASK_QUEUE, receipt)
         if updated.done:
-            await self._finalize(updated)
-
-    async def _finalize(self, batch: Batch) -> None:
-        """The worker that moved the status to FINALIZING assembles output.jsonl and errors.jsonl."""
-        if not await self.store.transition(batch.id, BatchStatus.IN_PROGRESS, BatchStatus.FINALIZING):
-            return
-        out, err = [], []
-        for task_id in range(batch.total):
-            r = json.loads(await self.blobs.get(f"batches/{batch.id}/results/{task_id}.json"))
-            (out if r["ok"] else err).append(json.dumps(r["line"]))
-        out_id = await self._write_file(batch, "output.jsonl", out)
-        err_id = await self._write_file(batch, "errors.jsonl", err)
-        await self.store.set_outputs(batch.id, out_id, err_id)
-        await self.store.transition(batch.id, BatchStatus.FINALIZING, BatchStatus.COMPLETED)
-
-    async def _write_file(self, batch: Batch, name: str, lines: list[str]) -> str | None:
-        if not lines:
-            return None
-        return (await self.files.save(batch.owner, name, ("\n".join(lines) + "\n").encode()))["id"]
+            await self.finalizer.finalize(updated)

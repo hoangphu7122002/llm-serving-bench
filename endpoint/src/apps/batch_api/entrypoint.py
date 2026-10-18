@@ -20,11 +20,12 @@ from core.batch.service import BatchService
 
 def build(config: BatchConfig, store=None, tasks=None, blobs=None, redis_client=None) -> BatchApiHttp:
     """The optional arguments let a test (or an all-in-one local run) share adapters with a worker."""
+    clock = SystemClock()
     service = BatchService(
-        store or build_store(config, redis_client),
+        store or build_store(config, clock, redis_client),
         blobs or build_blobs(config),
         tasks or build_tasks(config),
-        SystemClock(),
+        clock,
     )
     return BatchApiHttp(service, InMemoryKeyStore(config.keys))
 

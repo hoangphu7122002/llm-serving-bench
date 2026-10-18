@@ -9,4 +9,6 @@ worker:
   department_keys: {sales: sk-dev-sales, support: sk-dev-support}
   concurrency: 4
   poll_interval_s: 1
+  sweep_interval_s: 5
+  stale_s: 20
   retry: {max_attempts: 4, base_s: 2, cap_s: 20}

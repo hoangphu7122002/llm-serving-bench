@@ -26,8 +26,8 @@ endpoint/
 │   │   ├── slo/                   Tier · AttainmentWindow
 │   │   ├── scaling/               PoolState · ScaleRules · ScalingPolicy (overload / idle -> replicas) ·
 │   │   │                          ScalerService (alerts + reconcile, cooldowns, capacity) · WarmSchedule (floor before a peak)
-│   │   ├── batch/                 BatchService (files, create, get, cancel) · BatchWorker (call gateway, retry, DLQ,
-│   │   │                          finalize) · BatchFiles · Batch · BatchLifecycle · RetryPolicy
+│   │   ├── batch/                 BatchService (files, create, get, cancel) · BatchWorker (call gateway, retry, DLQ) ·
+│   │   │                          BatchFinalizer (result blobs -> output/errors files) · BatchSweeper (expire, finalize, recover) · BatchFiles · Batch · BatchLifecycle · RetryPolicy
 │   │   ├── telemetry/             RequestRecord
 │   │   ├── gateway/               the use case: GatewayService · QueueGate · StreamRelay · frames · settings
 │   │   └── ports/                 Protocols: Clock · KeyStore · UsageStore · Admission · Upstream · Telemetry ·

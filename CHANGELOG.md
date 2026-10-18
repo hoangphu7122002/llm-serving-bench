@@ -1515,8 +1515,17 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - `tasks.visibility_timeout_s` is now a config key of the batch apps (default stays 300 s).
 - Still open: Modal / AWS platforms (no credit), a batch stuck in FINALIZING (no sweeper), through-Modal capacity edges.
 
+## Step 131 — `endpoint/`: batch sweeper closes the stuck-FINALIZING gap (2026-10-17)
 
-## Step 131 — `endpoint/`: Modal pool app and the stop-everything guard (2026-10-18)
+- `BatchSweeper` (runs inside the batch worker process every `sweep_interval_s`, 60 s): expires a batch past its 24 h window that nobody touches, finalizes a batch whose tasks are all counted but never moved to FINALIZING, assembles again a batch stuck in FINALIZING; a lost result blob fails the batch instead of hiding it. `BatchFinalizer` is now shared by worker and sweeper.
+- `BatchStore` gained `updated_at` (stamped by every status change and counted task), `list_active` and `claim_stale` (atomic, exactly one caller takes a stale batch: two sweepers at once finalize once). Redis: Lua claim, `batches:active` set.
+- Config: `worker.sweep_interval_s`, `worker.stale_s` (300 s; the stack uses 5 s / 20 s).
+- Tests: 130 pass; 65 on real Redis / LocalStack; chaos check 5 on the stack: a batch forced back to FINALIZING with an old `updated_at` is completed by the sweeper (output file written). Smoke test still passes.
+- Still open: Modal / AWS platforms (no credit), through-Modal capacity edges.
+
+
+
+## Step 132 — `endpoint/`: Modal pool app and the stop-everything guard (2026-10-18)
 
 - Plan for the real-GPU check (30 USD of Modal credit, L4 only, no region pin because latency is not under test): cases A cold start, B overload 1->2, C burst 1->4, D idle 4->0, E warm schedule, F kill a container, G gateway restart with 3 replicas, H batch of 200 on the real pool; B, D, F, A first. Each case has a pass condition read from the scaler `/state`, Modal and the chat results; the laptop Compose stack runs the gateway side, and only the pool is on Modal. Each GPU session is approved one batch at a time.
 - `endpoint/deploy/modal/pool.py`: app `llmep-<pool>`, function `serve`, SGLang on 1 L4, weights from the Volume `bench-models`, `min_containers=0` (the scaler raises it), `max_containers=4` as a hard ceiling, `scaledown_window=60 s`, `max-running-requests` = slots per replica. Knobs come from `LLMEP_*` env vars; `LLMEP_POOL` has no default.
