@@ -113,7 +113,7 @@ locals {
       env = {
         LLMEP_CONFIG        = "/opt/config/scaler.yaml"
         LLMEP_TICK_WINDOW_S = "45"
-        LLMEP_SSM_ENV       = join(",", [for p in local.ssm_params : "${p}=${upper(replace(replace(p, "/llmep/", ""), "-", "_"))}"])
+        LLMEP_SSM_ENV       = join(",", [for p, v in local.ssm_params : "${p}=${v}"])
         HOME                = "/tmp" # the Modal client writes its settings under $HOME
       }
     }
@@ -167,12 +167,6 @@ resource "aws_lambda_function" "gateway" {
 }
 
 # The two HTTP functions: a public Function URL (the apps check the API key themselves), response streaming.
-locals {
-  http = {
-    gateway   = aws_lambda_function.gateway.function_name
-    batch-api = aws_lambda_function.fn["batch-api"].function_name
-  }
-}
 
 resource "aws_lambda_function_url" "gateway" {
   function_name      = aws_lambda_function.gateway.function_name
@@ -186,23 +180,9 @@ resource "aws_lambda_function_url" "batch_api" {
   invoke_mode        = "RESPONSE_STREAM"
 }
 
-resource "aws_lambda_permission" "url" {
-  for_each               = local.http
-  statement_id           = "FunctionURLAllowPublicAccess"
-  function_name          = each.value
-  action                 = "lambda:InvokeFunctionUrl"
-  principal              = "*"
-  function_url_auth_type = "NONE"
-}
-
-# Function URLs created from late 2025 on need this second permission as well.
-resource "aws_lambda_permission" "url_invoke" {
-  for_each      = local.http
-  statement_id  = "FunctionURLInvokeAllowPublicAccess"
-  function_name = each.value
-  action        = "lambda:InvokeFunction"
-  principal     = "*"
-}
+# Creating a Function URL with authorization NONE adds both public-access statements to the function's policy
+# by itself (InvokeFunctionUrl and, since late 2025, InvokeFunction); a Terraform permission with the same
+# statement id only conflicts with them.
 
 # The worker: one SQS message per invocation, a failed message goes back (and, after 5 receives, to the DLQ).
 resource "aws_lambda_event_source_mapping" "worker" {

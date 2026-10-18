@@ -26,7 +26,7 @@ locals {
     ]
     scaler = [
       { actions = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"], resources = local.dynamo_admission },
-      { actions = ["ssm:GetParameter"], resources = [for p in local.ssm_params : "arn:aws:ssm:${var.region}:${local.account}:parameter${p}"] },
+      { actions = ["ssm:GetParameter"], resources = [for p in keys(local.ssm_params) : "arn:aws:ssm:${var.region}:${local.account}:parameter${p}"] },
     ]
   }
 }

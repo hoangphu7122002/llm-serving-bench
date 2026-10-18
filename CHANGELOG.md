@@ -1608,3 +1608,11 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - `terraform validate` OK; `terraform plan` against the real account: 55 to add, 0 to change, 0 to destroy, every name `llmep`. Nothing applied, no SSM parameter created.
 - Found on the way: the account allows 10 concurrent Lambda executions in total, shared with other `app-*` functions, so the scaler cannot reserve concurrency (it stays under the schedule period instead) and a demo with many streaming callers needs a quota increase first. Written in `deploy/aws/README.md`.
 - Not verified: everything that needs a real apply (Function URL streaming through the adapter, cold start, SQS trigger, the budget tag filter).
+
+## Step 142 — `endpoint/`: first apply on AWS, two Terraform fixes (2026-10-18)
+
+- Applied `deploy/aws/terraform` in `ap-southeast-1` (account of the `default` profile): 55 `llmep-*` resources. `/health` of the gateway and of the Batch API answer 200 through their Function URLs (about 2.3 s on a cold start), a chat without a key is 401, with a key it is 503 because the Modal pool is not deployed (the pool is at 0, a refusal, as designed). The Modal token went into two SecureString parameters by hand, from the active Modal profile; the proxy key/secret and the API keys are in the git-ignored `llmep.tfvars` and the local state.
+- Fix 1: a Function URL with authorization NONE adds both public-access statements to the function's policy by itself; the two `aws_lambda_permission` resources of the same id timed out and conflicted. Removed from Terraform (and from the state).
+- Fix 2: `replace(p, "/llmep/", "")` is a regex in Terraform (a string between slashes), so the scaler's environment variable names came out as `//MODAL_TOKEN_ID`; the scaler failed with `Token missing`, and `tick` logged and carried on instead of crashing, as intended. Now an explicit map name -> variable.
+- Found by running it: the Modal SDK works inside the Lambda (imports, reaches the client). Nothing else is verified yet: streaming of a long answer, a real pool behind the gateway, the SQS trigger under a batch.
+- `build/` is git-ignored.
