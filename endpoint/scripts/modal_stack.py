@@ -4,8 +4,9 @@ Starts Redis, LocalStack, Prometheus and Alertmanager in Docker, and the gateway
 the host (the scaler needs the Modal SDK and the active Modal profile). Ctrl-C stops all of it. It never deploys
 or stops the Modal pool: `modal deploy deploy/modal/pool.py` and `python deploy/modal/down.py` do that.
 
-Needs `.env.modal` (git-ignored) with MODAL_WORKSPACE, MODAL_PROXY_KEY and MODAL_PROXY_SECRET (a Proxy Auth Token
-from the Modal dashboard; the pool refuses calls without it). Values are never printed.
+Needs `.env.modal` (git-ignored) with MODAL_PROXY_KEY and MODAL_PROXY_SECRET (a Proxy Auth Token
+from the Modal dashboard; the pool refuses calls without it). Values are never printed. The pool URL is read from the deployed
+Server of the active Modal profile (`modal deploy deploy/modal/pool.py` first).
 
     python scripts/modal_stack.py            # render configs to .modal-run/, start everything
     python scripts/modal_stack.py --render   # only render (what the tests use)
@@ -22,7 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / ".modal-run"
-REQUIRED = ("MODAL_WORKSPACE", "MODAL_PROXY_KEY", "MODAL_PROXY_SECRET")
+REQUIRED = ("MODAL_PROXY_KEY", "MODAL_PROXY_SECRET")
 COMPOSE = ["docker", "compose", "--profile", "modal"]
 
 
@@ -63,14 +64,18 @@ def main() -> None:
     args = ap.parse_args()
     env_file = ROOT / ".env.modal"
     if not env_file.exists():
-        sys.exit("missing .env.modal (MODAL_WORKSPACE, MODAL_PROXY_KEY, MODAL_PROXY_SECRET)")
+        sys.exit("missing .env.modal (MODAL_PROXY_KEY, MODAL_PROXY_SECRET)")
     env = read_env(env_file)
     missing = [k for k in REQUIRED if k not in env]
     if missing:
         sys.exit(f"missing in .env.modal: {missing}")
-    render_all(env)
     if args.render:
+        render_all({**env, "MODAL_POOL_URL": "https://example.invalid"})
         return
+    import modal  # noqa: PLC0415 (the active profile finds the workspace; only a real run needs the SDK)
+
+    env["MODAL_POOL_URL"] = modal.Server.from_name("llmep-llm-short", "serve").get_url()
+    render_all(env)
     subprocess.run([*COMPOSE, "up", "-d", "--wait", "redis", "localstack", "prometheus-modal", "alertmanager-modal"],
                    cwd=ROOT, check=True)  # fmt: skip
     host_env = {**os.environ, "PYTHONPATH": str(ROOT / "src"), "AWS_ACCESS_KEY_ID": "test",

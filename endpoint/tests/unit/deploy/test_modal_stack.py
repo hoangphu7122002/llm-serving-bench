@@ -9,14 +9,18 @@ spec = importlib.util.spec_from_file_location("modal_stack", SCRIPT)
 stack = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(stack)
 
-ENV = {"MODAL_WORKSPACE": "acme", "MODAL_PROXY_KEY": "wk-1", "MODAL_PROXY_SECRET": "ws-2"}
+ENV = {
+    "MODAL_POOL_URL": "https://acme--serve.modal.run",
+    "MODAL_PROXY_KEY": "wk-1",
+    "MODAL_PROXY_SECRET": "ws-2",
+}
 
 
 def test_templates_render_to_valid_yaml_with_the_values(tmp_path):
     paths = stack.render_all(ENV, tmp_path)
     by_name = {p.name: yaml.safe_load(p.read_text()) for p in paths}
     gw = by_name["gateway.yaml"]
-    assert gw["pools"]["llm-short"]["url"] == "https://acme--llmep-llm-short-serve.modal.run"
+    assert gw["pools"]["llm-short"]["url"] == "https://acme--serve.modal.run"
     assert gw["upstream_headers"] == {"Modal-Key": "wk-1", "Modal-Secret": "ws-2"}
     assert by_name["scaler.yaml"]["platform"] == "modal"
     assert by_name["scaler.yaml"]["pools"]["llm-short"]["target"] == "llmep-llm-short/serve"

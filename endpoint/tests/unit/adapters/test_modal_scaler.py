@@ -6,28 +6,32 @@ from types import SimpleNamespace
 from adapters.modal_scaler import ModalScaler
 
 
-class FakeFunction:
-    def __init__(self, calls, key):
-        self.calls, self.key = calls, key
+class FakeServer:
+    def __init__(self, calls, key, containers):
+        self.calls, self.key, self.containers = calls, key, containers
 
     def update_autoscaler(self, **kw):
         self.calls.append((self.key, kw))
 
-    def get_current_stats(self):
-        return SimpleNamespace(num_total_runners=3)
+    def _experimental_list_containers(self):
+        return [object()] * self.containers
 
 
-def fake_modal(calls):
-    return SimpleNamespace(Function=SimpleNamespace(from_name=lambda app, fn: FakeFunction(calls, (app, fn))))
+def fake_modal(calls, containers=3):
+    return SimpleNamespace(
+        Server=SimpleNamespace(from_name=lambda app, name: FakeServer(calls, (app, name), containers))
+    )
 
 
-def test_set_replicas_writes_min_containers_of_the_pool_function():
+def test_set_replicas_writes_min_containers_of_the_pool_server():
     calls = []
     s = ModalScaler({"llm-short": ("llm-app", "serve")}, modal_module=fake_modal(calls))
     asyncio.run(s.set_replicas("llm-short", 2))
     assert calls == [(("llm-app", "serve"), {"min_containers": 2})]
 
 
-def test_ready_replicas_reads_runner_count():
-    s = ModalScaler({"p": ("a", "f")}, modal_module=fake_modal([]))
+def test_ready_replicas_counts_containers_registered_to_serve():
+    s = ModalScaler({"p": ("a", "f")}, modal_module=fake_modal([], containers=3))
     assert asyncio.run(s.ready_replicas("p")) == 3
+    s = ModalScaler({"p": ("a", "f")}, modal_module=fake_modal([], containers=0))
+    assert asyncio.run(s.ready_replicas("p")) == 0

@@ -1,4 +1,4 @@
-# Scaler on the laptop, platform = Modal. Short cooldowns so one session shows several steps.
+# Scaler on the laptop, platform = Modal (target = app/server). Short cooldowns so one session shows several steps.
 platform: modal
 state: {backend: redis, redis_url: "redis://localhost:6379/0"}
 reconcile_interval_s: 5

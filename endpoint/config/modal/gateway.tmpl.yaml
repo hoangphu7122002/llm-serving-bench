@@ -9,5 +9,5 @@ keys:
 routes:
   qwen3-4b: {pool_short: llm-short}
 pools:
-  llm-short: {url: "https://${MODAL_WORKSPACE}--llmep-llm-short-serve.modal.run", max_in_flight: 8}
+  llm-short: {url: "${MODAL_POOL_URL}", max_in_flight: 8}
 upstream_headers: {Modal-Key: "${MODAL_PROXY_KEY}", Modal-Secret: "${MODAL_PROXY_SECRET}"}
