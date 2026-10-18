@@ -1,0 +1,14 @@
+# Example operator config of the scaler. As in the gateway's, nothing an operator must decide has a default.
+platform: modal            # modal | aws | memory (memory: replicas answer at once, for a local run)
+state:                     # must be the Redis the gateways use, so `capacity` reaches them
+  backend: redis           # memory: only inside one process (tests)
+  redis_url: redis://localhost:6379/0
+reconcile_interval_s: 10   # how often capacity follows the replicas that answer
+cooldown_up_s: 120         # after any change, no further step up for this long
+cooldown_down_s: 600       # after any change, no step down for this long (down is slower than up)
+pools:                     # target: modal "app/function" | aws auto-scaling group name
+  llm-short: {target: llm-short/serve, min_replicas: 1, max_replicas: 4, max_inflight_per_replica: 32}
+  llm-long:  {target: llm-long/serve,  min_replicas: 1, max_replicas: 2, max_inflight_per_replica: 8}
+  embed:     {target: embed/serve,     min_replicas: 1, max_replicas: 2, max_inflight_per_replica: 32}
+schedule:                  # warm floor before a known peak (cold start ~4 min)
+  - {pool: llm-short, replicas: 2, days: [mon, tue, wed, thu, fri], from: "08:30", to: "18:00", tz: Asia/Ho_Chi_Minh}

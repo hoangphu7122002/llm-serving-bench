@@ -1,0 +1,15 @@
+# Gateway in the Docker Compose stack: shared state in Redis, capacity owned by the scaler, metrics for Prometheus.
+queue_timeout_s: 30
+rate_capacity: 600
+state: {backend: redis, redis_url: "redis://redis:6379/0", capacity_owner: scaler}
+telemetry: prometheus
+keys:
+  sk-dev-sales:   {department: sales,   weight: 1.0}
+  sk-dev-support: {department: support, weight: 1.0}
+routes:
+  qwen3-4b: {pool_short: llm-short, pool_long: llm-long, long_threshold_tokens: 3000}
+  qwen3-embedding-0.6b: {pool_short: embed}
+pools:                      # every pool answers from the same fake engine here
+  llm-short: {url: "http://fake-engine:9000", max_in_flight: 4}
+  llm-long:  {url: "http://fake-engine:9000", max_in_flight: 4}
+  embed:     {url: "http://fake-engine:9000", max_in_flight: 4}

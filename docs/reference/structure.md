@@ -22,6 +22,7 @@ llm-serving-bench/
 ├── Makefile                    # named commands — `make` lists them
 ├── pyproject.toml              # deps (uv groups) + ruff / pytest config
 │
+├── endpoint/                   # the serving endpoint (note 33): its own project, layers core · adapters · apps; start at endpoint/README.md
 ├── src/                        # ── ALL FIRST-PARTY CODE (PYTHONPATH=src) — map: src/README.md ──
 │   ├── cli/                    #   START HERE: one entrypoint per make command (predict · traces · corpus ·
 │   │                           #   analysis · run · probe · winner · answers · quality · route · pd_debug · pd_vllm_matrix · kv_reuse · best_case); the only place that

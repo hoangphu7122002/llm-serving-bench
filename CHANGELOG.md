@@ -1480,3 +1480,60 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - TPOT through Modal = direct (25-52 ms, no overhead). TTFT: +0.13 s at p50 with the GPU in the caller's region, +0.2-0.5 s when it is not (GPU landed in eu-south in one run, us-east in the other); p95 overhead +0.1-0.8 s, noisy. Engine bends between 24 and 48 streams of 500/150 tokens. Decision: pin the GPU region of every pool; edges of note 30 are an upper bound through Modal.
 - Bugs found: PATH without the venv bin (flashinfer JIT could not find ninja: container restart loop, ~$0.3 lost), a driver that printed 300 characters and crashed before saving (now saves after each step, wall limit, hard stop 1500 s), a commit during the deploy that broke the upload (do not touch git while deploying).
 - `docs/notes/38-s7-results.md`, `results/spike/*_s7*.json`, compute-log rows. Credit left: backup ~$0.49, main ~$0.40.
+
+## Step 125 — `endpoint/`: the serving endpoint codebase, layers core · adapters · apps (2026-10-17)
+
+- A new project folder (the benchmark code is untouched) in the layout of the owner's servant repo: `core/` (standard library only; one folder per concept: routing, ratelimit, admission, slo, scaling, batch, gateway, ports), `adapters/` (the only place a vendor SDK is imported), `apps/` (composition roots). Logic in small classes (`Router`, `FairShareLimiter`, `SlotLedger`, `ScalingPolicy`, `RetryPolicy`, `GatewayService`, ...).
+- Working today: the gateway (auth, fair share, slot queue with deadline, SSE status frames, stream relay, TTFT / TPOT, `/metrics`) with in-memory adapters, `HttpUpstream` (follows Modal's 303), `ModalScaler`, a fake pool for `make dev`. Planned: Redis admission, SQS tasks, scaler and batch apps. 55 tests; the architecture test forbids vendor SDKs outside `adapters/` and proves it rejects violations. ADR 0001-0004.
+
+## Step 126 — `endpoint/` adapters: Redis, SQS, S3, AWS scaler, Prometheus, wired into the gateway (2026-10-17)
+
+- Adapters (the only place vendor SDKs live): `redis_admission` (slots + queue shared by gateway copies, one Lua script per operation reproducing `SlotLedger`), `redis_usage`, `sqs_tasks` (+ `<queue>-dlq`), `s3_blobs`, `aws_scaler` (one Auto Scaling Group per pool), `prometheus_telemetry`; memory `blobs`. New port `BlobStore`.
+- The gateway picks them by config (`state.backend: memory | redis` with no default, `telemetry: memory | prometheus`); capacity of the config is written at startup (FastAPI lifespan).
+- Core changes the adapters forced: `UsageStore` became async, `Admission` gained `renew` (a long stream must renew its lease or the slot is given away; the gate renews every 30 s) and `stats`, `TaskQueue.dead_letter` takes the task (SQS cannot read a message by its receipt).
+- 84 tests; new `tests/contract/` runs one spec per port against every adapter (fakeredis with Lua, moto); ADR-0005.
+
+## Step 127 — `endpoint/`: Redis and LocalStack in CI-style runs, and the scaler app (2026-10-17)
+
+- `docker-compose.yml` (Redis 7.4, LocalStack 3.8) + `make integration`: the contract tests also run against the real servers (39/39 pass first time: Lua scripts, SQS DLQ, S3 behave like the fakes). PRs #160 and #161.
+- `apps/scaler`: Alertmanager webhook (`POST /alerts`, labels `pool` + `signal`) -> `ScalerService` -> platform (`modal` | `aws` | `memory`) and a reconcile loop that writes `capacity = ready replicas x slots` into the shared Redis. Idempotent (a repeated alert never scales twice), cooldowns (up 120 s, down 600 s), slots taken away before a replica goes, `WarmSchedule` floor before peak hours.
+- The gateway can leave capacity to the scaler (`state.capacity_owner: scaler`, needs redis) and exports `pool_capacity`.
+- `config/prometheus/`: PoolOverload (wait > 5 s or in-flight > 70% for 1 min) and PoolIdle (empty queue, < 10% for 10 min) with promtool unit tests (`make rules`), Alertmanager grouped by pool + signal so N gateway copies scale once.
+- Not verified: the whole loop (Prometheus -> Alertmanager -> scaler -> Modal) with real containers; `ModalScaler.ready_replicas` may count a starting container.
+
+## Step 128 — `endpoint/`: Batch API and batch worker (2026-10-17)
+
+- `apps/batch_api`: OpenAI-style `POST /v1/files`, `POST /v1/batches`, `GET /v1/batches/{id}`, `POST .../cancel`, `GET /v1/files/{id}/content` (a department sees only its own files and batches; 404 otherwise). Validation fails the batch before anything is queued (not JSON, duplicate `custom_id`, wrong url, no `body.model`).
+- `apps/batch_worker`: pulls tasks from SQS, calls the gateway with the department key and `X-Priority: batch` (so batch uses spare capacity only), stores one result blob per task, counts it once (`BatchStore.record`, idempotent), retries 408/429/5xx with full-jitter backoff, dead-letters after 4 attempts (counted failed), keeps permanent errors (4xx) in `errors.jsonl`; the worker that records the last task assembles `output.jsonl` / `errors.jsonl`. Cancel and the 24 h expiry stop work; late tasks are dropped.
+- New ports `BatchStore` (memory, Redis with Lua CAS) and `GatewayClient` (HTTP). New contract spec `test_batches_contract.py` (also on real Redis, with 20 concurrent records).
+- Limits of v1: a worker that dies between FINALIZING and COMPLETED leaves the batch stuck (no sweeper yet); redrive of the DLQ = a new batch; state in Redis (14 days), not Postgres.
+
+## Step 129 — `endpoint/`: the whole stack in Docker Compose, checked end to end on a fake engine (2026-10-17)
+
+- `make stack`: Redis, LocalStack (SQS, S3 + bucket), fake engine (`apps/fake_engine`, SSE / JSON with set TTFT and TPOT), gateway (`capacity_owner: scaler`, Prometheus metrics), scaler (fake platform, short cooldowns), Batch API, batch worker, Prometheus, Alertmanager; one `Dockerfile`; configs in `config/compose/` (same rules as `config/prometheus/` with shorter `for:`).
+- `scripts/smoke.py` (`make e2e`) **passes on the first full run**: scaler gives `llm-short` 4 slots; chat stream, embeddings; batch of 5 through SQS -> worker -> gateway -> S3 completes; 30 long chats on 4 slots make `PoolOverload` fire, Alertmanager call the scaler and capacity grow 4 -> 8 (28/30 answered 200, 2 waited past 30 s -> 503 by design).
+- Found while wiring: with a platform that starts at 0 replicas the scaler never told it the minimum; the first `reconcile` now sets `max(min_replicas, schedule floor)`. Host ports are 18080 / 18081 / 18090 because 8080 was taken by another project.
+- Not verified: scale-down in the stack (idle needs 10 min quiet), Modal / AWS platforms (no credit), the stuck-FINALIZING case.
+
+## Step 130 — `endpoint/`: failure checks on the stack, all pass (2026-10-17)
+
+- `scripts/chaos.py` (`make chaos`) on the Compose stack, 4/4 PASS: (1) scale down: after a load capacity 4 -> 8 -> 4 once the pool is idle (idle rule 90 s, `down_quiet_s` 60 s in the stack config); (2) a restarting gateway keeps the capacity the scaler wrote (`capacity_owner: scaler`); (3) a batch of 12 completes 12/12 after the worker is killed mid-batch (unacked tasks come back after the visibility timeout, 30 s in the stack); (4) engine stopped: tasks retry, 2 land in `batch-tasks-dlq` after 4 attempts, the batch ends `completed` with 2 failed.
+- `tasks.visibility_timeout_s` is now a config key of the batch apps (default stays 300 s).
+- Still open: Modal / AWS platforms (no credit), a batch stuck in FINALIZING (no sweeper), through-Modal capacity edges.
+
+## Step 131 — `endpoint/`: batch sweeper closes the stuck-FINALIZING gap (2026-10-17)
+
+- `BatchSweeper` (runs inside the batch worker process every `sweep_interval_s`, 60 s): expires a batch past its 24 h window that nobody touches, finalizes a batch whose tasks are all counted but never moved to FINALIZING, assembles again a batch stuck in FINALIZING; a lost result blob fails the batch instead of hiding it. `BatchFinalizer` is now shared by worker and sweeper.
+- `BatchStore` gained `updated_at` (stamped by every status change and counted task), `list_active` and `claim_stale` (atomic, exactly one caller takes a stale batch: two sweepers at once finalize once). Redis: Lua claim, `batches:active` set.
+- Config: `worker.sweep_interval_s`, `worker.stale_s` (300 s; the stack uses 5 s / 20 s).
+- Tests: 130 pass; 65 on real Redis / LocalStack; chaos check 5 on the stack: a batch forced back to FINALIZING with an old `updated_at` is completed by the sweeper (output file written). Smoke test still passes.
+- Still open: Modal / AWS platforms (no credit), through-Modal capacity edges.
+
+
+
+## Step 132 — `endpoint/`: Modal pool app and the stop-everything guard (2026-10-18)
+
+- Plan for the real-GPU check (30 USD of Modal credit, L4 only, no region pin because latency is not under test): cases A cold start, B overload 1->2, C burst 1->4, D idle 4->0, E warm schedule, F kill a container, G gateway restart with 3 replicas, H batch of 200 on the real pool; B, D, F, A first. Each case has a pass condition read from the scaler `/state`, Modal and the chat results; the laptop Compose stack runs the gateway side, and only the pool is on Modal. Each GPU session is approved one batch at a time.
+- `endpoint/deploy/modal/pool.py`: app `llmep-<pool>`, function `serve`, SGLang on 1 L4, weights from the Volume `bench-models`, `min_containers=0` (the scaler raises it), `max_containers=4` as a hard ceiling, `scaledown_window=60 s`, `max-running-requests` = slots per replica. Knobs come from `LLMEP_*` env vars; `LLMEP_POOL` has no default.
+- `endpoint/deploy/modal/down.py`: stops every live app whose name starts with `llmep-` (nothing else in the workspace), `--after-hours N` as a session deadline, `--dry-run`. Unit-tested on the selection.
+- Not verified: the pool has not run yet (image build, cold start, `/health` path), and the JSON field names of `modal app list --json` are assumed (the workspace had no apps to read).
