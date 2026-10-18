@@ -18,7 +18,8 @@ from pathlib import Path
 import modal
 
 POOL = os.environ["LLMEP_POOL"]  # llm-short | llm-long | ...
-MODEL = os.environ.get("LLMEP_MODEL", "qwen3-4b")  # folder inside the Volume
+MODEL = os.environ.get("LLMEP_MODEL", "qwen3-4b")  # the name clients send (gateway route)
+MODEL_DIR = os.environ.get("LLMEP_MODEL_DIR", "qwen3-4b-instruct-2507")  # folder inside the Volume
 GPU = os.environ.get("LLMEP_GPU", "L4")
 MAX_CONTAINERS = int(os.environ.get("LLMEP_MAX_CONTAINERS", "4"))  # hard ceiling, whatever the scaler asks
 SLOTS = int(os.environ.get("LLMEP_SLOTS", "32"))  # = max_inflight_per_replica of the scaler pool
@@ -49,7 +50,7 @@ def server_cmd() -> list[str]:
     """The two backends of config/engines/sglang-default.yaml (no nvcc/JIT); slots bound running requests."""
     return [
         PY, "-m", "sglang.launch_server",
-        "--model-path", f"/models/{MODEL}", "--served-model-name", MODEL,
+        "--model-path", f"/models/{MODEL_DIR}", "--served-model-name", MODEL,
         "--host", "0.0.0.0", "--port", str(PORT),
         "--attention-backend", "triton", "--sampling-backend", "pytorch",
         "--max-running-requests", str(SLOTS),
