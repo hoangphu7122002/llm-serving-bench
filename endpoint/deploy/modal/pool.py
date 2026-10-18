@@ -48,7 +48,20 @@ image = (
         f"uv pip install -q -p {PY} --prerelease=allow -r /tmp/sglang-requirements.txt",
         f"uv pip uninstall -q -p {PY} sgl-deep-ep || true",
     )
-    .env({"HF_HOME": "/models/.hf", "PYTHONUNBUFFERED": "1"})
+    .env(
+        {
+            "HF_HOME": "/models/.hf",
+            "PYTHONUNBUFFERED": "1",
+            # the container imports this file again, so it needs the same knobs as the deploy
+            "LLMEP_POOL": POOL,
+            "LLMEP_MODEL": MODEL,
+            "LLMEP_MODEL_DIR": MODEL_DIR,
+            "LLMEP_GPU": GPU,
+            "LLMEP_MAX_CONTAINERS": str(MAX_CONTAINERS),
+            "LLMEP_SLOTS": str(SLOTS),
+            "LLMEP_SCALEDOWN_S": str(SCALEDOWN_S),
+        }
+    )
 )
 models = modal.Volume.from_name("bench-models")
 app = modal.App(f"llmep-{POOL}")
