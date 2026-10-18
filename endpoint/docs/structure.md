@@ -13,6 +13,9 @@ endpoint/
 ├── docker-compose.yml             `make integration`: Redis + LocalStack · `make stack` (profile stack): the whole endpoint
 ├── Dockerfile                     one image for every app; the command picks which
 ├── config/compose/                the stack's configs (gateway, scaler, batch, short-`for:` rules, Prometheus, Alertmanager)
+├── config/modal/                  templates of the laptop + Modal run (gateway, scaler, batch) and its Prometheus / Alertmanager
+├── scripts/modal_stack.py         `make modal-up`: Redis, LocalStack, Prometheus in Docker, the apps on the host, pool on Modal
+├── scripts/modal_check.py         cases A-H against the real pool (needs `make modal-up`)
 ├── scripts/smoke.py               end to end on the stack: chat, embeddings, batch, overload -> scaler (`make e2e`)
 ├── deploy/modal/                  pool.py (one SGLang L4 pool, scaler-driven) · down.py (stop every llmep-* app)
 ├── docs/                          structure.md (this) · adr/NNNN-*.md

@@ -1545,3 +1545,10 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - New Modal workspace `ngocle-31211022553`: secret `hf`, Volumes `bench-models` / `bench-results` / `bench-cache`, qwen3-4b downloaded on CPU. No GPU spent yet.
 - Dry run on the fake Compose stack (slots 4): B, C, D, E, G, H PASS; A and F skip by design. Two script bugs found and fixed first: a load that ends in waves lets in-flight dip under 70% and resets the overload alert (now N steady workers), and one `/metrics` read hit a connection the gateway had just closed (now retried 3 times).
 - Not verified: the pool has never run; A and F have only been exercised as skips.
+
+## Step 134 — `endpoint/`: laptop stack with the pool on Modal, pool behind a proxy token (2026-10-18)
+
+- `make modal-up` (`scripts/modal_stack.py`): Redis, LocalStack, Prometheus and Alertmanager in Docker (compose profile `modal`); gateway, scaler (platform `modal`, needs the Modal SDK and the active profile), Batch API and worker on the host. Configs are templates in `config/modal/*.tmpl.yaml`; `${VAR}` values come from `.env.modal` (git-ignored: `MODAL_WORKSPACE`, `MODAL_PROXY_KEY`, `MODAL_PROXY_SECRET`) and are rendered into `.modal-run/` with mode 600. A missing variable fails at render, nothing is printed. `make modal-down` stops every `llmep-*` app.
+- The pool now has `requires_proxy_auth=True`: Modal web endpoints are public by default, and anyone with the URL could spend the credit. The gateway sends the token with `upstream_headers`.
+- Pool settings for the checks: 8 slots per replica (`LLMEP_SLOTS=8`, same in `config/modal/scaler.tmpl.yaml`), min 0, max 4, cooldowns 20 s up / 60 s down. Run `modal_check.py --target modal --slots 8`.
+- Tests: the templates render to valid YAML and pass the gateway, scaler and batch config loaders (no Modal needed). `make modal-up` itself has not run; it needs the token and a deployed pool.

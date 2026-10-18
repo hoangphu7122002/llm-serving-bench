@@ -55,3 +55,15 @@ services:
     profiles: [stack]
     ports: ["9093:9093"]
     volumes: ["./config/compose/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro"]
+  prometheus-modal:        # `make modal-up`: scrapes the gateway on the host (same short rules as the stack)
+    image: prom/prometheus:v2.55.1
+    profiles: [modal]
+    ports: ["9090:9090"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes: ["./config/modal/prometheus.yml:/etc/prometheus/prometheus.yml:ro", "./config/compose/rules.yml:/etc/prometheus/rules.yml:ro"]
+  alertmanager-modal:
+    image: prom/alertmanager:v0.27.0
+    profiles: [modal]
+    ports: ["9093:9093"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes: ["./config/modal/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro"]

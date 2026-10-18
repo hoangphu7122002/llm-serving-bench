@@ -1,0 +1,112 @@
+"""The endpoint on the laptop with its pool on Modal (`make modal-up`): what the real-GPU checks run against.
+
+Starts Redis, LocalStack, Prometheus and Alertmanager in Docker, and the gateway, scaler, Batch API and worker on
+the host (the scaler needs the Modal SDK and the active Modal profile). Ctrl-C stops all of it. It never deploys
+or stops the Modal pool: `modal deploy deploy/modal/pool.py` and `python deploy/modal/down.py` do that.
+
+Needs `.env.modal` (git-ignored) with MODAL_WORKSPACE, MODAL_PROXY_KEY and MODAL_PROXY_SECRET (a Proxy Auth Token
+from the Modal dashboard; the pool refuses calls without it). Values are never printed.
+
+    python scripts/modal_stack.py            # render configs to .modal-run/, start everything
+    python scripts/modal_stack.py --render   # only render (what the tests use)
+"""
+
+import argparse
+import os
+import re
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / ".modal-run"
+REQUIRED = ("MODAL_WORKSPACE", "MODAL_PROXY_KEY", "MODAL_PROXY_SECRET")
+COMPOSE = ["docker", "compose", "--profile", "modal"]
+
+
+def read_env(path: Path) -> dict[str, str]:
+    env = {}
+    for line in path.read_text().splitlines():
+        if line.strip() and not line.lstrip().startswith("#") and "=" in line:
+            k, v = line.split("=", 1)
+            env[k.strip()] = v.strip().strip("\"'")
+    return env
+
+
+def render(template: str, env: dict[str, str]) -> str:
+    """Replace ${VAR}; a variable that is not set fails here, not later inside a running app."""
+
+    def sub(m: re.Match) -> str:
+        if m[1] not in env:
+            raise SystemExit(f"{m[1]} is not set in .env.modal")
+        return env[m[1]]
+
+    return re.sub(r"\$\{(\w+)\}", sub, template)
+
+
+def render_all(env: dict[str, str], out: Path = OUT) -> list[Path]:
+    out.mkdir(exist_ok=True)
+    paths = []
+    for tmpl in sorted((ROOT / "config" / "modal").glob("*.tmpl.yaml")):
+        target = out / tmpl.name.replace(".tmpl", "")
+        target.write_text(render(tmpl.read_text(), env))
+        target.chmod(0o600)  # the gateway one holds the proxy secret
+        paths.append(target)
+    return paths
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--render", action="store_true")
+    args = ap.parse_args()
+    env_file = ROOT / ".env.modal"
+    if not env_file.exists():
+        sys.exit("missing .env.modal (MODAL_WORKSPACE, MODAL_PROXY_KEY, MODAL_PROXY_SECRET)")
+    env = read_env(env_file)
+    missing = [k for k in REQUIRED if k not in env]
+    if missing:
+        sys.exit(f"missing in .env.modal: {missing}")
+    render_all(env)
+    if args.render:
+        return
+    subprocess.run([*COMPOSE, "up", "-d", "--wait", "redis", "localstack", "prometheus-modal", "alertmanager-modal"],
+                   cwd=ROOT, check=True)  # fmt: skip
+    host_env = {**os.environ, "PYTHONPATH": str(ROOT / "src"), "AWS_ACCESS_KEY_ID": "test",
+                "AWS_SECRET_ACCESS_KEY": "test", "AWS_DEFAULT_REGION": "us-east-1"}  # fmt: skip
+    apps = {
+        "gateway": ["apps.gateway.entrypoint", "--config", "gateway.yaml", "--port", "18080"],
+        "scaler": ["apps.scaler.entrypoint", "--config", "scaler.yaml", "--port", "18090"],
+        "batch-api": ["apps.batch_api.entrypoint", "--config", "batch.yaml", "--port", "18081"],
+        "batch-worker": ["apps.batch_worker.entrypoint", "--config", "batch.yaml"],
+    }
+    procs = []
+    for name, (module, *rest) in apps.items():
+        rest = [str(OUT / a) if a.endswith(".yaml") else a for a in rest]
+        log = (OUT / f"{name}.log").open("w")
+        procs.append(
+            subprocess.Popen([sys.executable, "-m", module, *rest], env=host_env, stdout=log, stderr=log)
+        )  # noqa: S603
+        print(f"started {name} (log .modal-run/{name}.log)", flush=True)
+    stop = False
+
+    def on_signal(*_):
+        nonlocal stop
+        stop = True
+
+    signal.signal(signal.SIGINT, on_signal)
+    signal.signal(signal.SIGTERM, on_signal)
+    print("up: gateway :18080, Batch API :18081, scaler :18090. Ctrl-C to stop.", flush=True)
+    while not stop and all(p.poll() is None for p in procs):
+        time.sleep(1)
+    for p in procs:
+        p.terminate()
+    for p in procs:
+        p.wait(timeout=20)
+    subprocess.run([*COMPOSE, "stop", "prometheus-modal", "alertmanager-modal"], cwd=ROOT, check=False)
+    print("stopped (Redis and LocalStack left running; the Modal pool is not touched)", flush=True)
+
+
+if __name__ == "__main__":
+    main()

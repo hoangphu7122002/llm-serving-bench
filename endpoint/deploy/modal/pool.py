@@ -3,6 +3,10 @@
     LLMEP_POOL=llm-short modal deploy deploy/modal/pool.py     # app "llmep-llm-short", function "serve"
     modal run deploy/modal/pool.py::check                       # health + one chat, then stops (~1 GPU-min)
 
+The pool needs a Proxy Auth Token (`requires_proxy_auth`); `check` reads MODAL_PROXY_KEY and
+MODAL_PROXY_SECRET from the environment (`set -a; . ./.env.modal; set +a`).
+Without the token nobody but you can spend your GPU.
+
 The scaler writes `min_containers` (adapters/modal_scaler.py); `max_containers` here is the hard ceiling that
 holds even if the scaler misbehaves. Weights come from the Volume `bench-models` (filled once by
 scripts/vendors/modal/app.py::setup), so a cold start loads from the Volume, not from HuggingFace.
@@ -67,7 +71,7 @@ def server_cmd() -> list[str]:
     timeout=60 * 60,
 )
 @modal.concurrent(max_inputs=SLOTS)
-@modal.web_server(PORT, startup_timeout=15 * 60)
+@modal.web_server(PORT, startup_timeout=15 * 60, requires_proxy_auth=True)  # a Proxy Auth Token is required
 def serve():
     subprocess.Popen(server_cmd())  # noqa: S603 (fixed argv)
 
@@ -79,9 +83,10 @@ def check():
     import urllib.request
 
     url = serve.get_web_url()
-    urllib.request.urlopen(f"{url}/health", timeout=15 * 60).read()
+    auth = {"Modal-Key": os.environ["MODAL_PROXY_KEY"], "Modal-Secret": os.environ["MODAL_PROXY_SECRET"]}
+    urllib.request.urlopen(urllib.request.Request(f"{url}/health", headers=auth), timeout=15 * 60).read()
     body = json.dumps({"model": MODEL, "messages": [{"role": "user", "content": "Say hi"}], "max_tokens": 8})
     req = urllib.request.Request(
-        f"{url}/v1/chat/completions", body.encode(), {"Content-Type": "application/json"}
+        f"{url}/v1/chat/completions", body.encode(), {"Content-Type": "application/json", **auth}
     )
     print(json.loads(urllib.request.urlopen(req, timeout=120).read())["choices"][0]["message"]["content"])
