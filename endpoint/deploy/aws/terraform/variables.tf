@@ -74,3 +74,9 @@ variable "table_billing_mode" {
   type        = string
   default     = "PAY_PER_REQUEST"
 }
+
+variable "scaler_schedule_enabled" {
+  description = "false: the scaler is not started every minute, so nothing starts or stops a Modal replica (and no Lambda time is billed for it)."
+  type        = bool
+  default     = true
+}
