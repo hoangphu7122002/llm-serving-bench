@@ -1537,3 +1537,10 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - `endpoint/deploy/modal/pool.py`: app `llmep-<pool>`, function `serve`, SGLang on 1 L4, weights from the Volume `bench-models`, `min_containers=0` (the scaler raises it), `max_containers=4` as a hard ceiling, `scaledown_window=60 s`, `max-running-requests` = slots per replica. Knobs come from `LLMEP_*` env vars; `LLMEP_POOL` has no default.
 - `endpoint/deploy/modal/down.py`: stops every live app whose name starts with `llmep-` (nothing else in the workspace), `--after-hours N` as a session deadline, `--dry-run`. Unit-tested on the selection.
 - Not verified: the pool has not run yet (image build, cold start, `/health` path), and the JSON field names of `modal app list --json` are assumed (the workspace had no apps to read).
+
+## Step 133 — `endpoint/`: `scripts/modal_check.py` (cases A-H) and a pool path fix (2026-10-18)
+
+- `scripts/modal_check.py --target fake|modal --slots N [A..H]`: the eight cases of Step 132, each PASS/FAIL with the exit code = failures; a sampler checks capacity <= ready replicas x slots while a case runs (modal only). `--target fake` runs the logic on the Compose stack (A and F skip: the fake pool never sits at 0 and has no containers to kill).
+- Fix in `deploy/modal/pool.py`: the Volume folder is `qwen3-4b-instruct-2507` (`LLMEP_MODEL_DIR`); clients still send `qwen3-4b`. The merged version pointed at a folder that does not exist.
+- New Modal workspace `ngocle-31211022553`: secret `hf`, Volumes `bench-models` / `bench-results` / `bench-cache`, qwen3-4b downloaded on CPU. No GPU spent yet.
+- Not verified: the dry run on the fake stack had not finished when this was written; the pool has never run.
