@@ -19,7 +19,9 @@ Operator knobs have no defaults: a missing env var fails at deploy time.
 from __future__ import annotations
 
 import os
+import socket
 import subprocess
+import time
 from pathlib import Path
 
 import modal
@@ -33,8 +35,13 @@ SLOTS = int(os.environ.get("LLMEP_SLOTS", "8"))  # = max_inflight_per_replica of
 SCALEDOWN_S = int(os.environ.get("LLMEP_SCALEDOWN_S", "60"))
 PORT = 30000
 CPU, MEMORY_MB = 4.0, 16384  # like the runner of the earlier sessions (scripts/vendors/modal/app.py)
+# only the laptop needs the file (it is baked into the image at deploy); in the container this
+# module sits at /root/pool.py and has no repo around it
+_HERE = Path(__file__).resolve()
 REQUIREMENTS = (
-    Path(__file__).resolve().parents[3] / "scripts" / "vendors" / "modal" / "sglang-requirements.txt"
+    _HERE.parents[3] / "scripts" / "vendors" / "modal" / "sglang-requirements.txt"
+    if len(_HERE.parents) > 3
+    else _HERE
 )
 PY = "/opt/sglang/bin/python"
 
@@ -48,10 +55,29 @@ image = (
         f"uv pip install -q -p {PY} --prerelease=allow -r /tmp/sglang-requirements.txt",
         f"uv pip uninstall -q -p {PY} sgl-deep-ep || true",
     )
-    .env({"HF_HOME": "/models/.hf", "PYTHONUNBUFFERED": "1"})
+    .env(
+        {
+            "HF_HOME": "/models/.hf",
+            "PYTHONUNBUFFERED": "1",
+            # the container imports this file again, so it needs the same knobs as the deploy
+            "LLMEP_POOL": POOL,
+            "LLMEP_MODEL": MODEL,
+            "LLMEP_MODEL_DIR": MODEL_DIR,
+            "LLMEP_GPU": GPU,
+            "LLMEP_MAX_CONTAINERS": str(MAX_CONTAINERS),
+            "LLMEP_SLOTS": str(SLOTS),
+            "LLMEP_SCALEDOWN_S": str(SCALEDOWN_S),
+        }
+    )
 )
 models = modal.Volume.from_name("bench-models")
 app = modal.App(f"llmep-{POOL}")
+
+
+def _port_open() -> bool:
+    with socket.socket() as sock:
+        sock.settimeout(1)
+        return sock.connect_ex(("127.0.0.1", PORT)) == 0
 
 
 def server_cmd() -> list[str]:
@@ -83,14 +109,19 @@ def server_cmd() -> list[str]:
 class Serve:
     @modal.enter()
     def start(self):
-        self.proc = subprocess.Popen(server_cmd())  # noqa: S603 (fixed argv)
+        # the venv's bin dir holds ninja, which SGLang calls to JIT-compile its kernels
+        env = {**os.environ, "PATH": f"{os.path.dirname(PY)}:{os.environ['PATH']}"}
+        self.proc = subprocess.Popen(server_cmd(), env=env)  # noqa: S603 (fixed argv)
+        while not _port_open():  # a dead engine must fail the container, not leave it idle
+            if self.proc.poll() is not None:
+                raise RuntimeError(f"sglang exited with code {self.proc.returncode}")
+            time.sleep(2)
 
 
 @app.local_entrypoint()
 def check():
     """Needs a deployed pool. One replica up, wait for /health, one chat, then back to 0 replicas."""
     import json
-    import time
     import urllib.error
     import urllib.request
 
@@ -107,6 +138,9 @@ def check():
                 ).read()
                 break
             except (urllib.error.URLError, TimeoutError) as e:
+                errors = server.stats().container_error_count
+                if errors >= 3:  # a crash loop never turns healthy; stop paying for it
+                    raise SystemExit(f"containers keep failing ({errors} errors): {e}") from e
                 if time.time() - t0 > 15 * 60:
                     raise SystemExit(f"not healthy after 15 min: {e}") from e
                 time.sleep(10)
