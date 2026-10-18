@@ -1584,3 +1584,11 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - `ScalerService.tick()` no longer dies on a platform error: it logs and the next tick retries (Modal unavailable, throttled).
 - Tests: gateway on moto (slot served, full pool refused at once and counted, config errors), batch config + store wiring, tick with a failing platform.
 - Not verified: the cost of `usage.snapshot` per request on a real table (one batch read of window_s keys per department); response streaming through a Lambda Function URL.
+
+## Step 139 — `endpoint/`: Lambda entry points `apps/serverless` (2026-10-18)
+
+- `apps/serverless/web.py`: `gateway()` / `batch_api()` ASGI factories for the AWS Lambda Web Adapter (Function URL, response streaming). `LLMEP_CONFIG` = the packaged YAML, same files as Compose.
+- `apps/serverless/worker.py`: SQS-event handler, batch size 1 (the 15-minute limit is per task): each message goes through `BatchWorker.handle` with its own receipt (ack / retry with delay / DLQ as in the loop); a raising message is reported in `batchItemFailures` and redelivered. `sweeper_handler` for the 1-minute schedule.
+- `apps/serverless/scaler.py`: schedule handler, several `run_tick` looks per invocation (`LLMEP_TICK_WINDOW_S`, spaced by `reconcile_interval_s`) so capacity follows a ready replica within seconds. The Modal token comes from Parameter Store (`LLMEP_SSM_ENV`) via `adapters/ssm_params.py`, into the environment only. Reserved concurrency 1.
+- Tests: worker (events with real receipts, one failing message), sweeper, scaler loop with a fake sleep, SSM on moto, web factories from YAML. `moto[ssm]` added to test-adapters.
+- Not verified: the Web Adapter streaming a long SSE answer; nothing is packaged or deployed yet.
