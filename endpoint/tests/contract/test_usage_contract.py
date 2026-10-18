@@ -1,22 +1,36 @@
-"""The UsageStore port against the in-memory and the Redis adapter."""
+"""The UsageStore port against the in-memory, the Redis (fake and real) and the DynamoDB (moto) adapter."""
 
 import asyncio
 
+import boto3
 import fakeredis
 import pytest
 from integration import real_redis
+from moto import mock_aws
 
+from adapters.dynamo_usage import DynamoUsageStore
 from adapters.memory.usage import InMemoryUsageStore
 from adapters.redis_usage import RedisUsageStore
 
 
-@pytest.fixture(params=["memory", "redis", "real-redis"])
+@pytest.fixture(params=["memory", "redis", "real-redis", "dynamo"])
 def store(request):
-    if request.param == "memory":
-        return InMemoryUsageStore(window_s=10)
-    if request.param == "redis":
-        return RedisUsageStore(fakeredis.FakeAsyncRedis(), window_s=10)
-    return RedisUsageStore(real_redis(), window_s=10)
+    if request.param == "dynamo":
+        with mock_aws():
+            db = boto3.resource("dynamodb", region_name="us-east-1")
+            db.create_table(
+                TableName="llmep-admission",
+                KeySchema=[{"AttributeName": "pk", "KeyType": "HASH"}],
+                AttributeDefinitions=[{"AttributeName": "pk", "AttributeType": "S"}],
+                BillingMode="PAY_PER_REQUEST",
+            )
+            yield DynamoUsageStore(db.Table("llmep-admission"), window_s=10)
+    elif request.param == "memory":
+        yield InMemoryUsageStore(window_s=10)
+    elif request.param == "redis":
+        yield RedisUsageStore(fakeredis.FakeAsyncRedis(), window_s=10)
+    else:
+        yield RedisUsageStore(real_redis(), window_s=10)
 
 
 def test_window_slides_and_departments_are_separate(store):

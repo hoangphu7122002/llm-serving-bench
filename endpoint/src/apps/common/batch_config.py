@@ -29,6 +29,7 @@ class BatchConfig:
     sweep_interval_s: float = 60.0  # how often the worker looks for stuck batches
     stale_s: float = 300.0  # a batch untouched this long is stuck (must exceed one finalize)
     retry: RetryPolicy = field(default_factory=RetryPolicy)
+    dynamo: dict | None = None  # state.backend 'dynamo': {table, region_name?, endpoint_url?}
 
     @classmethod
     def from_file(cls, path: str | Path, need: str) -> BatchConfig:
@@ -41,8 +42,10 @@ class BatchConfig:
             if not raw.get(required):
                 raise ConfigError(f"'{required}' is required and has no default")
         st = raw["state"]
-        if st.get("backend") not in ("memory", "redis"):
-            raise ConfigError("state.backend must be 'memory' or 'redis' and has no default")
+        if st.get("backend") not in ("memory", "redis", "dynamo"):
+            raise ConfigError("state.backend must be 'memory', 'redis' or 'dynamo' and has no default")
+        if st["backend"] == "dynamo" and not st.get("table"):
+            raise ConfigError("state.table is required when state.backend is 'dynamo'")
         if st["backend"] == "redis" and not st.get("redis_url"):
             raise ConfigError("state.redis_url is required when state.backend is 'redis'")
         if raw["tasks"].get("backend") not in ("memory", "sqs"):
@@ -81,4 +84,5 @@ class BatchConfig:
             sweep_interval_s=float(w.get("sweep_interval_s", 60.0)),
             stale_s=float(w.get("stale_s", 300.0)),
             retry=RetryPolicy(**retry),
+            dynamo={k: v for k, v in st.items() if k != "backend"} if st["backend"] == "dynamo" else None,
         )

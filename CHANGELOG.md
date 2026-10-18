@@ -1576,3 +1576,11 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - `apps/scaler`: `state.backend: dynamo` (`table`, optional `region_name`, `endpoint_url`) and `run_tick(config)`, what the scheduled function will call. Refusals count since the last change, over at most `refused_window_s`, at minute granularity; the up cooldown covers the overlap.
 - Tests: tick cases (refusal at 0, hysteresis, reset, idle, state across a new service), the state store on moto, and scale-from-zero end to end on one moto table (refused, tick starts a replica, next tick opens slots).
 - Not verified: the scaler Lambda itself (PR 4); capacity lags a ready replica by up to one schedule period unless the function loops inside one invocation.
+
+## Step 138 — `endpoint/`: `state.backend: dynamo` for the gateway, the batch apps and the scaler (2026-10-18)
+
+- `adapters/dynamo_usage.py`: UsageStore on DynamoDB (one item per department and second, ADD + TTL; a snapshot reads the window's seconds in batches). The shared UsageStore contract runs on moto too.
+- Gateway: `state.backend: dynamo` (`table`, `batch_reserve`, `region_name`, `endpoint_url`) builds `DynamoAdmission` + `DynamoUsageStore` on one table; `capacity_owner: scaler` works with it. Serverless setting: `queue_timeout_s: 0`, so a full pool or a pool at 0 answers 503 + Retry-After at once and the refusal is counted. Batch apps: `state.backend: dynamo` builds `DynamoBatchStore` (own table). All additive; the redis and memory paths are untouched.
+- `ScalerService.tick()` no longer dies on a platform error: it logs and the next tick retries (Modal unavailable, throttled).
+- Tests: gateway on moto (slot served, full pool refused at once and counted, config errors), batch config + store wiring, tick with a failing platform.
+- Not verified: the cost of `usage.snapshot` per request on a real table (one batch read of window_s keys per department); response streaming through a Lambda Function URL.

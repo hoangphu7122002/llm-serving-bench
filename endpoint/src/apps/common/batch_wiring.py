@@ -18,6 +18,11 @@ def _aws_kwargs(section: dict) -> dict:
 
 
 def build_store(config: BatchConfig, clock, redis_client=None):
+    if config.dynamo:
+        from adapters.dynamo_batches import DynamoBatchStore
+
+        kw = {k: v for k, v in config.dynamo.items() if k in ("region_name", "endpoint_url")}
+        return DynamoBatchStore(clock, table_name=config.dynamo["table"], **kw)
     if config.redis_url or redis_client is not None:
         from adapters.redis_batches import RedisBatchStore
 
