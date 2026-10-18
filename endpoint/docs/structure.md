@@ -14,6 +14,7 @@ endpoint/
 ├── Dockerfile                     one image for every app; the command picks which
 ├── config/compose/                the stack's configs (gateway, scaler, batch, short-`for:` rules, Prometheus, Alertmanager)
 ├── scripts/smoke.py               end to end on the stack: chat, embeddings, batch, overload -> scaler (`make e2e`)
+├── deploy/modal/                  pool.py (one SGLang L4 pool, scaler-driven) · down.py (stop every llmep-* app)
 ├── docs/                          structure.md (this) · adr/NNNN-*.md
 ├── src/                           PYTHONPATH=src
 │   ├── core/                      THE RULES. Standard library only. One folder per concept.
