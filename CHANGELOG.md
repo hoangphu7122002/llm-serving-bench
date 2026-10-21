@@ -1616,3 +1616,8 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Fix 2: `replace(p, "/llmep/", "")` is a regex in Terraform (a string between slashes), so the scaler's environment variable names came out as `//MODAL_TOKEN_ID`; the scaler failed with `Token missing`, and `tick` logged and carried on instead of crashing, as intended. Now an explicit map name -> variable.
 - Found by running it: the Modal SDK works inside the Lambda (imports, reaches the client). Nothing else is verified yet: streaming of a long answer, a real pool behind the gateway, the SQS trigger under a batch.
 - `build/` is git-ignored.
+
+## Step 145 — `endpoint/`: the gateway retries a full replica on 429 as well as 503 (2026-10-21)
+
+- Modal `@app.server` with `max_concurrency` refuses an over-limit request with 429 (docs) or 503 (SDK docstring). `StreamRelay` now retries before the first byte on no status, 429, 503 and other 5xx; a 4xx such as 400 or 401 is no longer retried (it never helps). An upstream 429 that outlives the retries reaches the client as 502; a client-facing 429 is only the gateway's own fair-share limiter, answered before any upstream call.
+- Tests: 429 and 503 retried once then 502, 400 not retried, own 429 makes no upstream call. `FakeUpstream` takes `fail_status`.
