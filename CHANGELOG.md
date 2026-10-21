@@ -1641,6 +1641,19 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Order matters: A B F D (D last, it empties the pool). A deploy gets its own snapshot only after the first start (a stopped app loses it: one `pool.py::check` after each deploy).
 - Cost of the whole batch (4 runs, 4 apps): about 0.74 USD of the 30 USD credit. Not run yet: C, G, H, E.
 
+## Step 147 — `endpoint/`: the Mac measured with llama.cpp, not worth renting (PR #180, 2026-10-21)
+
+- `scripts/local_bench.py` + `docs/notes/39-mac-llamacpp-bench.md`: M1 Pro 16 GB, llama-server, Qwen3-4B-Instruct-2507 Q4_K_M, `--parallel 8`: 29 tok/s at 1 request, 63 tok/s total at 8 (TTFT p50 5.3 s). It saturates near 60 tok/s, about 2x one stream; `--parallel 4` and 8 give the same total.
+- EC2 Mac `mac2-m2.metal` is billed per Dedicated Host, 24 h minimum (~21 USD), about 3.9 USD per 1M output tokens at full load (M1 Pro speed used as a stand-in, M2 not measured). Not measured: L4 tok/s with the same script, MLX.
+- Reading: a Mac fits a small local pool for dev or low load, not a replacement for an L4 under load. No EC2 Mac rented.
+
+## Step 148 — `endpoint/`: the gateway waits for a cold start instead of answering 503 (2026-10-21)
+
+- New gateway knob `cold_start_timeout_s` (default 0 = off). When the pool has no slot at all (capacity 0, no replica yet) and the knob is above `queue_timeout_s`, the ticket waits that long instead of T. A pool that has replicas but is full still waits T and answers 503 + Retry-After. `config/modal/gateway.tmpl.yaml` sets 90 s.
+- Real L4 run (case A, snapshot on): the first chat got 200 after 60 s, no 503 in between. Before: 503 at T = 30 s, 200 about 21 s later. Without a snapshot a cold start is ~257 s, longer than the knob: create the snapshot after every deploy (one `pool.py::check`).
+- Limits: the client and any load balancer in front must allow 90 s idle (an ALB defaults to 60 s; a Lambda Function URL is fine). The queue is still bounded.
+- Case A now asks for a 200 on the first chat in under 120 s. Tests: waits for the cold start, and ends in 503 when no replica comes.
+
 ## Step 149 — `endpoint/deploy/aws`: the sweeper runs every 5 minutes, not every minute (2026-10-21)
 
 - New Terraform variable `sweeper_schedule` (default `rate(5 minutes)`); the scaler stays at `rate(1 minute)`. The sweeper only acts on a batch idle for 5 minutes or past its 24 h window, so a per-minute run was calls for nothing: 43,200 runs a month become 8,640. Both schedules are still DISABLED in the applied state; nothing changes until `terraform apply` and the schedules are enabled.

@@ -1,7 +1,7 @@
 """Real-pool checks of the scaler and the gateway (cases A-H of CHANGELOG Step 132). Each case says PASS or FAIL;
 the exit code is the number of failures. The gateway side runs on the laptop; only the pool is on a platform.
 
-  A cold start        pool at 0: the first chat gets a fast 503 (queue deadline), the scaler adds a replica, a retry is 200
+  A cold start        pool at 0: the first chat waits in the gateway (cold_start_timeout_s) and is 200, no 503
   B overload 1->2     load above one replica's slots: capacity grows to two replicas, most chats are 200
   C burst 1->4        load above four replicas' slots: capacity reaches four replicas and never passes the ceiling
   D idle ->0          idle pool: capacity returns to the floor, slots leave before replicas (invariant below)
@@ -146,18 +146,14 @@ async def cold_start(ctx: Ctx):
 
     await wait_for(at_zero, 5 * 60, every_s=10)
     t0 = time.time()
-    first = await ctx.chat(timeout=60)
-    fast = time.time() - t0
-    t1 = time.time()
-
-    async def answered():
-        return await ctx.chat(timeout=60) == 200
-
-    ok = bool(await wait_for(answered, 15 * 60, every_s=10))
+    first = await ctx.chat(
+        timeout=150
+    )  # the gateway holds the request (cold_start_timeout_s) until a replica is up
+    waited = time.time() - t0
     record(
         "A cold start",
-        first in (429, 503) and ok,
-        f"first {first} after {fast:.0f} s, first 200 after {time.time() - t1:.0f} s more",
+        first == 200 and waited < 120,
+        f"first chat {first} after {waited:.0f} s, no 503 in between",
     )
 
 
