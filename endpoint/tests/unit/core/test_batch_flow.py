@@ -99,6 +99,28 @@ def test_a_task_delivered_twice_is_counted_once():
     assert (b.status, b.completed) == (BatchStatus.COMPLETED, 2)
 
 
+def test_a_task_queued_before_the_batch_is_in_progress_is_not_lost():
+    e = Env()
+
+    async def go():
+        b = await e.submit(req("a"), req("b"))
+        # undo the transition create() makes at the end: tasks are there, the batch is still VALIDATING
+        e.store._batches[b.id] = e.store._batches[b.id].__class__(
+            **{**e.store._batches[b.id].__dict__, "status": BatchStatus.VALIDATING}
+        )
+        await e.worker.run_once(10)  # a worker that polls early
+        assert e.gateway.calls == []  # nothing ran yet, and nothing was dropped
+        e.store._batches[b.id] = e.store._batches[b.id].__class__(
+            **{**e.store._batches[b.id].__dict__, "status": BatchStatus.IN_PROGRESS}
+        )
+        e.clock.advance(5)
+        await e.drain()
+        return await e.service.get("sales", b.id)
+
+    b = e.run(go())
+    assert b.status == BatchStatus.COMPLETED and b.completed == 2
+
+
 def test_cancel_stops_work_and_late_tasks_are_dropped():
     e = Env()
 
