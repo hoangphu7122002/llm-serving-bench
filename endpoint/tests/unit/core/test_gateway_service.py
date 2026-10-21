@@ -117,6 +117,36 @@ def test_pool_failure_before_the_first_byte_is_retried_then_502():
     assert adm.ledger("short").in_flight == 0
 
 
+def test_full_replica_429_or_503_is_retried_then_502_never_a_client_429():
+    for status in (429, 503):
+        up = FakeUpstream(fail_pools={"short"}, fail_status=status)
+        svc, adm, _ = make(upstream=up)
+        frames = asyncio.run(collect(svc))
+        assert (
+            isinstance(frames[0], Rejected) and frames[0].status == 502
+        )  # never 429: that is our own limiter
+        assert len(up.calls) == 2, status  # one try + one retry
+        assert adm.ledger("short").in_flight == 0
+
+
+def test_client_error_from_the_pool_is_not_retried():
+    up = FakeUpstream(fail_pools={"short"}, fail_status=400)
+    svc, _, _ = make(upstream=up)
+    frames = asyncio.run(collect(svc))
+    assert isinstance(frames[0], Rejected) and frames[0].status == 502
+    assert len(up.calls) == 1
+
+
+def test_own_rate_limit_429_makes_no_upstream_call():
+    up = FakeUpstream()
+    svc, _, _ = make(upstream=up, rate_capacity=1)
+    asyncio.run(collect(svc))
+    calls = len(up.calls)
+    limited = asyncio.run(collect(svc))
+    assert isinstance(limited[0], Rejected) and limited[0].status == 429
+    assert len(up.calls) == calls
+
+
 def test_client_disconnect_gives_the_slot_back():
     async def go():
         svc, adm, _ = make()

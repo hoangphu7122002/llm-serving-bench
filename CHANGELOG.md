@@ -1628,3 +1628,8 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - `LLMEP_SNAPSHOT=1` (default off) turns on Modal's GPU memory snapshot (alpha): SGLang starts with `--enable-memory-saver --enable-weights-cpu-backup`, warms up with 3 chats, releases GPU memory, and Modal snapshots the container; on a restore `wake` calls `/resume_memory_occupation`. `TORCHINDUCTOR_COMPILE_THREADS=1` because parallel inductor compiles can break snapshot creation.
 - Real L4 test: healthy after 291 s on the first start (this one creates the snapshot), then 26 s and 14 s on two restores; a chat was OK each time. Cost about 0.17 USD.
 - Caveats: alpha feature; a redeploy invalidates the snapshots (the next start is a full 291 s again); snapshot storage and restore billing are not visible in the bill yet; concurrency after a restore and 2-4 simultaneous containers are untested. Step 134 ruled snapshots out on modal-client #4132 (a segfault on one H100 case); this run did not hit it, so it stays opt-in.
+
+## Step 145 — `endpoint/`: the gateway retries a full replica on 429 as well as 503 (2026-10-21)
+
+- Modal `@app.server` with `max_concurrency` refuses an over-limit request with 429 (docs) or 503 (SDK docstring). `StreamRelay` now retries before the first byte on no status, 429, 503 and other 5xx; a 4xx such as 400 or 401 is no longer retried (it never helps). An upstream 429 that outlives the retries reaches the client as 502; a client-facing 429 is only the gateway's own fair-share limiter, answered before any upstream call.
+- Tests: 429 and 503 retried once then 502, 400 not retried, own 429 makes no upstream call. `FakeUpstream` takes `fail_status`.
