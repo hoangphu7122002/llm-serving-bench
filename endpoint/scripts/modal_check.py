@@ -20,6 +20,7 @@ While a case runs, a sampler checks one invariant on the platform (modal): capac
 import argparse
 import asyncio
 import json
+import os
 import re
 import statistics
 import subprocess
@@ -27,8 +28,13 @@ import time
 
 import httpx
 
-GW, BATCH, SCALER = "http://localhost:18080", "http://localhost:18081", "http://localhost:18090"
-KEY = {"Authorization": "Bearer sk-dev-sales"}
+# Laptop stack by default. For the AWS stack: LLMEP_GW / LLMEP_BATCH = the two Function URLs, LLMEP_API_KEY = a
+# gateway key, LLMEP_ADMISSION_TABLE = the DynamoDB admission table (capacity is read from its pool item).
+GW = os.environ.get("LLMEP_GW", "http://localhost:18080").rstrip("/")
+BATCH = os.environ.get("LLMEP_BATCH", "http://localhost:18081").rstrip("/")
+SCALER = "http://localhost:18090"
+KEY = {"Authorization": f"Bearer {os.environ.get('LLMEP_API_KEY', 'sk-dev-sales')}"}
+ADMISSION_TABLE = os.environ.get("LLMEP_ADMISSION_TABLE")
 POOL, MODEL = "llm-short", "qwen3-4b"
 results: list[tuple[str, bool, str]] = []
 violations: list[str] = []
@@ -46,6 +52,8 @@ class Ctx:
         self.restart_cmd = args.restart_cmd
 
     async def capacity(self) -> float:
+        if ADMISSION_TABLE:  # the AWS gateway has many copies: the admission item is the one truth
+            return await asyncio.to_thread(self._table_capacity)
         for attempt in range(3):  # a keep-alive connection the gateway just closed: ask again
             try:
                 text = (await self.c.get(f"{GW}/metrics")).text
@@ -56,6 +64,18 @@ class Ctx:
                 await asyncio.sleep(1)
         m = re.search(rf'^pool_capacity{{pool="{POOL}"}} (\S+)', text, re.M)
         return float(m.group(1)) if m else -1
+
+    @staticmethod
+    def _table_capacity() -> float:
+        import boto3  # noqa: PLC0415
+
+        item = (
+            boto3.resource("dynamodb")
+            .Table(ADMISSION_TABLE)
+            .get_item(Key={"pk": f"pool#{POOL}"}, ConsistentRead=True)
+            .get("Item")
+        )
+        return float(item["capacity"]) if item else -1
 
     def ready(self) -> int | None:
         """Containers the platform reports (modal only; it may include one still starting)."""

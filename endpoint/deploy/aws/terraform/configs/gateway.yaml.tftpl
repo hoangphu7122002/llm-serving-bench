@@ -1,5 +1,6 @@
 # Rendered by Terraform. Serverless gateway: DynamoDB state, no waiting queue, capacity written by the scheduled scaler.
 queue_timeout_s: 0
+cold_start_timeout_s: 90   # only when the pool has no replica: the scaler is starting one
 rate_capacity: 600
 state:
   backend: dynamo
