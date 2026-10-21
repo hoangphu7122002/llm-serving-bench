@@ -65,6 +65,10 @@ def render_all(env: dict[str, str], out: Path = OUT) -> list[Path]:
     for tmpl in sorted((ROOT / "config" / "modal").glob("*.tmpl.yaml")):
         target = out / tmpl.name.replace(".tmpl", "")
         text = render(tmpl.read_text(), env)
+        if tmpl.name.startswith("scaler") and os.environ.get(
+            "LLMEP_MAX_REPLICAS"
+        ):  # e.g. 1: a one-GPU measurement
+            text = text.replace("max_replicas: 4", f"max_replicas: {int(os.environ['LLMEP_MAX_REPLICAS'])}")
         if tmpl.name.startswith("scaler") and os.environ.get("LLMEP_WARM_WINDOW"):
             text += warm_window(int(os.environ["LLMEP_WARM_WINDOW"]))
         target.write_text(text)
