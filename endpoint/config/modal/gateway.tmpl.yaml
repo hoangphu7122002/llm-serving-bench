@@ -1,5 +1,6 @@
 # Gateway on the laptop, one pool on Modal. Values in dollar-braces come from .env.modal (scripts/modal_stack.py renders this).
 queue_timeout_s: 30
+cold_start_timeout_s: 90   # a pool at 0 replicas: wait for the cold start (about 50 s with the GPU snapshot)
 rate_capacity: 600
 state: {backend: redis, redis_url: "redis://localhost:6379/0", capacity_owner: scaler}
 telemetry: prometheus

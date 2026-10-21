@@ -24,6 +24,10 @@ class QueueGate:
         )
         self._renewed: dict[str, float] = {}
 
+    async def pool_empty(self, pool: str) -> bool:
+        """No slot at all: no replica yet, so a request waits for one to start (not for a busy one)."""
+        return (await self.admission.stats(pool)).capacity == 0
+
     async def enter(self, ticket: Ticket) -> bool:
         return await self.admission.acquire(ticket)
 
