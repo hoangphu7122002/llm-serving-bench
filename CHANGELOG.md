@@ -1653,3 +1653,8 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Real L4 run (case A, snapshot on): the first chat got 200 after 60 s, no 503 in between. Before: 503 at T = 30 s, 200 about 21 s later. Without a snapshot a cold start is ~257 s, longer than the knob: create the snapshot after every deploy (one `pool.py::check`).
 - Limits: the client and any load balancer in front must allow 90 s idle (an ALB defaults to 60 s; a Lambda Function URL is fine). The queue is still bounded.
 - Case A now asks for a 200 on the first chat in under 120 s. Tests: waits for the cold start, and ends in 503 when no replica comes.
+
+## Step 149 — `endpoint/deploy/aws`: the sweeper runs every 5 minutes, not every minute (2026-10-21)
+
+- New Terraform variable `sweeper_schedule` (default `rate(5 minutes)`); the scaler stays at `rate(1 minute)`. The sweeper only acts on a batch idle for 5 minutes or past its 24 h window, so a per-minute run was calls for nothing: 43,200 runs a month become 8,640. Both schedules are still DISABLED in the applied state; nothing changes until `terraform apply` and the schedules are enabled.
+- Cost was never the main point (a minute-rate rule is cents: Lambda free tier, a few KB of logs); the GPU the scaler can start is the real spend, so `scaler_schedule_enabled` stays false until a check needs it. The rule names keep "every-minute" because renaming would replace the rule. Not applied yet: the owner of the AWS state runs `terraform apply`.
