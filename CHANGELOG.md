@@ -1617,6 +1617,18 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Found by running it: the Modal SDK works inside the Lambda (imports, reaches the client). Nothing else is verified yet: streaming of a long answer, a real pool behind the gateway, the SQS trigger under a batch.
 - `build/` is git-ignored.
 
+## Step 143 — `endpoint/`: batch 0 on Modal passed, the pool ran on a real L4 (PR #170, 2026-10-19)
+
+- The Modal pool deployed and `check` passed on a real L4: cold start 235 s (image start to healthy chat), chat OK, back to 0 containers.
+- It took 4 fixes first: (1) `down.py` read wrong JSON keys of `modal app list --json` and lacked `-y`; (2) the container re-imports `pool.py`, so the `LLMEP_*` knobs now go into the image env (before, the container failed on the missing `LLMEP_POOL`); (3) the venv bin dir is put on `PATH` (SGLang calls `ninja` to JIT-compile kernels), and the pool now fails fast when SGLang dies instead of waiting out the timeout; (4) `check` stops on a crash loop instead of retrying for the whole window.
+- Not verified: cases A-H of `modal_check.py` (batch 1 is next).
+
+## Step 144 — `endpoint/`: opt-in GPU memory snapshot for the pool, cold start 291 s -> 14-26 s (2026-10-21)
+
+- `LLMEP_SNAPSHOT=1` (default off) turns on Modal's GPU memory snapshot (alpha): SGLang starts with `--enable-memory-saver --enable-weights-cpu-backup`, warms up with 3 chats, releases GPU memory, and Modal snapshots the container; on a restore `wake` calls `/resume_memory_occupation`. `TORCHINDUCTOR_COMPILE_THREADS=1` because parallel inductor compiles can break snapshot creation.
+- Real L4 test: healthy after 291 s on the first start (this one creates the snapshot), then 26 s and 14 s on two restores; a chat was OK each time. Cost about 0.17 USD.
+- Caveats: alpha feature; a redeploy invalidates the snapshots (the next start is a full 291 s again); snapshot storage and restore billing are not visible in the bill yet; concurrency after a restore and 2-4 simultaneous containers are untested. Step 134 ruled snapshots out on modal-client #4132 (a segfault on one H100 case); this run did not hit it, so it stays opt-in.
+
 ## Step 145 — `endpoint/`: the gateway retries a full replica on 429 as well as 503 (2026-10-21)
 
 - Modal `@app.server` with `max_concurrency` refuses an over-limit request with 429 (docs) or 503 (SDK docstring). `StreamRelay` now retries before the first byte on no status, 429, 503 and other 5xx; a 4xx such as 400 or 401 is no longer retried (it never helps). An upstream 429 that outlives the retries reaches the client as 502; a client-facing 429 is only the gateway's own fair-share limiter, answered before any upstream call.

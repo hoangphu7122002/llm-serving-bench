@@ -33,6 +33,7 @@ GPU = os.environ.get("LLMEP_GPU", "L4")
 MAX_CONTAINERS = int(os.environ.get("LLMEP_MAX_CONTAINERS", "4"))  # hard ceiling, whatever the scaler asks
 SLOTS = int(os.environ.get("LLMEP_SLOTS", "8"))  # = max_inflight_per_replica of the scaler pool
 SCALEDOWN_S = int(os.environ.get("LLMEP_SCALEDOWN_S", "60"))
+SNAPSHOT = os.environ.get("LLMEP_SNAPSHOT", "0") == "1"  # GPU memory snapshot (alpha)
 PORT = 30000
 CPU, MEMORY_MB = 4.0, 16384  # like the runner of the earlier sessions (scripts/vendors/modal/app.py)
 # only the laptop needs the file (it is baked into the image at deploy); in the container this
@@ -67,6 +68,8 @@ image = (
             "LLMEP_MAX_CONTAINERS": str(MAX_CONTAINERS),
             "LLMEP_SLOTS": str(SLOTS),
             "LLMEP_SCALEDOWN_S": str(SCALEDOWN_S),
+            "LLMEP_SNAPSHOT": "1" if SNAPSHOT else "0",
+            "TORCHINDUCTOR_COMPILE_THREADS": "1",  # parallel inductor compiles can break snapshot creation
         }
     )
 )
@@ -88,6 +91,7 @@ def server_cmd() -> list[str]:
         "--host", "0.0.0.0", "--port", str(PORT),
         "--attention-backend", "triton", "--sampling-backend", "pytorch",
         "--max-running-requests", str(SLOTS),
+        *(["--enable-memory-saver", "--enable-weights-cpu-backup"] if SNAPSHOT else []),
     ]  # fmt: skip
 
 
@@ -105,9 +109,11 @@ def server_cmd() -> list[str]:
     max_containers=MAX_CONTAINERS,
     scaledown_window=SCALEDOWN_S,
     startup_timeout=15 * 60,  # SGLang can take more than 5 minutes to load (modal-examples #1553)
+    enable_memory_snapshot=SNAPSHOT,
+    experimental_options={"enable_gpu_snapshot": True} if SNAPSHOT else None,
 )
 class Serve:
-    @modal.enter()
+    @modal.enter(snap=SNAPSHOT)  # with a snapshot this runs once, at snapshot time, not at every start
     def start(self):
         # the venv's bin dir holds ninja, which SGLang calls to JIT-compile its kernels
         env = {**os.environ, "PATH": f"{os.path.dirname(PY)}:{os.environ['PATH']}"}
@@ -116,6 +122,25 @@ class Serve:
             if self.proc.poll() is not None:
                 raise RuntimeError(f"sglang exited with code {self.proc.returncode}")
             time.sleep(2)
+        if SNAPSHOT:
+            warmup = {"model": MODEL, "messages": [{"role": "user", "content": "hi"}], "max_tokens": 16}
+            for _ in range(3):  # warm up the kernels so the snapshot holds them
+                self._post("/v1/chat/completions", warmup)
+            self._post("/release_memory_occupation")  # GPU memory must be released to be snapshotted
+
+    @modal.enter(snap=False)
+    def wake(self):
+        if SNAPSHOT:  # only after a restore; a plain start has nothing to resume
+            self._post("/resume_memory_occupation")
+
+    def _post(self, path: str, body: dict | None = None) -> None:
+        import json
+        import urllib.request
+
+        headers = {"Content-Type": "application/json"}
+        data = json.dumps(body or {}).encode()
+        req = urllib.request.Request(f"http://127.0.0.1:{PORT}{path}", data, headers)
+        urllib.request.urlopen(req, timeout=120).read()
 
 
 @app.local_entrypoint()
