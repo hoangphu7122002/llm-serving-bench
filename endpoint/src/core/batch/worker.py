@@ -23,6 +23,9 @@ from core.ports.clock import Clock
 from core.ports.gateway_client import GatewayClient
 from core.ports.tasks import TaskQueue
 
+VALIDATING_RETRY_S = 2.0  # a task of a batch that is still being created comes back after this
+VALIDATING_GRACE_S = 300.0  # a batch stuck in VALIDATING longer than this loses its tasks as before
+
 
 class BatchWorker:
     def __init__(
@@ -40,6 +43,9 @@ class BatchWorker:
         self.policy = policy or RetryPolicy()
         self.lifecycle = BatchLifecycle()
 
+    def _young(self, batch: Batch) -> bool:
+        return self.clock.now() - batch.created_at < VALIDATING_GRACE_S
+
     async def run_once(self, max_messages: int = 10) -> int:
         """Handle what the queue hands over now; returns how many tasks it handled."""
         got = await self.tasks.receive(TASK_QUEUE, max_messages)
@@ -49,6 +55,11 @@ class BatchWorker:
 
     async def handle(self, receipt: str, task: Mapping) -> None:
         batch = await self.store.get(task["batch_id"])
+        if batch is not None and batch.status == BatchStatus.VALIDATING and self._young(batch):
+            # create() queues the tasks before it moves the batch to IN_PROGRESS: a worker that is already
+            # polling sees them first. Send the task back instead of dropping it.
+            await self.tasks.send(TASK_QUEUE, task, delay_s=VALIDATING_RETRY_S)
+            return await self.tasks.ack(TASK_QUEUE, receipt)
         if batch is None or batch.status != BatchStatus.IN_PROGRESS:
             return await self.tasks.ack(TASK_QUEUE, receipt)  # cancelled, expired, failed or unknown: drop it
         if self.clock.now() >= batch.expires_at:

@@ -9,6 +9,7 @@ the exit code is the number of failures. The gateway side runs on the laptop; on
   F container killed  (modal) one container stopped: ready drops, capacity follows, new chats still 200
   G gateway restart   capacity written by the scaler survives a restarting gateway
   H batch + chat      a batch of 200 completes while interactive chats keep getting 200
+  I scaler dies       2 replicas up, the scaler stalls then is killed: replicas and chats go on (run D after it)
 
 While a case runs, a sampler checks one invariant on the platform (modal): capacity <= ready replicas x slots.
 
@@ -87,7 +88,10 @@ async def sustain(ctx: Ctx, n: int, target: float, timeout_s: float) -> tuple[fl
 
     async def worker():
         while not done.is_set():
-            codes.append(await ctx.chat(128))
+            code = await ctx.chat(128)
+            codes.append(code)
+            if code in (429, 503):  # honour Retry-After: a tight loop on 429 only floods the gateway
+                await asyncio.sleep(2)
 
     workers = [asyncio.create_task(worker()) for _ in range(n)]
     t0 = time.time()
@@ -187,7 +191,7 @@ async def burst_one_to_four(ctx: Ctx):
             await asyncio.sleep(5)
 
     w = asyncio.create_task(watch())
-    got, codes = await sustain(ctx, ctx.slots * 5, 4 * ctx.slots, 15 * 60)
+    got, codes = await sustain(ctx, ctx.slots * 5, 4 * ctx.slots, 25 * 60)  # one alert step per ~2-3 min
     w.cancel()
     record("C burst 1->4", got >= 4 * ctx.slots and max(peak, default=0) <= 4 * ctx.slots,
            f"capacity peak {max(peak, default=0):g} (ceiling {4 * ctx.slots}), 200s {ok_rate(codes):.0%}")  # fmt: skip
@@ -234,6 +238,29 @@ async def container_killed(ctx: Ctx):
     codes = await ctx.load(ctx.slots // 2, tokens=32)
     record("F container killed", bool(saw_drop) and ok_rate(codes) >= 0.8 and not violations,
            f"ready {before} -> {await asyncio.to_thread(ctx.ready)}, chats 200 {ok_rate(codes):.0%}, breaks {violations[:2]}")  # fmt: skip
+
+
+async def scaler_dies(ctx: Ctx):
+    """2 replicas up, the scaler is stalled 45 s, then killed (modal_stack restarts it): replicas and chats go on."""
+    if ctx.target != "modal":
+        return record("I scaler dies", True, "skipped (needs a real pool)")
+    await warm_one(ctx)
+    cap0 = await ctx.capacity()
+    await sustain(ctx, int(ctx.slots * 1.5), cap0 + ctx.slots, 10 * 60)
+    before = await asyncio.to_thread(ctx.ready)
+    subprocess.run(["pkill", "-STOP", "-f", "apps.scaler.entrypoint"], check=True)  # noqa: S607
+    await asyncio.sleep(45)
+    stalled = ok_rate(await ctx.load(ctx.slots // 2, tokens=32))
+    subprocess.run(["pkill", "-CONT", "-f", "apps.scaler.entrypoint"], check=True)  # noqa: S607
+    subprocess.run(["pkill", "-9", "-f", "apps.scaler.entrypoint"], check=True)  # noqa: S607
+    await asyncio.sleep(20)
+    killed = ok_rate(await ctx.load(ctx.slots // 2, tokens=32))
+    after, cap = await asyncio.to_thread(ctx.ready), await ctx.capacity()
+    record(
+        "I scaler dies",
+        (before or 0) >= 2 and stalled >= 0.8 and killed >= 0.8 and cap > 0 and not violations,
+        f"ready {before} -> {after}, 200s while stalled {stalled:.0%}, after kill {killed:.0%}, capacity {cap:g}, breaks {violations[:2]}",
+    )
 
 
 async def gateway_restart(ctx: Ctx):
@@ -286,7 +313,8 @@ async def batch_and_chat(ctx: Ctx):
 
 
 CASES = {"A": cold_start, "B": overload_one_to_two, "C": burst_one_to_four, "D": idle_to_floor,
-         "E": warm_schedule, "F": container_killed, "G": gateway_restart, "H": batch_and_chat}  # fmt: skip
+         "E": warm_schedule, "F": container_killed, "G": gateway_restart, "H": batch_and_chat,
+         "I": scaler_dies}  # fmt: skip
 
 
 async def main(args: argparse.Namespace):

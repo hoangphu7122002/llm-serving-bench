@@ -19,7 +19,9 @@ import signal
 import subprocess
 import sys
 import time
+from datetime import datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / ".modal-run"
@@ -47,12 +49,25 @@ def render(template: str, env: dict[str, str]) -> str:
     return re.sub(r"\$\{(\w+)\}", sub, template)
 
 
+def warm_window(minutes: int, tz: str = "Asia/Ho_Chi_Minh") -> str:
+    """A warm window that covers now (case E): replicas stay 1 for `minutes`. It must not cross midnight."""
+    now = datetime.now(ZoneInfo(tz))
+    start, end = now - timedelta(minutes=5), now + timedelta(minutes=minutes)
+    if end.date() != start.date():
+        raise SystemExit("warm window would cross midnight: try again later")
+    days = "[mon, tue, wed, thu, fri, sat, sun]"
+    return f'schedule:\n  - {{pool: llm-short, replicas: 1, days: {days}, from: "{start:%H:%M}", to: "{end:%H:%M}", tz: {tz}}}\n'
+
+
 def render_all(env: dict[str, str], out: Path = OUT) -> list[Path]:
     out.mkdir(exist_ok=True)
     paths = []
     for tmpl in sorted((ROOT / "config" / "modal").glob("*.tmpl.yaml")):
         target = out / tmpl.name.replace(".tmpl", "")
-        target.write_text(render(tmpl.read_text(), env))
+        text = render(tmpl.read_text(), env)
+        if tmpl.name.startswith("scaler") and os.environ.get("LLMEP_WARM_WINDOW"):
+            text += warm_window(int(os.environ["LLMEP_WARM_WINDOW"]))
+        target.write_text(text)
         target.chmod(0o600)  # the gateway one holds the proxy secret
         paths.append(target)
     return paths
@@ -86,13 +101,16 @@ def main() -> None:
         "batch-api": ["apps.batch_api.entrypoint", "--config", "batch.yaml", "--port", "18081"],
         "batch-worker": ["apps.batch_worker.entrypoint", "--config", "batch.yaml"],
     }
-    procs = []
-    for name, (module, *rest) in apps.items():
+
+    def spawn(name: str, mode: str = "w") -> subprocess.Popen:
+        module, *rest = apps[name]
         rest = [str(OUT / a) if a.endswith(".yaml") else a for a in rest]
-        log = (OUT / f"{name}.log").open("w")
-        procs.append(
-            subprocess.Popen([sys.executable, "-m", module, *rest], env=host_env, stdout=log, stderr=log)
-        )  # noqa: S603
+        log = (OUT / f"{name}.log").open(mode)
+        return subprocess.Popen([sys.executable, "-m", module, *rest], env=host_env, stdout=log, stderr=log)  # noqa: S603
+
+    procs = {}
+    for name in apps:
+        procs[name] = spawn(name)
         print(f"started {name} (log .modal-run/{name}.log)", flush=True)
     stop = False
 
@@ -103,11 +121,20 @@ def main() -> None:
     signal.signal(signal.SIGINT, on_signal)
     signal.signal(signal.SIGTERM, on_signal)
     print("up: gateway :18080, Batch API :18081, scaler :18090. Ctrl-C to stop.", flush=True)
-    while not stop and all(p.poll() is None for p in procs):
+    while not stop:
+        for name in (
+            "gateway",
+            "scaler",
+        ):  # cases G and I kill these on purpose: bring them back, keep the rest
+            if procs[name].poll() is not None:
+                procs[name] = spawn(name, "a")
+                print(f"{name} restarted", flush=True)
+        if any(p.poll() is not None for n, p in procs.items() if n not in ("gateway", "scaler")):
+            break
         time.sleep(1)
-    for p in procs:
+    for p in procs.values():
         p.terminate()
-    for p in procs:
+    for p in procs.values():
         p.wait(timeout=20)
     subprocess.run([*COMPOSE, "stop", "prometheus-modal", "alertmanager-modal"], cwd=ROOT, check=False)
     print("stopped (Redis and LocalStack left running; the Modal pool is not touched)", flush=True)
