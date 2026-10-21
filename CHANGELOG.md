@@ -1640,3 +1640,8 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Five script bugs found by the real run (not system bugs): B started from a pool at 0 (now warms one replica first); `ready()` used Function stats, a Server has none (ConflictError), now counts `modal container list`; that JSON uses snake_case keys (`container_id`, `app_name`), the script read the display names, so F and D saw 0 containers; A did not wait for the pool to reach 0 after the snapshot warm-up; `modal container stop` needs `-y` without a terminal.
 - Order matters: A B F D (D last, it empties the pool). A deploy gets its own snapshot only after the first start (a stopped app loses it: one `pool.py::check` after each deploy).
 - Cost of the whole batch (4 runs, 4 apps): about 0.74 USD of the 30 USD credit. Not run yet: C, G, H, E.
+
+## Step 149 — `endpoint/deploy/aws`: the sweeper runs every 5 minutes, not every minute (2026-10-21)
+
+- New Terraform variable `sweeper_schedule` (default `rate(5 minutes)`); the scaler stays at `rate(1 minute)`. The sweeper only acts on a batch idle for 5 minutes or past its 24 h window, so a per-minute run was calls for nothing: 43,200 runs a month become 8,640. Both schedules are still DISABLED in the applied state; nothing changes until `terraform apply` and the schedules are enabled.
+- Cost was never the main point (a minute-rate rule is cents: Lambda free tier, a few KB of logs); the GPU the scaler can start is the real spend, so `scaler_schedule_enabled` stays false until a check needs it. The rule names keep "every-minute" because renaming would replace the rule. Not applied yet: the owner of the AWS state runs `terraform apply`.

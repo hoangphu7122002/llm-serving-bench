@@ -196,12 +196,13 @@ resource "aws_lambda_event_source_mapping" "worker" {
   }
 }
 
-# Sweeper and scaler: once a minute.
+# Scaler: once a minute. Sweeper: every `sweeper_schedule` (5 minutes: it only looks for batches idle for 5 minutes or past 24 h).
+# The rule names keep "every-minute" because renaming a rule would replace it.
 resource "aws_cloudwatch_event_rule" "every_minute" {
   for_each            = toset(["sweeper", "scaler"])
   name                = "llmep-${each.key}-every-minute"
-  schedule_expression = "rate(1 minute)"
-  # switched off between checks: the scaler can start a GPU, the sweeper reads the tables once a minute
+  schedule_expression = each.key == "sweeper" ? var.sweeper_schedule : "rate(1 minute)"
+  # switched off between checks: the scaler can start a GPU, the sweeper reads the tables on its schedule
   state = (each.key == "scaler" ? var.scaler_schedule_enabled : var.sweeper_schedule_enabled) ? "ENABLED" : "DISABLED"
 }
 

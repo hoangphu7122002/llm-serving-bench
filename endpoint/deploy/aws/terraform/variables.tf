@@ -81,8 +81,14 @@ variable "scaler_schedule_enabled" {
   default     = true
 }
 
+variable "sweeper_schedule" {
+  description = "How often the sweeper looks for stuck batches. A batch counts as stuck after 5 minutes idle, so every minute is wasted calls."
+  type        = string
+  default     = "rate(5 minutes)"
+}
+
 variable "sweeper_schedule_enabled" {
-  description = "false: stuck batches are not looked for every minute (nothing is lost, the sweeper catches up when it is on again)."
+  description = "false: stuck batches are not looked for on the schedule (nothing is lost, the sweeper catches up when it is on again)."
   type        = bool
   default     = true
 }
