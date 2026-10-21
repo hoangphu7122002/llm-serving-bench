@@ -1633,3 +1633,10 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - Modal `@app.server` with `max_concurrency` refuses an over-limit request with 429 (docs) or 503 (SDK docstring). `StreamRelay` now retries before the first byte on no status, 429, 503 and other 5xx; a 4xx such as 400 or 401 is no longer retried (it never helps). An upstream 429 that outlives the retries reaches the client as 502; a client-facing 429 is only the gateway's own fair-share limiter, answered before any upstream call.
 - Tests: 429 and 503 retried once then 502, 400 not retried, own 429 makes no upstream call. `FakeUpstream` takes `fail_status`.
+
+## Step 146 — `endpoint/`: batch 1 on real L4s, cases A B D F pass (2026-10-21)
+
+- Ran `modal_check.py --target modal --slots 8` against the deployed pool (snapshot on) from the laptop (`make modal-up`). A cold start 0->1: first 503 after 30 s, first 200 21 s later. B overload 1->2: capacity 8 -> 16, 200s 100% (153 and 1167 requests in two runs). D idle -> floor: capacity 0, no break of capacity <= ready x slots. F kill a container: the chats stay 200 (100%), no break.
+- Five script bugs found by the real run (not system bugs): B started from a pool at 0 (now warms one replica first); `ready()` used Function stats, a Server has none (ConflictError), now counts `modal container list`; that JSON uses snake_case keys (`container_id`, `app_name`), the script read the display names, so F and D saw 0 containers; A did not wait for the pool to reach 0 after the snapshot warm-up; `modal container stop` needs `-y` without a terminal.
+- Order matters: A B F D (D last, it empties the pool). A deploy gets its own snapshot only after the first start (a stopped app loses it: one `pool.py::check` after each deploy).
+- Cost of the whole batch (4 runs, 4 apps): about 0.74 USD of the 30 USD credit. Not run yet: C, G, H, E.

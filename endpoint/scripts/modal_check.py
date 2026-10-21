@@ -33,6 +33,11 @@ results: list[tuple[str, bool, str]] = []
 violations: list[str] = []
 
 
+def modal_containers(app: str) -> list[str]:
+    out = subprocess.run(["modal", "container", "list", "--json"], capture_output=True, text=True, check=True)  # noqa: S607
+    return [x["container_id"] for x in json.loads(out.stdout) if x["app_name"] == app]
+
+
 class Ctx:
     def __init__(self, c: httpx.AsyncClient, args: argparse.Namespace):
         self.c, self.slots, self.target = c, args.slots, args.target
@@ -55,9 +60,7 @@ class Ctx:
         """Containers the platform reports (modal only; it may include one still starting)."""
         if self.target != "modal":
             return None
-        import modal  # noqa: PLC0415 (only a real run needs the SDK)
-
-        return int(modal.Function.from_name(self.app, self.fn).get_current_stats().num_total_runners)
+        return len(modal_containers(self.app))  # a Server has no Function stats (ConflictError)
 
     async def chat(self, tokens: int = 64, timeout: float = 120) -> int:
         body = {
@@ -137,6 +140,11 @@ async def grew_to(ctx: Ctx, at_least: float, timeout_s: float):
 async def cold_start(ctx: Ctx):
     if ctx.target != "modal":
         return record("A cold start", True, "skipped (the fake pool never sits at 0)")
+
+    async def at_zero():  # A starts from no container; one from an earlier case may still be in its scaledown
+        return await asyncio.to_thread(ctx.ready) == 0
+
+    await wait_for(at_zero, 5 * 60, every_s=10)
     t0 = time.time()
     first = await ctx.chat(timeout=60)
     fast = time.time() - t0
@@ -153,7 +161,18 @@ async def cold_start(ctx: Ctx):
     )
 
 
+async def warm_one(ctx: Ctx):
+    """B starts from one replica, not from a pool at 0: chat until the scaler has one up (modal only)."""
+    if ctx.target == "modal" and await ctx.capacity() < ctx.slots:
+
+        async def answered():
+            return await ctx.chat(tokens=8, timeout=60) == 200
+
+        await wait_for(answered, 15 * 60, every_s=10)
+
+
 async def overload_one_to_two(ctx: Ctx):
+    await warm_one(ctx)
     cap0 = await ctx.capacity()
     got, codes = await sustain(ctx, int(ctx.slots * 1.5), cap0 + ctx.slots, 10 * 60)
     record(
@@ -205,16 +224,11 @@ async def warm_schedule(ctx: Ctx):
 async def container_killed(ctx: Ctx):
     if ctx.target != "modal":
         return record("F container killed", True, "skipped (needs a real platform)")
-    out = subprocess.run(["modal", "container", "list", "--json"], capture_output=True, text=True, check=True)  # noqa: S607
-    ids = [
-        x["Container ID"]
-        for x in json.loads(out.stdout)
-        if str(x.get("App Name", x.get("App", ""))) == ctx.app
-    ]
+    ids = modal_containers(ctx.app)
     if len(ids) < 2:
         return record("F container killed", False, f"need >= 2 containers, found {len(ids)} (run B first)")
     before = ctx.ready()
-    subprocess.run(["modal", "container", "stop", ids[0]], check=True)  # noqa: S603, S607
+    subprocess.run(["modal", "container", "stop", "-y", ids[0]], check=True)  # noqa: S603, S607
 
     async def dropped():
         r = await asyncio.to_thread(ctx.ready)
