@@ -84,7 +84,11 @@ class GatewayConfig:
         weights: dict[str, float] = {}
         for p in keys.values():
             weights[p.department] = p.weight
-        knobs = {k: raw[k] for k in ("queue_timeout_s", "status_after_s", "rate_capacity") if k in raw}
+        knobs = {
+            k: raw[k]
+            for k in ("queue_timeout_s", "cold_start_timeout_s", "status_after_s", "rate_capacity")
+            if k in raw
+        }
         settings = GatewaySettings(routes=routes, weights=weights, **knobs)
         return cls(
             StateConfig(

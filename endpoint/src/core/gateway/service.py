@@ -64,7 +64,12 @@ class GatewayService:
         await self.usage.add(principal.department, 1.0, now)
 
         s = self.settings
-        ticket = Ticket(uuid.uuid4().hex, pool, priority, principal.department, now, now + s.queue_timeout_s)
+        wait_s = s.queue_timeout_s
+        if s.cold_start_timeout_s > wait_s and await self.gate.pool_empty(pool):
+            wait_s = (
+                s.cold_start_timeout_s
+            )  # a replica is starting (or about to): wait for it instead of failing
+        ticket = Ticket(uuid.uuid4().hex, pool, priority, principal.department, now, now + wait_s)
         began = False  # has the HTTP response begun? (an announced Status frame counts)
         try:
             granted = await self.gate.enter(ticket)
@@ -78,7 +83,7 @@ class GatewayService:
                     yield Status("queued")
             queue_wait = self.clock.now() - now
             if not granted:
-                reason = f"pool {pool} is full: waited {s.queue_timeout_s:.0f} s"
+                reason = f"pool {pool} is full: waited {wait_s:.0f} s"
                 self._record(ticket, 503, queue_wait, None, None)
                 yield Failed(reason) if began else Rejected(503, reason, s.retry_after_s)
                 return

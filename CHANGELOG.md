@@ -1640,3 +1640,10 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Five script bugs found by the real run (not system bugs): B started from a pool at 0 (now warms one replica first); `ready()` used Function stats, a Server has none (ConflictError), now counts `modal container list`; that JSON uses snake_case keys (`container_id`, `app_name`), the script read the display names, so F and D saw 0 containers; A did not wait for the pool to reach 0 after the snapshot warm-up; `modal container stop` needs `-y` without a terminal.
 - Order matters: A B F D (D last, it empties the pool). A deploy gets its own snapshot only after the first start (a stopped app loses it: one `pool.py::check` after each deploy).
 - Cost of the whole batch (4 runs, 4 apps): about 0.74 USD of the 30 USD credit. Not run yet: C, G, H, E.
+
+## Step 148 — `endpoint/`: the gateway waits for a cold start instead of answering 503 (2026-10-21)
+
+- New gateway knob `cold_start_timeout_s` (default 0 = off). When the pool has no slot at all (capacity 0, no replica yet) and the knob is above `queue_timeout_s`, the ticket waits that long instead of T. A pool that has replicas but is full still waits T and answers 503 + Retry-After. `config/modal/gateway.tmpl.yaml` sets 90 s.
+- Real L4 run (case A, snapshot on): the first chat got 200 after 60 s, no 503 in between. Before: 503 at T = 30 s, 200 about 21 s later. Without a snapshot a cold start is ~257 s, longer than the knob: create the snapshot after every deploy (one `pool.py::check`).
+- Limits: the client and any load balancer in front must allow 90 s idle (an ALB defaults to 60 s; a Lambda Function URL is fine). The queue is still bounded.
+- Case A now asks for a 200 on the first chat in under 120 s. Tests: waits for the cold start, and ends in 503 when no replica comes.

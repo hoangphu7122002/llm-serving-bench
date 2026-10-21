@@ -69,6 +69,24 @@ def test_full_pool_waits_then_503_with_retry_after_when_the_client_gets_no_statu
     assert frames[0].retry_after_s and tel.records[0].status == 503
 
 
+def test_pool_at_zero_waits_for_the_cold_start_instead_of_503():
+    async def go():
+        svc, adm, _ = make(capacity=0, cold_start_timeout_s=3.0)  # T is 0.3 s: the cold start outlasts it
+        task = asyncio.create_task(collect(svc, key="k-quiet"))
+        await asyncio.sleep(0.6)  # past T
+        await adm.set_capacity("short", 1)  # the replica came up
+        return await task
+
+    frames = asyncio.run(go())
+    assert not any(isinstance(f, Rejected) for f in frames) and isinstance(frames[-1], Data)
+
+
+def test_cold_start_wait_ends_in_503_when_no_replica_comes():
+    svc, _, _ = make(capacity=0, cold_start_timeout_s=0.5)
+    frames = asyncio.run(collect(svc, key="k-quiet"))
+    assert isinstance(frames[0], Rejected) and frames[0].status == 503
+
+
 def test_opted_in_client_sees_queued_then_running_when_a_slot_frees():
     async def go():
         svc, adm, _ = make(capacity=0, queue_timeout_s=3.0)
