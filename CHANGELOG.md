@@ -1640,3 +1640,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Five script bugs found by the real run (not system bugs): B started from a pool at 0 (now warms one replica first); `ready()` used Function stats, a Server has none (ConflictError), now counts `modal container list`; that JSON uses snake_case keys (`container_id`, `app_name`), the script read the display names, so F and D saw 0 containers; A did not wait for the pool to reach 0 after the snapshot warm-up; `modal container stop` needs `-y` without a terminal.
 - Order matters: A B F D (D last, it empties the pool). A deploy gets its own snapshot only after the first start (a stopped app loses it: one `pool.py::check` after each deploy).
 - Cost of the whole batch (4 runs, 4 apps): about 0.74 USD of the 30 USD credit. Not run yet: C, G, H, E.
+
+## Step 147 — `endpoint/`: the Mac measured with llama.cpp, not worth renting (PR #180, 2026-10-21)
+
+- `scripts/local_bench.py` + `docs/notes/39-mac-llamacpp-bench.md`: M1 Pro 16 GB, llama-server, Qwen3-4B-Instruct-2507 Q4_K_M, `--parallel 8`: 29 tok/s at 1 request, 63 tok/s total at 8 (TTFT p50 5.3 s). It saturates near 60 tok/s, about 2x one stream; `--parallel 4` and 8 give the same total.
+- EC2 Mac `mac2-m2.metal` is billed per Dedicated Host, 24 h minimum (~21 USD), about 3.9 USD per 1M output tokens at full load (M1 Pro speed used as a stand-in, M2 not measured). Not measured: L4 tok/s with the same script, MLX.
+- Reading: a Mac fits a small local pool for dev or low load, not a replacement for an L4 under load. No EC2 Mac rented.
