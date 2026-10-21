@@ -22,7 +22,7 @@ class Timing:
 
 # Modal `@app.server` with `max_concurrency` refuses an over-limit request with 429 (docs) or 503 (SDK):
 # both mean "this replica is full", so both are tried again. The gateway's own 429 never gets here: the
-# limiter answers it before any upstream call. An upstream 429 that outlives the retries gives the client a 502.
+# limiter answers it before any upstream call. An upstream 429 that outlives the retries is a 502.
 RETRYABLE_UPSTREAM = frozenset({429, 503})
 
 
