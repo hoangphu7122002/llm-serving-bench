@@ -66,14 +66,6 @@ At 1 M rows everything is milliseconds: the sample only proves the harness and t
 
 ### Full 49 M rows
 
-To fill after the real run (lead):
-
-```
-uv run --group engines python scripts/analysis/engine_compare.py /Users/hoangphu/Triton/data/traces/requests.parquet --out /tmp/engine_compare_full.md
-```
-
-Run it on an idle laptop; paste the table here and write the reading (which tool is fastest, memory, Spark start-up share).
-
 Measured 2026-10-22 on one Apple M1 Pro, 16 GB, DuckDB 2.0.0, Polars 1.44.2, PySpark local mode (Java 17), file cache warm
 (the file had just been read by the 1 M-row run; a cold cache was not measured). 49,063,752 rows read. Three runs per query, each in its
 own process; Spark's start-up (JVM + SparkSession, 3.5-4.7 s) is not in its times.
