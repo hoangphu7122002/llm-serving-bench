@@ -73,3 +73,36 @@ uv run --group engines python scripts/analysis/engine_compare.py /Users/hoangphu
 ```
 
 Run it on an idle laptop; paste the table here and write the reading (which tool is fastest, memory, Spark start-up share).
+
+Measured 2026-10-22 on one Apple M1 Pro, 16 GB, DuckDB 2.0.0, Polars 1.44.2, PySpark local mode (Java 17), file cache warm
+(the file had just been read by the 1 M-row run; a cold cache was not measured). 49,063,752 rows read. Three runs per query, each in its
+own process; Spark's start-up (JVM + SparkSession, 3.5-4.7 s) is not in its times.
+
+```
+ query  engine   run 1 (s)  median (s)  best (s)  peak RSS (MB)
+ Q1     duckdb     8.40       4.95        4.50     2,481
+ Q1     polars     2.46       3.00        2.46     2,834
+ Q1     spark     18.25       5.25        4.36     1,320
+ Q2     duckdb     0.32       0.28        0.26       212
+ Q2     polars     1.19       0.55        0.52     1,910
+ Q2     spark      4.56       1.22        1.12     1,389
+ Q3     duckdb     0.36       0.33        0.28       273
+ Q3     polars     4.00       4.00        2.76     3,653
+ Q3     spark      4.38       1.62        1.21     1,590
+```
+
+All three engines return the same numbers on all three queries (rtol 1e-6; exact quantiles).
+
+Reading (one machine, one run of three repeats: read the ranking, not the decimals):
+
+- **Q2 and Q3 (a time bucket and a group by): DuckDB wins by a wide margin**, 0.28-0.33 s against 0.55-4.0 s for Polars and 1.2-1.6 s
+  for Spark, with the smallest memory (212-273 MB against 1.9-3.7 GB for Polars). It reads only the columns it needs and aggregates
+  while scanning.
+- **Q1 (exact percentiles of two columns): the three are close** (3.0-5.3 s median). Polars is fastest and DuckDB slowest here; a
+  percentile needs the whole column in memory, so DuckDB and Polars both use 2.5-2.8 GB while Spark spills and stays at 1.3 GB.
+- **Spark on one machine is not faster than the single-node engines**, and its first run is 4-8 times slower than its median
+  (JVM warm-up, 18 s on Q1), plus 4-5 s of start-up. Its edge is a cluster, which a 336 MB Parquet file of 49 M rows does not need.
+  The data fits one laptop, so the tool choice for this project is DuckDB for the group-by queries and Polars for the step-by-step
+  pipelines; Spark would only matter at terabytes or on a shared cluster.
+- Kafka is not an analysis engine (a message log); the project's request stream is handled by the gateway queue and SQS, not by Kafka.
+- Not measured: a cold file cache (`sudo purge`), more than 3 repeats, memory under a cap, Spark with tuned partitions.
