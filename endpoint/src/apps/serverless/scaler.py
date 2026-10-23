@@ -54,4 +54,5 @@ async def run(
 
 
 def handler(event=None, context=None) -> dict:
+    logging.getLogger().setLevel(logging.INFO)  # Lambda's root logger starts at WARNING
     return asyncio.run(run(_config(), float(os.environ["LLMEP_TICK_WINDOW_S"])))

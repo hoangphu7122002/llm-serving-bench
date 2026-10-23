@@ -8,11 +8,11 @@ diagrams: [architecture.md](../reference/architecture.md) · course context: [pr
 ```
  G1 ✅ paper model · harness · spike · baseline · trace analysis (note 13)
  G2 ✅ 1×L4 techniques measured (notes 06–11) ──► ▶ final 1×L4 matrix with repeats · paper vs measured
- engines: ✅ SGLang  ✅ vLLM  ✗ TensorRT-LLM DROPPED (2026-10-11)         L40S: ✅ measured on Modal (note 10)
+ engines: ✅ SGLang  ✅ vLLM  ✗ TensorRT-LLM ran 2026-10-14, lost (note 22)         L40S: ✅ measured on Modal (note 10)
  G3 ✗ 2×L4 (TP vs replicas, PD, length-aware routing, MoE)   G4–G5 ✗ 4×L4   slides 08/11 ✗
 ```
 
-- Baseline Qwen3-4B bf16, 1×L4: **0 / 16 / 30 users** (strict / standard / relaxed) vs 25 / 140 / 203 on paper (note 04)
+- Baseline Qwen3-4B bf16, 1×L4: **0 / 16 / 28 users** (strict / standard / relaxed; 30 scores 0.897, below the 0.90 rule) vs 25 / 140 / 203 on paper (note 04)
 - 1×L4, status 2026-10-11 (SGLang 0.5.20, vLLM 0.30.0; notes 06–11):
   - FP8 weights + FP8 KV: the winner, ~2× the users of bf16 (quality ≈ bf16, note 07); INT4 only helps latency at low load
   - Chunk 256 best of 256 / 512 / 1024: stalls gone, but TTFT waits rise; standard 0.84 at U 450; no chunk reaches 90 % there
@@ -21,10 +21,10 @@ diagrams: [architecture.md](../reference/architecture.md) · course context: [pr
   - Multi-LoRA (U 450): −14 pt just for LoRA on; rank 64 and uniform traffic cost more; adapter count under Zipf ~nothing (note 08)
   - EAGLE3: harmful; PD multiplexing (pdmux): **stopped** after 5 SGLang 0.5.20 failures (note 09)
   - vLLM + triton linear ≈ SGLang (0.825 vs 0.842 at U 450); vLLM degrades more gracefully past capacity (note 10)
-  - Capacity (note 10): standard ≥ 0.90 at ~U 260 SGLang / ~U 320 vLLM; relaxed ~U 560 / ~615; strict never reached
+  - Capacity (note 10): standard ≥ 0.90 at ~U 260 SGLang / ~U 320 vLLM (interpolated single runs; the three-seed edge on 1 x L4 is ~225, borderline, see final-capacity-summary.md); relaxed ~U 560 / ~615; strict never reached
   - Main loss after chunk 256 = TTFT behind long prompts (head-of-line), not TPOT (note 11)
 - **L40S on Modal** (note 10): standard held at U 1350; ≥ ~590 users per $/h vs ~330–400 on L4 (lower bound)
-- **TensorRT-LLM: dropped by the user 2026-10-11.** SGLang and vLLM already answer the engine question; build cost high.
+- **TensorRT-LLM:** dropped 2026-10-11, then run once on 2026-10-14 (plan 19b, 1 x L4, 1 seed): standard 0.667 / 0.672 at U 260 / 320, gate not met, stopped (note 22).
 - Remaining: 1×L4 final matrix with repeats · paper-vs-measured · G3 (2×L4: TP vs replicas, PD, length-aware routing,
   MoE) · G4–G5 (4×L4) · slides 08/11
 - Story so far: [CHANGELOG.md](../../CHANGELOG.md) · technique pictures: [note 05](../notes/05-techniques.md)
@@ -89,7 +89,7 @@ diagrams: [architecture.md](../reference/architecture.md) · course context: [pr
 
 ## 3. What we measure
 
-- **Baseline** ✅: SGLang (Triton attention, PyTorch sampling), Qwen3-4B bf16, 1 L4 → 0 / 16 / 30 users
+- **Baseline** ✅: SGLang (Triton attention, PyTorch sampling), Qwen3-4B bf16, 1 L4 → 0 / 16 / 28 users
 - **Twelve techniques** (pictures: [note 05](../notes/05-techniques.md)) — each measured against the baseline,
   then stacked. Status 2026-10-11: 1–10 measured on 1×L4 (see §0); 11 and 12 wait for 2×L4. (a) = slow decode step, (b) = prefill interference
   1. Continuous batching — on in the baseline
@@ -116,7 +116,7 @@ diagrams: [architecture.md](../reference/architecture.md) · course context: [pr
 - **Engine knobs** (in the probe): `mem-fraction-static` (baseline left only 3.95 GB for KV), `max-running-requests`
 - **Backlog** (as time allows, ADR-0004): torch.compile · INT4 AWQ · W8A8 FP8 · schedule policy ·
   cache-aware router · HiCache · admission control
-- **Engines**: SGLang (main) · vLLM — both done (note 10). TensorRT-LLM dropped 2026-10-11 (SGLang + vLLM answer the engine question; build cost high)
+- **Engines**: SGLang (main) · vLLM — both done (note 10). TensorRT-LLM: one L4 screen on 2026-10-14 failed its gate (note 22)
   - Same model, dtype, workload and client; compare each engine's **best** configuration
 - **Multi-LoRA** (random-weight adapters — same compute as trained ones, no training cost)
   - Rank 8 / 16 / 64 · number of adapters 1 / 4 / 16 / 64 · uniform vs Zipf traffic
@@ -156,8 +156,8 @@ diagrams: [architecture.md](../reference/architecture.md) · course context: [pr
   - ✅ Download Qwen3-0.6B, 4B, 4B-FP8 on CPU; prompt corpus v1 on HF
   - ✅ **Feasibility spike** (1×L4): FP8 weights/KV, prefix cache, chunked prefill, multi-LoRA, FlashInfer OK;
     NGRAM slow first request; EAGLE3 → new 2507 draft, still to run
-  - vLLM ✅ (done in G2, 0.30.0) · TRT-LLM container dropped 2026-10-11 · PD over PCIe, MoE (moved to the G3 2×L4 session)
-  - ✅ Baseline done early (0 / 16 / 30) + diagnosis (note 04)
+  - vLLM ✅ (done in G2, 0.30.0) · TRT-LLM screen on 2026-10-14 failed its gate (note 22) · PD over PCIe, MoE (moved to the G3 2×L4 session)
+  - ✅ Baseline done early (0 / 16 / 28) + diagnosis (note 04)
 - **G2 — Single-GPU techniques** (12/10 → 25/10) · 1×L4 · status 2026-10-11: techniques done early (sessions #3–#9, ~2 weeks ahead), final matrix left
   - ✅ (10-08/09) Probe 7 variants (GPU session #3, ~0.6 credits): backends, mixed chunk, chunk 512, mem fraction,
     max running, EAGLE3
@@ -169,7 +169,7 @@ diagrams: [architecture.md](../reference/architecture.md) · course context: [pr
   - MoE spike on the same 2×L4: 30B-A3B FP8 TP=2 / EP=2 / INT4 on 1×L4; `make predict` MoE mode (ADR-0004)
   - **08/11: three introduction slides** — topic · data · problems (research questions + first baseline numbers)
 - **G4 — Engines, LoRA, PD** (09/11 → 22/11) · 1–2×L4, some 4×L4
-  - ✅ vLLM (done early) · TensorRT-LLM dropped · ✅ multi-LoRA sweep (done early, note 08) · full PD + Dynamo
+  - ✅ vLLM (done early) · TensorRT-LLM screened and stopped (note 22) · ✅ multi-LoRA sweep (done early, note 08) · full PD + Dynamo
   - Build the portable Docker image (needed once Lightning credits run low)
 - **G5 — Synthesis** (23/11 → 29/11) · 2–4×L4
   - 4×L4 validation, Qwen3-30B-A3B comparison
@@ -259,6 +259,6 @@ diagrams: [architecture.md](../reference/architecture.md) · course context: [pr
 - Class shares, think time and peak factor: done in note 13 (code share, follow-up length stay assumptions)
 - ✅ EAGLE3 with the 2507 draft: starts, harmful at our load (2026-10)
 - NGRAM first-request TTFT of 122 s — investigate before using technique 7 with NGRAM
-- ✅ vLLM runs (0.30.0, note 09–10); TRT-LLM dropped 2026-10-11
+- ✅ vLLM runs (0.30.0, note 09–10); TRT-LLM screened 2026-10-14, stopped (note 22)
 - Length-aware routing vs PD (note 11 hypothesis) — G3
 - Post-baseline order, technique backlog and MoE plan: [ADR-0004](../ADR/0004-optimization-order-after-baseline-diagnosis.md)

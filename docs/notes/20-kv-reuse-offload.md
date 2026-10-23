@@ -184,7 +184,8 @@ warm-up of >= 20-60 min, or it will under-report.
 2. **Cheap, worth doing for any >= 3-GPU layout:** keep a session on one replica. For 4 x L4 that means `length_aware` with
    `prefix_hash` inside each group (a small gateway change, CPU-testable) instead of least-loaded inside the group; for PD with
    >= 2 prefill GPUs, sticky choice of the prefill GPU.
-3. **Optional single GPU check, only if host RAM allows:** 1 x L4, SGLang `--enable-hierarchical-cache --hicache-size 64`
+3. **Optional single GPU check, only if host RAM allows** (prepared 2026-10-23, not run: plans `one-l4-hicache-radix` 29a +
+   `one-l4-hicache-64` 29b, 128 GiB Modal container, ~$9.8 for 3 seeds, runbook [`docs/ops/plans/hicache-offload.md`](../ops/plans/hicache-offload.md)): 1 x L4, SGLang `--enable-hierarchical-cache --hicache-size 64`
    (write-through default) vs radix only, same U (260 and 520), **warm-up >= 20 min**, 10-min window, read `prefix_hit` and
    attainment. Prediction to falsify: hit 23 -> 36 % (20 min warm-up) and prefill busy -16 %. The host needs > 64 GB RAM free
    for KV: the Modal 2 x L4 containers had 32 GB in total, the GCP L4 Studio is smaller — ask before paying for a bigger box.

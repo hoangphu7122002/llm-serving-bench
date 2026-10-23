@@ -37,6 +37,9 @@ FLAGS="attention-backend sampling-backend kv-cache-dtype mem-fraction-static chu
 [ -n "${VALIDATE_SIDECAR:-}" ] && FLAGS="$FLAGS is-embedding disable-radix-cache context-length"
 # a VLM sidecar too (SIDECAR_VLM_FLAGS; plans one-l4-embed-vlm-sidecar*)
 case "${VALIDATE_SIDECAR:-}" in *'"vlm"'*) FLAGS="$FLAGS mm-attention-backend max-running-requests" ;; esac
+# HiCache (plan one-l4-hicache-64, note 20 §5): the host-pool flags the plan passes, and the cache report that reads prefix_hit
+case "${VALIDATE_ENGINE_ARGS:-}" in *enable-cache-report*) FLAGS="$FLAGS enable-cache-report" ;; esac
+case "${VALIDATE_ENGINE_ARGS:-}" in *enable-hierarchical-cache*) FLAGS="$FLAGS enable-hierarchical-cache hicache-size hicache-write-policy" ;; esac
 # a VLM pool on SGLang (VALIDATE_WORKLOAD with images, plan one-l4-vlm-capacity-sglang, note 28)
 if [ -n "${VALIDATE_WORKLOAD:-}" ] && [ -z "${VALIDATE_ENGINE:-}" ]; then
   FLAGS="$FLAGS mm-attention-backend max-running-requests context-length"

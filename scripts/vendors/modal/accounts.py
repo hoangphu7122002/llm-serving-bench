@@ -37,6 +37,9 @@ GPU_USD_PER_H = {
     "A100-80GB": 2.50,
     "H100": 3.95,
 }
+# Modal RAM price (2026-10, per GiB and second); RAM every container gets per GPU (app.py MEMORY_MB)
+RAM_USD_PER_GIB_S = Decimal("0.00000222")
+DEFAULT_RAM_GIB_PER_GPU = 16
 CPU_RUN_USD = Decimal("0.5")  # setup / check / score: a few CPU minutes, rounded up
 # what Modal says when a workspace is out of credit / over its spend limit (checked on a failed run's output)
 CREDIT_ERRORS = (
@@ -94,13 +97,19 @@ def accounts(env: dict[str, str]) -> list[Account]:
     return out
 
 
-def run_cost(gpu: str | None, hours: float) -> Decimal:
-    """Estimated cost of a run: GPU price × count × hours (CPU-only verbs: CPU_RUN_USD)."""
+def run_cost(gpu: str | None, hours: float, memory_gb: float | None = None) -> Decimal:
+    """Estimated cost of a run: GPU price × count × hours (CPU-only verbs: CPU_RUN_USD). `memory_gb` (a plan's
+    `memory_gb:`): RAM above the default 16 GiB per GPU is added at RAM_USD_PER_GIB_S; None: as before."""
     if not gpu:
         return CPU_RUN_USD
     kind, _, count = gpu.partition(":")
+    n = int(count or 1)
     price = GPU_USD_PER_H.get(kind.upper(), max(GPU_USD_PER_H.values()))  # unknown GPU: assume the dearest
-    return (Decimal(str(price)) * int(count or 1) * Decimal(str(hours))).quantize(Decimal("0.01"))
+    cost = Decimal(str(price)) * n * Decimal(str(hours))
+    if memory_gb:
+        extra_gib = max(Decimal(str(memory_gb)) - DEFAULT_RAM_GIB_PER_GPU * n, Decimal(0))
+        cost += extra_gib * RAM_USD_PER_GIB_S * 3600 * Decimal(str(hours))
+    return cost.quantize(Decimal("0.01"))
 
 
 def pick(names: list[str], spent: dict[str, Decimal], need: Decimal, credit: Decimal, reserve: Decimal):
