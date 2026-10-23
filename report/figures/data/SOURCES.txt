@@ -1,6 +1,11 @@
 ch03-engine-compare.csv      = docs/notes/40-engine-compare.md, section 3 "Full 49 M rows" (hand-copied)
 ch03-attainment-by-length.csv = docs/notes/32-free-log-analysis.md, section 2 (hand-copied)
 all other ch03-*.csv          = report/figures/src/ch03_extract.py on data/traces/requests.parquet
+<<<<<<< HEAD
+ch01-attainment.csv           = report/figures/src/ch01_extract.py on docs/reports/results-slo-table.md (sessions 8a 12a 24a / 15c 15d 15f / 18e 18g 18h 18m; 4xL4 U=1200 pooled over 3 seeds as in final-capacity-summary.md)
+ch01-capacity.csv             = docs/reports/final-capacity-summary.md, table "Edge per layout" (hand-copied; L4 at 1.1 USD per GPU-hour is the estimate of that file)
+=======
 ch03-pd-costs.csv, ch03-pd-shares.csv, ch03-pd-hourly.csv, ch03-pd-batch.csv
                              = report/figures/src/ch03_calibrated.py (PYTHONPATH=src) on results/traces/prefill_decode.csv
                                + class_lengths.csv; paper model of src/predict, datasheet and calibrated (note 12, section 4)
+>>>>>>> feat/report-ch03
