@@ -1784,7 +1784,7 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - **Reading:** TRT-LLM holds standard at 1518 (pass 0.90), like vLLM and unlike SGLang; at 1687 it is at 0.891, just under the gate, vLLM at 0.883. Below 1500 it is a little behind both (TPOT). 1 seed, noise about 0.02 to 0.05: the three engines are within noise of each other at 1518 and 1687, SGLang is clearly behind there. The conclusion "TRT-LLM is much slower" is wrong and is not in any slide or note.
 - **Lesson for the report:** equal flag values across engines are not equal settings; a token budget must be tuned per engine. Offload twin 30b not run (not needed for the main question).
-- Compute log: 30a, 30c, 30d, 30e on ngocle, about 7 USD in total (estimate, check Modal billing). Raw runs on HF `runs/20261023-1822*`, `1902*`, `2241*`, `2327*`.
+- Compute log: 30c, 30d, 30e on ngocle; with the Dynamo runs (Step 168) the ngocle balance went from 17.47 to 9.52 USD (7.95 USD measured for both steps). Raw runs on HF `runs/20261023-1822*`, `1902*`, `2241*`, `2327*`.
 
 ## Step 168 — Dynamo 1.6.0 on 2 x A100-80GB NVLink: KV-aware router beats round-robin, prefill/decode split cannot start (2026-10-24) · runs 31a, 31b, 31c
 
@@ -1799,4 +1799,4 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - **Why:** prefix hit is about the same (5 to 9 %), so the gain is not cache reuse; it is load balance (worker queue wait 1.4 s against 3.1 s at U 3000). The prediction "small gain" was too low.
 - **Script bug found and fixed:** `agg-rr` failed twice at start (31a, 31b) because the harness picked port 39295 and Dynamo reads its worker ports as signed 16-bit numbers (max 32767). `_free_port` now picks 20000 to 32700, with a test. `agg-kv` ran only by luck of the port. 31c reran `agg-rr` and passed.
-- Compute log: 31a (2 variants planned, 1 ran), 31b (failed at start), 31c on ngocle, about 8 USD in total (estimate, check Modal billing).
+- Compute log: 31a (2 variants planned, 1 ran), 31b (failed at start), 31c on ngocle; 7.95 USD measured together with Step 167 (balance 17.47 to 9.52 USD, 9.52 left).
