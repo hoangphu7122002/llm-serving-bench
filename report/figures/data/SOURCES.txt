@@ -25,6 +25,8 @@ ch05-fp8-floor.csv            = docs/notes/12 section 2 (paper floor 27.4 / 13.8
 ch05-step-time.csv            = docs/notes/04 section 3 (bf16 engine step ms against running requests) and docs/notes/07 section 10 (FP8 + chunk 256 at 1, 3, 6 running) (hand-copied)
 ch05-u450-variants.csv        = standard / strict / relaxed from the SLO table (sessions 4d-4i, 7a-7c); TTFT / TPOT miss shares and the longest-gap p90 hand-copied from docs/notes/07 sections 7-10 and 09 sections 1 and 7
 ch05-ttft-p90-u.csv           = docs/notes/10 section 1 table (TTFT p90 columns); vLLM U=450 from docs/notes/09 section 7, run 7b (hand-copied)
+ch02-kv-growth.csv, ch02-kv-variants.csv, ch02-batching.csv, ch02-spec.csv = report/figures/src/ch02_figs.py (formulas and the constants listed at the top of the script; no result file is read)
+
 ch04-make-predict.csv        = results/analysis/predict/make-predict.txt (parsed by report/figures/src/ch04_figs.py): paper-model C, limit, TTFT, TPOT, R and users per tier
 ch04-users.csv, ch04-ablation.csv, ch04-replay.csv, ch04-scale.csv
                              = results/analysis/predict/{users,replay,scale}.txt (note 12), parsed by report/figures/src/ch04_figs.py

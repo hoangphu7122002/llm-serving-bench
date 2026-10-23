@@ -6,11 +6,11 @@ Order: 3, 1, 5, 6, 4, 2, 8, 9; chapter 7 after the GPU experiments; chapter 10 l
 | Ch | Title | Branch / PR | Text | Figures | Fact-check | Notes |
 |---|---|---|---|---|---|---|
 | 3 | Workload: Trace Analysis | feat/report-ch03 | written | 15 of 15 | `qa/03-factcheck.md` (in progress) | needs student check of 4 new bib entries |
-| 1 | Introduction | | not started | | | |
+| 1 | Introduction | feat/report-ch01-intro | merged (~11 pages) | 6 | yes (qa/01-factcheck.md) | |
 | 5 | Single-GPU Optimisation | feat/report-ch05-single-gpu | written (~19 pages) | 9 | `qa/05-factcheck.md`, `qa/audit-ch05.md` | 4 new bib entries to check |
 | 6 | Multi-GPU | feat/report-ch06-multi-gpu | written and audited (~17.5 pages) | 9 of 9 | yes (qa/06-factcheck.md) | 4 new bib entries to verify |
 | 4 | Performance Model | feat/report-ch04-model | written (~15 pages) | 7 | `qa/04-factcheck.md`, `qa/audit-ch04.md` | none new |
-| 2 | Background and Related Work | | not started | | | |
+| 2 | Background and Related Work | feat/report-ch02-background | written and audited (~15.5 pages) | 8 of 8 | yes (qa/02-factcheck.md) | 21 new bib entries checked on arXiv; venues/pages of 9 to re-check (see qa file) |
 | 8 | Serving System | | not started | | | |
 | 9 | Evaluation | | not started | | | |
 | 7 | KV Cache Frameworks and Offloading | | waits for GPU experiments | | | |
