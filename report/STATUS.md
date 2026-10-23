@@ -6,7 +6,7 @@ Order: 3, 1, 5, 6, 4, 2, 8, 9; chapter 7 after the GPU experiments; chapter 10 l
 | Ch | Title | Branch / PR | Text | Figures | Fact-check | Notes |
 |---|---|---|---|---|---|---|
 | 3 | Workload: Trace Analysis | feat/report-ch03 | written | 15 of 15 | `qa/03-factcheck.md` (in progress) | needs student check of 4 new bib entries |
-| 1 | Introduction | | not started | | | |
+| 1 | Introduction | feat/report-ch01 | written (~15 pages) | 8 of 8 | `qa/01-factcheck.md` | 2 new bib entries (Roofline, Little) to verify |
 | 5 | Single-GPU Optimisation | | not started | | | |
 | 6 | Multi-GPU | | not started | | | |
 | 4 | Performance Model | | not started | | | |
