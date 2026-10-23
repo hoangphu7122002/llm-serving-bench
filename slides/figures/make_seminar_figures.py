@@ -154,7 +154,7 @@ def fig_kv_arch():
     DeepSeek-V3 as MHA: 128 heads x (192 K + 128 V) x 61 layers x 2 B = 4,997,120 B = 4880 KiB (our comparison).
     DeepSeek-V3 MLA: 61 x (512 + 64) x 2 B = 70,272 B = 68.6 KiB.
     Gemma 3 27B: 10 global layers x 16 KV heads x 128 x 2 x 2 B = 80 KiB per token beyond the window (layer split
-    computed as 62 // 6, UNVERIFIED). Qwen3-Next-80B-A3B: 12 full-attention layers, 2 KV heads, head_dim 256 = 24 KiB."""
+    62 // 6 = 10, rule read in the HF Gemma3 config class, note 41 section 9). Qwen3-Next-80B-A3B: 12 full-attention layers, 2 KV heads, head_dim 256 = 24 KiB."""
     rows = [
         ("DeepSeek-V3 if cached as MHA\n(hypothetical)", 4997120 / 1024, "hyp"),
         ("Qwen3-32B  (GQA)", kv_bytes(64, 8, 128, 2) / 1024, "gqa"),
