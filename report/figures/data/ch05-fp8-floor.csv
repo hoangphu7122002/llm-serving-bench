@@ -1,0 +1,3 @@
+config,weights_gb,paper_tpot_ms,measured_tpot_ms
+bf16,8,27.4,33.9
+FP8,4,13.8,21.6

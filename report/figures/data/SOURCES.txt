@@ -1,11 +1,27 @@
 ch03-engine-compare.csv      = docs/notes/40-engine-compare.md, section 3 "Full 49 M rows" (hand-copied)
 ch03-attainment-by-length.csv = docs/notes/32-free-log-analysis.md, section 2 (hand-copied)
 all other ch03-*.csv          = report/figures/src/ch03_extract.py on data/traces/requests.parquet
-<<<<<<< HEAD
-ch01-attainment.csv           = report/figures/src/ch01_extract.py on docs/reports/results-slo-table.md (sessions 8a 12a 24a / 15c 15d 15f / 18e 18g 18h 18m; 4xL4 U=1200 pooled over 3 seeds as in final-capacity-summary.md)
-ch01-capacity.csv             = docs/reports/final-capacity-summary.md, table "Edge per layout" (hand-copied; L4 at 1.1 USD per GPU-hour is the estimate of that file)
-=======
-ch03-pd-costs.csv, ch03-pd-shares.csv, ch03-pd-hourly.csv, ch03-pd-batch.csv
-                             = report/figures/src/ch03_calibrated.py (PYTHONPATH=src) on results/traces/prefill_decode.csv
-                               + class_lengths.csv; paper model of src/predict, datasheet and calibrated (note 12, section 4)
->>>>>>> feat/report-ch03
+ch05-slo-rows.csv             = docs/reports/results-slo-table.md parsed by report/figures/src/ch05_extract.py (table made by scripts/analysis/slo_table.py from results/runs/**/levels/*.json)
+ch05-capacity-c.csv           = results/runs/20261008-2029_session3_backends/{capacity-baseline,capacity-best}/levels/U=*.json and 20261009-1254_session4_quant-cache/capacity-best/levels (C = requests in flight, think time 0)
+ch05-baseline-synthetic.csv   = results/g2-baseline-qwen3-4b/20260927-151950/levels/U=*.json
+ch05-probe.csv                = results/runs/{20261008-2029_session3_backends,20261009-1254_session4_quant-cache,20261009-1555_session4c_int4}/probe/probe.parquet
+ch05-quality.csv              = results/runs/20261011-2250_session11a_quality-vllm/report/quality.json (bf16, bf16-noise, fp8, vllm-fp8) + results/runs/20261009-1555_session4c_int4/report/quality.json (int4-kvfp8)
+ch05-split.csv                = per-request token times in results/runs/20261008-2029_session3_backends/capacity-baseline/levels/U={1,4,16}.parquet and results/g2-baseline-qwen3-4b/20260927-151950/levels/U={1,16,32}.parquet
+ch05-ttft-length.csv          = results/analysis/report/strict.txt (note 11 section C), block "requests sent into an EMPTY server"
+ch05-best-case.csv            = results/runs/20261013-2312_session20a_best-case-l4/best-case/best-case.json (note 21)
+ch05-fp8-floor.csv            = docs/notes/12 section 2 (paper floor 27.4 / 13.8 ms, measured idle TPOT 33.9 / 21.6 ms) (hand-copied)
+ch05-step-time.csv            = docs/notes/04 section 3 (bf16 engine step ms against running requests) and docs/notes/07 section 10 (FP8 + chunk 256 at 1, 3, 6 running) (hand-copied)
+ch05-u450-variants.csv        = standard / strict / relaxed from the SLO table (sessions 4d-4i, 7a-7c); TTFT / TPOT miss shares and the longest-gap p90 hand-copied from docs/notes/07 sections 7-10 and 09 sections 1 and 7
+ch05-ttft-p90-u.csv           = docs/notes/10 section 1 table (TTFT p90 columns); vLLM U=450 from docs/notes/09 section 7, run 7b (hand-copied)
+ch05-slo-rows.csv             = docs/reports/results-slo-table.md parsed by report/figures/src/ch05_extract.py (table made by scripts/analysis/slo_table.py from results/runs/**/levels/*.json)
+ch05-capacity-c.csv           = results/runs/20261008-2029_session3_backends/{capacity-baseline,capacity-best}/levels/U=*.json and 20261009-1254_session4_quant-cache/capacity-best/levels (C = requests in flight, think time 0)
+ch05-baseline-synthetic.csv   = results/g2-baseline-qwen3-4b/20260927-151950/levels/U=*.json
+ch05-probe.csv                = results/runs/{20261008-2029_session3_backends,20261009-1254_session4_quant-cache,20261009-1555_session4c_int4}/probe/probe.parquet
+ch05-quality.csv              = results/runs/20261011-2250_session11a_quality-vllm/report/quality.json (bf16, bf16-noise, fp8, vllm-fp8) + results/runs/20261009-1555_session4c_int4/report/quality.json (int4-kvfp8)
+ch05-split.csv                = per-request token times in results/runs/20261008-2029_session3_backends/capacity-baseline/levels/U={1,4,16}.parquet and results/g2-baseline-qwen3-4b/20260927-151950/levels/U={1,16,32}.parquet
+ch05-ttft-length.csv          = results/analysis/report/strict.txt (note 11 section C), block "requests sent into an EMPTY server"
+ch05-best-case.csv            = results/runs/20261013-2312_session20a_best-case-l4/best-case/best-case.json (note 21)
+ch05-fp8-floor.csv            = docs/notes/12 section 2 (paper floor 27.4 / 13.8 ms, measured idle TPOT 33.9 / 21.6 ms) (hand-copied)
+ch05-step-time.csv            = docs/notes/04 section 3 (bf16 engine step ms against running requests) and docs/notes/07 section 10 (FP8 + chunk 256 at 1, 3, 6 running) (hand-copied)
+ch05-u450-variants.csv        = standard / strict / relaxed from the SLO table (sessions 4d-4i, 7a-7c); TTFT / TPOT miss shares and the longest-gap p90 hand-copied from docs/notes/07 sections 7-10 and 09 sections 1 and 7
+ch05-ttft-p90-u.csv           = docs/notes/10 section 1 table (TTFT p90 columns); vLLM U=450 from docs/notes/09 section 7, run 7b (hand-copied)
