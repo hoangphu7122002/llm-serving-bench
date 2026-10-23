@@ -92,8 +92,8 @@ Reading (one machine, one run of three repeats: read the ranking, not the decima
   while scanning.
 - **Q1 (exact percentiles of two columns): the three are close** (3.0-5.3 s median). Polars is fastest and DuckDB slowest here; a
   percentile needs the whole column in memory, so DuckDB and Polars both use 2.5-2.8 GB while Spark spills and stays at 1.3 GB.
-- **Spark on one machine is not faster than the single-node engines**, and its first run is 4-8 times slower than its median
-  (JVM warm-up, 18 s on Q1), plus 4-5 s of start-up. Its edge is a cluster, which a 336 MB Parquet file of 49 M rows does not need.
+- **Spark on one machine is not faster than the single-node engines**, and its first run is 2.7-3.7 times slower than its median
+  (JVM warm-up, 18 s on Q1), plus 3.5-4.7 s of start-up. Its edge is a cluster, which a 336 MB Parquet file of 49 M rows does not need.
   The data fits one laptop, so the tool choice for this project is DuckDB for the group-by queries and Polars for the step-by-step
   pipelines; Spark would only matter at terabytes or on a shared cluster.
 - Kafka is not an analysis engine (a message log); the project's request stream is handled by the gateway queue and SQS, not by Kafka.
