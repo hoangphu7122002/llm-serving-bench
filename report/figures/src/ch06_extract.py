@@ -81,7 +81,7 @@ def main() -> None:
     print(df.to_string())
 
     # edge table: final-capacity-summary.md "Edge per layout" and "Users per GPU and per $" (hand-copied)
-    price = 1.1  # USD per L4 GPU-hour, estimate of final-capacity-summary.md
+    price = 0.80  # USD per L4 GPU-hour: Modal list price, GPU only (runbook-gpu-session-modal.md); the 1.1 of final-capacity-summary.md is not used
     edges = pd.DataFrame(
         [
             dict(layout="1xL4", gpus=1, holds=225, fails=260),

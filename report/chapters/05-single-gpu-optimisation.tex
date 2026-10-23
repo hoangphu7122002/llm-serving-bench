@@ -59,7 +59,7 @@ Chunked prefill 256 & prefill & (b) & \textbf{kept}: fewer stalls, later first t
 FlashInfer, mixed chunk & both & (a), (b) & on in all later runs; gain within noise \\
 \texttt{torch.compile}, \texttt{lpm} & decode, queue & (a) & worse; dropped \\
 Prefix cache & prefill & history & \textbf{kept}: +8 points at a 15\,\% hit rate \\
-HiCache (host KV) & memory & pool & no effect (pool never full) \\
+HiCache (host KV) & memory & pool & none at 8~GB (pool smaller than the GPU pool); gain at 64~GB, one seed \\
 Speculative decoding & decode & TPOT & harmful; dropped \\
 PD multiplexing & both & (b) & engine failures; not measured \\
 \bottomrule
@@ -155,7 +155,22 @@ HiCache (+8~GB host) & 0.414 & 0.782 & 0.939 & 14.6\,\% & 226~ms \\
 \end{tabular}
 \end{table}
 
-The cache lifts standard attainment by 8.2 points (0.777 against 0.695) and cuts the TTFT p50 of later turns from 359 to 216~ms, although only 14.9\,\% of the prompt tokens were hits (vLLM: 13 to 14\,\% in runs 7a and 7b). We did not test why so few hits help so much; our reading is that the hits are the long histories of later turns, which are the prefills that cause misses. The hit rate is far below 90\,\% because in a 10-minute window with a mean think time of about 6~minutes few users reach a second turn (note 07, section 4). HiCache changes nothing (0.782, hit rate 14.6\,\%): the 8~GB host pool holds about 108,000 tokens, fewer than the GPU pool, and a host copy that shadows the GPU adds nothing (note 20). Chapter~\ref{sec:ch07} studies KV offload where the pool does fill.
+The cache lifts standard attainment by 8.2 points (0.777 against 0.695) and cuts the TTFT p50 of later turns from 359 to 216~ms, although only 14.9\,\% of the prompt tokens were hits (vLLM: 13 to 14\,\% in runs 7a and 7b). We did not test why so few hits help so much; our reading is that the hits are the long histories of later turns, which are the prefills that cause misses. The hit rate is far below 90\,\% because in a 10-minute window with a mean think time of about 6~minutes few users reach a second turn (note 07, section 4). HiCache changes nothing (0.782, hit rate 14.6\,\%): the 8~GB host pool holds about 108,000 tokens, fewer than the GPU pool, and a host copy that shadows the GPU adds nothing (note 20). A host pool larger than the GPU pool changes this. We ran one L4 with SGLang's hierarchical cache and a host pool of 64~GB (a container with 128~GiB of RAM) against the radix cache alone (16~GiB), at $U = 260$ and 520, with \emph{one seed per cell and no error bars} (Table~\ref{tab:ch05-hicache64}). At 520 users the hit rate rose from 16.0 to 29.2\,\%, the busy fraction of the prefill fell from 0.489 to 0.414, standard attainment rose from 0.582 to 0.770 and relaxed attainment from 0.869 to 0.951. At 260 users the hit rate rose from 23.1 to 34.6\,\%, but the standard attainment moved from 0.914 to 0.927, within the spread of a single run (the three-seed mean of the radix cache at 260 users is $0.886 \pm 0.021$, Chapter~\ref{sec:ch01}). The note-20 simulation predicted a hit rate of 23 to 36\,\% and 16\,\% less prefill work with 64~GB; both measured values fall inside it. Whether SGLang counts tokens loaded back from the host tier in the \texttt{cached\_tokens} it reports is open, and the size of the pool was confirmed only by the server arguments, not by a log line. The gain at 520 users is large enough to deserve three seeds before it is a headline. Chapter~\ref{sec:ch07} studies KV offload in more detail.
+
+\begin{table}[tbp]
+\centering\small
+\caption{HiCache with a 64~GB host pool against the radix cache alone, one L4, FP8, one seed per cell, 10-minute window after a planned 20-minute warm-up (\file{docs/ops/plans/hicache-offload.md}); no error bars. Sources: CHANGELOG step 158; \file{docs/notes/20-kv-reuse-offload.md}, section 5, item 3; runs \file{results/runs/20261023-1225\_session29a\_one-l4-hicache-radix/} and \file{...session29b\_one-l4-hicache-64/}, read with \file{scripts/analysis/hicache\_compare.py}.}\label{tab:ch05-hicache64}
+\begin{tabular}{@{}rlrrrr@{}}
+\toprule
+$U$ & Run & prefix hit & prefill busy & standard & relaxed \\
+\midrule
+260 & radix only & 23.1\,\% & 0.210 & 0.914 & 0.992 \\
+260 & HiCache 64~GB & 34.6\,\% & 0.179 & 0.927 & 0.992 \\
+520 & radix only & 16.0\,\% & 0.489 & 0.582 & 0.869 \\
+520 & HiCache 64~GB & 29.2\,\% & 0.414 & 0.770 & 0.951 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsubsection{Speculative decoding}\label{sec:ch05-sd}
 

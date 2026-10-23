@@ -17,6 +17,10 @@ SPIKE = REPO / "results" / "spike"
 sys.path.insert(0, str(REPO / "scripts" / "analysis"))
 import autoscale_sim as sim  # noqa: E402  (stdlib only; the same code that wrote docs/reports/autoscale-sim.md)
 
+# The script has no price argument; its module constant is 1.1 (unsourced). The report uses the Modal list price of an L4, GPU only. The cost is
+# gpu_min / 60 x price, so the override gives exactly the result of the script at 0.80. docs/reports/autoscale-sim.md is left as it is.
+sim.PRICE_GPU_H = 0.80
+
 
 def s2_in_region() -> pd.DataFrame:
     rows = json.loads((SPIKE / "20261016-184853_s2-remote.json").read_text())["result"]["rows"]

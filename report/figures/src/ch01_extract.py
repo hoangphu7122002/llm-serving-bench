@@ -59,7 +59,7 @@ def main() -> None:
             dict(layout="4xL4 2 long + 2 short", gpus=4, holds=1200, fails=1500, note="3 seeds 0.924 +- 0.006 holds; 1 seed 0.838 fails"),
         ]
     )
-    cap["usd_per_gpu_hour"] = 1.1
+    cap["usd_per_gpu_hour"] = 0.80  # Modal list price of an L4, GPU only (docs/ops/runbook-gpu-session-modal.md, scripts/vendors/modal/accounts.py)
     cap.to_csv(DATA / "ch01-capacity.csv", index=False)
 
 

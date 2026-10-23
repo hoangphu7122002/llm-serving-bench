@@ -240,3 +240,5 @@ Removed from the chapter (not results of this chapter, or duplicated):
 - Figures heatmap and quality: heat map duplicated Table final and Figure engines (a); the quality figure drew the quote gate at -3 while the caption said 8.5. Table quality now states the gates and the widening.
 
 Figures redrawn (`report/figures/src/ch05_figs.py`): method (load generator, 1 × L4, tiers by reference), baseline (users U, 1,000), ladder (single seed open, three seeds filled with error bars, legend and label moved), probe (legends below, plain log ticks), chunk (axis from 0, 3 decimals, 4,096 / 1,024), split ("% before 1st token"), engines (invalid U = 2,700 dropped, label and legend moved, plain ticks). All PNGs opened after redraw; values unchanged (same CSVs).
+
+> Reprice (2026-10-23): every price-dependent number in this file (1.1 USD/h, users per USD/h, USD per 100 users, scaling-simulation costs, "27 % lower") is superseded by `reprice.md`; the base is now 0.80 USD per L4-hour, GPU only.

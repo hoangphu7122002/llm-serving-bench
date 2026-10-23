@@ -162,7 +162,7 @@ def fig_autoscale_day():
     b.plot(h, ts.cost_static4, color=GREY, lw=1.2, label="static 4 x L4")
     b.plot(h, ts.cost_autoscale, color=BLUE, lw=1.4, label="autoscale 1/2/4")
     b.plot(h, ts.cost_static1, color=ORANGE, lw=1.0, ls="--", label="static 1 x L4")
-    for lab, col, y in (("$106", GREY, ts.cost_static4.iloc[-1]), ("$57", BLUE, ts.cost_autoscale.iloc[-1]), ("$26", ORANGE, ts.cost_static1.iloc[-1])):
+    for lab, col, y in (("$77", GREY, ts.cost_static4.iloc[-1]), ("$42", BLUE, ts.cost_autoscale.iloc[-1]), ("$19", ORANGE, ts.cost_static1.iloc[-1])):
         b.text(24.3, y, lab, fontsize=7, va="center", color=col)
     b.set_xlim(0, 24)
     b.set_xticks([0, 6, 12, 18, 24])
@@ -250,14 +250,14 @@ def fig_deployment():
     # aws column
     box(ax, 58.5, 6, 41, 50, "", fc="#F7F7F7", ec=GREY, lw=1.0)
     ax.text(79, 53.3, "AWS ap-southeast-1 (Terraform)", ha="center", fontsize=7.8, fontweight="bold")
-    ax.text(79, 50, "applied; schedules disabled", ha="center", fontsize=6.8, color=GREY)
+    ax.text(79, 50, "applied; real pool checked (note 42)", ha="center", fontsize=6.8, color=GREY)
     box(ax, 61, 36, 36, 9.5, "5 Lambdas: gateway, batch-api,\nworker, sweeper, scaler", fc="#FFFFFF", fs=6.4)
     box(ax, 61, 23.5, 36, 9.5, "DynamoDB (slots, usage, batches)\nSQS + DLQ, S3, SSM, SNS alarm", fc="#FFFFFF", fs=6.4)
-    box(ax, 61, 9, 36, 10.5, "Modal pool (same code)\nvia HTTPS and proxy token", fc="#EDF7F2", ec=GREEN, ls="--", fs=6.8)
+    box(ax, 61, 9, 36, 10.5, "Modal pool (same code)\nvia HTTPS and proxy token", fc="#EDF7F2", ec=GREEN, fs=6.8)
     arrow(ax, 79, 36, 79, 33)
-    arrow(ax, 79, 23.5, 79, 19.5, ls="--")
+    arrow(ax, 79, 23.5, 79, 19.5)
     # middle banner
-    box(ax, 43, 24, 14, 22, "all 5 Lambdas\nshare 10\nconcurrent\nexecutions\nfor the\nwhole account", fc="#FBEAEA", ec=RED, fs=6.2)
+    box(ax, 43, 24, 14, 22, "all 5 Lambdas\nshared 10\nconcurrent\nexecutions;\nquota now\n1,000", fc="#FBEAEA", ec=RED, fs=6.2)
     arrow(ax, 57, 40, 61, 40, color=RED)
     ax.text(50, 2.2, "same core and adapters; a pool is one URL, the platform is only the scaler (ADR-0003)", fontsize=6.6, ha="center", color=GREY)
     save(fig, "fig-ch08-deployment.png")
@@ -272,7 +272,7 @@ def fig_lambda():
     R, Z = 2.45, 351.5
     ax.plot(U, U * R / (R + Z), color=BLUE, lw=1.4, label="Eq. 1 with $R$ = 2.45 s, $Z$ = 351.5 s (lower bound)")
     ax.axhline(10, color=RED, lw=1.1)
-    ax.text(5, 9.7, "10 concurrent executions for the whole account", color=RED, fontsize=7, va="top")
+    ax.text(5, 9.7, "former account limit: 10 concurrent executions (raised to 1,000, note 42)", color=RED, fontsize=7, va="top")
     for u, lab in ((225, "1 L4\n225"), (640, "2 L4\n640"), (1200, "4 L4\n1,200")):
         ax.axvline(u, color=GREY, lw=0.7, ls=":")
         ax.text(u + 8, 0.35, lab, fontsize=6.6, color=GREY, va="bottom")
@@ -417,7 +417,7 @@ def fig_flow_bench():
     box(ax, 0.5, 20, 33, 14, "Edge users\nlargest U that passes;\nraise U until it fails", fc="#FFFFFF", fs=6.2)
     arrow(ax, 85, 40, 85, 34); arrow(ax, 71, 27, 66, 27); arrow(ax, 38, 27, 33.5, 27)
     box(ax, 0.5, 1, 45, 11, "Users per GPU = edge / GPUs", fc="#EDF7F2", ec=GREEN, fs=6.4)
-    box(ax, 53, 1, 46.5, 11, "Users per USD per hour = edge / (GPUs x price)\nprice 1.1 USD per L4-hour (assumed)", fc="#EDF7F2", ec=GREEN, fs=6.0)
+    box(ax, 53, 1, 46.5, 11, "Users per USD per hour = edge / (GPUs x price)\nprice 0.80 USD per L4-hour (assumed)", fc="#EDF7F2", ec=GREEN, fs=6.0)
     arrow(ax, 17, 20, 17, 12); arrow(ax, 76, 12.5, 76, 12.5)
     arrow(ax, 30, 20, 70, 12, rad=0.0)
     arrow(ax, 12, 38, 12, 34.5, color=GREY, ls="--")

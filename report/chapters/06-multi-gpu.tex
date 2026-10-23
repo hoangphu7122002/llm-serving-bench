@@ -106,9 +106,9 @@ Sticky routing sends the later turns of a conversation to the same GPU, so that 
 
 \subsubsection{Users per GPU and per dollar}
 
-Figure~\ref{fig:ch06-per-gpu} turns the edges into users per GPU and per dollar of GPU rent: $225 / 1.1 = 205$ users per USD per hour for one L4, $640 / (2 \times 1.1) = 291$ for two and $1{,}200 / (4 \times 1.1) = 273$ for four. The price, 1.1~USD per L4-hour, is the project's estimate (\file{docs/reports/final-capacity-summary.md}; Chapter~\ref{sec:ch09}).
+Figure~\ref{fig:ch06-per-gpu} turns the edges into users per GPU and per dollar of GPU rent: $225 / 0.80 = 281$ users per USD per hour for one L4, $640 / (2 \times 0.80) = 400$ for two and $1{,}200 / (4 \times 0.80) = 375$ for four. The price, 0.80~USD per L4-hour, is the Modal list price of the GPU alone (\file{docs/ops/runbook-gpu-session-modal.md}); CPU and memory, which Modal bills separately, are not included (Chapter~\ref{sec:ch09} gives the sensitivity).
 
-\fig{fig-ch06-per-gpu.png}{0.62\linewidth}{Users per GPU (left) and per USD of GPU rent per hour (right) at the standard edge. Solid: the highest level that holds; hatched: up to the lowest level that fails. The true edge lies in the hatched part. Source: \file{report/figures/data/ch06-edges.csv}, from \file{docs/reports/final-capacity-summary.md}; 1.1~USD per L4-hour.}{fig:ch06-per-gpu}
+\fig{fig-ch06-per-gpu.png}{0.62\linewidth}{Users per GPU (left) and per USD of GPU rent per hour (right) at the standard edge. Solid: the highest level that holds; hatched: up to the lowest level that fails. The true edge lies in the hatched part. Source: \file{report/figures/data/ch06-edges.csv}, from \file{docs/reports/final-capacity-summary.md}; 0.80~USD per L4-hour (GPU only).}{fig:ch06-per-gpu}
 
 The second GPU adds the most per GPU (225 to 320). Four L4 give 300 per GPU, a little below, but all three values are brackets: 225 to 260 for one L4 (240 users was never measured), 320 to 400 for two and 300 to 375 for four. Four GPUs are not better per GPU than two, and a user is not cheaper on four than on two; the brackets do not let us say that four are worse.
 
@@ -281,20 +281,20 @@ Table~\ref{tab:ch06-summary} collects the edge of every layout, and Figure~\ref{
 
 \begin{table}[tbp]
 \centering\small
-\caption{All layouts at the standard tier. ``Holds at'' is the highest level that holds (Section~\ref{sec:ch01-slo}); ``fails at'' is the lowest measured level above it, or the lowest level measured if none holds (``none''). Seeds: at the level that holds. Per GPU and per USD per hour use the level that holds, at 1.1~USD per L4-hour. Sources: \file{docs/reports/final-capacity-summary.md}, \file{docs/reports/results-slo-table.md}.}\label{tab:ch06-summary}
+\caption{All layouts at the standard tier. ``Holds at'' is the highest level that holds (Section~\ref{sec:ch01-slo}); ``fails at'' is the lowest measured level above it, or the lowest level measured if none holds (``none''). Seeds: at the level that holds. Per GPU and per USD per hour use the level that holds, at 0.80~USD per L4-hour (GPU only). Sources: \file{docs/reports/final-capacity-summary.md}, \file{docs/reports/results-slo-table.md}.}\label{tab:ch06-summary}
 \begin{tabularx}{\linewidth}{@{}X r r r r r@{}}
 \toprule
 Layout & Holds at & Fails at & Seeds & Per GPU & Per USD/h \\
 \midrule
-1~$\times$~L4 & 225 (borderline) & 260 & 3 & 225 & 205 \\
-2~$\times$~L4 round robin & 520 & 800 & 1 & 260 & 236 \\
-2~$\times$~L4 length-aware, 3,000 & 640 & 800 & 3 & 320 & 291 \\
-2~$\times$~L4 length-aware, 4,000 & 520 & 800 & 1 & 260 & 236 \\
+1~$\times$~L4 & 225 (borderline) & 260 & 3 & 225 & 281 \\
+2~$\times$~L4 round robin & 520 & 800 & 1 & 260 & 325 \\
+2~$\times$~L4 length-aware, 3,000 & 640 & 800 & 3 & 320 & 400 \\
+2~$\times$~L4 length-aware, 4,000 & 520 & 800 & 1 & 260 & 325 \\
 2~$\times$~L4 TP=2 & none & 400 & -- & $< 200$ & -- \\
 2~$\times$~L4 PD 1P+1D & none & 400 & -- & $< 200$ & -- \\
 2~$\times$~L4 MoE 30B-A3B & none & 160 & -- & $< 80$ & -- \\
 4~$\times$~L4 1 long + 3 short & none & 800 & -- & $< 200$ & -- \\
-4~$\times$~L4 2 long + 2 short & 1,200 & 1,500 & 3 & 300 & 273 \\
+4~$\times$~L4 2 long + 2 short & 1,200 & 1,500 & 3 & 300 & 375 \\
 4~$\times$~L4 2+2, sticky, threshold 4,000, admission & none & 1,500 & -- & $< 375$ & -- \\
 4~$\times$~L4 PD 2P+2D & none & 1,500 & -- & $< 375$ & -- \\
 \bottomrule
