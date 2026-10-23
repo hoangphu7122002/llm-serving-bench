@@ -91,7 +91,7 @@ def fig_cdf():
             x = d[(d.source == s) & (d.measure == m)]
             ax.plot(x.x, x.cdf, color=SRC_COLOR[s], ls=SRC_STYLE[s], lw=1.8, label=s)
         ax.axvline(syn, color="black", lw=1, ls="-.")
-        ax.text(syn * 1.15, 0.04, f"old synthetic\nworkload ({syn})", fontsize=7.5, va="bottom")
+        ax.text(syn * 1.15, 0.04, f"old synthetic\nworkload ({syn:,})", fontsize=7.5, va="bottom")
         ax.axhline(0.5, color="gray", lw=0.7)
         ax.set_xscale("log")
         ax.set_xlabel(f"{ttl.lower()} per request (log scale)")
@@ -127,7 +127,7 @@ def fig_heatmap():
     axs[0].set_ylabel("output tokens")
     cb = fig.colorbar(m, ax=axs, fraction=0.03, pad=0.02)
     cb.set_label("requests per bin")
-    axs[2].text(1.3e3, 330, "old synthetic\n1000 x 250", color="red", fontsize=7, va="bottom",
+    axs[2].text(1.3e3, 330, "old synthetic\n1,000 x 250", color="red", fontsize=7, va="bottom",
                 bbox=dict(fc="white", ec="none", alpha=0.85, pad=1))
     save(fig, "fig-ch03-lengths-heatmap.png")
 
@@ -195,7 +195,7 @@ def fig_classes():
     wb = dict(fc="white", ec="none", alpha=0.9, pad=1.5)
     ax.axvline(2048, color="black", ls="--", lw=0.9)
     ax.axhline(100, color="black", ls="--", lw=0.9)
-    ax.text(2400, 1.3, "prompt >= 2048", fontsize=7.5, bbox=wb)
+    ax.text(2400, 1.3, "prompt >= 2,048", fontsize=7.5, bbox=wb)
     ax.text(1.3, 112, "output <= 100", fontsize=7.5, bbox=wb)
     ax.annotate("rag", xy=(6000, 35), xytext=(3.5e4, 400), color=CLS_COLOR["rag"], fontsize=10, fontweight="bold", ha="center", va="center", bbox=wb,
                 arrowprops=dict(arrowstyle="-|>", color="black", lw=0.8))
@@ -380,8 +380,8 @@ def fig_bursts():
         if i == 0:
             ax.legend(frameon=False, fontsize=7.3, loc="upper right", handlelength=1.2)
         if s == "burstgpt":
-            ax.annotate("gap = 0 s (timestamps in whole seconds): 66.3 %", xy=(xm.iloc[0], share.iloc[0]),
-                        xytext=(2e-3, share.iloc[0] * 0.9), fontsize=6.8, va="center",
+            ax.annotate("gap = 0 s: 66.3 %\n(timestamps in whole seconds)", xy=(xm.iloc[0], share.iloc[0]),
+                        xytext=(1e-2, share.iloc[0] * 0.75), fontsize=6.8, va="center",
                         bbox=dict(fc="white", ec="none", alpha=0.9, pad=1), arrowprops=dict(arrowstyle="-", lw=0.6))
     fig.tight_layout()
     save(fig, "fig-ch03-bursts.png")
@@ -440,10 +440,10 @@ def fig_think():
     ax2.set_ylim(0, 1.02)
     ax2.grid(False)
     ax2.spines["right"].set_visible(True)
-    ypos = {"median 103 s": 0.97, "mean 351.5 s": 0.80, "p90 1032 s": 0.63}
-    for v, lab, col in ((103, "median 103 s", "green"), (351.5, "mean 351.5 s", "black"), (1032, "p90 1032 s", "#C00000")):
+    ypos = {"median 103 s": 0.99, "mean 351.5 s": 0.56, "p90 1,032 s": 0.42}  # on ax2, below the red curve
+    for v, lab, col in ((103, "median 103 s", "green"), (351.5, "mean 351.5 s", "black"), (1032, "p90 1,032 s", "#C00000")):
         ax.axvline(v, color=col, ls="--", lw=1)
-        ax.text(v * 1.06, ax.get_ylim()[1] * ypos[lab], lab, fontsize=7.8, va="top", color=col, bbox=dict(fc="white", ec="none", alpha=0.9, pad=1))
+        ax2.text(v * 1.12, ypos[lab], lab, fontsize=7.8, va="top", color=col, bbox=dict(fc="white", ec="none", alpha=0.9, pad=1), zorder=5)
     save(fig, "fig-ch03-think-time.png")
 
 
@@ -504,6 +504,7 @@ def fig_engines():
     axs[0].set_yscale("log")
     axs[0].set_ylim(0.1, 12)
     axs[1].set_ylim(0, 4800)
+    axs[1].yaxis.set_major_formatter(human)
     axs[0].legend(frameon=False, fontsize=7.5, loc="upper right", ncol=3)
     fig.tight_layout()
     save(fig, "fig-ch03-engines.png")

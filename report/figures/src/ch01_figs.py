@@ -183,14 +183,15 @@ def fig_tiers():
                 ax.text(0.04 * w + 0.01, 2, f"{name}\n{w:g} s\n{ms:g} ms", ha="left", va="bottom", fontsize=6.4, linespacing=1.15)
             else:
                 ax.text(0.04 * w + 0.01, ms - 2, f"{name}\n{w:g} s, {ms:g} ms", ha="left", va="top", fontsize=7.4, linespacing=1.2)
-        ax.plot([ttft_a], [y0], "o", color=RED, ms=7, mec="#333333", zorder=6, label=f"{IN_TOK:,}-token prompt (mean)")
-        ax.plot([ttft_b], [y0], "s", color=RED, ms=7, mec="#333333", zorder=6, label="7,686-token prompt")
+        ax.plot([ttft_a], [y0], "o", color=RED, ms=7, mec="#333333", zorder=6, label=f"prompt {IN_TOK:,} tokens (mean)")
+        ax.plot([ttft_b], [y0], "s", color=RED, ms=7, mec="#333333", zorder=6, label="prompt 7,686 tokens")
         ax.set_xlim(0, 4.2)
         ax.set_ylim(0, 108)
         ax.set_xlabel("time to first token, TTFT (s)")
         ax.set_title(title, fontsize=8.4)
     axes[0].set_ylabel("time per output token, TPOT (ms)")
-    axes[0].legend(loc="center right", frameon=True, facecolor="white", edgecolor="none", framealpha=0.95, fontsize=7.0, handletextpad=0.3, borderaxespad=0.2)
+    h, l = axes[0].get_legend_handles_labels()
+    fig.legend(h, l, loc="upper center", bbox_to_anchor=(0.5, -0.02), ncol=2, frameon=False, fontsize=7.4)  # below the panels: inside, it covered a region boundary
     save(fig, "fig-ch01-slo-tiers.png")
 
 
@@ -250,7 +251,7 @@ def fig_attainment():
     a.set_xlabel("users U")
     b.set_xlabel("users U per GPU")
     a.set_ylabel("standard-tier attainment")
-    a.legend(loc="lower left", frameon=False, fontsize=7.6)
+    b.legend(loc="lower left", frameon=False, fontsize=7.6)  # the right panel's lower left is empty; in the left panel the legend hit the 1 x L4 line
     b.tick_params(labelleft=False)
     for ax in (a, b):
         ax.set_xticks([100, 200, 500, 1000, 2000] if ax is a else [100, 200, 400, 800])

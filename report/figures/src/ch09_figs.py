@@ -134,7 +134,7 @@ def fig_cost():
     a.set_xticks(x)
     a.set_xticklabels(lab, fontsize=7.5)
     a.set_ylabel("USD per hour per 100 users")
-    a.set_ylim(0, 0.62)
+    a.set_ylim(0, 0.68)
     a.legend(fontsize=6.8, frameon=False, loc="upper right")
     a.grid(axis="x", visible=False)
     # (b) cost per million output tokens at the edge, measured token rate

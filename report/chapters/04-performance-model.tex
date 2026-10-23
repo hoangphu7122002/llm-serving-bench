@@ -11,7 +11,7 @@ A paper model costs minutes on a laptop, and a GPU hour costs money, so we use i
 \begin{table}[!tbp]
 \centering\small
 \caption{Inputs of the paper model.}\label{tab:ch04-inputs}
-\begin{tabular}{@{}l p{0.42\linewidth} p{0.36\linewidth}@{}}
+\begin{tabular}{@{}l >{\raggedright\arraybackslash}p{0.42\linewidth} >{\raggedright\arraybackslash}p{0.36\linewidth}@{}}
 \toprule
 Input & Value & Kind and source \\
 \midrule
@@ -135,23 +135,23 @@ FP8 raises the standard-tier prediction on the L4 from 1,620 to 5,301 users, a f
 
 \subsection{Model against measurement}\label{sec:ch04-gap}
 
-\subsubsection{The paper model is 6 to 24 times too optimistic}\label{sec:ch04-gap-size}
+\subsubsection{The paper model is 7 to 24 times too optimistic}\label{sec:ch04-gap-size}
 
 Table~\ref{tab:ch04-gap} sets the predictions against the measured edges: for each tier the highest load level that passed and the lowest that failed under the pass rule of Section~\ref{sec:ch01-slo}, on one L4 and one L40S with FP8 weights and cache and chunks of 256 tokens.
 
 \begin{table}[!tbp]
 \centering\small
-\caption{Paper model against measurement, in users $U$. ``Holds, fails'': highest passing and lowest failing measured level. The first two rows are the bf16 baseline of note 4 (synthetic requests, $Z = 30$~s); all others use the assistant mix with FP8 weights and cache and chunks of 256 tokens. Sources: \file{results/analysis/predict/users.txt}, \file{docs/reports/results-slo-table.md}, notes 4, 10 and 14.}\label{tab:ch04-gap}
-\begin{tabularx}{\linewidth}{@{}l l r X r@{}}
+\caption{Paper model against measurement, in users $U$. ``Holds, fails'': highest passing and lowest failing measured level. The first two rows are the bf16 baseline of note 4 (synthetic requests, $Z = 30$~s); all others use the assistant mix with FP8 weights and cache and chunks of 256 tokens. Sources: \file{results/analysis/predict/users.txt}, \file{docs/reports/results-slo-table.md}, notes 4, 10 and 14; the relaxed baseline from the level files of Section~\ref{sec:ch05-baseline} (0.948 at 28 users, 0.897 at 30).}\label{tab:ch04-gap}
+\begin{tabularx}{\linewidth}{@{}l l r >{\raggedright\arraybackslash}X r@{}}
 \toprule
 Setup & Tier & Paper & Measured: holds, fails & Paper / measured \\
 \midrule
 1~$\times$~L4, bf16, synthetic & standard & 140 & 16, 17 & 8 to 9 \\
-1~$\times$~L4, bf16, synthetic & relaxed  & 203 & 30, 32 & 6 to 7 \\
+1~$\times$~L4, bf16, synthetic & relaxed  & 203 & 28, 30 & 7 \\
 \midrule
 1~$\times$~L4 & strict   & 3,907  & no level passes (best 0.752 at 150) & --- \\
 1~$\times$~L4 & standard & 5,301  & SGLang 225 (borderline), 260; vLLM 300, 320 & 17 to 24 \\
-1~$\times$~L4 & relaxed  & 5,933  & SGLang 450, 560; vLLM 600, 615 & 10 to 13 \\
+1~$\times$~L4 & relaxed  & 5,933  & SGLang 450 (one seed; 260 with three), 560; vLLM 600, 615 & 10 to 13 \\
 \midrule
 1~$\times$~L40S & strict   & 17,661 & 900, 1,350 (both engines) & 13 to 20 \\
 1~$\times$~L40S & standard & 19,087 & SGLang 1,434, 1,518; vLLM 1,602, 1,687 & 11 to 13 \\
@@ -160,11 +160,11 @@ Setup & Tier & Paper & Measured: holds, fails & Paper / measured \\
 \end{tabularx}
 \end{table}
 
-The prediction is larger than the measurement in every row, by a factor of 6 to 24. For the standard tier of one L4, the headline of the study, the factor is 17 to 24, the range Section~\ref{sec:ch01-slo} quotes. The model gets the order right (strict below standard below relaxed, L40S far above L4) and the size wrong. Figure~\ref{fig:ch04-paper-vs-measured} shows the gap on the L4 together with the two corrections of the next sections.
+The prediction is larger than the measurement in every row, by a factor of 7 to 24. For the standard tier of one L4, the headline of the study, the factor is 17 to 24, the range Section~\ref{sec:ch01-slo} quotes. The model gets the order right (strict below standard below relaxed, L40S far above L4) and the size wrong. Figure~\ref{fig:ch04-paper-vs-measured} shows the gap on the L4 together with the two corrections of the next sections.
 
 The error sits in $C$ and in the step from $C$ to $U$. The paper puts $C = 72$ at the standard tier; a capacity search that held a fixed number of requests in flight passed only up to $C = 5$ (note 7, section 3). Even this measured $C$ overstates $U$: Eq.~(\ref{eq:ch01-little}) turned it into 498 users, and a run at 498 users reached a standard attainment of 0.76 (note 7, section 3). Real users do not keep a fixed number in flight. At 225 users the server held 1.7 to 2.2 requests in flight on average, with peaks of 9 running and 12 waiting (note 32, sections 3 and 4). A limit that holds for a fixed batch therefore says little about the average that Little's law needs.
 
-\figch{fig-ch04-paper-vs-measured.png}{0.76\linewidth}{Users on one L4 at each tier: the datasheet paper model, the paper model with the two calibration numbers of Section~\ref{sec:ch04-calib} (still Little's law), the queue simulator of Section~\ref{sec:ch04-sim} and the measured edge of SGLang. The black bar ends at the highest level that passed, the hatched part at the lowest level that failed. Strict: no level passes, and the simulator is already below the lowest level it tried (50). Log scale. Sources: \file{results/analysis/predict/users.txt}, \file{docs/reports/results-slo-table.md}; script \file{report/figures/src/ch04_figs.py}.}{fig:ch04-paper-vs-measured}
+\figch{fig-ch04-paper-vs-measured.png}{0.76\linewidth}{Users on one L4 at each tier: the datasheet paper model, the paper model with the two calibration numbers of Section~\ref{sec:ch04-calib} (still Little's law), the queue simulator of Section~\ref{sec:ch04-sim} and the measured edge of SGLang. The black bar ends at the highest level that passed, the hatched part at the lowest level that failed; the relaxed 450 users passed at one seed, and the highest relaxed level with three seeds is 260. Strict: no level passes, and the simulator is already below the lowest level it tried (50). Log scale. Sources: \file{results/analysis/predict/users.txt}, \file{docs/reports/results-slo-table.md}; script \file{report/figures/src/ch04_figs.py}.}{fig:ch04-paper-vs-measured}
 
 \subsubsection{Where the speed is lost}\label{sec:ch04-steps}
 
@@ -237,7 +237,7 @@ A second test removes the arrival model. The send times and lengths of every loa
 
 On the L4 the replay follows the shape of the curve: the measured attainment falls from 0.956 at 225 users to 0.009 at 900, and the simulator falls with it (Figure~\ref{fig:ch04-replay}a). It also reproduces a feature that looked like noise. The measured standard attainment at 150 users (0.898) lies below that at 225 users (0.956), and the replay gives the same order (0.850 against 0.921). The simulator has no model of bursts, but the replay contains the real ones, which supports the reading of note 11 that the dip at 150 users comes from a burst in the arrivals. The agreement is loose, though. Over the 33 points of the L4 (runs, levels, tiers) the replayed attainment differs from the measured one by 6.3 points on average and by up to 38 points, for the relaxed tier at 900 users, where the simulated queue is far less congested than the real one. At 300 users on vLLM the replay gives 0.814 for the standard tier against 0.912 measured.
 
-The Poisson simulator puts the standard capacity of one L4 at 159 users, against measured edges of 225 to 260 (SGLang) and 300 to 320 (vLLM), so it is 1.4 to 2 times too \emph{pessimistic}. For the relaxed tier it gives 511 users, inside the SGLang bracket of 450 to 560. Note 12 lists likely causes of the standard-tier error and does not isolate them: the prefix cache, which the simulator lacks; a linear TTFT model whose empty-server intercept is $-28$~ms; first-come first-served order; and Poisson in place of closed-loop arrivals.
+The Poisson simulator puts the standard capacity of one L4 at 159 users, against measured edges of 225 to 260 (SGLang) and 300 to 320 (vLLM), so it is 1.4 to 2 times too \emph{pessimistic}. For the relaxed tier it gives 511 users, between the single-seed pass at 450 and the three-seed failure at 560 of SGLang. Note 12 lists likely causes of the standard-tier error and does not isolate them: the prefix cache, which the simulator lacks; a linear TTFT model whose empty-server intercept is $-28$~ms; first-come first-served order; and Poisson in place of closed-loop arrivals.
 
 \subsubsection{The out-of-sample test on the L40S}\label{sec:ch04-oos}
 
@@ -246,7 +246,7 @@ A model fitted on one GPU and checked on the same data proves little. We therefo
 \begin{table}[!tbp]
 \centering\small
 \caption{Calibrated model on one L40S, with the two numbers fitted on the L4 and nothing refitted, against measurement. Speeds: idle server, FP8, runs 9a (SGLang, chunk 256), 9b (vLLM, chunk 256) and 9c (SGLang, default chunking). Replay: measured arrivals of three load levels (450, 900 and 1,350 users) and two engines. Capacity: Poisson simulator against the measured brackets of Table~\ref{tab:ch04-gap}. Sources: \file{results/analysis/predict/calibration.txt}, \file{replay.txt}, \file{users.txt}; notes 12 and 14.}\label{tab:ch04-l40s}
-\begin{tabular}{@{}p{0.33\linewidth} r p{0.28\linewidth} r@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.33\linewidth} r >{\raggedright\arraybackslash}p{0.28\linewidth} r@{}}
 \toprule
 Quantity & Predicted & Measured & Error \\
 \midrule
@@ -272,11 +272,11 @@ The error does not have the same sign on both GPUs. The simulator is too pessimi
 
 The calibrated simulator can also be asked about models we did not run. Note 12 (section 5) computes the standard-tier users for dense Qwen3 models of 4B to 32B parameters and for the mixture-of-experts model Qwen3-30B-A3B on the L4 and the L40S, with FP8 weights and cache, chunks of 256 tokens and the calibration of the L4. Figure~\ref{fig:ch04-scaling} shows the three quantities that decide the result.
 
-\figch{fig-ch04-scaling.png}{0.82\linewidth}{Modelled standard-tier behaviour of Qwen3 models on one L4 and one L40S (FP8 weights and cache, chunks of 256 tokens, calibration of the L4). (a) Idle TPOT at a context of 1,000 tokens, limit 50~ms. (b) Time to prefill a 4,096-token prompt alone in chunks of 256 tokens, limit 2~s for rag and code. (c) Simulated users. Hatched: the weights plus 20,000 tokens of KV cache do not fit in 90\,\% of the memory. Only 4B was measured. Its 1,819 users on the L40S differ from the 1,906 of Table~\ref{tab:ch04-l40s} because this run drew requests from one run and simulated 1,200~s, that one from two runs and 1,800~s. Source: \file{results/analysis/predict/scale.txt}; script \file{report/figures/src/ch04_figs.py}.}{fig:ch04-scaling}
+\figch{fig-ch04-scaling.png}{0.82\linewidth}{Modelled standard-tier behaviour of Qwen3 models on one L4 and one L40S (FP8 weights and cache, chunks of 256 tokens, calibration of the L4). (a) Idle TPOT at a context of 1,000 tokens, limit 50~ms. (b) Time to prefill a 4,096-token prompt alone in chunks of 256 tokens, limit 2~s for rag and code. (c) Simulated users. Hatched: the weights plus 20,000 tokens of KV cache do not fit in 90\,\% of the memory. Only 4B was measured. Its 158 users on the L4 and 1,819 on the L40S differ from the 159 and 1,906 of Section~\ref{sec:ch04-sim} because this run drew requests from one run and simulated 1,200~s, that one from two runs and 1,800~s. Source: \file{results/analysis/predict/scale.txt}; script \file{report/figures/src/ch04_figs.py}.}{fig:ch04-scaling}
 
 Two limits explain most of the figure. The first is the weight read. A decode step cannot be shorter than the weights divided by the bandwidth, so the TPOT limit of 50~ms bounds the weights at $0.05 \times 300 = 15$~GB on the L4 and $0.05 \times 864 = 43$~GB on the L40S. The 14B model (14.8~GB in FP8) misses the standard tier on the L4 with an idle TPOT of 57~ms, and on the L40S the 32B model (32.8~GB) still decodes in 46~ms. The second is the prefill: at the calibrated speed a 4,096-token prompt takes 2.2~s on the L40S with the 32B model, over the 2~s limit of rag and code. On the L40S the users fall by a factor of 2.7 from 4B to 8B (1,819 to 680) and by a further 8.4 to 14B (81). The mixture-of-experts model decodes about as fast as the 4B model (11.7~ms against 12.5~ms), because a decode step reads only the experts its batch touches. A chunk of 256 tokens touches nearly all experts, so it reads all 30.5~GB of weights (35~ms on the L40S), and the simulator gives 620 users, close to the 8B model. The model assumes uniform routing, which maximises the experts a batch touches.
 
-These counts are predictions with one measured anchor, the 4B model. The architectures of the 8B to 32B models are assumptions (Table~\ref{tab:ch04-kv}), and the prefill efficiency of the 4B model is applied to every size; larger matrices may run closer to the peak, which would raise the counts of the larger models, but we did not test this. The efficiency of mixture-of-experts kernels is unknown and assumed equal to the dense one. We use the figure for the two limits and the ordering of the models. Chapter~\ref{sec:ch06} measures the 30B-A3B model on two L4, since it does not fit on one.
+These counts are predictions with one measured anchor, the 4B model. The architectures of the 8B to 32B models are assumptions (Table~\ref{tab:ch04-kv}), and the prefill efficiency of the 4B model is applied to every size; larger matrices may run closer to the peak, which would raise the counts of the larger models, but we did not test this. We did not measure the efficiency of mixture-of-experts kernels and assume that it equals the dense one. We use the figure for the two limits and the ordering of the models. Chapter~\ref{sec:ch06} measures the 30B-A3B model on two L4, since it does not fit on one.
 
 \subsection{What the model is good for, and where it fails}\label{sec:ch04-use}
 

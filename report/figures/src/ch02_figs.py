@@ -106,7 +106,7 @@ def fig_kv_growth():
         ax.plot(ts, mb, ls, color=colr, lw=1.6, label=f"{dtype}: {nbytes:,} B per token")
         rows += [[dtype, round(t, 4), n, round(m, 2)] for t, n, m in zip(ts, toks, mb)]
     ax.axvline(t_pre, color=GREY, lw=0.8, ls=":")
-    ax.text(t_pre + 0.04, 8, "first token", fontsize=7, color=GREY, rotation=90, va="bottom")
+    ax.text(t_pre + 0.04, 165, "first token", fontsize=7, color=GREY, rotation=90, va="bottom")  # between the two lines, clear of the legend
     ax.text(0.02, 308, "prefill", fontsize=7.2, color=GREY)
     ax.text(1.5, 215, "decode: one token added per step", fontsize=7.2, color=GREY, ha="center")
     end_bf = (IN_TOK + OUT_TOK - 1) * KV_BYTES_BF16 / 1e6

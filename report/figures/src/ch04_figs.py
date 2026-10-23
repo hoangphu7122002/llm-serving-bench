@@ -370,7 +370,7 @@ def fig_replay():
     a.set_ylim(-0.03, 1.03)
     a.set_xlabel("users $U$")
     a.set_ylabel("standard attainment")
-    a.set_title("(a) 1×L4, SGLang", fontsize=8.4)
+    a.set_title("(a) 1 × L4, SGLang", fontsize=8.4)
     # (b) L40S SGLang
     b = axes[1]
     s = rp[(rp.gpu == "L40S") & (rp.engine == "SGLang") & (rp.tier == "standard")].sort_values("U")
@@ -386,7 +386,8 @@ def fig_replay():
     b.set_xlim(300, 2150)
     b.set_ylim(-0.03, 1.03)
     b.set_xlabel("users $U$")
-    b.set_title("(b) 1×L40S, SGLang", fontsize=8.4)
+    b.set_title("(b) 1 × L40S, SGLang", fontsize=8.4)
+    b.xaxis.set_major_formatter(lambda x, _: f"{x:,.0f}")
     h, l = a.get_legend_handles_labels()
     fig.legend(h, l, loc="lower center", ncol=4, frameon=False, fontsize=7.2, bbox_to_anchor=(0.4, -0.17))
     # (c) parity of the replay for every run, level and tier
@@ -401,7 +402,7 @@ def fig_replay():
     c.set_xlabel("measured attainment")
     c.set_ylabel("replayed attainment")
     c.set_title("(c) all runs, levels, tiers", fontsize=8.4)
-    c.legend(loc="lower right", frameon=False, fontsize=7)
+    c.legend(loc="upper left", frameon=False, fontsize=7)  # lower right covered an L4 point
     save(fig, "fig-ch04-replay.png")
     err = rp.assign(d=(rp.sim - rp.meas).abs())
     print(err.groupby("gpu").d.agg(["max", "mean", "count"]))

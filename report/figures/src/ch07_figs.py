@@ -112,7 +112,7 @@ def fig_tiers():
         ax.text(40, yy - 3.0, h, fontsize=6.0, va="center")
         ax.text(62, yy - 3.0, d, fontsize=6.0, va="center")
     ax.plot([1, 99], [25.0, 25.0], color="#999999", lw=0.5)
-    ax.text(1, 4.6, "Per token that has to come back up (our L4): prefill 197 us, measured; reload 3 us,\n"
+    ax.text(1, 4.6, "Per token that has to come back up (our L4): prefill 197 μs, measured; reload 3 μs,\n"
             "estimated (73,728 bytes over 25 GB/s). A GPU-to-GPU copy measured 5.83 GB/s.",
             fontsize=6.3, ha="left", va="center", color=GREY, linespacing=1.4)
     ax.text(1, 0.4, "A hit in a lower tier costs a copy, a miss costs a prefill.", fontsize=6.3, ha="left")
@@ -122,7 +122,7 @@ def fig_tiers():
 # ---- 3. HiCache against radix ------------------------------------------------------------------------------------------
 def fig_hicache():
     fig, axs = plt.subplots(1, 3, figsize=(6.8, 2.7), gridspec_kw={"wspace": 0.42})
-    specs = [("hit", "prefix hit (share of prompt tokens)", 100, "%"), ("busy", "prefill busy (s of prefill per s)", 1, ""), ("standard", "standard attainment", 1, "")]
+    specs = [("hit", "prefix hit (% of prompt tokens)", 100, "%"), ("busy", "prefill busy (s of prefill per s)", 1, ""), ("standard", "standard attainment", 1, "")]
     titles = ["(a) prefix hit", "(b) prefill busy (modelled)", "(c) standard tier"]
     for ax, (col, ylabel, scale, unit), t in zip(axs, specs, titles):
         for i, u in enumerate((260, 520)):
@@ -221,9 +221,10 @@ def fig_breakeven():
     v = [PREFILL_US, RELOAD_US, RELOAD_US * 10]
     a.bar(range(3), v, color=[ORANGE, GREEN, GREEN], edgecolor="#333333", lw=0.7, hatch=["", "//", "//"])
     for i, x in enumerate(v):
-        a.text(i, x * 1.12, f"{x:.0f} us", ha="center", fontsize=7)
+        a.text(i, x * 1.12, f"{x:.0f} μs", ha="center", fontsize=7)
     a.set_yscale("log")
     a.set_ylim(1, 600)
+    a.set_yticks([1, 10, 100], ["1", "10", "100"])
     a.set_xticks(range(3))
     a.set_xticklabels(names, fontsize=7)
     a.set_ylabel("microseconds per token")
@@ -243,13 +244,14 @@ def fig_breakeven():
             b.text(x, val * 1.12, f"{val:.4f}" if val < 0.01 else f"{val:.3f}", ha="center", fontsize=6.0, rotation=90, va="bottom")
     b.set_yscale("log")
     b.set_ylim(1e-4, 0.5)
+    b.set_yticks([1e-4, 1e-3, 1e-2, 1e-1], ["0.0001", "0.001", "0.01", "0.1"])
     b.set_xticks([0, 1])
     b.set_xticklabels(["U = 260", "U = 520"])
     b.set_ylabel("GPU-seconds per second")
     b.set_title("(b) per second of our runs", loc="left")
     b.grid(axis="x", visible=False)
     from matplotlib.patches import Patch
-    b.legend(handles=[Patch(fc=ORANGE, ec="#333", label="prefill avoided, 197 us"), Patch(fc=GREEN, ec="#333", hatch="//", label="reload, 3 us"), Patch(fc=GREEN, ec="#333", hatch="xx", label="reload, 30 us")],
+    b.legend(handles=[Patch(fc=ORANGE, ec="#333", label="prefill avoided, 197 μs"), Patch(fc=GREEN, ec="#333", hatch="//", label="reload, 3 μs"), Patch(fc=GREEN, ec="#333", hatch="xx", label="reload, 30 μs")],
              fontsize=5.8, frameon=False, loc="upper left", ncol=1)
     save(fig, "fig-ch07-breakeven.png")
 
@@ -279,9 +281,10 @@ def fig_pd_budget():
             ax.text(hi * 1.15, yi, f"{lo / 1000:g} to {hi / 1000:g} s", va="center", fontsize=7)
     ax.set_xscale("log")
     ax.set_xlim(2, 2e6)
+    ax.set_xticks([10, 100, 1e3, 1e4, 1e5, 1e6], ["10 ms", "100 ms", "1 s", "10 s", "100 s", "1,000 s"])
     ax.set_yticks(y)
     ax.set_yticklabels([i[0] for i in items], fontsize=7.2)
-    ax.set_xlabel("milliseconds (log scale); hatched = modelled from a speed, plain = measured")
+    ax.set_xlabel("time per request (log scale); hatched = modelled from a speed, plain = measured")
     ax.grid(axis="y", visible=False)
     save(fig, "fig-ch07-pd-budget.png")
 
