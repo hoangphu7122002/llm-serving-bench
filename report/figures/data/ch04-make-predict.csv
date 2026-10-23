@@ -1,0 +1,28 @@
+config,tier,C,limit,ttft_ms,tpot_ms,R_s,users
+bf16 L4,strict,3,tpot,133,29.8,3.0,355
+bf16 L4,standard,22,tpot,133,49.0,4.8,1620
+bf16 L4,relaxed,43,kv,133,70.2,6.9,2243
+bf16 L4 calibrated,strict,0,ttft,788,35.6,4.2,0
+bf16 L4 calibrated,standard,15,tpot,788,49.7,5.6,963
+bf16 L4 calibrated,relaxed,43,kv,788,78.0,8.3,1870
+fp8 L4,strict,32,tpot,67,29.5,2.9,3907
+fp8 L4,standard,72,tpot,67,49.7,4.8,5301
+fp8 L4,relaxed,113,kv,67,70.4,6.8,5933
+fp8 L4 calibrated,strict,17,tpot,394,29.8,3.3,1854
+fp8 L4 calibrated,standard,57,tpot,394,50.0,5.2,3918
+fp8 L4 calibrated,relaxed,113,kv,394,78.2,7.9,5140
+bf16 L40S,strict,59,tpot,45,30.0,2.9,7156
+bf16 L40S,standard,113,kv,45,48.9,4.7,8497
+bf16 L40S,relaxed,113,kv,45,48.9,4.7,8497
+bf16 L40S calibrated,strict,36,tpot,264,29.7,3.1,4096
+bf16 L40S calibrated,standard,93,tpot,264,49.7,5.0,6588
+bf16 L40S calibrated,relaxed,113,kv,264,56.7,5.7,7075
+fp8 L40S,strict,144,tpot,22,29.9,2.9,17661
+fp8 L40S,standard,253,kv,22,49.0,4.7,19087
+fp8 L40S,relaxed,253,kv,22,49.0,4.7,19087
+fp8 L40S calibrated,strict,100,tpot,130,30.0,3.0,11790
+fp8 L40S calibrated,standard,214,tpot,130,49.9,4.9,15493
+fp8 L40S calibrated,relaxed,253,kv,130,56.8,5.6,16194
+"note 04 baseline: bf16 L4, synthetic 1000x250, think 30 s (measured 0 / 16 / 30 users)",strict,5,tpot,66,29.6,7.5,25
+"note 04 baseline: bf16 L4, synthetic 1000x250, think 30 s (measured 0 / 16 / 30 users)",standard,41,tpot,66,49.5,12.4,140
+"note 04 baseline: bf16 L4, synthetic 1000x250, think 30 s (measured 0 / 16 / 30 users)",relaxed,73,kv,66,67.2,16.9,203

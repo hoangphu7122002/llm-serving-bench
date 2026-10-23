@@ -9,7 +9,7 @@ Order: 3, 1, 5, 6, 4, 2, 8, 9; chapter 7 after the GPU experiments; chapter 10 l
 | 1 | Introduction | | not started | | | |
 | 5 | Single-GPU Optimisation | feat/report-ch05-single-gpu | written (~19 pages) | 9 | `qa/05-factcheck.md`, `qa/audit-ch05.md` | 4 new bib entries to check |
 | 6 | Multi-GPU | | not started | | | |
-| 4 | Performance Model | | not started | | | |
+| 4 | Performance Model | feat/report-ch04-model | written (~15 pages) | 7 | `qa/04-factcheck.md`, `qa/audit-ch04.md` | none new |
 | 2 | Background and Related Work | | not started | | | |
 | 8 | Serving System | | not started | | | |
 | 9 | Evaluation | | not started | | | |
