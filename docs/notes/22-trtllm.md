@@ -1,7 +1,9 @@
-# 22 — TensorRT-LLM on one L4: research, design, risks, decision gate (prepared, NOT run)
+# 22 — TensorRT-LLM on one L4: research, design, risks, decision gate
 
-Status 2026-10-13: code + plan `trtllm-l4-screen` (#19a) ready; nothing ran on a GPU and no image was built.
-**Do not run before the owner says.** Gate first: image / setup check (§4).
+**Result (2026-10-14, plan 19b on Modal, 1 x L4, 1 seed):** standard 0.667 at U=260 and 0.672 at U=320 (vLLM at 320: 0.861); the gate of §6 was not met, so TRT-LLM on L4 stopped with no capacity search (CHANGELOG, 19b entry). The rest of this note is the preparation written on 2026-10-13.
+
+Status 2026-10-13 (before the run): code + plan `trtllm-l4-screen` (#19a) ready; nothing ran on a GPU and no image was built.
+Gate first: image / setup check (§4).
 
 Question: vLLM 0.30.0 (FP8 + FP8 KV, triton linear backend, token budget 256) and SGLang are the same within
 noise on one L4 (note 15: standard 0.861 ± 0.045 at U 320 / 0.886 ± 0.021 at U 260). Does NVIDIA's own engine

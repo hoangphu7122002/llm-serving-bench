@@ -64,8 +64,8 @@ Engine side (`server.log`, "Decode batch … gen throughput" → step time = run
   the gap is **prefill interference** — 1112 prefill batches in the log, each 1000-token prompt pauses every running
   decode (ITL p99 ≈ 230 ms), plus rare multi-second stalls.
 - Client ITL (41 ms at C≈4.5) matches engine steps (37–38 ms at 4–5 running) → the client is not the bottleneck.
-- After CUDA-graph capture only **3.95 GB** was left for KV (~52k tokens vs 92k in the paper model): SGLang picks a
-  low memory fraction on L4. Not binding at this load, but it will be for long contexts.
+- After CUDA-graph capture **3.95 GB of GPU memory was still free**; the KV pool itself is 52,311 tokens (7.18 GB, server log), against 92k in the paper model: SGLang picks a
+  low memory fraction on L4. (Corrected 2026-10-23: this note first called the 3.95 GB the pool.) Not binding at this load, but it will be for long contexts.
 - Little's law check: U = 16, R ≈ 11 s, Z = 30 s → C = 16 × 11 / 41 ≈ 4.3 (measured 4.5) ✓
 
 **Conclusion:** 16 users = (a) a somewhat slow decode step + (b) prefill interfering with decode, (b) dominating —
