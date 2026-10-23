@@ -1,0 +1,31 @@
+# Report status
+
+Updated 2026-10-23. Plan: `docs/plan/deliverables.md`; brief: `docs/plan/report-brief.md`.
+Order: 3, 1, 5, 6, 4, 2, 8, 9; chapter 7 after the GPU experiments; chapter 10 last.
+
+| Ch | Title | Branch / PR | Text | Figures | Fact-check | Notes |
+|---|---|---|---|---|---|---|
+| 3 | Workload: Trace Analysis | feat/report-ch03 | written | 15 of 15 | `qa/03-factcheck.md` (in progress) | needs student check of 4 new bib entries |
+| 1 | Introduction | | not started | | | |
+| 5 | Single-GPU Optimisation | | not started | | | |
+| 6 | Multi-GPU | | not started | | | |
+| 4 | Performance Model | | not started | | | |
+| 2 | Background and Related Work | | not started | | | |
+| 8 | Serving System | | not started | | | |
+| 9 | Evaluation | | not started | | | |
+| 7 | KV Cache Frameworks and Offloading | | waits for GPU experiments | | | |
+| 10 | Discussion, Limitations, Conclusion | | last | | | |
+
+Figures so far: 15 of the 60-80 target.
+
+## Bibliography entries added without a source check (student must verify)
+
+- `stojkovic2025dynamollm` (DynamoLLM, HPCA 2025): author list and venue from memory.
+- `wang2024burstgpt` (BurstGPT, arXiv 2401.17644): author list from memory.
+- `raasveldt2019duckdb` (DuckDB, SIGMOD 2019) and `zaharia2012rdd` (Spark RDD, NSDI 2012): from memory.
+- The 9 older entries of the scaffold are still unchecked.
+
+## Open points
+
+- Note 13 said 2.2 GB for the Parquet file; fixed to 353 MB.
+- Cover fields marked TODO in `main.tex` (supervisor, date).
