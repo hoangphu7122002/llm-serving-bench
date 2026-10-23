@@ -1736,3 +1736,11 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Reading: note 20's simulation predicted hit 23 -> 36 % and prefill busy -16 % with 64 GB; both measured values fall inside that prediction, so it is supported. One seed only: the gain at U=520 (standard +0.19) is large enough to be worth 3 seeds before it goes in the report as a headline; no error bars yet.
 - Not checked: the host-pool size line in `server.log` was not found by grep (only the server arguments confirm 64 GB); whether `cached_tokens` counts tokens loaded back from the host tier is still open.
 - Cost about 3.5 USD (estimate); both apps stopped, no container left. Raw output in `results/runs/20261023-1225_session29{a,b}_*` (not committed; HF push by the harness).
+
+## Step 160 — Mini-project deck written: 38 slides, 21 large figures, speaker notes (2026-10-23)
+
+- `slides/mini-project.md`: the 35-slide outline filled and extended to 38 (chunked prefill, paper-model gap and the HPC Lab offload test got their own slides; the HiCache 64 GB result of Step 158 is on slide 24: hit 23.1 to 34.6 % at U=260, 16.0 to 29.2 % at U=520, prefill busy -15 %, standard 0.582 to 0.770 at U=520, "1 seed, no error bars"). Every number is from `docs/notes/`, `docs/reports/` or a CHANGELOG step, named in the speaker note of its slide.
+- `slides/figures/make_mini_figures.py` draws the figures (about 11 inch wide, 17-24 pt text) from `results/traces/*.csv`, `report/figures/data/*.csv` and numbers copied by hand with their source in a comment; the arrivals figure is redrawn larger.
+- AWS cases B and H are written as open (Step 159 fix merged, rerun pending), no pass claimed. Two `[TBD]` left: the student ID on the cover and the repository / report / contact links on the last slide (the repository is private).
+- Noted, not fixed: the cost basis of USD 1.1 per L4-hour (final-capacity-summary) differs from the Modal rate of USD 0.80 per hour in note 39; the cost slides say "estimate". The 4 x L4 edge row mixes seeds (summary: 3 seeds 0.924 +- 0.006; SLO table 18m: 2 seeds 0.923 +- 0.008).
+
