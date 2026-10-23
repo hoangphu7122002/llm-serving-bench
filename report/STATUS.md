@@ -12,7 +12,7 @@ Order: 3, 1, 5, 6, 4, 2, 8, 9; chapter 7 after the GPU experiments; chapter 10 l
 | 4 | Performance Model | feat/report-ch04-model | written (~15 pages) | 7 | `qa/04-factcheck.md`, `qa/audit-ch04.md` | none new |
 | 2 | Background and Related Work | feat/report-ch02-background | written and audited (~15.5 pages) | 8 of 8 | yes (qa/02-factcheck.md) | 21 new bib entries checked on arXiv; venues/pages of 9 to re-check (see qa file) |
 | 8 | Serving System | feat/report-ch08-system | written and audited (~19.5 pages) | 13 | yes (qa/08-factcheck.md) | no new bib entries; human-check items and Ch1 mismatches in the qa file |
-| 9 | Evaluation | | not started | | | |
+| 9 | Evaluation | feat/report-ch09-evaluation | written, audited (17 pages) | 10 | `qa/09-factcheck.md` | gateway run is one single-seed bf16 run; class mix, think time and L40S per-dollar are modelled or single runs; see chapter reply |
 | 7 | KV Cache Frameworks and Offloading | | waits for GPU experiments | | | |
 | 10 | Discussion, Limitations, Conclusion | | last | | | |
 

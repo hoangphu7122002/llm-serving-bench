@@ -1,0 +1,20 @@
+session,gpus,config,users,seeds,strict,strict_sd,standard,standard_sd,relaxed,relaxed_sd,n_req,n_failed,layout,gpu_count,per_gpu,strict_score,strict_pass,standard_score,standard_pass,relaxed_score,relaxed_pass
+8a,1xL4,"sglang; fp8, kv fp8, chunk 256, flashinfer, mixed",150,1,0.752,,0.898,,0.952,,294.0,0,1xL4,1,150.0,0.752,False,0.898,False,0.952,True
+24a,1xL4,"sglang; fp8, kv fp8, chunk 256, flashinfer, mixed",225,3,0.647,0.008,0.906,0.017,0.986,0.012,373.0,0,1xL4,1,225.0,0.639,False,0.889,False,0.974,True
+12a,1xL4,"sglang; fp8, kv fp8, chunk 256, flashinfer, mixed",260,3,0.599,0.009,0.886,0.021,0.973,0.02,468.0,1,1xL4,1,260.0,0.59,False,0.865,False,0.953,True
+4e,1xL4,"sglang; fp8, kv fp8, chunk 256, flashinfer, mixed",300,1,0.587,,0.86,,0.931,,523.0,0,1xL4,1,300.0,0.587,False,0.86,False,0.931,True
+4e,1xL4,"sglang; fp8, kv fp8, chunk 256, flashinfer, mixed",450,1,0.459,,0.842,,0.982,,710.0,0,1xL4,1,450.0,0.459,False,0.842,False,0.982,True
+12a,1xL4,"sglang; fp8, kv fp8, chunk 256, flashinfer, mixed",560,3,0.186,0.056,0.506,0.149,0.804,0.125,962.0,0,1xL4,1,560.0,0.13,False,0.357,False,0.679,False
+8a,1xL4,"sglang; fp8, kv fp8, chunk 256, flashinfer, mixed",600,1,0.198,,0.521,,0.872,,943.0,0,1xL4,1,600.0,0.198,False,0.521,False,0.872,False
+8a,1xL4,"sglang; fp8, kv fp8, chunk 256, flashinfer, mixed",750,1,0.045,,0.14,,0.327,,1188.0,0,1xL4,1,750.0,0.045,False,0.14,False,0.327,False
+8a,1xL4,"sglang; fp8, kv fp8, chunk 256, flashinfer, mixed",900,1,0.001,,0.009,,0.042,,1305.0,0,1xL4,1,900.0,0.001,False,0.009,False,0.042,False
+15c,2xL4,"sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000",400,1,0.722,,0.916,,0.946,,760.0,0,2xL4,2,200.0,0.722,False,0.916,True,0.946,True
+15d,2xL4,"sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000",520,3,0.693,0.038,0.931,0.027,0.981,0.022,875.0,0,2xL4,2,260.0,0.6549999999999999,False,0.904,True,0.959,True
+15f,2xL4,"sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000",640,3,0.632,0.056,0.931,0.014,0.991,0.006,1062.0,1,2xL4,2,320.0,0.576,False,0.917,True,0.985,True
+15f,2xL4,"sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000",800,3,0.546,0.05,0.894,0.009,0.981,0.006,1311.0,0,2xL4,2,400.0,0.49600000000000005,False,0.885,False,0.975,True
+15c,2xL4,"sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000",1100,1,0.257,,0.709,,0.844,,1826.0,0,2xL4,2,550.0,0.257,False,0.709,False,0.844,False
+18e,4xL4,"sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000",800,1,0.77,,0.956,,0.99,,1355.0,1,4xL4,4,200.0,0.77,False,0.956,True,0.99,True
+18g+18m,4xL4,"sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000",1200,3,0.6692587465302671,0.03177532749475478,0.9238145272678469,0.005746268821479016,0.9736580831432047,0.00416763282587879,1970.0,0,4xL4,4,300.0,0.6374834190355123,False,0.9180682584463679,True,0.9694904503173258,True
+18h,4xL4,"sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000",1500,1,0.514,,0.838,,0.925,,2627.0,0,4xL4,4,375.0,0.514,False,0.838,False,0.925,True
+18h,4xL4,"sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000",1800,1,0.406,,0.844,,0.93,,3103.0,0,4xL4,4,450.0,0.406,False,0.844,False,0.93,True
+18h,4xL4,"sglang; fp8, kv fp8, chunk 256, flashinfer, mixed, replicas length-aware thr 3000",2400,1,0.191,,0.636,,0.787,,4072.0,1,4xL4,4,600.0,0.191,False,0.636,False,0.787,False
