@@ -1710,6 +1710,16 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - `slides/intro-0811.md` is the 4-slide intro deck with the same text, figures and speaker notes; its PDF matches `docs/slides/intro-0811.pdf` in layout and colours (checked page by page). `slides/mini-project.md` (35 slides) and `slides/seminar.md` (23 slides) are outlines: headings plus `[TBD: ...]`, no invented numbers.
 - The PPTX is one picture per slide (not editable text; speaker notes kept): editable export needs LibreOffice, not installed. Edit the Markdown and rebuild instead. Student guide: `slides/README.md`.
 
+## Step 159 — Scaler: tell the platform the target again when it forgot (fix, 2026-10-23)
+
+- Case B rerun (triton-13, quota now 1000): 0 containers for 10 minutes, scaler ticks fine, never called `set_replicas`. Cause: the scaler memory in DynamoDB (`scaler#llm-short`: target 1, days old) outlived the pool app; after the app was stopped and redeployed `min_containers` was 0 again, but `reconcile()` only wrote the replica count at the very first look. The first 0/3 run fits the same cause (capacity 8 left in the item, ready 0, 502s). The snapshot hypothesis (container counted before `wake()`) was ruled out: the SDK reports a container ready only after the post-snapshot enter methods.
+- `core/scaling/service.py`: new `_reassert_target`; if ready replicas are below the target, `set_replicas(target)` is sent again at most every `reassert_s` (60 s). Test `test_reconcile_tells_the_platform_the_target_again_when_it_forgot`.
+- Still to do: rerun B and H through the Function URL (user approval for GPU) after the Lambda is redeployed with this fix.
+
+## Step 162 — Note 41: video KV example corrected (2026-10-23)
+
+- Section 5.1 said one minute of video at 2 fps is about 61k tokens, 8.4 GiB. Two frames form one temporal patch, so one minute is 60 pairs x 256 = 15,360 tokens; at 144 KiB per token that is 2.1 GiB. Found by the slide session while checking the seminar deck.
+
 ## Step 158 — KV offload on one L4: HiCache 64 GB against radix only, 1 seed, prediction supported (plans 29a / 29b, 2026-10-23) · note 20 §5 item 3
 
 - Run 20261023-1225 on one L4 (Modal, ngocle workspace), Qwen3-4B FP8, U = 260 and 520, one seed each: radix only (16 GiB RAM) against `--enable-hierarchical-cache --hicache-size 64` (128 GiB RAM, `hicache_size: 64` in the server arguments). `scripts/analysis/hicache_compare.py` reads the two run folders.
