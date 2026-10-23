@@ -1,0 +1,3 @@
+ch03-engine-compare.csv      = docs/notes/40-engine-compare.md, section 3 "Full 49 M rows" (hand-copied)
+ch03-attainment-by-length.csv = docs/notes/32-free-log-analysis.md, section 2 (hand-copied)
+all other ch03-*.csv          = report/figures/src/ch03_extract.py on data/traces/requests.parquet
