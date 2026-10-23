@@ -118,3 +118,19 @@ def test_first_reconcile_tells_the_platform_the_minimum():
     assert scaler.target == {"p": 1}  # min_replicas
     run(svc.reconcile())  # only once
     assert svc.history == []
+
+
+def test_reconcile_tells_the_platform_the_target_again_when_it_forgot():
+    svc, adm, scaler, clock = make(ready=0)
+    run(svc.reconcile())  # first look: target 1
+    scaler.target.clear()  # the pool app was redeployed: min_containers is back to 0
+    run(svc.reconcile())
+    assert scaler.target == {}  # too soon, a replica may still be starting
+    clock.advance(61)
+    run(svc.reconcile())
+    assert scaler.target == {"p": 1}
+    scaler.target.clear()
+    scaler.ready["p"] = 1  # a replica answers: nothing to repeat
+    clock.advance(61)
+    run(svc.reconcile())
+    assert scaler.target == {}

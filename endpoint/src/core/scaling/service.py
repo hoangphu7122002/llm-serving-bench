@@ -36,6 +36,9 @@ class ScalerSettings:
     busy_fraction: float = 0.3  # in-flight / capacity above this (or a queue) counts as busy
     overload_for_s: float = 60.0  # tick(): in-flight above the rule's load fraction for this long = overload
     idle_fraction: float = 0.1  # tick(): in-flight below this share of capacity = idle (the policy waits)
+    reassert_s: float = (
+        60.0  # reconcile(): ready below target, tell the platform the target again at most this often
+    )
     refused_window_s: float = 60.0  # tick(): refusals counted over at most this long (since the last change)
 
 
@@ -103,10 +106,12 @@ class ScalerService:
                     mem["started"] = 1
                     mem["target"] = max(state.replicas_target, floor)
                     await self.scaler.set_replicas(pool, int(mem["target"]))
+                    mem["asserted_at"] = self.clock.now()
                     state = await self._observe(pool, mem)
                 if floor > state.replicas_target:
                     out.append(await self._apply(pool, "schedule", state, floor, "warm before peak", mem))
                 else:
+                    await self._reassert_target(pool, state, mem)
                     await self._sync_capacity(pool, state.replicas_ready, state.capacity)
                 await self.state.save(pool, mem)
         return out
@@ -187,6 +192,18 @@ class ScalerService:
         self.history.append(outcome)
         del self.history[:-200]
         return outcome
+
+    async def _reassert_target(self, pool: str, state: PoolState, mem: dict[str, float]) -> None:
+        """What we remember (target) can outlive the platform's setting: the pool app was stopped or
+        redeployed, so min_containers is back to 0 while the memory still says 1. If fewer replicas
+        answer than the target, say the target again (setting the same number twice changes nothing)."""
+        now = self.clock.now()
+        if (
+            state.replicas_ready < state.replicas_target
+            and now - mem.get("asserted_at", 0.0) >= self.settings.reassert_s
+        ):
+            await self.scaler.set_replicas(pool, state.replicas_target)
+            mem["asserted_at"] = now
 
     async def _sync_capacity(self, pool: str, ready: int, current: int) -> None:
         wanted = self.policies[pool].capacity_for(ready)
