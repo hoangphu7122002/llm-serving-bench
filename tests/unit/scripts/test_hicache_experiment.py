@@ -60,8 +60,8 @@ def test_the_load_is_u260_and_u520_with_three_seeds_and_a_20_minute_warmup_and_1
 
 
 def test_only_the_host_kv_pool_plans_ask_for_more_ram():
-    # one-l4-hicache-64: SGLang 64 GB host pool; trtllm-l40s-host: TensorRT-LLM 64 GiB host_cache_size
-    pools = {"one-l4-hicache-64", "trtllm-l40s-host"}
+    # one-l4-hicache-64: SGLang 64 GB host pool; trtllm-l40s-host: TensorRT-LLM 64 GiB host_cache_size; one-l4-vllm-offload-64: vLLM 64 GiB
+    pools = {"one-l4-hicache-64", "trtllm-l40s-host", "one-l4-vllm-offload-64"}
     others = [p for p in (ROOT / "config/plans").glob("*.yaml") if p.stem not in pools]
     assert others and not [p.name for p in others if "memory_gb" in yaml.safe_load(p.read_text())]
 

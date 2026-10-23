@@ -1800,3 +1800,20 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **Why:** prefix hit is about the same (5 to 9 %), so the gain is not cache reuse; it is load balance (worker queue wait 1.4 s against 3.1 s at U 3000). The prediction "small gain" was too low.
 - **Script bug found and fixed:** `agg-rr` failed twice at start (31a, 31b) because the harness picked port 39295 and Dynamo reads its worker ports as signed 16-bit numbers (max 32767). `_free_port` now picks 20000 to 32700, with a test. `agg-kv` ran only by luck of the port. 31c reran `agg-rr` and passed.
 - Compute log: 31a (2 variants planned, 1 ran), 31b (failed at start), 31c on ngocle; 7.95 USD measured together with Step 167 (balance 17.47 to 9.52 USD, 9.52 left).
+
+## Step 169 — vLLM 0.30 native KV offload to host RAM works on one L4 with FP8 KV, but at U=320 it gives no SLO gain (2026-10-24) · runs 32a, 32b
+
+- **It works:** `--kv-offloading-size 64 --kv-offloading-backend native` starts `OffloadingConnector` (CPUOffloadingSpec, 64 GiB shm mmap) next to `kv-cache-dtype fp8_e4m3` and prefix caching. No error. Host hits are counted in `cached_tokens` (log: "External prefix cache hit rate 13.8 %"), so our prefix-hit metric sees them.
+- **U=320, 1 seed, budget 256, L4 (noise 0.02 to 0.05):**
+
+| | baseline (32a) | offload 64 GiB (32b) |
+|---|---|---|
+| prefix hit | 0.233 | 0.348 |
+| standard | 0.904 | 0.915 |
+| strict | 0.575 | 0.603 |
+| relaxed | 0.989 | 0.981 |
+| failed | 0 | 0 |
+
+- **Meaning:** prefix hit +11.5 points is real (the host tier keeps blocks the GPU pool dropped). Attainment differences are inside noise: no pass claim. At U=320 the GPU pool is almost empty (KV usage about 2 %), so there is little to restore; the benefit should show only near the GPU-pool limit (compare #29b HiCache at U=520).
+- **Not tested:** higher load, 2 seeds, the `lmcache` backend.
+- Compute log: 2 x L4 runs (about 0.7 h each) on ngocle, about 2 USD estimate; check the real balance.
