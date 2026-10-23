@@ -1,0 +1,6 @@
+case,warmup_min,hit_gpu_only_pct,hit_host64_pct,busy_change_pct
+1xL4 U260,5,16.9,25.2,-10
+1xL4 U260,20,22.9,35.8,-16
+1xL4 U260,60,24.7,41.1,-21
+1xL4 U520,5,15.1,25.4,-12
+1xL4 U520,60,17.8,36.8,-23
