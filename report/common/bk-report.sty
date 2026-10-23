@@ -1,0 +1,129 @@
+% bk-report.sty — look of the HCMUT (Bach Khoa) internship reports
+% (cover, header with logo, footer "Page x/y", captions), compiled with XeLaTeX.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{bk-report}[2026/10/07 HCMUT course report style]
+
+% ---- language: \bkvietnamesetrue in the main file switches every label ----
+\newif\ifbkvietnamese \bkvietnamesefalse
+
+% ---- page, fonts --------------------------------------------------------------
+\RequirePackage[a4paper,left=2.5cm,right=2.5cm,top=3.2cm,bottom=3cm,headheight=1.4cm,headsep=0.8cm]{geometry}
+\RequirePackage{fontspec}            % Latin Modern by default; covers Vietnamese
+\RequirePackage{graphicx}
+\RequirePackage{xcolor}
+\RequirePackage{fancyhdr}
+\RequirePackage{lastpage}
+\RequirePackage{caption}
+\RequirePackage{booktabs,tabularx,array}
+\RequirePackage{enumitem}
+\RequirePackage{tocloft}
+\RequirePackage[hidelinks]{hyperref}
+\RequirePackage{indentfirst}
+\setlength{\parindent}{1.5em}
+\setlength{\parskip}{0.4em}
+\linespread{1.25}
+\setlist{itemsep=0.25em,topsep=0.4em}
+
+\graphicspath{{figures/}{common/}}
+\setlength{\emergencystretch}{1.5em}
+
+% ---- report fields (set in the main file) --------------------------------------
+\newcommand{\bk@number}{1}      \newcommand{\reportnumber}[1]{\renewcommand{\bk@number}{#1}}
+\newcommand{\bk@semester}{}     \newcommand{\semester}[1]{\renewcommand{\bk@semester}{#1}}
+\newcommand{\bk@title}{}        \newcommand{\reporttitle}[1]{\renewcommand{\bk@title}{#1}}
+\newcommand{\bk@supervisor}{}   \newcommand{\supervisor}[1]{\renewcommand{\bk@supervisor}{#1}}
+\newcommand{\bk@student}{}      \newcommand{\student}[1]{\renewcommand{\bk@student}{#1}}
+\newcommand{\bk@course}{}     \newcommand{\course}[1]{\renewcommand{\bk@course}{#1}}
+\newcommand{\bk@date}{\today}   \newcommand{\reportdate}[1]{\renewcommand{\bk@date}{#1}}
+
+% ---- labels in both languages ----------------------------------------------------
+\newcommand{\bk@labels}{%
+  \ifbkvietnamese
+    \def\bk@uni{ĐẠI HỌC QUỐC GIA THÀNH PHỐ HỒ CHÍ MINH}%
+    \def\bk@school{TRƯỜNG ĐẠI HỌC BÁCH KHOA}%
+    \def\bk@faculty{KHOA KHOA HỌC VÀ KỸ THUẬT MÁY TÍNH}%
+    \def\bk@schoolshort{Trường Đại học Bách Khoa Tp. Hồ Chí Minh}%
+    \def\bk@facultyshort{Khoa Khoa học và Kỹ thuật Máy tính}%
+    \def\bk@kind{BÁO CÁO CUỐI KỲ}%
+    \def\bk@short{Báo cáo}%
+    \def\bk@page{Trang}%
+    \def\bk@sup{Giảng viên hướng dẫn:}%
+    \def\bk@stu{Học viên thực hiện:}%
+    \def\bk@city{Tp. Hồ Chí Minh}%
+    \renewcommand{\contentsname}{Mục lục}%
+    \renewcommand{\figurename}{Hình}%
+    \renewcommand{\tablename}{Bảng}%
+    \def\bk@refs{Tài liệu tham khảo}%
+  \else
+    \def\bk@uni{VIETNAM NATIONAL UNIVERSITY HO CHI MINH CITY}%
+    \def\bk@school{HO CHI MINH CITY UNIVERSITY OF TECHNOLOGY}%
+    \def\bk@faculty{FACULTY OF COMPUTER SCIENCE AND ENGINEERING}%
+    \def\bk@schoolshort{Ho Chi Minh City University of Technology}%
+    \def\bk@facultyshort{Faculty of Computer Science and Engineering}%
+    \def\bk@kind{FINAL REPORT}%
+    \def\bk@short{Report}%
+    \def\bk@page{Page}%
+    \def\bk@sup{Supervisor:}%
+    \def\bk@stu{Student:}%
+    \def\bk@city{Ho Chi Minh City}%
+    \renewcommand{\contentsname}{Contents}%
+    \renewcommand{\figurename}{Figure}%
+    \renewcommand{\tablename}{Table}%
+    \def\bk@refs{References}%
+  \fi}
+\AtBeginDocument{\bk@labels}
+\newcommand{\refsname}{\bk@refs}
+
+% ---- header and footer (every page after the cover) ------------------------------
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.5pt}
+\renewcommand{\footrulewidth}{0.5pt}
+\fancyhead[L]{%
+  \raisebox{-0.25\height}{\includegraphics[height=0.95cm]{logo-bk.png}}\hspace{0.6em}%
+  \begin{tabular}[b]{@{}l@{}}\ttfamily\small \bk@schoolshort\\[-0.1em]\ttfamily\small \bk@facultyshort\end{tabular}}
+\fancyfoot[L]{\ttfamily\small \bk@short}
+\fancyfoot[R]{\ttfamily\small \bk@page\ \thepage/\pageref*{LastPage}}
+\fancypagestyle{plain}{}   % TOC and first pages keep the same header/footer
+
+% ---- captions: "Figure 1:" bold italic, figure text italic ----------------------
+\captionsetup[figure]{labelfont={bf,it},textfont=it,labelsep=colon}
+\captionsetup[table]{labelfont=rm,textfont=rm,labelsep=colon}
+
+% ---- contents: dotted leaders on sections too ------------------------------------
+\renewcommand{\cftsecleader}{\cftdotfill{\cftdotsep}}
+\renewcommand{\cftsecafterpnum}{\vspace{0.4em}}
+\setlength{\cftbeforesecskip}{0.9em}
+\renewcommand{\cfttoctitlefont}{\Large\bfseries}
+
+% ---- cover page ----------------------------------------------------------------
+\newcommand{\makecover}{%
+  \begin{titlepage}
+    \thispagestyle{empty}
+    \centering
+    {\large \bk@uni\\[0.3em] \bk@school\\[0.3em] \bk@faculty\par}
+    \vspace{1.6cm}
+    \includegraphics[width=4.6cm]{logo-bk.png}\par
+    \vspace{1.6cm}
+    {\LARGE\bfseries \bk@kind\par}
+    \vspace{0.4cm}
+    {\large \bk@course\par}
+    \vspace{0.8cm}
+    \rule{\linewidth}{0.6pt}\par
+    \vspace{0.6em}
+    {\raggedright\large\bfseries \bk@semester\par}
+    \vspace{0.8em}
+    {\huge\bfseries \bk@title\par}
+    \vspace{0.4em}
+    \rule{\linewidth}{0.6pt}\par
+    \vfill
+    \hfill
+    \begin{tabular}{r@{\hspace{0.8em}}l}
+      \bk@sup & \bk@supervisor \\[0.2em]
+      \bk@stu & \bk@student
+    \end{tabular}\par
+    \vfill
+    {\small \bk@city, \bk@date\par}
+  \end{titlepage}
+  \setcounter{page}{1}}
+\endinput

@@ -1,0 +1,41 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{common/bk-report}
+\usepackage[backend=biber,style=numeric,sorting=none]{biblatex}
+\addbibresource{common/references.bib}
+\input{common/macros}
+
+% English (decided 2026-10-23). Fields marked TODO are unknown yet.
+
+\semester{Big Data (HK1 2026--2027), HPC Lab}
+\course{Faculty of Computer Science and Engineering, HCMUT}
+\reporttitle{Serving LLMs at Scale: Capacity, Cost and a Serverless Endpoint for Qwen3-4B on L4 GPUs}
+\supervisor{[Lecturer name]}                         % TODO
+\student{Nguyễn Đắc Hoàng Phú -- 2670352}
+\reportdate{[date]}                                   % TODO
+
+\begin{document}
+\makecover
+\tableofcontents
+\clearpage
+\listoffigures
+\listoftables
+\input{common/abbreviations}
+\newpage
+
+\input{chapters/01-introduction}
+\input{chapters/02-background}
+\input{chapters/03-workload-trace-analysis}
+\input{chapters/04-performance-model}
+\input{chapters/05-single-gpu-optimisation}
+\input{chapters/06-multi-gpu}
+\input{chapters/07-kv-cache-frameworks-offloading}
+\input{chapters/08-serving-system}
+\input{chapters/09-evaluation}
+\input{chapters/10-discussion-conclusion}
+
+\newpage
+\nocite{*}
+\printbibliography[title=\refsname]
+
+\input{chapters/appendix}
+\end{document}
