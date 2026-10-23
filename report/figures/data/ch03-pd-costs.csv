@@ -1,0 +1,10 @@
+variant,class,decode_batch,prefill_ms_per_tok,decode_ms_per_tok
+bf16-datasheet,chat,16,0.0665,1.9754
+bf16-datasheet,rag,16,0.0665,3.3251
+bf16-datasheet,code,16,0.0665,2.6266
+fp8-datasheet,chat,16,0.0332,0.9877
+fp8-datasheet,rag,16,0.0332,1.6625
+fp8-datasheet,code,16,0.0332,1.3133
+fp8-calibrated,chat,16,0.1970,1.4768
+fp8-calibrated,rag,16,0.1970,2.1517
+fp8-calibrated,code,16,0.1970,1.8025
