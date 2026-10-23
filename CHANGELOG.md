@@ -1715,3 +1715,7 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Case B rerun (triton-13, quota now 1000): 0 containers for 10 minutes, scaler ticks fine, never called `set_replicas`. Cause: the scaler memory in DynamoDB (`scaler#llm-short`: target 1, days old) outlived the pool app; after the app was stopped and redeployed `min_containers` was 0 again, but `reconcile()` only wrote the replica count at the very first look. The first 0/3 run fits the same cause (capacity 8 left in the item, ready 0, 502s). The snapshot hypothesis (container counted before `wake()`) was ruled out: the SDK reports a container ready only after the post-snapshot enter methods.
 - `core/scaling/service.py`: new `_reassert_target`; if ready replicas are below the target, `set_replicas(target)` is sent again at most every `reassert_s` (60 s). Test `test_reconcile_tells_the_platform_the_target_again_when_it_forgot`.
 - Still to do: rerun B and H through the Function URL (user approval for GPU) after the Lambda is redeployed with this fix.
+
+## Step 162 — Note 41: video KV example corrected (2026-10-23)
+
+- Section 5.1 said one minute of video at 2 fps is about 61k tokens, 8.4 GiB. Two frames form one temporal patch, so one minute is 60 pairs x 256 = 15,360 tokens; at 144 KiB per token that is 2.1 GiB. Found by the slide session while checking the seminar deck.
