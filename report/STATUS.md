@@ -12,7 +12,7 @@ Order: 3, 1, 5, 6, 4, 2, 8, 9; chapter 7 after the GPU experiments; chapter 10 l
 | 4 | Performance Model | | not started | | | |
 | 2 | Background and Related Work | | not started | | | |
 | 8 | Serving System | | not started | | | |
-| 9 | Evaluation | | not started | | | |
+| 9 | Evaluation | feat/report-ch09-evaluation | written, audited (17 pages) | 10 | `qa/09-factcheck.md` | gateway run is one single-seed bf16 run; class mix, think time and L40S per-dollar are modelled or single runs; see chapter reply |
 | 7 | KV Cache Frameworks and Offloading | | waits for GPU experiments | | | |
 | 10 | Discussion, Limitations, Conclusion | | last | | | |
 

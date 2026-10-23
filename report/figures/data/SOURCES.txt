@@ -25,3 +25,12 @@ ch05-fp8-floor.csv            = docs/notes/12 section 2 (paper floor 27.4 / 13.8
 ch05-step-time.csv            = docs/notes/04 section 3 (bf16 engine step ms against running requests) and docs/notes/07 section 10 (FP8 + chunk 256 at 1, 3, 6 running) (hand-copied)
 ch05-u450-variants.csv        = standard / strict / relaxed from the SLO table (sessions 4d-4i, 7a-7c); TTFT / TPOT miss shares and the longest-gap p90 hand-copied from docs/notes/07 sections 7-10 and 09 sections 1 and 7
 ch05-ttft-p90-u.csv           = docs/notes/10 section 1 table (TTFT p90 columns); vLLM U=450 from docs/notes/09 section 7, run 7b (hand-copied)
+ch09-curves.csv               = docs/reports/results-slo-table.md parsed by report/figures/src/ch09_extract.py (final layouts; 4xL4 at U=1200 pooled from the level files of 18g and 18m)
+ch09-per-seed.csv             = results/runs/*session{24a,12a,12b,15d,15f,18g,18m}_*/validate/levels/*.json (levels with three seeds)
+ch09-class.csv                = per-class tables of results/runs/*session{12a,12b,15f,18m}_*/report/report.md
+ch09-direct-bf16.csv          = results/runs/20261008-2029_session3_backends/capacity-baseline/levels/U=*.parquet (TTFT, TPOT, attainment; TTFT shifted by 0, 0.13, 0.31, 0.49 s = modelled entry delay)
+ch09-edge-rates.csv           = levels JSON (n, window_s, total_tps) of the edge levels: 24a, 12a, 15f, 18g+18m, 10a, 10b
+ch09-l40s.csv                 = docs/reports/results-slo-table.md, sessions 9a, 9b, 10a, 10b
+ch09-ablation.csv             = docs/reports/results-slo-table.md (standard attainment of a variant against its reference at the same U)
+ch09-mix.csv                  = report/figures/data/ch03-pd-shares.csv and ch03-pd-costs.csv (fp8-calibrated) weighted by the mixes of workloads/specs/assistant-mix{-code0,,-code30}.yaml
+ch09 hand-copied constants    = prices (docs/ops/runbook-gpu-session-modal.md, note 39), best-case 1,122 tok/s (note 21), capacity-search estimates 201 / 214 / 498 (notes 06, 07), gateway run values (CHANGELOG step 152), model values 5,301 / 159 / 19,087 / 1,906 (notes 12, 14; Chapter 4)
