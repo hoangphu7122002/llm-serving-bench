@@ -1,0 +1,10 @@
+item,ms,kind
+prefill on an empty L4 (0.197 ms/token),394.788,modelled from the measured speed (note 12 section 4)
+KV copy at PCIe peak 25 GB/s,5.9100364800000005,modelled: config/hardware.yaml
+KV copy at 12.7 GB/s (GPU to host probe),11.633930078740157,"modelled from probe, note 19 section 10.1"
+KV copy at 5.83 GB/s (GPU 0 to GPU 1 probe),25.343209605488852,"modelled from probe, note 19 section 10.1"
+"transfer seen at the router, run 16d",30.0,"measured, note 18 section 7.2 (about 0.03 s)"
+"median wait for prefill, U=400-520, low",900.0,"measured, note 18 section 7.2"
+"median wait for prefill, U=400-520, high",4000.0,"measured, note 18 section 7.2"
+"median wait for prefill, U>=800, low",85000.0,"measured, note 18 section 7.2"
+"median wait for prefill, U>=800, high",315000.0,"measured, note 18 section 7.2"
