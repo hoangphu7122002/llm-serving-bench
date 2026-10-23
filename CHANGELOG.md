@@ -1716,6 +1716,10 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - `core/scaling/service.py`: new `_reassert_target`; if ready replicas are below the target, `set_replicas(target)` is sent again at most every `reassert_s` (60 s). Test `test_reconcile_tells_the_platform_the_target_again_when_it_forgot`.
 - Still to do: rerun B and H through the Function URL (user approval for GPU) after the Lambda is redeployed with this fix.
 
+## Step 162 — Note 41: video KV example corrected (2026-10-23)
+
+- Section 5.1 said one minute of video at 2 fps is about 61k tokens, 8.4 GiB. Two frames form one temporal patch, so one minute is 60 pairs x 256 = 15,360 tokens; at 144 KiB per token that is 2.1 GiB. Found by the slide session while checking the seminar deck.
+
 ## Step 160 — Mini-project deck written: 38 slides, 21 large figures, speaker notes (2026-10-23)
 
 - `slides/mini-project.md`: the 35-slide outline filled and extended to 38 (chunked prefill, paper-model gap and the HPC Lab offload test got their own slides; the HiCache 64 GB result of Step 158 is on slide 24: hit 23.1 to 34.6 % at U=260, 16.0 to 29.2 % at U=520, prefill busy -15 %, standard 0.582 to 0.770 at U=520, "1 seed, no error bars"). Every number is from `docs/notes/`, `docs/reports/` or a CHANGELOG step, named in the speaker note of its slide.
