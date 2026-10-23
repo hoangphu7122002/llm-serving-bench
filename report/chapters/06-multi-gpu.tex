@@ -30,6 +30,10 @@ Each replica is one SGLang server pinned to one GPU with \texttt{CUDA\_VISIBLE\_
 
 The case for routing by length comes from Chapter~\ref{sec:ch05}. On one L4 most misses of the standard tier are short requests that wait behind the prefill of a long prompt, 1 to 1.4~s for 4,000 to 8,000 tokens (note 11). In the assistant mix, 29\,\% of the requests have 3,000 prompt tokens or more and carry about 60\,\% of the prompt tokens (note 16, section 3; a simulation of the load generator's own draws gives 28\,\% and 58\,\% at 520 users, note 20). The threshold of 3,000 tokens was the owner's guess from the 4,000-token misses of note 11, and only 4,000 was tried against it.
 
+\fig{fig-ch06-flow-routing.png}{0.8\linewidth}{Flow of one request through the router. Green policies were measured in a run; the dashed one exists in the code but was run only inside the groups. Sources: \file{src/gateway/domain.py} and \file{src/gateway/adapters.py}; note 16, sections 3 and 9; Tables~\ref{tab:ch06-two-l4} and~\ref{tab:ch06-four-l4}. Script: \file{report/figures/src/ch06_figs.py}.}{fig:ch06-flow-routing}
+
+\emph{Reading.} The router estimates the prompt length from the characters, sends long prompts to one group and short ones to the other, and inside a group picks the replica with the fewest requests in flight. The policies in the bottom row are the variants we ran against this rule.
+
 \subsubsection{Two L4}
 
 Figure~\ref{fig:ch06-layouts} (left) shows the length-aware layout. Table~\ref{tab:ch06-two-l4} lists the standard attainment of every 2~$\times$~L4 layout at the levels that were run, and Figure~\ref{fig:ch06-attainment} (left) plots it.
@@ -116,6 +120,10 @@ The relaxed tier (TTFT 2~s, TPOT 100~ms) holds further out: $0.981 \pm 0.006$ at
 
 On paper TP looks attractive. With two GPUs each reads half of the 4.0~GB of FP8 weights per decode step, which at 300~GB/s is 6.7~ms instead of 13.4~ms, and a prefill chunk of 256 tokens, about 50~ms on one L4 at 0.197~ms per token, would take about 25~ms (both modelled, note 16, section 3). The price is the 72 all-reduces per forward pass. For a 256-token chunk each moves $256 \times 2{,}560$ values in 16-bit format, 1.31~MB, so one chunk moves $72 \times 1.31 = 94$~MB between the GPUs (a count that ignores the all-reduce algorithm). The paper model of Chapter~\ref{sec:ch04} put the communication at 4.9~ms per chunk and 1.3~ms per decode step, assuming 25~GB/s and 15~$\mu$s per call, and predicted 2.3 times the one-L4 users at the standard tier. The same model is about 15 times too optimistic in absolute terms (note 16, section 3), so only the ratio was meant as a hint.
 
+\fig{fig-ch06-flow-tp.png}{0.85\linewidth}{Data flow of one layer with tensor parallelism on two GPUs. Sources: Section~\ref{sec:ch06-split} (all-reduce twice per layer, Megatron-style split~\cite{shoeybi2019megatron}); note 16, section 3 (72 all-reduces, activations of 2,560 values per token in 16 bit); the 94~MB is the count of this paragraph. Script: \file{report/figures/src/ch06_figs.py}.}{fig:ch06-flow-tp}
+
+\emph{Reading.} Each GPU multiplies only its half of every weight matrix, and the two halves of the result are summed twice per layer. All the traffic between the GPUs sits in these sums, which is why the PCIe link decides whether TP pays.
+
 We measured one SGLang engine with \texttt{--tp-size 2} on 2~$\times$~L4 (session 15b, one seed). It fails the standard tier already at 400 users (0.880) and at 520 (0.872), against 0.916 and 0.931 for length-aware replicas, and the gap grows to 0.641 against 0.894 at 800 (Table~\ref{tab:ch06-two-l4}). The relaxed tier holds only up to 520 users (0.984). At 1,100 users all 1,581 requests were answered without error, at 237 tokens per second in total, yet every tier is 0.000: no request met even the relaxed limits. The standard edge of TP=2 lies below 400 users, under 200 per GPU and so below a single L4; we have no level under 400.
 
 We did not measure why. The run recorded no all-reduce time, and \texttt{nvidia-smi topo -m} printed ``Failed to run topology matrix'' inside the Modal sandbox. A later probe in the same kind of container, made for the PD work, measured 5.83~GB/s for a copy from GPU 0 to GPU 1 and 12.7~GB/s from a GPU to host memory, with peer access reported as possible (note 19, section 10). At 5.83~GB/s the 94~MB of one chunk take 16~ms, so the simple count still leaves a small gain per chunk ($50 \to 25 + 16 = 41$~ms) where the run shows a loss; the count misses something we did not profile. Two candidates, neither tested, are the fixed cost of 72 small collective calls per step and the queue. TP keeps one scheduler, so a long prefill still occupies both GPUs and short requests still wait behind it, only for half as long. The length-aware layout removes that wait, which fits the order of the results, but our data do not separate the two explanations.
@@ -127,6 +135,10 @@ We did not measure why. The run recorded no all-reduce time, and \texttt{nvidia-
 Notes 17 to 19 hold the design and the debugging. The question was whether PD on L4 over PCIe serves more users than the replica layouts. Our hypothesis, written before the run (note 17, section 1), was that PD alone does not fix TTFT: it removes prefill chunks from the decode steps, which helps TPOT, but it does not reorder the prefill queue and it adds one KV transfer per request. The KV cache of the mean prompt of 2,004 tokens is $2{,}004 \times 72$~KiB $= 141$~MiB in FP8.
 
 We used SGLang 0.5.20 in its prefill and decode modes with the Mooncake transfer engine over TCP, because the Modal containers offer no RDMA network. Our router sends each request to a prefill and a decode server with the \emph{bootstrap} fields (the prefill server's address and a random request id) and streams the decode answer back; the decode server then fetches the KV cache from the prefill server. Both run the engine flags of every other layout, apart from one variant with a prefill chunk of 2,048 tokens.
+
+\fig{fig-ch06-flow-pd.png}{0.85\linewidth}{Flow of one request in the 1P+1D layout and the two places where it waits. Sources: the paragraph above; \file{src/gateway/adapters.py} (the router sends the request to both servers); note 18, section 7.2 (run 16d, one seed). Script: \file{report/figures/src/ch06_figs.py}.}{fig:ch06-flow-pd}
+
+\emph{Reading.} A request waits first for the prefill GPU, then moves its 141~MiB of KV cache to the decode GPU. In run 16d the transfer was the short step and the first queue the long one.
 
 \subsubsection{Debugging history}
 
@@ -208,6 +220,10 @@ y = W x + B (A x),
 where $A$ has $r$ rows, $B$ has $r$ columns, and the \emph{rank} $r$ is small (16 or 64 here). The adapter holds $2rd$ values per matrix instead of $d^2$ and can be loaded or removed without touching $W$. The study asks whether the company can give each department its own adapter on one copy of the base model. Without LoRA each department needs a merged model with its own weights; 16 departments need $16 \times 4.0 = 64$~GB of FP8 weights, more than one L4 holds. A merged model has no LoRA overhead, so the capacity without LoRA is the baseline for the cost (note 08, section 5). Multi-LoRA engines keep the adapters in host memory and copy the ones a batch needs into a few GPU \emph{slots}~\cite{sheng2024slora}.
 
 We used random-weight adapters, which cost the same compute as trained ones and nothing to train, so the result is a serving cost and says nothing about the quality of real adapters. Each simulated user keeps one adapter for its session, drawn either from a Zipf distribution with exponent 1 (with 64 adapters, 61 are used and the top 8 take 58\,\% of the users) or uniformly (all 64 used, top 8 take 21\,\%). SGLang 0.5.20 keeps all adapters in CPU memory, has \texttt{min(8, n+1)} GPU slots for $n$ adapters, applies them with segmented matrix kernels (\texttt{csgmv}), and loads a missing adapter on demand with LRU eviction (note 08, section 3). Eight slots of rank 16 take about 0.19~GB.
+
+\fig{fig-ch06-flow-lora.png}{0.85\linewidth}{Flow of a request with an adapter in SGLang 0.5.20. Sources: note 08, sections 3 and 5 (request field, CPU memory, slots, LRU, segmented kernels); Equation~\ref{eq:ch06-lora}. Script: \file{report/figures/src/ch06_figs.py}.}{fig:ch06-flow-lora}
+
+\emph{Reading.} The request names its adapter, and a missing adapter is copied from host memory into one of the few GPU slots. In every adapted layer the base matrix multiplication and the small adapter product run side by side and are added.
 
 \subsubsection{Cost at 450 users}
 

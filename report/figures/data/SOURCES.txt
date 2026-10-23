@@ -25,6 +25,13 @@ ch05-fp8-floor.csv            = docs/notes/12 section 2 (paper floor 27.4 / 13.8
 ch05-step-time.csv            = docs/notes/04 section 3 (bf16 engine step ms against running requests) and docs/notes/07 section 10 (FP8 + chunk 256 at 1, 3, 6 running) (hand-copied)
 ch05-u450-variants.csv        = standard / strict / relaxed from the SLO table (sessions 4d-4i, 7a-7c); TTFT / TPOT miss shares and the longest-gap p90 hand-copied from docs/notes/07 sections 7-10 and 09 sections 1 and 7
 ch05-ttft-p90-u.csv           = docs/notes/10 section 1 table (TTFT p90 columns); vLLM U=450 from docs/notes/09 section 7, run 7b (hand-copied)
+ch08-s2-inregion.csv         = results/spike/20261016-184853_s2-remote.json (note 36 section 1, Modal spike S2 from a container in the same region), by report/figures/src/ch08_extract.py
+ch08-s7.csv                  = results/spike/20261017-065853_s7.json (run B, GPU in eu-south, direct and via Modal) and 20261017-064944_s7-remote.json (run A, GPU in us-east, via Modal only), note 38
+ch08-autoscale-weekday.csv   = scripts/analysis/autoscale_sim.py weekday profile, minute by minute (same loop as simulate(); the script asserts the cost equals simulate()); note 25 section 4, docs/reports/autoscale-sim.md
+ch08-autoscale-start-time.csv = autoscale_sim.simulate(profile_spike(), start_min=0..10): minutes with U above the ready edge against the replica start time
+ch08-coloc-ladder.csv        = docs/notes/26-embedding-colocation.md "Results (2026-10-16)", embedding rate ladder, seed 1 (hand-copied)
+ch08-coloc-configs.csv       = docs/notes/26 results of 25a, 25c, 26a, 26c and 24a (hand-copied)
+ch08-coldstart.csv           = docs/notes/32 section 1 (220-270 s SGLang, 270-420 s vLLM) and CHANGELOG steps 143, 144 and 148 (hand-copied)
 ch09-curves.csv               = docs/reports/results-slo-table.md parsed by report/figures/src/ch09_extract.py (final layouts; 4xL4 at U=1200 pooled from the level files of 18g and 18m)
 ch09-per-seed.csv             = results/runs/*session{24a,12a,12b,15d,15f,18g,18m}_*/validate/levels/*.json (levels with three seeds)
 ch09-class.csv                = per-class tables of results/runs/*session{12a,12b,15f,18m}_*/report/report.md
