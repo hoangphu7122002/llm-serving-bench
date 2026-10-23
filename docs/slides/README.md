@@ -2,7 +2,7 @@
 
 | File | What |
 |---|---|
-| `intro-0811.pdf` | The three introduction slides due 08/11 (topic, data sources, problems), 1920x1080, 3 pages. |
+| `intro-0811.pdf` | The introduction slides due 08/11: topic, data sources, problems, plus a fourth slide that asks HPC Lab for GPU access (the course page asks for 3 slides: decide before submitting whether slide 4 stays), 1920x1080, 4 pages. |
 | `intro-0811/slides.html` | Source of the PDF (plain HTML, Poppins from Google Fonts, figures in `img/`). |
 
 Rebuild the PDF (needs Google Chrome):
