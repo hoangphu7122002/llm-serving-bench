@@ -89,3 +89,17 @@ vLLM default block size; `--enable-prefix-caching` default in v1; SGLang HiCache
 - Chapter 1, research-question table, row Q6 says "Not so far" and gives the simulation only; after this chapter the row should say that HiCache with 64 GB raised the hit rate by 11.5 and 13.2 points and the prefill busy share by -15 % on one seed (and that 8 GB gave nothing). Ch1 and the Ch1 contributions are not edited here.
 - Ch2 (offloading section) says "20 to 24 %" saving at 64 GB (simulation, steady state); this chapter keeps that and adds the measured -15 % at a 20-minute warm-up.
 - The 64 GB result is one seed with no error bars; three seeds (plan cost about 6.3 USD for 29b in the runbook) would be needed for a headline.
+
+## Update 2026-10-24: TensorRT-LLM L40S and Dynamo A100 (CHANGELOG Steps 167, 168, PR #227)
+
+| Claim | Source | Status |
+|---|---|---|
+| TRT-LLM budget 256: standard 0.001 at 1,350/1,518; 0.82/0.89 at 450/900 | Step 167 (30a, 30c) | ok |
+| TTFT median 0.14 s (<500 tok), 1.02 s (>6,000 tok); iteration ~30 ms | Step 167 (30c) | ok |
+| Budget 2,048: TTFT p90 < 0.6 s; TPOT p90 66 ms vs 50 ms | Step 167 (30d) | ok |
+| Table ch07-trtllm (TRT 0.950/0.933/0.891; SGLang 0.982/0.849/0.733; vLLM 0.985/0.959/0.883) | Step 167 (30e) | ok |
+| Dynamo KV router 0.983/0.960/0.863; round-robin 0.898/0.871/0.652 | Step 168 | ok |
+| Gain 8.5 pt at 1,500, 21 pt at 3,000 (0.983-0.898; 0.863-0.652=21.1) | computed | ok |
+| P2P 274 GB/s; prefix hit 5-9 %; queue wait 1.4 vs 3.1 s | Step 168 | ok |
+| NIXL/UCX fails, no /sys/class/net | Step 168, note 19 | ok |
+| Ch9 "pool that never filled" replaced by "host pool smaller than the GPU pool" | note 20 | fixed |

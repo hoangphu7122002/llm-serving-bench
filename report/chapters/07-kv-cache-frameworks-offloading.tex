@@ -166,19 +166,47 @@ One more bandwidth fact favours offload. The split pays the full transfer for ev
 
 \subsection{What Dynamo, TensorRT-LLM and the other connectors would add (not run)}\label{sec:ch07-notrun}
 
-The plan listed three more experiments: TensorRT-LLM with its KV reuse and host offload, Dynamo with KVBM, NIXL and the KV-aware router, and a larger working set on a bigger GPU (\file{docs/plan/deliverables.md}). None of them ran. Each subsection says what we know, what the test would measure and ends with a marker \texttt{[TBD for the student]}. They hold no number of our own.
+The plan listed three more experiments: TensorRT-LLM with its KV reuse and host offload, Dynamo with KVBM, NIXL and the KV-aware router, and a larger working set on a bigger GPU (\file{docs/plan/deliverables.md}). TensorRT-LLM and the Dynamo router have since run (below); the offload tests remain open and carry the marker \texttt{[TBD for the student]} with no number.
 
-\subsubsection{TensorRT-LLM: KV reuse and host offload}
+\subsubsection{TensorRT-LLM: a token budget that was not the same setting}
 
-The only TensorRT-LLM run is the failed screen of Chapter~\ref{sec:ch05} (note 22), with block reuse on and no host cache. The only published gain for its host offload is on H100 and GH200 (Table~\ref{tab:ch07-frameworks}). A test would repeat the levels and warm-up of Section~\ref{sec:ch07-hicache64} with \texttt{host\_cache\_size} at 64~GB and without it, reading hit rate, prefill busy and standard attainment. It would show whether the host tier of a second engine reproduces the gain of HiCache, and, once the single-stream TPOT gap of the screen (80~ms against about 23~ms for vLLM) is explained, whether that engine is slow in its KV handling or elsewhere.
+The first TensorRT-LLM run is the failed screen of Chapter~\ref{sec:ch05} (note 22), with block reuse on and no host cache. A later run on one L40S gives it a second look, with the same request stream (seed 0) as SGLang and vLLM.\footnote{Repository CHANGELOG, Step 167 (runs 30a, 30c, 30d, 30e); one seed, so differences of 0.02 to 0.05 are noise.} With a token budget of 256, as for the other two engines, standard attainment was 0.001 at 1,350 and 1,518 users and 0.82 and 0.89 at 450 and 900. The cause was the budget: TTFT grew with the prompt, a median of 0.14~s under 500 tokens and 1.02~s over 6,000 tokens, because the budget is per iteration, decode tokens share it, and one iteration takes about 30~ms. With a budget of 2,048 the TTFT p90 stayed under 0.6~s for every prompt length. Table~\ref{tab:ch07-trtllm} gives the standard attainment.
 
-\emph{Result:} \texttt{[TBD for the student: hit rate, prefill busy and standard attainment of TensorRT-LLM with and without host offload on one L4; not run.]}
+\begin{table}[t]
+\centering\footnotesize
+\caption{Standard attainment on one L40S, seed 0, same request stream (Step 167). SGLang with chunk 256, vLLM with budget 256, TensorRT-LLM with budget 2,048.}\label{tab:ch07-trtllm}
+\begin{tabular}{rrrr}
+\toprule
+Users & TensorRT-LLM & SGLang & vLLM \\
+\midrule
+1,350 & 0.950 & 0.982 & 0.985 \\
+1,518 & 0.933 & 0.849 & 0.959 \\
+1,687 & 0.891 & 0.733 & 0.883 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-\subsubsection{Dynamo: KVBM, NIXL and the KV-aware router}
+\emph{Reading.} TensorRT-LLM holds the standard tier at 1,518 users like vLLM, and SGLang is clearly behind there; at 1,687 it and vLLM are both just under the 0.90 gate. Below 1,500 it is slightly behind both, with a TPOT p90 of 66~ms against the 50~ms limit; we did not find the cause. At 1,518 and 1,687 the three engines are within noise of each other, except SGLang. The lesson is that equal flag values are not equal settings: a token budget must be tuned per engine, and the screen of Chapter~\ref{sec:ch05}, run at 256, does not show that the engine is slow. The host offload of this engine (\texttt{host\_cache\_size}) was not run, so its hit rate and gain remain untested.
 
-Dynamo's documentation describes KVBM host offload on one GPU without RDMA, a router that needs two or more workers, and disaggregated serving that needs RDMA (anecdotal, UNVERIFIED). Our gateway has a prefix-hash policy, tested as sticky routing on four L4 (Chapter~\ref{sec:ch06}); the KV-aware router differs by reading which blocks each worker holds, so it could add where prefix hashing cannot see an eviction (our reading, untested). NIXL did not start in the Modal sandbox for vLLM (note 19), and there is no official guidance for two-GPU disaggregation (UNVERIFIED). Three tests would measure: KVBM with a 64~GB CPU tier against the GPU prefix cache of the same engine on one L4; the KV-aware router against prefix-hash routing on two L4 at 520 users, where Chapter~\ref{sec:ch06} measured the replica layouts; and the split through NIXL on two GPUs with a link that works, reading the transfer time against the 30~ms of Section~\ref{sec:ch07-pd}. Section~\ref{sec:ch07-pd} gives a reason to expect the prefill queue, not the link, to decide the third.
+\subsubsection{Dynamo: the KV-aware router, and a split that cannot start}
 
-\emph{Results:} \texttt{[TBD for the student: KVBM host offload on one L4; KV-aware router against prefix-hash routing on two L4; NIXL transfer time on two GPUs; none run.]}
+Dynamo's documentation describes KVBM host offload on one GPU without RDMA, a router that needs two or more workers, and disaggregated serving that needs RDMA (anecdotal, UNVERIFIED). Our gateway has a prefix-hash policy, tested as sticky routing on four L4 (Chapter~\ref{sec:ch06}). We ran Dynamo 1.6.0 with the vLLM backend on two A100-80GB joined by NVLink (CUDA peer-to-peer 274~GB/s), aggregated, comparing its KV-aware router with round-robin.\footnote{Repository CHANGELOG, Step 168 (runs 31a, 31b, 31c); one seed.} Table~\ref{tab:ch07-dynamo} gives the standard attainment.
+
+\begin{table}[t]
+\centering\footnotesize
+\caption{Standard attainment of Dynamo 1.6.0 on two A100-80GB, aggregated, one seed (Step 168).}\label{tab:ch07-dynamo}
+\begin{tabular}{rrr}
+\toprule
+Users & KV-aware router & Round-robin \\
+\midrule
+1,500 & 0.983 & 0.898 \\
+2,250 & 0.960 & 0.871 \\
+3,000 & 0.863 & 0.652 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\emph{Reading.} The router wins at every level, by 8.5 points at 1,500 users and 21 at 3,000. The prefix hit is about the same for both (5 to 9\,\%), so the gain is not cache reuse: it is load balance, with a worker queue wait of 1.4~s against 3.1~s at 3,000 users. A router that sees queue depth beats one that does not, which says little about KV itself. The prefill/decode split could not run: NIXL over UCX fails in the Modal sandbox because it has no \texttt{/sys/class/net}, as on the L4 (note 19). So the NVLink bandwidth is measured but the transfer through NIXL is not, and the argument of Section~\ref{sec:ch07-pd} that the prefill queue decides is untested on fast links. KVBM host offload was not run. These are two A100 on a different model-serving setup than our L4 results, and they do not enter the capacity edges of Chapter~\ref{sec:ch09}.
 
 \subsubsection{vLLM OffloadingConnector, LMCache and a larger working set}
 
