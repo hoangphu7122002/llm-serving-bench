@@ -3,7 +3,7 @@
 # studio-* targets use LIGHTNING_PROJECT_KEY (docs/ADR/0001-project-key-for-automation.md).
 
 .DEFAULT_GOAL := help
-.PHONY: help setup fmt lint test test-all ci predict run capacity probe winner answers quality corpus traces analysis kv-reuse report data-pull data-push runs-push runs-pull \
+.PHONY: help setup fmt lint test test-all ci predict run capacity probe winner answers quality corpus traces analysis kv-reuse report slides slides-todo slides-clean data-pull data-push runs-push runs-pull \
         studio-status studio-start studio-switch studio-stop session dry score pd-debug best-case
 
 help:  ## list the commands
@@ -121,3 +121,13 @@ dry:  ## rehearse a plan on the laptop: fake engine, no Studio, no cost: PLAN=�
 
 score:  ## CPU scoring of a pushed run from the HF runs repo: VENDOR=… SESSION_NO=N PLAN=… ID=… (ARGS="--reference base")
 	uv run python scripts/vendors/$(VENDOR)/cli.py score --session $(SESSION_NO) --id $(ID) --plan $(PLAN) $(ARGS)
+
+# --- slides (Markdown -> PDF / HTML / PPTX with Marp; guide: slides/README.md) ---------------------
+slides:  ## build every deck in slides/ to slides/build/<deck>.pdf .html .pptx (needs Node, Chrome)
+	$(MAKE) -C slides slides
+
+slides-todo:  ## list every [TBD ...] left in the decks (deck, slide, text); exit 1 if any
+	@$(MAKE) --no-print-directory -C slides slides-todo
+
+slides-clean:  ## delete slides/build/
+	$(MAKE) -C slides slides-clean
