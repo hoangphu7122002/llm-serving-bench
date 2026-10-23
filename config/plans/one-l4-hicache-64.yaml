@@ -1,0 +1,33 @@
+# Plan one-l4-hicache-64 — KV offload check (note 20 §5 item 3): SGLang radix + HiCache with a 64 GB host pool (write-through), ONE L4, U = 260 and 520, 3 seeds, 20 min warm-up.
+# Twin of one-l4-hicache-radix (the baseline: run it first). Needs a Modal container with 128 GiB RAM: `memory_gb: 128` below (read by scripts/vendors/modal/cli.py;
+#   no other plan has the key, so no other plan changes). Before paying for the session:
+#   python scripts/vendors/modal/cli.py check --gpu L4 --memory-gb 128      # ~1 min: versions, flags, the RAM the container sees
+#   modal run scripts/vendors/modal/app.py::probe --engine "" --memory-gb 128 --minutes 8 --cmd "/opt/sglang/bin/python scripts/vendors/modal/hostmem_check.py --pin-gb 64"
+#   python scripts/vendors/modal/cli.py session --plan one-l4-hicache-64 --session 29b --gpu L4 --hours 3.6
+#   one seed only (about a third of the cost): add  --env 'VALIDATE_REPEATS={"levels": [260, 520], "seeds": [1]}'  --hours 1.4
+# Runbook, cost table, pre-paid checks, stop rules: docs/ops/plans/hicache-offload.md. Read the result: scripts/analysis/hicache_compare.py RADIX_RUN THIS_RUN.
+# Why / flags / timing: see one-l4-hicache-radix (same). The only difference of the engine command: + enable-hierarchical-cache, hicache-size 64 (GB of pinned host RAM,
+#   ~0.9 M tokens at 72 KiB / token = 4.5 x the GPU pool), hicache-write-policy write_through (the default, stated so the log shows it). All three flags are in the
+#   SGLang 0.5.20 --help of session 4 (sglang-help.txt); the record step checks them again on the machine. Session 4 started HiCache with 8 GB on this config in 93 s.
+# Prediction (note 20 §3e) to falsify, 1 x L4, 64 GB write-through, 20 min warm-up: U 260 hit 22.9 -> 35.8 %, prefill busy -16 %; U 520 between 15.1 -> 25.4 % (-12 %, 5 min)
+#   and 17.8 -> 36.8 % (-23 %, 60 min). Verdict rule in scripts/analysis/hicache_compare.py: supported = hit gain >= +6.5 points and busy <= -8 %; falsified = gain < +3 points.
+# RAM: 64 GB (59.6 GiB) of pinned memory + the engine's own ~10 GiB (tokenizer, scheduler, CUDA context) + the load generator ~3 GiB at U 520 -> ~75 GiB; 128 GiB leaves room
+#   (96 would do, saves $0.26/h). RAM is billed per GiB-second; a container that runs out of RAM is killed and Modal may restart it: see the stop rules in the runbook.
+# Cost (estimate, Modal 2026-10 prices; table in the runbook): ~$6.3 for 3 seeds at 4 CPU + 128 GiB, the 3.6 h cap <= $7.2.
+name: one-l4-hicache-64
+session_no: 29b
+question: Does a 64 GB host KV pool (HiCache, write-through) lift the prefix hit from ~23 to ~36 % and cut prefill busy by ~16 % at U = 260 (and 520), 20 min warm-up, 3 seeds?
+time_cap_h: 3.6
+memory_gb: 128
+steps: [record, validate, report, push]
+final_steps: [report, push]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256, "enable-cache-report": true, "enable-hierarchical-cache": true, "hicache-size": 64, "hicache-write-policy": "write_through"}'
+  VALIDATE_REPEATS: '{"levels": [260, 520], "seeds": [1, 2, 3]}'
+  VALIDATE_WARMUP_S: 1200
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""
