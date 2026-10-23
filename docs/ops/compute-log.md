@@ -89,3 +89,4 @@ deleted; on GCP removed uv cache (9.2 GB), venv dir (8.7 GB, archive kept and ve
 | 2026-10-17 | Modal (backup) | CPU several apps | ~1.0 | ~$0.4 (backup spend) | #spike part 2 (note 36): in-region S2/S5/S6, scaledown 60 s -> 126 s, 300 s -> 354 s; Flash deployed, not measured |
 | 2026-10-17 | Modal (backup) | L4 x1 (+CPU) | ~0.5 | ~$0.75 (backup spend) | #S7 attempts: missing PATH (ninja) restart loop, then partial run (note 38) |
 | 2026-10-17 | Modal (main) | L4 x1 (+CPU) | ~0.3 | ~$0.31 (main spend) | #S7 complete pair: TPOT same, TTFT +0.2-0.5 s cross region (note 38) |
+| 2026-10-23 | Modal (ngocle) | L4 ×1 (+16 / 128 GiB RAM) | ~2.2 | ~$3.5 (estimate: 1.26 + 2.28 per plan; check Modal billing) | #29a one-l4-hicache-radix / #29b one-l4-hicache-64 (1 seed, U=260 and 520, run 20261023-1225): prefix hit 23.1 -> 34.6 % (U=260), 16.0 -> 29.2 % (U=520); prefill busy -15 %; standard 0.914 -> 0.927 (260), 0.582 -> 0.770 (520); verdict supported (note 20 §5) |
