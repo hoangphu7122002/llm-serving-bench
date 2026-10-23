@@ -1744,3 +1744,7 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - AWS cases B and H are written as open (Step 159 fix merged, rerun pending), no pass claimed. Two `[TBD]` left: the student ID on the cover and the repository / report / contact links on the last slide (the repository is private).
 - Noted, not fixed: the cost basis of USD 1.1 per L4-hour (final-capacity-summary) differs from the Modal rate of USD 0.80 per hour in note 39; the cost slides say "estimate". The 4 x L4 edge row mixes seeds (summary: 3 seeds 0.924 +- 0.006; SLO table 18m: 2 seeds 0.923 +- 0.008).
 
+## Step 163 — AWS endpoint: real-pool cases B, H, D after the scaler fix, logic works, three gates not met (2026-10-23) · note 42
+
+- Reruns through the Function URLs after #211: B 200s 71% of 193 (gate 80%), H 194 of 200 in 1800 s with chat 200s 100%, D capacity lag of 1 to 2 ticks. No pass is claimed.
+- Scaler 0 to 1 within 17 s, 1 to 2 to 3, back to 0; `set_replicas` 0.5 to 0.7 s. Lambda quota raised to 1000. PR #218 adds a grace window to the D check.
