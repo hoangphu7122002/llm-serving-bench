@@ -454,8 +454,131 @@ def fig_heatmap():
     save(fig, "fig-ch06-heatmap.png")
 
 
+# ---- 10. flow diagrams: how a request moves (system design) -------------------------------------------------------------
+MEAS, NOMEAS, QUEUE = "#DDEFE6", "#FFFFFF", "#F6D9D0"
+
+
+def txt(ax, x, y, s, fs=6.8, **kw):
+    ax.text(x, y, s, fontsize=fs, ha=kw.pop("ha", "center"), va=kw.pop("va", "center"), linespacing=1.25, **kw)
+
+
+def fig_flow_routing():
+    fig, ax = plt.subplots(figsize=(6.8, 3.9))
+    panel(ax, "", xmax=110, ymax=68)
+    ax.set_ylim(-6, 62)
+    box(ax, 1, 31, 11, 8, "request\n(chat, RAG,\ncode)", fs=6.6)
+    box(ax, 17, 29, 23, 12, "router (gateway)\\nestimate prompt tokens\n= characters / 3.65-4.2\ncount requests in flight\nper replica".replace("\\n", "\n"), fs=6.4)
+    box(ax, 47, 31, 19, 8, "prompt >= 3,000\ntokens ?", fc="#FFF4D6", fs=6.8, bold=True)
+    box(ax, 76, 43, 21, 12, "long group\nleast loaded GPU\ninside the group", fc="#F8E4D4", fs=6.6, hatch="////")
+    box(ax, 76, 15, 21, 12, "short group\nleast loaded GPU\ninside the group", fc="#DCE9F5", fs=6.6)
+    box(ax, 100, 43, 9, 12, "engine\none GPU", fs=6.2)
+    box(ax, 100, 15, 9, 12, "engine\none GPU", fs=6.2)
+    arrow(ax, 12.6, 35, 16.4, 35)
+    arrow(ax, 40.6, 35, 46.4, 35)
+    arrow(ax, 62, 40, 75.4, 47, lw=1.1)
+    arrow(ax, 62, 30, 75.4, 23, lw=1.1)
+    arrow(ax, 97.6, 49, 99.4, 49)
+    arrow(ax, 97.6, 21, 99.4, 21)
+    txt(ax, 66, 47, "yes", fs=6.8, color="#333333", fontweight="bold")
+    txt(ax, 66, 24, "no", fs=6.8, color="#333333", fontweight="bold")
+    txt(ax, 86.5, 60.2, "optional admission check: group at its cap -> answer 503", fs=6.2, color=RED)
+    txt(ax, 86.5, 11.6, "the engine's answer is streamed back through the router as it arrives", fs=6.2, color=GREY)
+    # policies row
+    txt(ax, 1, 7.4, "Policies of the router (green: measured in a run, white dashed: in the code only)", fs=6.8, ha="left", fontweight="bold")
+    pol = [
+        ("round robin\n0, 1, 0, 1...\n2xL4", True),
+        ("least loaded\nover all GPUs\nnot run alone", False),
+        ("length-aware\nthreshold 3,000\n2xL4, 4xL4", True),
+        ("threshold 4,000\n2xL4, 4xL4", True),
+        ("sticky: same\nconversation, same\nshort GPU (4xL4)", True),
+        ("admission cap\n12 long, 16 short\n(4xL4)", True),
+    ]
+    w, g = 16.6, 1.8
+    for i, (t, m) in enumerate(pol):
+        box(ax, 1 + i * (w + g), -4.6, w, 8.6, t, fc=MEAS if m else NOMEAS, ls="-" if m else "--", fs=5.6)
+    save(fig, "fig-ch06-flow-routing.png")
+
+
+def fig_flow_tp():
+    fig, ax = plt.subplots(figsize=(6.8, 3.2))
+    panel(ax, "", xmax=110, ymax=50)
+    box(ax, 1, 20, 10, 10, "layer\ninput x\n(on both\nGPUs)", fs=6.2)
+    for k, (y, name) in enumerate(((32, "GPU 0"), (8, "GPU 1"))):
+        box(ax, 17, y, 20, 10, f"{name}\nattention:\nhalf of each\nweight matrix", fc="#DCF0E6", fs=6.2)
+        box(ax, 62, y, 20, 10, f"{name}\nfeed-forward:\nhalf of each\nweight matrix", fc="#DCF0E6", fs=6.2)
+        arrow(ax, 11.6, 25, 16.4, y + 5 + 0.0 * k)
+    for x, n in ((42, "1"), (87, "2")):
+        box(ax, x, 18, 14, 14, f"all-reduce {n}\nsum the two\npartial\nresults", fc="#FBE3B5", fs=6.0, bold=True)
+        arrow(ax, x + 7, 31.4, x + 7, 31.4)
+    for y in (37, 13):
+        arrow(ax, 37.6, y, 41.4, 27 if y > 25 else 23)
+        arrow(ax, 82.6, y, 86.4, 27 if y > 25 else 23)
+        arrow(ax, 56.6, 27 if y > 25 else 23, 61.4, y)
+    arrow(ax, 101.6, 25, 105, 25)
+    txt(ax, 107.5, 25, "next\nlayer", fs=6.2)
+    txt(ax, 55, 46.5, "one layer of Qwen3-4B on 2 x L4; the GPUs exchange data only in the two all-reduces", fs=6.6, fontweight="bold")
+    txt(ax, 55, 1.4, "36 layers x 2 = 72 all-reduces per forward pass.  256-token chunk: 256 x 2,560 values in 16 bit = 1.31 MB per all-reduce, 72 x 1.31 = 94 MB per chunk over PCIe.", fs=6.0, color=GREY)
+    save(fig, "fig-ch06-flow-tp.png")
+
+
+def fig_flow_pd():
+    fig, ax = plt.subplots(figsize=(6.8, 3.7))
+    panel(ax, "", xmax=110, ymax=60)
+    box(ax, 0.5, 38, 13, 10, "request\n2,004 prompt\ntokens (mean)", fs=5.8)
+    box(ax, 19, 36, 19, 14, "router\npicks one prefill and\none decode GPU,\nadds bootstrap\nfields", fs=5.8)
+    box(ax, 44, 38, 14, 10, "queue 1\nwait for the\nprefill GPU", fc=QUEUE, fs=6.0, hatch="////")
+    box(ax, 64, 36, 19, 14, "prefill GPU\ncomputes the KV\ncache, chunks of\n256 tokens", fc="#F8E4D4", fs=6.0)
+    box(ax, 87, 14, 22, 12, "KV transfer\n141 MiB, Mooncake\nover TCP, ~0.03 s", fc="#EFE0EA", fs=6.0, bold=True)
+    box(ax, 66, 14, 14, 12, "queue 2\nwait for the\ntransfer, free\nKV pool", fc=QUEUE, fs=5.8, hatch="////")
+    box(ax, 40, 14, 19, 12, "decode GPU\nKV pool, decode\nsteps of all\nrunning requests", fc="#DCE9F5", fs=6.0)
+    box(ax, 19, 14, 15, 12, "router\nstreams the\ndecode answer\nback", fs=5.8)
+    box(ax, 0.5, 14, 13, 12, "user\n(tokens)", fs=6.0)
+    arrow(ax, 14.4, 43, 18.4, 43)
+    arrow(ax, 38.6, 43, 43.4, 43)
+    arrow(ax, 58.6, 43, 63.4, 43)
+    arrow(ax, 83.6, 40, 96, 27, lw=1.3)
+    arrow(ax, 86.4, 20, 80.6, 20, lw=1.3)
+    arrow(ax, 65.4, 20, 59.6, 20)
+    arrow(ax, 39.4, 20, 34.6, 20)
+    arrow(ax, 18.4, 20, 14.4, 20)
+    arrow(ax, 30, 35.4, 46, 26.6, ls=":")
+    txt(ax, 22, 30.5, "same request goes to the decode\nGPU too; it fetches the KV cache", fs=5.6, color=GREY, ha="center")
+    txt(ax, 55, 57, "where requests wait (run 16d): queue 1, median 0.9 to 4 s at 400 and 520 users, 85 to 315 s from 800 users", fs=6.0, color=RED, fontweight="bold")
+    txt(ax, 55, 6, "queue 2: at the end of 16d, 72 to 77 requests waited for their transfer; decode KV pool 79 % full", fs=6.0, color=RED, fontweight="bold")
+    txt(ax, 55, 1.6, "queue 1 is one line for all prompts, long and short", fs=6.0, color=GREY)
+    save(fig, "fig-ch06-flow-pd.png")
+
+
+def fig_flow_lora():
+    fig, ax = plt.subplots(figsize=(6.8, 3.6))
+    panel(ax, "", xmax=110, ymax=58)
+    box(ax, 1, 38, 15, 10, "request with\nadapter id\n(lora_path in\nSGLang)", fs=6.0)
+    box(ax, 22, 38, 17, 10, "scheduler\nbatch holds at most\n8 distinct\nadapters", fc="#FFF4D6", fs=6.0)
+    box(ax, 45, 38, 20, 10, "adapter in a\nGPU slot ?", fc="#FFF4D6", fs=6.4, bold=True)
+    box(ax, 71, 46, 20, 9, "yes: use the slot", fs=6.2, fc=MEAS)
+    box(ax, 71, 25, 38, 17, "no: copy the adapter from CPU memory\n(all adapters live there) into a slot,\nevicting the least recently used one;\nthe request may wait for a slot", fc=QUEUE, fs=5.8)
+    arrow(ax, 16.6, 43, 21.4, 43)
+    arrow(ax, 39.6, 43, 44.4, 43)
+    arrow(ax, 65.6, 46, 71.4, 49.5)
+    arrow(ax, 65.6, 40, 70.4, 36)
+    txt(ax, 69, 52.4, "", fs=6)
+    # per-layer compute
+    box(ax, 1, 3, 20, 14, "input x of one\nLoRA'd linear layer\n(q, k, v, o,\n36 layers)", fs=6.0)
+    box(ax, 30, 11, 25, 8, "base weight: W x\n(FP8, one copy)", fc="#DCE9F5", fs=6.2)
+    box(ax, 30, 0.2, 25, 8.5, "A x, then B (A x)\nsegmented kernel (csgmv):\neach token segment uses\nits own adapter", fc="#F8E4D4", fs=5.6)
+    box(ax, 66, 5, 13, 8, "add:\ny = W x +\nB (A x)", fc="#FBE3B5", fs=6.0, bold=True)
+    box(ax, 88, 5, 20, 8, "output y\nof the layer", fs=6.2)
+    arrow(ax, 21.6, 12, 29.4, 15)
+    arrow(ax, 21.6, 8, 29.4, 5)
+    arrow(ax, 55.6, 15, 65.4, 11)
+    arrow(ax, 55.6, 5, 65.4, 8)
+    arrow(ax, 79.6, 9, 87.4, 9)
+    txt(ax, 1, 21.5, "then, in every LoRA'd layer of the batch (adapters are in slots):", fs=6.2, ha="left", fontweight="bold")
+    save(fig, "fig-ch06-flow-lora.png")
+
+
 if __name__ == "__main__":
-    for f in (fig_splits, fig_layouts, fig_attainment, fig_per_gpu, fig_routing, fig_ttft_groups, fig_pd, fig_lora, fig_heatmap):
+    for f in (fig_splits, fig_layouts, fig_attainment, fig_per_gpu, fig_routing, fig_ttft_groups, fig_pd, fig_lora, fig_heatmap, fig_flow_routing, fig_flow_tp, fig_flow_pd, fig_flow_lora):
         f()
     TTFT_GROUPS.to_csv(DATA / "ch06-ttft-groups.csv", index=False)
     LORA_450.assign(users=450).to_csv(DATA / "ch06-lora-450.csv", index=False)
