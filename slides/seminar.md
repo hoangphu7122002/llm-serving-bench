@@ -231,7 +231,7 @@ Window 4,096 with GQA (8 KV heads, 128 KiB per token): at most 4,096 x 128 KiB =
 
 ### Gemma 3
 
-5 local layers (window 1,024) for 1 global; the report says this cuts the KV cache that explodes with long context. At 128k tokens, 27B: about 11.2 GB against 66.6 GB all-global (computed, layer split UNVERIFIED)
+5 local layers (window 1,024) for 1 global; the report says this cuts the KV cache that explodes with long context. At 128k tokens, 27B: about 11.2 GB against 66.6 GB all-global (computed; 10 global layers, read from the HF config rule)
 
 </div>
 </div>
@@ -244,7 +244,7 @@ Window 4,096 with GQA (8 KV heads, 128 KiB per token): at most 4,096 x 128 KiB =
 <style scoped>.card p{font-size:28px}.tile{font-size:28px}</style>
 
 <!--
-A sliding window caps the cache instead of shrinking each entry. A layer with a window of W tokens only attends to the last W tokens, so its cache never grows beyond W times the bytes per token. Mistral 7B uses a window of 4,096 together with grouped-query attention, so from its configuration the cap is 512 MiB per sequence. Gemma 3 mixes five local layers with a window of 1,024 and one global layer; the technical report says this ratio was chosen to reduce the KV memory that explodes with long context. My computation for the 27B model at 128 thousand tokens gives about 11 GB against 67 GB with all-global layers, but the exact assignment of global layers is computed, not read, so it is marked unverified. The cost is that local layers forget distant tokens; only the global layers see everything. Engines support this per layer, and vLLM notes that sliding-window layers are more sensitive to FP8.
+A sliding window caps the cache instead of shrinking each entry. A layer with a window of W tokens only attends to the last W tokens, so its cache never grows beyond W times the bytes per token. Mistral 7B uses a window of 4,096 together with grouped-query attention, so from its configuration the cap is 512 MiB per sequence. Gemma 3 mixes five local layers with a window of 1,024 and one global layer; the technical report says this ratio was chosen to reduce the KV memory that explodes with long context. My computation for the 27B model at 128 thousand tokens gives about 11 GB against 67 GB with all-global layers, and the ten global layers (layers 5, 11, up to 59) follow from the Hugging Face configuration rule that every sixth layer is global. The cost is that local layers forget distant tokens; only the global layers see everything. Engines support this per layer, and vLLM notes that sliding-window layers are more sensitive to FP8.
 -->
 
 ---
@@ -278,13 +278,13 @@ The most radical change is to remove the per-token cache from most layers. A lin
 
 <figure>
 <img src="figures/fig_kv_arch.png" alt="Horizontal log-scale bars of KiB per token: DeepSeek-V3 as MHA 4880, Qwen3-32B 256, Mistral-7B 128, Gemma 3 27B 80, DeepSeek-V3 MLA 68.6, Qwen3-Next 24" width="1300" height="537">
-<figcaption>bf16, computed from config.json (note 41 section 5.2). The MHA bar is our hypothetical comparison. * Gemma 3: 10 global layers (62 // 6, UNVERIFIED); Qwen3-Next also keeps a fixed state per sequence</figcaption>
+<figcaption>bf16, computed from config.json (note 41 section 5.2). The MHA bar is our hypothetical comparison. * Gemma 3: 10 global layers (62 // 6, rule read in the HF config class); Qwen3-Next also keeps a fixed state per sequence</figcaption>
 </figure>
 
 > Models differ in size: read the shapes, not the ranking
 
 <!--
-This chart puts the architectures on one log scale. The hatched bar is a hypothetical: DeepSeek-V3 if every head were cached, which is our own comparison and not a published number. Qwen3-32B with grouped-query attention needs 256 KiB per token, Mistral-7B 128 KiB before its window cap. Gemma 3 27B needs 80 KiB per token beyond the window, if its global layers are the ten we computed; that split is unverified. DeepSeek-V3 with latent attention needs 68.6 KiB, and Qwen3-Next, with one attention layer in four and two KV heads, needs 24 KiB plus a fixed state. Please read the shapes and not a ranking: these models have very different parameter counts and quality. The message is that the architecture decides the order of magnitude of the cache.
+This chart puts the architectures on one log scale. The hatched bar is a hypothetical: DeepSeek-V3 if every head were cached, which is our own comparison and not a published number. Qwen3-32B with grouped-query attention needs 256 KiB per token, Mistral-7B 128 KiB before its window cap. Gemma 3 27B needs 80 KiB per token beyond the window, with the ten global layers that the Hugging Face configuration rule gives. DeepSeek-V3 with latent attention needs 68.6 KiB, and Qwen3-Next, with one attention layer in four and two KV heads, needs 24 KiB plus a fixed state. Please read the shapes and not a ranking: these models have very different parameter counts and quality. The message is that the architecture decides the order of magnitude of the cache.
 -->
 
 ---
@@ -540,14 +540,14 @@ When the GPU pool is full, an engine can throw cold blocks away, or move them to
 | System | How it works | Eviction | Published gain (vendor or paper) |
 |---|---|---|---|
 | vLLM OffloadingConnector | GPU + pinned CPU; optional fs, S3, P2P tiers; `cpu_bytes_to_use` | LRU (default), ARC | blog: TTFT 2x to 22x lower, throughput up to 9x (Llama-3.1-8B, H100, GPU prefix cache off); about 6 % loss at 0 % hit |
-| SGLang HiCache | GPU, host, storage L3 (Mooncake, 3FS, NIXL); write-through or write-back | UNVERIFIED | blog: up to 6x throughput, up to 80 % lower TTFT (8-GPU H20 and H800 boxes) |
+| SGLang HiCache | GPU, host, storage L3 (Mooncake, 3FS, NIXL); write-through or write-back | LRU by default (read in the code, v0.5.20; the docs name none) | blog: up to 6x throughput, up to 80 % lower TTFT (8-GPU H20 and H800 boxes) |
 | TensorRT-LLM | `host_cache_size` (off by default); priority 0 to 100 per token range | prioritised LRU | blog: up to 14x TTFT on H100 over PCIe, vs recompute (Llama 3 70B, multi-turn) |
-| Dynamo KVBM | tiers G1 to G4, NIXL moves blocks | UNVERIFIED; v1.6.0 status UNVERIFIED | docs (undated page): TTFT 2.2x to 12x vs vLLM GPU prefix cache (Qwen3-8B, H100) |
-| LMCache | layer outside the engine: CPU, SSD, Redis, S3, NIXL | UNVERIFIED | CacheBlend: TTFT 2.2x to 3.3x lower; CacheGen: KV 3.5x to 4.3x smaller |
+| Dynamo KVBM | tiers G1 to G4, NIXL moves blocks | priority, then LRU-like (repo design doc, v1.6.0); still shipped in v1.6.0 but not in its offload tutorial | docs (undated page): TTFT 2.2x to 12x vs vLLM GPU prefix cache (Qwen3-8B, H100) |
+| LMCache | layer outside the engine: CPU, SSD, Redis, S3, NIXL | LRU by default (code, v0.5.6); LFU, FIFO, MRU, ARC also exist | CacheBlend: TTFT 2.2x to 3.3x lower; CacheGen: KV 3.5x to 4.3x smaller |
 | Mooncake | Transfer Engine (RDMA) + Store (DRAM and SSD pool) | not read | Kimi: 75 % more requests under SLO; up to 525 % in simulation |
 
 <!--
-Here are six systems and what they report. Every number is published by the team behind the system, on a specific GPU and workload, and none is comparable with another. vLLM's offloading connector reports 2 to 22 times lower time-to-first-token on an H100 with Llama-3.1-8B, with the GPU prefix cache switched off, and about 6 percent throughput loss when nothing hits. SGLang HiCache reports up to 6 times throughput on 8-GPU boxes, and its eviction policy is unverified. TensorRT-LLM reports up to 14 times faster first token on an H100 over PCIe against recompute. Dynamo's KVBM reports 2.2 to 12 times, and its status in the latest release is unverified. LMCache is a layer outside the engine, and CacheBlend and CacheGen are its related papers. Mooncake, the Kimi platform, reports 75 percent more requests under the latency target. None of them is on an L4.
+Here are six systems and what they report. Every number is published by the team behind the system, on a specific GPU and workload, and none is comparable with another. vLLM's offloading connector reports 2 to 22 times lower time-to-first-token on an H100 with Llama-3.1-8B, with the GPU prefix cache switched off, and about 6 percent throughput loss when nothing hits. SGLang HiCache reports up to 6 times throughput on 8-GPU boxes, and its eviction is LRU by default; I read that in the code, because the documentation does not say. TensorRT-LLM reports up to 14 times faster first token on an H100 over PCIe against recompute. Dynamo's KVBM reports 2.2 to 12 times; in version 1.6.0 it is still shipped, but its offload tutorial now lists only LMCache, HiCache and FlexKV, and its eviction is priority first, then least recently used, from the design document. LMCache is a layer outside the engine, evicts least recently used first by default, and CacheBlend and CacheGen are its related papers. Mooncake, the Kimi platform, reports 75 percent more requests under the latency target. None of them is on an L4.
 -->
 
 ---
@@ -639,7 +639,7 @@ KV-aware routing moves the request to the cache instead of moving the cache to t
 
 | Model | Pixels per visual token | Tokens per image or video |
 |---|---|---|
-| LLaVA-1.5 | 336 px encoder, 24 x 24 grid | 576 (computed; count UNVERIFIED) |
+| LLaVA-1.5 | 336 px encoder, 24 x 24 grid | 576 (FastV and VisionZip papers) |
 | Qwen2.5-VL | 28 x 28 | 4 to 16,384 per image, set by min and max pixels |
 | Qwen3-VL | 32 x 32 (computed from config); video: 2 frames per token group | evaluation: 2 fps, up to 2,048 frames, under 224K video tokens |
 | Gemma 3 | fixed | 256 per image |
@@ -652,7 +652,7 @@ KV-aware routing moves the request to the cache instead of moving the cache to t
 <style scoped>table{font-size:28px}.tile{font-size:28px}</style>
 
 <!--
-Images and video enter the same decoder as text, so one visual token costs exactly as many KV bytes as one text token. What changes is how many tokens a picture becomes. LLaVA-1.5 uses a 336-pixel encoder, which I computed as 576 tokens; the count itself is not confirmed in the abstract. Qwen2.5-VL uses 28 by 28 pixels per token and allows 4 to 16,384 tokens per image. Qwen3-VL uses 32 by 32 pixels per token by my derivation from its config, and merges two video frames per token group; its report samples at 2 frames per second with a cap of 224 thousand video tokens. Gemma 3 fixes 256 tokens per image. With 144 KiB per token for Qwen3-VL-8B, one 1024 by 1024 image is about 144 MiB, and a video at the token cap would be about 31 GiB. All these are computed numbers, not measurements.
+Images and video enter the same decoder as text, so one visual token costs exactly as many KV bytes as one text token. What changes is how many tokens a picture becomes. LLaVA-1.5 uses a 336-pixel encoder, which gives 576 tokens; the FastV and VisionZip papers state that count. Qwen2.5-VL uses 28 by 28 pixels per token and allows 4 to 16,384 tokens per image. Qwen3-VL uses 32 by 32 pixels per token by my derivation from its config, and merges two video frames per token group; its report samples at 2 frames per second with a cap of 224 thousand video tokens. Gemma 3 fixes 256 tokens per image. With 144 KiB per token for Qwen3-VL-8B, one 1024 by 1024 image is about 144 MiB, and a video at the token cap would be about 31 GiB. All these are computed numbers, not measurements.
 -->
 
 ---
@@ -667,8 +667,8 @@ Images and video enter the same decoder as text, so one visual token costs exact
 ### Make it smaller
 
 - **FastV (ECCV 2024):** prunes visual tokens after layer 2 by attention; the paper reports 45 % fewer FLOPs on LLaVA-1.5-13B; layers 0 to 2 still hold the full KV
-- **VisionZip:** prunes inside the vision encoder (a 96.2 % TextVQA figure at 64 tokens is UNVERIFIED)
-- **VLCache:** reuses about 98 % of vision-token KV, recomputes about 2% (title only read, UNVERIFIED)
+- **VisionZip:** prunes inside the vision encoder; paper reports 96.2 % of TextVQA kept at 64 of 576 tokens with 30 minutes of projector tuning, 95.4 % without
+- **VLCache:** paper reports accuracy on par with full recomputation while computing only 2 to 5 % of the tokens, with 1.2x to 16x faster first token
 
 </div>
 <div class="card sage">
@@ -676,7 +676,7 @@ Images and video enter the same decoder as text, so one visual token costs exact
 ### Reuse it
 
 - **vLLM:** the image hash is added to the key of every block covering the image; same image at the same position only; processor cache and encoder cache with a token budget
-- **SGLang:** image hash folded into the radix key (secondhand, UNVERIFIED)
+- **SGLang:** image hash becomes a pad token id (1,000,000 + hash mod 2^30) in the radix key (read in the code, v0.5.20)
 - **TensorRT-LLM:** key = BLAKE3 of UUID and content; its docs disagree on reuse with multimodal (UNVERIFIED)
 
 </div>
@@ -687,7 +687,7 @@ Images and video enter the same decoder as text, so one visual token costs exact
 <style scoped>.card li{font-size:27px}.card h3{font-size:34px}</style>
 
 <!--
-Two things can be done about the size. The first is to prune visual tokens. FastV prunes them after layer two using attention, and the paper reports a 45 percent cut in FLOPs on LLaVA-1.5-13B at ECCV 2024; but the first layers still hold the full cache. VisionZip prunes inside the vision encoder, and VLCache reuses about 98 percent of the vision-token cache; for both I only have a search summary or a title, so those numbers are marked unverified and I do not rely on them. The second is reuse. In vLLM the image hash goes into the key of every block that covers the image, so blocks match only for the same image at the same position. That has a consequence: edit any earlier text and the chain of hashes breaks, so the image has to be prefilled again. SGLang and TensorRT-LLM have similar schemes, with unverified details.
+Two things can be done about the size. The first is to prune visual tokens. FastV prunes them after layer two using attention, and the paper reports a 45 percent cut in FLOPs on LLaVA-1.5-13B at ECCV 2024; but the first layers still hold the full cache. VisionZip prunes inside the vision encoder; its paper reports keeping 96.2 percent of the TextVQA score at 64 of 576 tokens when the projector is tuned for 30 minutes, and 95.4 percent without tuning. VLCache reuses vision-token cache for a repeated image; its abstract reports accuracy on par with full recomputation while computing only 2 to 5 percent of the tokens, and 1.2 to 16 times faster first token. The second is reuse. In vLLM the image hash goes into the key of every block that covers the image, so blocks match only for the same image at the same position. That has a consequence: edit any earlier text and the chain of hashes breaks, so the image has to be prefilled again. SGLang has a similar scheme: the image hash becomes a pad token id in the radix key, which I read in its code. TensorRT-LLM uses a BLAKE3 key, but its two documentation pages disagree on whether reuse works with multimodal models, so that part stays unverified.
 -->
 
 ---
@@ -702,12 +702,12 @@ A cache hit returns the first token sooner, so the time to first token (TTFT) le
 |---|---|---|
 | Early Bird (Song et al., arXiv 2024) | co-tenant on a black-box API, times its own requests | SGLang v0.3.0, Llama-3.1-70B-GPTQ-INT4: 1 sample TPR 0.88 at FPR 0.10; 10 samples TPR 0.99 at FPR 0.003; prompt stealing recovers 89.0 % of tokens, about 112.7 queries per token |
 | Auditing prompt caching (Gu et al., ICML 2025) | normal API user, timing crafted prompts | global cache sharing at 7 providers; per-organisation at 2; per-user at 1; at least 5 providers changed after disclosure |
-| vLLM CVE-2025-46570 | same timing test | versions below 0.9.0, low severity (CVSS 2.6), AUC 0.99 with an 8-token prefix (advisory snippet, UNVERIFIED) |
+| vLLM CVE-2025-46570 | same timing test | versions below 0.9.0, low severity (CVSS 2.6), AUC 0.99 with an 8-token prefix (advisory text; tested on vLLM 0.5.1, 70B GPTQ) |
 
 <style scoped>table{font-size:27px}</style>
 
 <!--
-Prefix caching has a security cost. A cache hit makes the first token faster, so anyone who can time requests can learn whether somebody else sent that prefix. The Early Bird paper shows a co-tenant attacker on a black-box API: against SGLang with Llama-3.1-70B it reports a true-positive rate of 0.88 at a false-positive rate of 0.10 from one sample, 0.99 and 0.003 from ten samples, and it recovers 89 percent of the tokens of a hidden prompt with about 113 queries per token. The auditing paper, at ICML 2025, tested real API providers and found global cache sharing at seven of them, per-organisation sharing at two, and per-user at one; at least five providers changed behaviour after disclosure. There is also a low-severity vLLM advisory; the details come from an advisory snippet, so they are marked unverified.
+Prefix caching has a security cost. A cache hit makes the first token faster, so anyone who can time requests can learn whether somebody else sent that prefix. The Early Bird paper shows a co-tenant attacker on a black-box API: against SGLang with Llama-3.1-70B it reports a true-positive rate of 0.88 at a false-positive rate of 0.10 from one sample, 0.99 and 0.003 from ten samples, and it recovers 89 percent of the tokens of a hidden prompt with about 113 queries per token. The auditing paper, at ICML 2025, tested real API providers and found global cache sharing at seven of them, per-organisation sharing at two, and per-user at one; at least five providers changed behaviour after disclosure. There is also a low-severity vLLM advisory, CVE-2025-46570 with a score of 2.6; I read its text, and the AUC of 0.99 with an 8-token prefix was measured on vLLM 0.5.1 with a 70B model.
 -->
 
 ---
@@ -740,13 +740,13 @@ The defences all trade hit rate for isolation. In vLLM and TensorRT-LLM a cache 
 |---|---|---|---|---|
 | vLLM (v0.32.0, 2026-10-18) | paged blocks; hashed prefix blocks, LRU | OffloadingConnector, LMCache, tiering spec | Nixl and Mooncake connectors (experimental) | not in the docs read |
 | SGLang (docs show no version) | radix tree, token level, LRU | HiCache: host and storage L3 | Mooncake or NIXL backend | cache-aware router (not tested by us) |
-| TensorRT-LLM (docs 2026-10-19; release tag UNVERIFIED) | paged blocks; radix search tree with 256-bit hashes, partial reuse | host_cache_size, priority retention | NIXL cache transceiver (UCX default) | through Dynamo |
+| TensorRT-LLM (docs 2026-10-19 = release v1.4.0rc1) | paged blocks; radix search tree with 256-bit hashes, partial reuse | host_cache_size, priority retention | NIXL cache transceiver (UCX default) | through Dynamo |
 | Dynamo (docs latest v1.6.0; most pages v1.2.0 or dev) | engine-agnostic: vLLM, SGLang, TensorRT-LLM | KVBM tiers G1 to G4, or LMCache, HiCache, FlexKV | NIXL, GPU to GPU | KV-aware router, Planner |
 
 <style scoped>table{font-size:26px}</style>
 
 <!--
-This table compares the four engines on the five topics of the last slides. The versions matter, because these projects move fast: I read vLLM version 0.32.0 from 18 October 2026, the TensorRT-LLM documentation built on 19 October, and for Dynamo the latest documentation is version 1.6.0 but most pages I could read were from version 1.2.0 or the dev branch. SGLang's pages show no version. vLLM and SGLang use paged or radix structures with LRU eviction. TensorRT-LLM adds partial reuse and priority retention. Dynamo is not an engine but a layer on top of the others that adds the tiers, NIXL transfer and the KV-aware router. The Dynamo documentation also changed: its offload guide now lists LMCache, HiCache and FlexKV as backends, so the status of its own KVBM in version 1.6.0 is unverified.
+This table compares the four engines on the five topics of the last slides. The versions matter, because these projects move fast: I read vLLM version 0.32.0 from 18 October 2026, the TensorRT-LLM documentation built on 19 October, which is the release candidate 1.4.0rc1, and for Dynamo the latest documentation is version 1.6.0 but most pages I could read were from version 1.2.0 or the dev branch. SGLang's pages show no version. vLLM and SGLang use paged or radix structures with LRU eviction. TensorRT-LLM adds partial reuse and priority retention. Dynamo is not an engine but a layer on top of the others that adds the tiers, NIXL transfer and the KV-aware router. The Dynamo documentation also changed: its offload guide now lists LMCache, HiCache and FlexKV as backends, but KVBM itself is still shipped in version 1.6.0: it has a configuration reference and launch scripts, only the offload tutorial does not mention it.
 -->
 
 ---
@@ -894,7 +894,7 @@ Not everything worked. We split prefill and decode over two L4 GPUs connected by
 
 ### 1. Reuse beyond exact prefixes
 
-Radix and block hashes miss when one early token changes. CacheBlend reuses non-prefix chunks, VLCache reuses vision KV; eviction policies of HiCache, KVBM and LMCache are undocumented (UNVERIFIED)
+Radix and block hashes miss when one early token changes. CacheBlend reuses non-prefix chunks, VLCache reuses vision KV; eviction policies of HiCache, KVBM and LMCache are not in the user docs (found only in the code or design notes: LRU by default)
 
 </div>
 <div class="card sage">
