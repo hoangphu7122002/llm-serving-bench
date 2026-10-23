@@ -11,7 +11,7 @@ Order: 3, 1, 5, 6, 4, 2, 8, 9; chapter 7 after the GPU experiments; chapter 10 l
 | 6 | Multi-GPU | | not started | | | |
 | 4 | Performance Model | | not started | | | |
 | 2 | Background and Related Work | | not started | | | |
-| 8 | Serving System | | not started | | | |
+| 8 | Serving System | feat/report-ch08-system | written and audited (~17.7 pages) | 8 of 8 | yes (qa/08-factcheck.md) | no new bib entries; human-check items and Ch1 mismatches in the qa file |
 | 9 | Evaluation | | not started | | | |
 | 7 | KV Cache Frameworks and Offloading | | waits for GPU experiments | | | |
 | 10 | Discussion, Limitations, Conclusion | | last | | | |

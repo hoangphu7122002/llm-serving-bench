@@ -1,0 +1,6 @@
+config,mean,sd,seeds
+LLM alone (24a),0.906,0.017,3
++ embedding 0.2/s (25a),0.904,0.02,3
++ embedding + VLM (25c),0.508,0.028,3
+"VL model, text, SGLang (26a)",0.664,0.069,3
+"VL model, text, vLLM (26c)",0.888,0.0,1
