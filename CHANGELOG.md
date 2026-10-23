@@ -1734,7 +1734,7 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Run 20261023-1225 on one L4 (Modal, ngocle workspace), Qwen3-4B FP8, U = 260 and 520, one seed each: radix only (16 GiB RAM) against `--enable-hierarchical-cache --hicache-size 64` (128 GiB RAM, `hicache_size: 64` in the server arguments). `scripts/analysis/hicache_compare.py` reads the two run folders.
 - Result: prefix hit 23.1 % -> 34.6 % at U=260 (+11.5 points) and 16.0 % -> 29.2 % at U=520 (+13.2); prefill busy 0.210 -> 0.179 and 0.489 -> 0.414 (-15 %); standard SLO share 0.914 -> 0.927 at 260 and 0.582 -> 0.770 at 520 (relaxed 0.869 -> 0.951).
 - Reading: note 20's simulation predicted hit 23 -> 36 % and prefill busy -16 % with 64 GB; both measured values fall inside that prediction, so it is supported. One seed only: the gain at U=520 (standard +0.19) is large enough to be worth 3 seeds before it goes in the report as a headline; no error bars yet.
-- Not checked: the host-pool size line in `server.log` was not found by grep (only the server arguments confirm 64 GB); whether `cached_tokens` counts tokens loaded back from the host tier is still open.
+- Host pool confirmed: line 28 of 29b `validate/server.log` reads "Allocating kv hierarchical KV host pool: 868056 tokens, 64.00 GB host memory" (the first check searched `session.log`, not `server.log`). Still open: whether `cached_tokens` counts tokens loaded back from the host tier.
 - Cost about 3.5 USD (estimate); both apps stopped, no container left. Raw output in `results/runs/20261023-1225_session29{a,b}_*` (not committed; HF push by the harness).
 
 ## Step 160 — Mini-project deck written: 38 slides, 21 large figures, speaker notes (2026-10-23)
