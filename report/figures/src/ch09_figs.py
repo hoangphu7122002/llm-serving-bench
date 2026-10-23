@@ -19,10 +19,13 @@ GPUS = {"1xL4": 1, "2xL4": 2, "4xL4": 4}
 TIERS = ("strict", "standard", "relaxed")
 
 # ---- constants with sources ------------------------------------------------------------------------------------
-PRICE_L4_ALLIN = 1.1     # USD per L4-hour, GPU + 4 CPU + 16 GiB on Modal (docs/reports/final-capacity-summary.md; runbook-gpu-session-modal.md: 0.80 + 0.32)
-PRICE_L4_GPU = 0.80      # GPU only: 0.000222 USD/s x 3600 (note 39; docs/ops/runbook-gpu-session-modal.md)
-PRICE_L40S_ALLIN = 2.3   # L40S, same basis (runbook-gpu-session-modal.md; note 14)
-PRICE_L40S_GPU = 1.95    # GPU only (runbook-gpu-session-modal.md)
+# Base price of the report: Modal list price, GPU only (CPU and memory are billed separately by Modal and are NOT in the base).
+PRICE_L4_GPU = 0.80      # GPU only: 0.000222 USD/s x 3600 (note 39; docs/ops/runbook-gpu-session-modal.md; scripts/vendors/modal/accounts.py)
+PRICE_L40S_GPU = 1.95    # GPU only (runbook-gpu-session-modal.md; accounts.py)
+# Sensitivity only: the runbook adds 0.32 USD/h for the 4 CPU cores and 16 GiB of each container (0.80 + 0.32 = 1.12, written as about 1.1;
+# L40S about 2.3). The 1.1 of docs/reports/final-capacity-summary.md is the same number, there without a stated basis.
+PRICE_L4_ALLIN = 1.1
+PRICE_L40S_ALLIN = 2.3
 BEST_CASE_TPS = 1122     # SGLang, 1 x L4, 32 streams, 100-200 token prompts, no think time (note 21, session 20a)
 CYCLE_S = 354.5          # 351.5 s mean think time + 3 s wait (note 12)
 EST = {"bf16 Triton,\nPyTorch sampler": 201, "+ FlashInfer,\nmixed chunk": 214, "+ FP8 weights\nand KV cache": 498}  # capacity search over C (notes 06, 07)
@@ -76,7 +79,7 @@ def fig_edges():
             holds, fails = EDGE[lay][t]
             if holds is None:
                 continue
-            for ax, den in ((a, n), (b, n * PRICE_L4_ALLIN)):
+            for ax, den in ((a, n), (b, n * PRICE_L4_GPU)):
                 x = j + (i - 1) * width
                 hv, fv = holds / den, fails / den
                 ax.bar(x, hv, width * 0.92, color=LAY_COLOR[lay], edgecolor="k", lw=0.5)
@@ -89,7 +92,7 @@ def fig_edges():
         ax.set_xlim(-0.6, 2.5)
         ax.text(0, ax.get_ylim()[1] * 0.04, "no layout\npasses", ha="center", va="bottom", fontsize=7.5)
     a.set_ylim(0, 640)
-    b.set_ylim(0, 560)
+    b.set_ylim(0, 800)
     a.texts[0].set_y(25)
     b.texts[0].set_y(22)
     h = [Patch(fc=LAY_COLOR[k], ec="k", lw=0.5, label=LAY_LABEL[k]) for k in LAY_COLOR]
@@ -113,7 +116,7 @@ def cost_numbers():
 
 
 def tok_cost(lay, tps):
-    price = {"1xL4": PRICE_L4_ALLIN, "2xL4": 2 * PRICE_L4_ALLIN, "4xL4": 4 * PRICE_L4_ALLIN, "L40S": PRICE_L40S_ALLIN}[lay]
+    price = {"1xL4": PRICE_L4_GPU, "2xL4": 2 * PRICE_L4_GPU, "4xL4": 4 * PRICE_L4_GPU, "L40S": PRICE_L40S_GPU}[lay]
     return price / (tps * 3600 / 1e6)
 
 
@@ -123,11 +126,11 @@ def fig_cost():
     names = ["1xL4", "2xL4", "4xL4", "1xL40S SGLang", "1xL40S vLLM"]
     lab = [r"1 $\times$ L4", r"2 $\times$ L4", r"4 $\times$ L4", "L40S\nSGLang", "L40S\nvLLM"]
     x = np.arange(len(names))
-    a.bar(x - 0.19, [c[n]["per100_allin"] for n in names], 0.36, color=[LAY_COLOR.get(n, PINK) for n in names], edgecolor="k", lw=0.5, label="GPU, CPU and RAM (1.1 / 2.3 USD per hour)")
-    a.bar(x + 0.19, [c[n]["per100_gpu"] for n in names], 0.36, color="white", edgecolor=[LAY_COLOR.get(n, PINK) for n in names], hatch="////", lw=0.6, label="GPU only (0.80 / 1.95 USD per hour)")
+    a.bar(x - 0.19, [c[n]["per100_gpu"] for n in names], 0.36, color=[LAY_COLOR.get(n, PINK) for n in names], edgecolor="k", lw=0.5, label="GPU only (0.80 / 1.95 USD per hour), base")
+    a.bar(x + 0.19, [c[n]["per100_allin"] for n in names], 0.36, color="white", edgecolor=[LAY_COLOR.get(n, PINK) for n in names], hatch="////", lw=0.6, label="with CPU and RAM (about 1.1 / 2.3 USD per hour)")
     for xi, n in zip(x, names):
-        a.text(xi - 0.19, c[n]["per100_allin"] + 0.01, f"{c[n]['per100_allin']:.2f}", ha="center", va="bottom", fontsize=6.8)
-        a.text(xi + 0.19, c[n]["per100_gpu"] + 0.01, f"{c[n]['per100_gpu']:.2f}", ha="center", va="bottom", fontsize=6.8)
+        a.text(xi - 0.19, c[n]["per100_gpu"] + 0.01, f"{c[n]['per100_gpu']:.2f}", ha="center", va="bottom", fontsize=6.8)
+        a.text(xi + 0.19, c[n]["per100_allin"] + 0.01, f"{c[n]['per100_allin']:.2f}", ha="center", va="bottom", fontsize=6.8)
     a.set_xticks(x)
     a.set_xticklabels(lab, fontsize=7.5)
     a.set_ylabel("USD per hour per 100 users")
@@ -150,7 +153,7 @@ def fig_cost():
     b.set_xticks(xb)
     b.set_xticklabels(bl + [r"1 $\times$ L4" + "\nbest case"], fontsize=7.2)
     b.set_ylabel("USD per million output tokens")
-    b.set_ylim(0, 6.3)
+    b.set_ylim(0, 4.6)
     b.grid(axis="x", visible=False)
     a.set_title("(a) per 100 users", loc="left", fontsize=8.5)
     b.set_title("(b) per output token at the edge", loc="left", fontsize=8.5)
@@ -325,10 +328,10 @@ def fig_sensitivity():
     p = np.linspace(0.3, 1.6, 100)
     for lay, u in (("1xL4", 225), ("2xL4", 640), ("4xL4", 1200)):
         a.plot(p, u / (GPUS[lay] * p), color=LAY_COLOR[lay], lw=1.2, label=LAY_LABEL[lay])
-    for pv, ls in ((0.80, ":"), (1.10, "--")):
+    for pv, ls in ((0.80, "-"), (1.10, "--")):
         a.axvline(pv, color=GREY, ls=ls, lw=0.9)
-    a.text(0.81, 1090, "0.80", fontsize=7, color=GREY)
-    a.text(1.11, 1090, "1.10", fontsize=7, color=GREY)
+    a.text(0.79, 1140, "0.80\nbase", fontsize=7, color=GREY, va="top", ha="right")
+    a.text(1.12, 1140, "1.1 with\nCPU, RAM", fontsize=7, color=GREY, va="top")
     a.set_xlabel("USD per GPU-hour")
     a.set_ylabel("users per USD per hour")
     a.set_ylim(0, 1150)

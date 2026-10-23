@@ -154,3 +154,5 @@ Float parameters (`topfraction` etc.) were added to `common/macros.tex` and `\fi
 ## Undefined references
 
 None: `sec:ch09` and `sec:ch10` are defined by the chapter 9 and 10 stubs. CH8 references them in §8.8 and §8.12; they must keep these labels.
+
+> Reprice (2026-10-23): every price-dependent number in this file (1.1 USD/h, users per USD/h, USD per 100 users, scaling-simulation costs, "27 % lower") is superseded by `reprice.md`; the base is now 0.80 USD per L4-hour, GPU only.

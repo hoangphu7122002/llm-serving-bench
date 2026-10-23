@@ -80,3 +80,5 @@ Checked against the repo, not copied from the draft. "SLO" = docs/reports/result
 | 74 | flow-tp figure | 2 all-reduces per layer, 36 layers = 72, 256 x 2,560 16-bit = 1.31 MB, 94 MB per chunk; split of attention and feed-forward weights in halves | chapter TP section; N16 §3 (E3); Megatron split is from the cited paper, not from our code | ok (no column/row labels drawn) |
 | 75 | flow-pd figure | 141 MiB, ~0.03 s transfer, queue-1 median 0.9 to 4 s and 85 to 315 s, 72 to 77 waiting, pool 79 %, chunk 256, router sends request to prefill and decode | chapter PD section; N18 §7.2; adapters.py _handle_pd | ok |
 | 76 | flow-lora figure | request field lora_path, all adapters in CPU memory, 8 slots, LRU, csgmv, y = Wx + B(Ax) in q/k/v/o x 36 | N08 §3-§4 (lines on WithLoRA, slots, LRU); chapter eq. ch06-lora | ok |
+
+> Reprice (2026-10-23): every price-dependent number in this file (1.1 USD/h, users per USD/h, USD per 100 users, scaling-simulation costs, "27 % lower") is superseded by `reprice.md`; the base is now 0.80 USD per L4-hour, GPU only.

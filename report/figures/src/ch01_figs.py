@@ -267,7 +267,7 @@ def fig_capacity():
     panels = [
         ("users at the standard edge", cap.holds, cap.fails),
         ("users per GPU", cap.holds / cap.gpus, cap.fails / cap.gpus),
-        (f"users per \\$/h (L4 at \\${usd}/h)", cap.holds / (cap.gpus * usd), cap.fails / (cap.gpus * usd)),
+        (f"users per \\$/h (L4 at \\${usd:.2f}/h)", cap.holds / (cap.gpus * usd), cap.fails / (cap.gpus * usd)),
     ]
     fig, axes = plt.subplots(1, 3, figsize=(6.8, 2.9), gridspec_kw={"wspace": 0.42})
     cols = [BLUE, ORANGE, GREEN]

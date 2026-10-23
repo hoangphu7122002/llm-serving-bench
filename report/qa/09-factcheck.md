@@ -68,3 +68,5 @@ Sources: `docs/reports/final-capacity-summary.md` (FCS), `results-slo-table.md` 
 - Ch1 L96: prefix cache "9 points at about 15 %" vs 8.2 at 14.9 % (Ch5, Ch9).
 - Ch8b L244: Mac "about 40 users" vs 41 elsewhere in Ch8b.
 - Note 38 summary says cross-region +0.2 to +0.5 s; its data (and Ch8b, Ch9) are 0.30-0.49 s.
+
+> Reprice (2026-10-23): every price-dependent number in this file (1.1 USD/h, users per USD/h, USD per 100 users, scaling-simulation costs, "27 % lower") is superseded by `reprice.md`; the base is now 0.80 USD per L4-hour, GPU only.

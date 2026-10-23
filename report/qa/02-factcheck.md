@@ -101,3 +101,5 @@ Status: ok = matches source; fixed = text changed; UNVERIFIED = could not confir
 - `make -C report pdf`: 0 errors, 0 undefined refs/cites, 0 Overfull (whole report).
 - Half-empty float page with Table 6 alone fixed: tables 6 and 7 `\footnotesize`, `[!t]`, moved to the start of their sections.
 - Figures: paged (label "1,180" overlapping hatch), radix ("3 tokens" contradicted caption), spec-decode ("no speedup" label crossed by curve) fixed in `ch02_figs.py` and regenerated.
+
+> Reprice (2026-10-23): every price-dependent number in this file (1.1 USD/h, users per USD/h, USD per 100 users, scaling-simulation costs, "27 % lower") is superseded by `reprice.md`; the base is now 0.80 USD per L4-hour, GPU only.
