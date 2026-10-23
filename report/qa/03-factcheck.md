@@ -150,3 +150,52 @@ Recomputed from `data/traces/requests.parquet` and `data/traces/raw/*.csv` (duck
 ## Follow-up (writer)
 
 - Table `tab:ch03-attain`: the TTFT p50 column of note 32 (1.02 s for prompts of 3k or more) cannot be right next to a standard attainment of 0.79 (a median above 1 s would put attainment below 0.5). The column and the sentence using it were removed; note 32 needs a human check of how that column was computed.
+
+## Revision after the audit (2026-10-23): new or changed numbers
+
+"S" = `report/figures/src/ch03_calibrated.py` output (`report/figures/data/ch03-pd-*.csv`); "SPEC" = 200,000 draws of `workloads/specs/assistant-mix.yaml` with `src/workload/spec/domain/spec.py`, seed 0.
+
+| # | claim (short) | value in text | source | verdict |
+|---|---|---|---|---|
+| R1 | Table 1 data rows (header excluded) | 27,303,999 / 16,803,695 / 5,344,021 | `wc -l` minus 1 (row 6 above) | ok |
+| R2 | per-token cost, datasheet bf16 (ms) | prefill 0.066; decode 1.975 / 3.325 / 2.627 | S: 0.0665 / 1.9754 / 3.3251 / 2.6266 (= old 0.000066 s etc.) | ok |
+| R3 | per-token cost, FP8 calibrated (ms) | prefill 0.197; decode 1.477 / 2.152 / 1.803 | S: 0.1970 / 1.4768 / 2.1517 / 1.8025 | ok |
+| R4 | calibration: prefill eff 16.9 % of FP8 peak; +7.8 ms per decode step; 0.197 ms/token; TPOT 21.6 ms at ctx 1,486; run 8a, 167 requests | text | N12 section 4, `results/analysis/predict/calibration.txt`; S prints eff 0.1687, overhead 7.83 ms | ok |
+| R5 | prefill share of GPU time, calibrated: chat / rag / code / pooled | 56.9 / 93.6 / 92.4 / 75.8 % | S (`ch03-pd-shares.csv`); audit re-run 57 / 94 / 92 / 76 | ok |
+| R6 | FP8 at datasheet speeds = same shares as bf16 | text | S: fp8-datasheet rows identical to bf16-datasheet | ok |
+| R7 | sent mix (76.6/13.4/10, trace class means): tokens / datasheet / calibrated | 94.6 / 36.3 / 69.6 % | S row `spec-mix`; N13 section 6 gives 94.6 % and ~36 % | ok |
+| R8 | worked example, median chat: 39 ms + 85 ms -> 31 %; 116 ms + 64 ms -> 65 % | text | 588 x 0.06649 = 39.1, 43 x 1.9754 = 84.9, 31.5 %; 588 x 0.197 = 115.8, 43 x 1.4768 = 63.5, 64.6 % | ok |
+| R9 | prefill 5.9x slower than datasheet, decode 1.5x at batch 16 | text | 0.197 / 0.0332 = 5.93; 1.4768 / 0.9877 = 1.50 | ok |
+| R10 | L40S prefill predicted within 3 % | text | N12 section 4 (+3 %) | ok |
+| R11 | batch sensitivity, pooled share: calibrated 46.5 / 62.6 / 84.7 % at batch 4 / 8 / 32; datasheet 18.5 / 30.1 / 56.6 % | text | S (`ch03-pd-batch.csv`) | ok |
+| R12 | by hour, calibrated pooled 68.9 % (h10) -> 81.4 % (h20); chat 55.9-57.9 % | text | S (`ch03-pd-hourly.csv`): 0.6887, 0.8137; 0.5586-0.5785 | ok |
+| R13 | by hour, datasheet 35.6 % (h08-10) -> 51.8 % (h19-20) | text | S: 0.3560, 0.5181 (row 51 above) | ok |
+| R14 | old workload output 250 above p90 for two of three sources | text | output p90 342 (conv), 43 (code), 144 (burstgpt) | ok |
+| R15 | long tail per source 31.6 / 29.7 / 42.8 % | text | `ch03-lorenz.csv` after tie interpolation: 0.316103 / 0.296509 / 0.428497; pooled 0.336622 | fixed (BurstGPT 42.9 -> 42.8; was the end of a tie group) |
+| R16 | arrivals table peak factors 29.34 / 19.87, CV 17.23 (two decimals in every column) | table | arrivals.csv 29.340 / 19.865 (hourly CSV: 19.8651) / 17.229 | ok |
+| R17 | peak hour factor maps to active users if Z does not change over the day | text | our assumption, labelled in text | ok (assumption) |
+| R18 | spec session shares 0.4673 / 0.3048 / 0.2279; chat mean 3.74 turns, median 2; rag, code 1 turn | text | `assistant-mix.yaml` header and classes | ok |
+| R19 | follow-up length placeholder, chat median 60 | text | `assistant-mix.yaml` line 8 and `followup_tok` | ok |
+| R20 | mean prompt / output as sent 2,004 / 96 | text | N12 line 7 | ok |
+| R21 | spec draws 13.7 % of rag first prompts below 2,048 | text | SPEC: 0.1373 (audit said ~15 %) | ok |
+| R22 | spec first prompts >= 3,000: rag 59.6 %, code 31.4 % -> 8.0 % and 3.1 % of requests | text | SPEC: 0.5959 x 0.134 = 0.080; 0.3144 x 0.10 = 0.031 | ok |
+| R23 | rag + code = 23.4 % of requests sent | text | 13.4 + 10 | ok |
+| R24 | 225 users keep 1.7-2.2 requests in flight -> about 100-130 users per request in flight | text | N32 section 3; 225 / 2.2 = 102, 225 / 1.7 = 132 | ok |
+| R25 | TTFT p50 column of Table 10 (0.13 / 0.42 / 1.02 / 0.40 s) restored | table | N32 section 2 | ok (see Audit follow-up) |
+| R26 | pooled 0.896 vs per-seed 0.906 +- 0.017 | footnote | N32 section 2; CAP (24a) | ok |
+| R27 | engines: run 1 slowest for Spark (2.7-3.7x) and DuckDB (up to 1.7x, Q1), not always Polars | text | table: DuckDB 8.40 / 4.95 = 1.70, Polars Q1 run 1 = best | ok |
+| R28 | longest prompt of our runs about 8,200 tokens | text | N11 section E (8.2k) | ok |
+| R29 | figure fixes: heatmap vmin 1; classes label 8.4 and 0.8; long tail interpolated; gap axis to last non-empty bin; think time integer-aligned bins per decade; engine labels; 1 x L4 title | figures | `ch03_figs.py`, `ch03_extract.py` | fixed |
+
+## Audit follow-up
+
+Items of `audit-ch01-ch03.md` (Chapter 3) handled differently from the audit's proposal, with the reason:
+
+- 3.2 / "Needs human check" above: resolved. The TTFT p50 of 1.02 s for prompts >= 3,000 is consistent with 79 % meeting standard, because rag and code requests have a 2 s limit (`config/slo.yaml`); the column is restored and the earlier "Follow-up (writer)" entry is withdrawn.
+- 3.3: instead of the empty-L4 estimate (145 users per request at R = 2.45 s) the text uses the measured 1.7-2.2 requests in flight at 225 users (note 32, section 3), which needs no lower-bound caveat.
+- 3.8: the audit's "about 15 %" of rag prompts below 2,048 is 13.7 % in 200,000 draws; the text gives 13.7 %.
+- 3.11: k-means agreement on chat against rag alone was not recomputed (no k-means re-run here); the text says code cannot be recovered by shape and that we did not repeat the comparison.
+- 3.14: "Run 1 is slower for every engine" is not true for Polars (Q1 run 1 = best, Q3 run 1 = median); the text says Spark and DuckDB, not always Polars.
+- 3.31: `\fig` is a shared macro with `[htbp]`; it was not changed. Tables of this chapter use `[tbp]`, figure widths went from 0.95-0.98 to 0.75-0.9, and the rendered pages show no half-empty float page and no sentence split by float pages.
+- 3.34 (Figure 13): the rag prompt panel is already on a log axis (`set_xscale("log")`); it looks linear because the range is 2,048-8,000. Axis label now says "tokens (log)".
+- 3.30: the 4V table stays in Chapter 3 (its home) and is now referenced; Chapter 1's copy (`tab:ch01-4v`) should be cut there, not here.

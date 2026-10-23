@@ -75,7 +75,8 @@ llm-serving-bench/
 │   ├── experiments/            #   g1-dev-qwen3-0.6b · g2-baseline-qwen3-4b · g3-probe-backends (probe)
 │   └── plans/                  #   backends.yaml · quant-cache.yaml · … · two-l4-*.yaml (2xL4 layouts) · pd-debug*.yaml (PD debug
 │                               #   matrix, note 18) · four-l4-*.yaml (4xL4 layouts, note 16 §9; -admit: §9.2):
-│                               #   steps, params, time cap, the question
+│                               #   steps, params, time cap, the question; optional `memory_gb:` = Modal container RAM (only
+│                               #   one-l4-hicache-64, note 20 §5 item 3: docs/ops/plans/hicache-offload.md)
 │
 ├── workloads/specs/            # synthetic-1000x250.yaml (matches make predict) · assistant-mix.yaml (placeholder)
 │

@@ -1,0 +1,10 @@
+label,session,U,strict,standard,relaxed,n,ttft_miss_pct,tpot_miss_pct,gap_p90_ms
+SGLang default chunk,4d,450,0.499,0.817,0.951,711.0,6.5,12.9,617.0
+SGLang chunk 256,4e,450,0.459,0.842,0.982,710.0,13.0,4.6,104.0
+SGLang chunk 512,4f,450,0.462,0.799,0.934,742.0,12.0,13.0,120.0
+SGLang chunk 1024,4g,450,0.498,0.818,0.931,741.0,9.0,14.0,196.0
++ torch.compile (chunk 256),4h,450,0.414,0.746,0.904,739.0,22.0,10.0,
++ schedule lpm (chunk 256),4i,450,0.407,0.785,0.918,740.0,17.4,7.8,103.0
+"vLLM Marlin FP8, budget 256",7a,450,0.316,0.607,0.859,737.0,32.0,18.5,111.0
+"vLLM triton FP8, budget 256",7b,450,0.435,0.825,0.915,741.0,16.9,0.8,90.0
+"vLLM triton FP8, budget 512",7c,450,0.422,0.78,0.934,740.0,14.1,13.6,123.0

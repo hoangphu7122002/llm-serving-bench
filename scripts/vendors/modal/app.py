@@ -334,10 +334,12 @@ if TRTLLM_ON:  # only BENCH_TRTLLM=1 (cli.py --image trtllm) defines it: other r
         return _run(f"timeout --signal=INT {_attempt_s(hours, env)} bash -c {_quote(cmd)}", env)
 
 
-def _remote(gpu: str, image_name: str = ""):
+def _remote(gpu: str, image_name: str = "", memory_gb: float = 0.0):
     """gpu_run on `gpu`; CPU and RAM scale with the GPU count ("L4:2" → 8 cores, 32 GB): each replica runs
     its own engine processes (tokenizer, scheduler, detokenizer) next to the router and the load generator.
-    image_name "trtllm": the TensorRT-LLM function (needs BENCH_TRTLLM=1, which cli.py sets)."""
+    image_name "trtllm": the TensorRT-LLM function (needs BENCH_TRTLLM=1, which cli.py sets).
+    memory_gb > 0: the container's RAM in GiB instead of MEMORY_MB x GPUs (plans with a `memory_gb:` key, e.g.
+    one-l4-hicache-64: a 64 GB host KV pool); 0 = the default, every other plan is unchanged."""
     n = _gpu_count(gpu)
     fn = gpu_run
     if image_name == "trtllm":
@@ -348,7 +350,16 @@ def _remote(gpu: str, image_name: str = ""):
         fn = globals()["gpu_run_trtllm"]
     elif image_name:
         raise SystemExit(f"--image {image_name}: '' (default) | trtllm")
-    return fn.with_options(gpu=gpu, cpu=CPU * n, memory=MEMORY_MB * n)
+    memory_mb = int(memory_gb * 1024) if memory_gb > 0 else MEMORY_MB * n
+    return fn.with_options(gpu=gpu, cpu=CPU * n, memory=memory_mb)
+
+
+# the RAM the container sees: gVisor's /proc/meminfo and the cgroup limit (may differ from the request)
+MEMINFO_CMD = (
+    "echo '--- container memory ---'; grep -E 'MemTotal|MemAvailable' /proc/meminfo; "
+    "for f in /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory/memory.limit_in_bytes; do "
+    '[ -r "$f" ] && echo "$f $(cat $f)"; done; true'
+)
 
 
 def _git_env() -> dict[str, str]:
@@ -367,24 +378,35 @@ def setup(models: str = "qwen3-4b,qwen3-4b-fp8") -> None:
 
 
 @app.local_entrypoint()
-def check(gpu: str = "L4", engine: str = "sglang") -> None:
+def check(gpu: str = "L4", engine: str = "sglang", memory_gb: float = 0.0) -> None:
     """Versions, GPU, models and the flags the plans use — the Modal twin of the record step.
 
     --engine sglang (default, as before) | vllm | all: which engine venv(s) to report (and the vLLM flags);
     trtllm: the TensorRT-LLM image (note 22; BENCH_TRTLLM=1, set by cli.py) = the gate of plan
-    trtllm-l4-screen."""
+    trtllm-l4-screen.
+
+    --memory-gb N: ask for N GiB of container RAM (plans with a `memory_gb:` key) and print what the container
+    really sees (/proc/meminfo, cgroup limit) after the checks."""
     if engine not in ("sglang", "vllm", "all", "trtllm"):
         raise SystemExit(f"--engine {engine}: sglang | vllm | all | trtllm")
     cmd = _check_cmd(engine)
-    rc = _remote(gpu, "trtllm" if engine == "trtllm" else "").remote(cmd, gpu, 0.25, _git_env())
+    if memory_gb > 0:
+        cmd += f"; {MEMINFO_CMD}"
+    rc = _remote(gpu, "trtllm" if engine == "trtllm" else "", memory_gb).remote(cmd, gpu, 0.25, _git_env())
     raise SystemExit(rc)
 
 
 @app.local_entrypoint()
-def probe(cmd: str, gpu: str = "L4", minutes: float = 10, engine: str = "trtllm") -> None:
+def probe(
+    cmd: str, gpu: str = "L4", minutes: float = 10, engine: str = "trtllm", memory_gb: float = 0.0
+) -> None:
     """Run one shell command in the engine's container (a few minutes of GPU): quick environment checks,
-    e.g. does MPI spawn work here (note 22). --engine trtllm needs BENCH_TRTLLM=1 (cli.py sets it)."""
-    rc = _remote(gpu, "trtllm" if engine == "trtllm" else "").remote(cmd, gpu, minutes / 60, _git_env())
+    e.g. does MPI spawn work here (note 22). --engine trtllm needs BENCH_TRTLLM=1 (cli.py sets it);
+    --engine "" = the default (SGLang / vLLM) image. --memory-gb N: N GiB of container RAM
+    (docs/ops/plans/hicache-offload.md)."""
+    rc = _remote(gpu, "trtllm" if engine == "trtllm" else "", memory_gb).remote(
+        cmd, gpu, minutes / 60, _git_env()
+    )
     raise SystemExit(rc)
 
 
@@ -439,7 +461,9 @@ def _check_cmd(engine: str) -> str:
         "ls /models && echo commit $BENCH_GIT_COMMIT dirty=$BENCH_GIT_DIRTY && "
         f"{SGLANG_PY} -m sglang.launch_server --help > /tmp/help.txt 2>&1; "
         "for f in attention-backend sampling-backend kv-cache-dtype mem-fraction-static "
-        "chunked-prefill-size disaggregation-mode disaggregation-transfer-backend; do "
+        "chunked-prefill-size disaggregation-mode disaggregation-transfer-backend "
+        # HiCache (plan one-l4-hicache-64, note 20 §5): host KV pool flags + the cache report (prefix_hit)
+        "enable-hierarchical-cache hicache-size hicache-write-policy enable-cache-report; do "
         'grep -q -- "--$f" /tmp/help.txt && echo "flag --$f ok" || echo "flag --$f MISSING"; done'
     )
     if engine == "sglang":
@@ -487,18 +511,22 @@ def session(
     driver: str = "",
     env_json: str = "",
     image: str = "",
+    memory_gb: float = 0.0,
 ) -> None:
     """`bash scripts/run_plan.sh <plan>` (same driver as on the Studio) into /results/runs/<run name>.
 
     --env-json '{"VALIDATE_USERS": "300,450"}': plan params for this run (env beats the plan's default).
-    --image trtllm: in the TensorRT-LLM image (plan trtllm-l4-screen, note 22; needs BENCH_TRTLLM=1)."""
+    --image trtllm: in the TensorRT-LLM image (plan trtllm-l4-screen, note 22; needs BENCH_TRTLLM=1).
+    --memory-gb N: container RAM in GiB (cli.py passes the plan's `memory_gb:` key; 0 = the default)."""
     name = f"{session_id}_session{session_no}_{plan}"
     env = _session_env(name, session_id, session_no, hours, uuid.uuid4().hex)
     cmd = f"mkdir -p $SESSION_DIR && bash {driver or 'scripts/run_plan.sh'} {_quote(plan)}"
     # spawn, not a blocking call: that call is owned by this process, so when the laptop sleeps (lid closed)
     # Modal cancels the running input ~2 min later ("Received a cancellation signal", 24a, 25c);
     # a spawned call lives on Modal.
-    call = _remote(gpu, image).spawn(cmd, gpu, hours, {**_git_env(), **json.loads(env_json or "{}"), **env})
+    call = _remote(gpu, image, memory_gb).spawn(
+        cmd, gpu, hours, {**_git_env(), **json.loads(env_json or "{}"), **env}
+    )
     print(f"spawned {call.object_id}: the run no longer needs this laptop; progress: modal app logs <app id>")
     print(f"results: modal volume get bench-results runs/{name} results/runs/")
 

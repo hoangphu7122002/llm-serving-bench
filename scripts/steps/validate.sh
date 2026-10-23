@@ -32,6 +32,8 @@
 #           VALIDATE_WORKERS=4: the load generator runs the users in 4 processes (user i → process i % 4; same users,
 #           same window, outputs merged; level json "workers"). Default unset = one process, as every earlier run.
 #           For a busy container (4 x L4: 4 engines + router + client), note 16 §9.4. The dry run uses it too.
+#           VALIDATE_WARMUP_S=1200: seconds of load before EACH level's measured window (default: the reused config's
+#           30 s). For caches that fill slowly (plans one-l4-hicache-*, note 20 §3e); the dry run sets it to 0.2.
 #           VALIDATE_MODEL=qwen3-30b-a3b-fp8 (plans moe-l4-*, note 23): a config/models.yaml key replacing the reused
 #           config's model; the flags stay (add "tp-size": 2 via VALIDATE_ENGINE_ARGS). Download it first (modal setup).
 #           VALIDATE_SIDECAR='{"model": "qwen3-embedding-0.6b", "mem_fraction": 0.12, "rate_per_s": 0.2, "input_tokens": 512}'
@@ -96,7 +98,7 @@ steps validate --capacity-json "$SRC/$BEST/capacity.json" \
   ${VALIDATE_USERS:+--users "$VALIDATE_USERS"} ${VALIDATE_ENGINE_ARGS:+--engine-args "$VALIDATE_ENGINE_ARGS"} \
   ${ENGINE_FLAG:+--engine "$ENGINE_FLAG"} ${VALIDATE_SEARCH:+--search "$VALIDATE_SEARCH"} \
   ${VALIDATE_REPEATS:+--repeats "$VALIDATE_REPEATS"} ${VALIDATE_REPLICAS:+--replicas "$VALIDATE_REPLICAS"} \
-  ${VALIDATE_WORKERS:+--workers "$VALIDATE_WORKERS"} ${VALIDATE_MODEL:+--model "$VALIDATE_MODEL"} \
+  ${VALIDATE_WARMUP_S:+--warmup-s "$VALIDATE_WARMUP_S"} ${VALIDATE_WORKERS:+--workers "$VALIDATE_WORKERS"} ${VALIDATE_MODEL:+--model "$VALIDATE_MODEL"} \
   ${VALIDATE_SIDECAR:+--sidecar "$VALIDATE_SIDECAR"} ${WORKLOAD:+--workload "$WORKLOAD"} \
   ${VALIDATE_LORA:+--lora "$VALIDATE_LORA" --lora-root "$LORA_ROOT" --lora-kind "$ENGINE_KIND"} ${BASE_FILE:+--base "$BASE_FILE"}
 export BENCH_DEADLINE_MARGIN_S="${PLAN_MARGIN_S:-600}"  # VALIDATE_SEARCH starts no level later than SESSION_DEADLINE - this

@@ -1,0 +1,42 @@
+# KV-offload check, BASELINE: radix cache only, one L4 (note 20 §5 item 3). Plan one-l4-hicache-radix (session 29a) builds exactly this
+# experiment from session 4's capacity-best.yaml + the plan's params (scripts/plan_steps.py build_validation); tests/unit/scripts/
+# test_hicache_experiment.py checks the two stay equal. `make run EXP=config/experiments/hicache-radix-l4.yaml` runs it by hand on a GPU box.
+# Twin: hicache-64-l4.yaml (+ enable-hierarchical-cache, hicache-size 64, hicache-write-policy write_through). Nothing else differs.
+# Load: assistant-mix, real think time, users start mid-think (stationary_start), U 260 then 520 on ONE engine start, each U once per seed
+# (levels/rep<seed>_U=<n>.json), 20 min warm-up (the cache must hold full histories: note 20 §3e) + 10 min window per cell.
+# Read: levels/rep*_U=*.json "prefix_hit" (needs enable-cache-report), "attainment"; scripts/analysis/hicache_compare.py.
+name: l4-hicache-radix
+model: qwen3-4b-fp8
+engine: sglang-default
+engine_args:
+  attention-backend: flashinfer
+  sampling-backend: flashinfer
+  enable-mixed-chunk: true
+  kv-cache-dtype: fp8_e4m3
+  chunked-prefill-size: 256
+  enable-cache-report: true
+workload: workloads/specs/assistant-mix.yaml
+prompts: corpus
+sampling:
+  temperature: 0
+canary:
+  every_s: 30
+search:
+  start: 260
+  max_users: 520
+  warmup_s: 1200.0
+  measure_s: 600.0
+  max_measure_s: 900.0
+  rel_tol: 0
+  fixed: true
+  levels:
+  - 260
+  - 520
+  repeat_seeds:
+  - 1
+  - 2
+  - 3
+  deadline_stop: true
+  stationary_start: true
+seed: 0
+winner: fp8
