@@ -1,0 +1,9 @@
+\section*{Abstract}
+\addcontentsline{toc}{section}{Abstract}
+
+A company that runs its own language-model assistant has to know how many of its people one GPU can serve, and what each of them costs. We answer this question by measurement for Qwen3-4B-Instruct-2507 on NVIDIA L4 GPUs. The load comes from a closed loop of simulated users whose request lengths and think times follow public traces of 49,063,752 requests. A load level passes a latency tier when at least 90\,\% of all requests meet both its time-to-first-token and its time-per-output-token limit.
+
+With SGLang, FP8 weights and KV cache and chunked prefill of 256 tokens, one L4 holds the standard tier (1~s and 50~ms) at about 225 users, a borderline result over three seeds. Two L4 that route requests by prompt length hold 640 users, and four L4 hold 1,200. At an assumed 0.80~USD per L4-hour for the GPU alone, that is 281, 400 and 375 users per USD per hour. No L4 layout holds the strict tier, because the prefill of a long prompt alone takes longer than its 0.5~s limit. A paper model built from datasheet speeds overestimates the users of one L4 by 17 to 24 times. Tensor parallelism and a split of prefill and decode over PCIe served fewer users than plain replicas, and a 64~GB host pool for the KV cache raised the standard attainment at 520 users from 0.582 to 0.770 in a single run.
+
+We also built a serving system around these numbers: an OpenAI-style gateway with keys, fair share and a bounded queue, an autoscaler that starts from zero, a Batch API that uses spare capacity, and GPU memory snapshots that cut the start of a replica from 235 to 291~s down to 14 to 26~s. Nine functional checks passed on real L4 GPUs. The capacity of the deployed service through the gateway has not been measured yet, and every user count depends on the assumed think time.
+\clearpage

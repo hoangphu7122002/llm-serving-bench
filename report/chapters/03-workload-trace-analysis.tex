@@ -175,7 +175,7 @@ burstgpt   & 2,640 & 31    & 918   & 29.34 & 19.87 & 17.23 \\
 \end{tabular}
 \end{table}
 
-Every source in Table~\ref{tab:ch03-arrivals} has a CV above 1, so none is Poisson. In the busiest minute the code service received 5,884 requests, 3.5 times its mean of 1,667 rpm. Over an hour the Azure services peak at 1.7 to 3.0 times their mean. Our capacity is counted in users, not requests per minute. A user sends about one request per $R + Z$ seconds, so an hour with 1.7 to 3.0 times the mean request rate holds 1.7 to 3.0 times as many active users, if think time does not change over the day; we assume this; the traces do not show it. BurstGPT is a small service (31 rpm) with a peak hour 19.9 times its mean. A small service has larger relative peaks, so we do not use the BurstGPT factor for the company.
+Every source in Table~\ref{tab:ch03-arrivals} has a CV above 1, so none is Poisson. In the busiest minute the code service received 5,884 requests, 3.5 times its mean of 1,667 rpm. Over an hour the Azure services peak at 1.7 to 3.0 times their mean. Our capacity is counted in users, not requests per minute. A user sends about one request per $R + Z$ seconds, so an hour with 1.7 to 3.0 times the mean request rate holds 1.7 to 3.0 times as many active users. This assumes that think time does not change over the day, which the traces cannot show. BurstGPT is a small service (31 rpm) with a peak hour 19.9 times its mean. A small service has larger relative peaks, so we do not use the BurstGPT factor for the company.
 
 BurstGPT timestamps are whole seconds. As a result 66.3\,\% of its gaps are exactly zero, against 0.002\,\% and 0.0007\,\% for the two Azure traces, whose timestamps have sub-second resolution (\file{report/figures/data/ch03-gaps-stats.csv}). Part of its CV of 17.2 is therefore the resolution of the clock. The peak factors count requests per minute and are not affected.
 
@@ -193,7 +193,7 @@ Figure~\ref{fig:ch03-bursts} looks at the scale of seconds. For the Azure traces
 
 \subsection{Sessions and prefix-cache potential (Step 5)}\label{sec:ch03-sessions}
 
-Chat users hold conversations. If each new turn re-sends the earlier turns as part of its prompt, a \emph{prefix cache} (Chapter~\ref{sec:ch05}), which keeps the KV cache of text already processed, can skip most of the prefill. Only BurstGPT carries a conversation identifier, so Step~5 uses its 55,295 sessions with 231,761 requests (Table~\ref{tab:ch03-sessions}, Figure~\ref{fig:ch03-sessions}). Of the sessions, 35.1\,\% have one turn, 80.4\,\% at most five and 92.2\,\% at most ten; 1,434 sessions (2.6\,\%) have twenty or more.
+Chat users hold conversations. If each new turn re-sends the earlier turns as part of its prompt, a prefix cache (Section~\ref{sec:ch02-prefix}) can skip most of the prefill. Only BurstGPT carries a conversation identifier, so Step~5 uses its 55,295 sessions with 231,761 requests (Table~\ref{tab:ch03-sessions}, Figure~\ref{fig:ch03-sessions}). Of the sessions, 35.1\,\% have one turn, 80.4\,\% at most five and 92.2\,\% at most ten; 1,434 sessions (2.6\,\%) have twenty or more.
 
 \begin{table}[tbp]
 \centering\small
@@ -213,7 +213,7 @@ The share in the last row is computed from token counts alone, as $\min(\mathit{
 
 \fig{fig-ch03-sessions.png}{0.85\linewidth}{Left: number of sessions with a given number of turns (bars, log scale) and the cumulative share (line). Right: mean prompt length by turn (blue) and the share of that prompt already present in the previous turn (red). Source: \file{results/traces/sessions.csv}.}{fig:ch03-sessions}
 
-The prefix hit rates measured in our own capacity runs are much lower, 13\,\% to 15\,\% (notes 07, section 4, and 09). Several causes are possible. A run level lasts only 10 minutes. The chat sessions of our specification have a median of 2 turns. Rag and code requests, 23.4\,\% of the requests we send, have a single turn. The length of a follow-up message is a placeholder (Section~\ref{sec:ch03-spec}). We did not measure which of these dominates.
+The prefix hit rates measured in our own capacity runs are much lower, 13 to 15\,\% in levels of 10 minutes (notes 07, section 4, and 09) and 16 to 23\,\% after a warm-up of 20 minutes (Chapter~\ref{sec:ch07}). Several causes are possible. A level is short against a mean think time of almost 6 minutes, so few users return for a second turn. The chat sessions of our specification have a median of 2 turns. Rag and code requests, 23.4\,\% of the requests we send, have a single turn. The length of a follow-up message is a placeholder (Section~\ref{sec:ch03-spec}). We did not measure which of these dominates.
 
 \subsection{Think time (Step 6)}\label{sec:ch03-think}
 
@@ -295,7 +295,7 @@ Q3 per hour of day & DuckDB & 0.36 & 0.33 & 0.28 & 273 \\
 \end{tabular}
 \end{table}
 
-On the two grouping queries DuckDB was fastest, with medians of 0.28 and 0.33~s against 0.55 and 4.00~s for Polars and 1.22 and 1.62~s for Spark, and it used the least memory: 212~MB on Q2 against 1,910~MB for Polars (Table~\ref{tab:ch03-engines}, Figure~\ref{fig:ch03-engines}). We did not profile why. On exact percentiles the three were close, 3.00 to 5.25~s; DuckDB and Polars used 2.5 to 2.8~GB there and Spark 1.3~GB. The first run was the slowest of the three for Spark (2.7 to 3.7 times its median, 18~s on Q1) and for DuckDB (up to 1.7 times, on Q1), but not always for Polars. Every run starts a fresh process, so the cause must lie outside it, for example in operating-system or file caches; we did not isolate it. Spark on one machine was not faster than the single-node tools and adds 3.5 to 4.7~s of start-up. For the project we used DuckDB for grouping queries and Polars for step-by-step pipelines, and no cluster. The ranking is robust, the decimals are not: the laptop was not idle, there were three runs only, the file cache was warm, and Spark used its default partitioning.
+On the two grouping queries DuckDB was fastest, with medians of 0.28 and 0.33~s against 0.55 and 4.00~s for Polars and 1.22 and 1.62~s for Spark, and it used the least memory: 212~MB on Q2 against 1,910~MB for Polars (Table~\ref{tab:ch03-engines}, Figure~\ref{fig:ch03-engines}). We did not profile why. On exact percentiles the three were close, 3.00 to 5.25~s; DuckDB and Polars used 2.5 to 2.8~GB there and Spark 1.3~GB. The first run was the slowest of the three for Spark (2.7 to 3.7 times its median, 18~s on Q1) and for DuckDB (up to 1.7 times, on Q1), but not always for Polars. Every run starts a fresh process, so the cause must lie outside it, for example in operating-system or file caches; we did not isolate it. Spark on one machine was not faster than the single-node tools and adds 3.5 to 4.7~s of start-up. For the project we used DuckDB for grouping queries and Polars for step-by-step pipelines, and no cluster. The order of the tools was the same in all three runs. The decimals carry less weight, because the laptop was not idle, there were only three runs, the file cache was warm and Spark used its default partitioning.
 
 \fig{fig-ch03-engines.png}{0.8\linewidth}{Median wall time (left, log scale) and peak memory (right) of the three engines on the three queries. Source: \file{report/figures/data/ch03-engine-compare.csv}, copied from note 40, section 3.}{fig:ch03-engines}
 
@@ -348,11 +348,6 @@ What the traces tell the serving design:
 
 \subsection{Limits of this analysis}\label{sec:ch03-limits}
 
-\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
-\item The GPU-time shares are modelled, not measured per class on a GPU. They depend on the speeds (datasheet or calibrated) and on the assumed decode batch of 16.
-\item No trace comes from an internal assistant. The Azure traces are cloud services for conversation and code; BurstGPT is an API and bot service. The code share, the class thresholds and the follow-up lengths of our specification are our choices.
-\item Sessions and think time come from BurstGPT alone, and the re-sent history is computed from token counts under the assumption that prompts extend the previous turn.
-\item The load generator does not replay arrival times, and the longest prompt of our runs has about 8,200 tokens (note 11, section E), while BurstGPT has requests of up to 125,591 tokens: we do not test long context.
-\end{itemize}
+The GPU-time shares of Step~3 are modelled and were not measured per class on a GPU, so they move with the speeds (datasheet or calibrated) and with the assumed decode batch of 16. No trace comes from an internal assistant: the Azure traces are cloud services for conversation and code, and BurstGPT is an API and bot service. The code share, the class thresholds and the follow-up lengths of our specification are therefore our choices. Sessions and think time come from BurstGPT alone, and the re-sent history is computed from token counts under the assumption that each prompt extends the previous turn. Finally, the load generator does not replay arrival times, and the longest prompt of our runs has about 8,200 tokens (note 11, section E), while BurstGPT holds requests of up to 125,591 tokens, so long context is not tested.
 
 The numbers of this chapter feed the performance model (Chapter~\ref{sec:ch04}), the load of every capacity run (Chapter~\ref{sec:ch05}) and the comparison with the real traffic of the endpoint (Chapter~\ref{sec:ch09}).

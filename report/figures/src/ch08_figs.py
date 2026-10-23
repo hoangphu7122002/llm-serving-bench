@@ -195,9 +195,9 @@ def fig_coldstart():
     a.grid(axis="y", alpha=0)
     b.plot(sens.start_min, sens.violating_min, "o-", color=BLUE, ms=4)
     b.axvline(4, color=GREY, lw=0.9, ls="--")
-    b.text(4.15, 9.2, "4 min:\nno snapshot", fontsize=6.6, color=GREY, va="top")
+    b.text(4.15, 11.8, "4 min:\nno snapshot", fontsize=6.6, color=GREY, va="top")
     b.axvline(1, color=BLUE, lw=0.9, ls=":")
-    b.text(1.15, 9.2, "1 min:\nrestore", fontsize=6.6, color=BLUE, va="top")
+    b.text(1.15, 11.8, "1 min:\nrestore", fontsize=6.6, color=BLUE, va="top")
     b.set_xlabel("replica start time in the simulation (min)")
     b.set_ylabel("minutes with $U$ above the ready edge")
     b.set_xlim(-0.3, 10.5)
@@ -301,7 +301,7 @@ def fig_flow_request():
     c, g, a, p = xs["c"], xs["g"], xs["a"], xs["p"]
     y = 68
     _seq(ax, c, g, y, "POST /v1/chat/completions + key"); y -= 5.8
-    for lab, rej in (("1 authenticate the key", "401"), ("2 route: model, prompt length", "404 unknown model"), ("3 fair share (usage, 60 s)", "429 + Retry-After")):
+    for lab, rej in (("1 authenticate the key", "401"), ("2 route: model, length", "404 unknown model"), ("3 fair share (usage, 60 s)", "429 + Retry-After")):
         box(ax, g + 2.5, y - 2.3, 24, 4.6, lab, fc="#FFFFFF", fs=6.0)
         arrow(ax, g, y, c, y, ls="--", color=RED)
         ax.text((g + c) / 2, y + 0.9, rej, fontsize=6.3, color=RED, va="bottom", ha="center")
@@ -310,12 +310,12 @@ def fig_flow_request():
     _seq(ax, g, a, y, "4 take a slot (priority, arrival)"); y -= 5.0
     box(ax, a - 12, y - 2.4, 24, 5.0, "slot free: granted\nelse queue, wait <= T", fc="#FFF3D6", ec=YELLOW, fs=6.0); y -= 6.6
     _seq(ax, a, g, y, "granted"); y -= 5.0
-    arrow(ax, g, y, c, y, ls="--", color=RED); ax.text(c + 1, y + 0.9, "503 + Retry-After if no slot after T", fontsize=6.3, color=RED, va="bottom")
+    arrow(ax, g, y, c, y, ls="--", color=RED); ax.text((g + c) / 2, y + 0.9, "503 + Retry-After (no slot after T)", fontsize=6.0, color=RED, va="bottom", ha="center")
     ax.text(g + 1.5, y - 1.2, "T = 30 s; 90 s while the pool has no replica", fontsize=5.9, color=GREY, va="top", bbox=dict(fc="white", ec="none", pad=0.6)); y -= 7.2
     _seq(ax, g, p, y, "5 stream request"); y -= 5.0
     _seq(ax, p, g, y, "SSE chunks (tokens)"); y -= 4.4
     ax.text(p - 1, y - 2.0, "no answer before 1st byte: retry once, else 502 to client", fontsize=5.9, color=RED, ha="right", va="center", bbox=dict(fc="white", ec="none", pad=0.6)); y -= 5.0
-    _seq(ax, g, c, y, "tokens relayed; TTFT, TPOT measured"); y -= 5.0
+    _seq(ax, g, c, y, "relay tokens; record TTFT, TPOT", fs=6.0); y -= 5.0
     _seq(ax, g, a, y, "6 release the slot; lease renewed every 30 s while streaming", fs=5.9, ha="left"); y -= 4.6
     ax.text(0.5, 0.2, "red dashed: refusal or failure path", fontsize=6.0, color=GREY)
     save(fig, "fig-ch08-flow-request.png")
@@ -325,8 +325,8 @@ def fig_flow_scaler():
     fig, ax = canvas(6.8, 3.6, 100, 56)
     # row 1: metrics -> rules -> decision -> platform
     box(ax, 0.5, 36, 21, 17, "1 Metrics, per pool\nin-flight vs capacity\nage of oldest ticket\nrefusals\nready replicas", fc="#FFFFFF", fs=6.2)
-    box(ax, 26, 36, 22, 17, "2 Alert rules\nup: in-flight >= 70% of\nslots for 1 min, oldest\nticket >= 5 s, or any refusal\ndown: queue empty, < 10%\nfor 10 min", fc="#FDEBDD", ec=ORANGE, fs=5.8)
-    box(ax, 53, 36, 21, 17, "3 Decision\n+1 or -1 replica\nkeep min..max (max 4)\nwarm schedule = floor\ncooldown: none, if too\nsoon after a change", fc="#FFF3D6", ec=YELLOW, fs=5.9)
+    box(ax, 26, 36, 22, 17, "2 Alert rules\nup: in-flight >= 70% of slots\nfor 1 min, or oldest ticket\n>= 5 s, or any refusal\ndown: queue empty and\nin-flight < 10% for 10 min", fc="#FDEBDD", ec=ORANGE, fs=5.6)
+    box(ax, 53, 36, 21, 17, "3 Decision\n+1 or -1 replica\nkeep min..max (max 4)\nwarm schedule = floor\nno step inside the\ncooldown of the last one", fc="#FFF3D6", ec=YELLOW, fs=5.9)
     box(ax, 79, 36, 20.5, 17, "4 Platform call\nset min_containers\n(idempotent: same\ncount once);\ndown: slots go first", fc="#EDF7F2", ec=GREEN, fs=6.0)
     for x1, x2 in ((21.5, 26), (48, 53), (74, 79)):
         arrow(ax, x1, 44.5, x2, 44.5)

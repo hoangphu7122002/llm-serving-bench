@@ -310,6 +310,7 @@ def fig_ttft_groups():
         pos += 0.55
     ax.set_yscale("log")
     ax.set_ylim(0.1, 40)
+    ax.set_yticks([0.1, 1, 10], ["0.1", "1", "10"])
     ax.axhline(1.0, color=RED, lw=1.0, ls="--")
     ax.set_xticks(xt, xl, fontsize=7.6)
     ax.set_ylabel("TTFT at the router (s, log scale)")
@@ -466,8 +467,8 @@ def fig_flow_routing():
     fig, ax = plt.subplots(figsize=(6.8, 3.9))
     panel(ax, "", xmax=110, ymax=68)
     ax.set_ylim(-6, 62)
-    box(ax, 1, 31, 11, 8, "request\n(chat, RAG,\ncode)", fs=6.6)
-    box(ax, 17, 29, 23, 12, "router (gateway)\\nestimate prompt tokens\n= characters / 3.65-4.2\ncount requests in flight\nper replica".replace("\\n", "\n"), fs=6.4)
+    box(ax, 1, 31, 11, 8, "request\n(chat, rag,\ncode)", fs=6.6)
+    box(ax, 17, 29, 23, 12, "router (gateway)\\nestimate prompt tokens\n= characters / 3.8\ncount requests in flight\nper replica".replace("\\n", "\n"), fs=6.4)
     box(ax, 47, 31, 19, 8, "prompt >= 3,000\ntokens ?", fc="#FFF4D6", fs=6.8, bold=True)
     box(ax, 76, 43, 21, 12, "long group\nleast loaded GPU\ninside the group", fc="#F8E4D4", fs=6.6, hatch="////")
     box(ax, 76, 15, 21, 12, "short group\nleast loaded GPU\ninside the group", fc="#DCE9F5", fs=6.6)
@@ -486,12 +487,12 @@ def fig_flow_routing():
     # policies row
     txt(ax, 1, 7.4, "Policies of the router (green: measured in a run, white dashed: in the code only)", fs=6.8, ha="left", fontweight="bold")
     pol = [
-        ("round robin\n0, 1, 0, 1...\n2xL4", True),
+        ("round robin\n0, 1, 0, 1...\n2 × L4", True),
         ("least loaded\nover all GPUs\nnot run alone", False),
-        ("length-aware\nthreshold 3,000\n2xL4, 4xL4", True),
-        ("threshold 4,000\n2xL4, 4xL4", True),
-        ("sticky: same\nconversation, same\nshort GPU (4xL4)", True),
-        ("admission cap\n12 long, 16 short\n(4xL4)", True),
+        ("length-aware\nthreshold 3,000\n2 and 4 × L4", True),
+        ("threshold 4,000\n2 and 4 × L4", True),
+        ("sticky: same\nconversation, same\nshort GPU (4 × L4)", True),
+        ("admission cap\n12 long, 16 short\n(4 × L4)", True),
     ]
     w, g = 16.6, 1.8
     for i, (t, m) in enumerate(pol):
@@ -516,7 +517,7 @@ def fig_flow_tp():
         arrow(ax, 56.6, 27 if y > 25 else 23, 61.4, y)
     arrow(ax, 101.6, 25, 105, 25)
     txt(ax, 107.5, 25, "next\nlayer", fs=6.2)
-    txt(ax, 55, 46.5, "one layer of Qwen3-4B on 2 x L4; the GPUs exchange data only in the two all-reduces", fs=6.6, fontweight="bold")
+    txt(ax, 55, 46.5, "one layer of Qwen3-4B on 2 × L4; the GPUs exchange data only in the two all-reduces", fs=6.6, fontweight="bold")
     txt(ax, 55, 1.4, "36 layers x 2 = 72 all-reduces per forward pass.  256-token chunk: 256 x 2,560 values in 16 bit = 1.31 MB per all-reduce, 72 x 1.31 = 94 MB per chunk over PCIe.", fs=6.0, color=GREY)
     save(fig, "fig-ch06-flow-tp.png")
 
