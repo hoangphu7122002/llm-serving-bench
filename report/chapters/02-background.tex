@@ -1,19 +1,204 @@
 \section{Background and Related Work}\label{sec:ch02}
+% Pages are not stretched (raggedbottom), so the default penalty of -300 before a subsection heading makes TeX break the page there and leave a gap.
+% We switch it off for this chapter and restore it at the end of the file.
+\makeatletter\newcount\chiisecpen\chiisecpen=\@secpenalty\@secpenalty=0\makeatother
+% \figbp: as \fig, but placed with [!tbp] so that a figure does not end up alone on a half-empty float page
+\newcommand{\figbp}[4]{\begin{figure}[tbp]\centering\includegraphics[width=#2]{#1}\caption{#3}\label{#4}\end{figure}}
 
-\subsection{Prefill and decode}
-\todo{Explain the two phases and why they behave differently.}
+The chapters that follow measure how many users one GPU serves, and every one of them leans on the same few facts about how a language model produces text. This chapter collects those facts and places the study among earlier work. Users $U$, the SLO tiers, the edge and the pass rule keep the meaning of Section~\ref{sec:ch01-slo}. Little's law is Eq.~(\ref{eq:ch01-little}), the roofline is worked out in Chapter~\ref{sec:ch04}, and the request mix comes from Chapter~\ref{sec:ch03}.
 
-\subsection{The KV cache}
-\todo{What it stores, how it grows, why it limits capacity.}
+The chapter moves from the inside of the model outwards. Sections~\ref{sec:ch02-model} to~\ref{sec:ch02-kv} follow one request through the model. Sections~\ref{sec:ch02-paged} to~\ref{sec:ch02-engines} show how engines manage memory and time, and Sections~\ref{sec:ch02-prefix} to~\ref{sec:ch02-offload} cover five techniques that change the cost of a request. Section~\ref{sec:ch02-measure} reviews how others measure and size a service, and Section~\ref{sec:ch02-position} sets their results beside the question of this report.
 
-\subsection{Serving engines}
-\todo{vLLM, SGLang, TensorRT-LLM: what each is.}
+Figure~\ref{fig:ch02-stack} maps the layers that appear in the text and the chapter that treats each. Numbers from this study carry the labels of Chapter~\ref{sec:ch04}: \emph{measured} (from a run), \emph{modelled} (arithmetic on the architecture or on a formula) or \emph{assumed} (chosen to draw a picture). A number quoted from a paper is marked as reported by its authors, with the baseline they used.
 
-\subsection{PagedAttention}
-\todo{Paged KV memory (Kwon et al. 2023).}
+\figbp{fig-ch02-stack.png}{0.8\linewidth}{The layers between a user and the GPU, what each decides and where this report treats it. Top to bottom, a request passes through them; the study changes one layer at a time and measures at the top, in users $U$. Script: \file{report/figures/src/ch02_figs.py}.}{fig:ch02-stack}
 
-\subsection{Overview of KV cache management and offload}
-\todo{Short map; the full survey is in the seminar.}
+\subsection{How a language model answers}\label{sec:ch02-model}
 
-\subsection{Related work}
-\todo{Orca, Sarathi-Serve, DistServe, Splitwise, Mooncake: what each adds.}
+A language model reads and writes \emph{tokens}, pieces of words. Qwen3-4B-Instruct-2507~\cite{qwen2025qwen3} is a decoder-only transformer~\cite{vaswani2017attention}: 36 layers, each made of an attention block and a feed-forward block, and 4,022,468,096 parameters (the \emph{weights}).\footnote{\file{config/models.yaml} for the parameter count; layers and heads from the cached \texttt{config.json}, as listed in Table~\ref{tab:ch04-inputs}.} The model produces text one token at a time. From the tokens so far it computes a probability for every possible next token, one token is chosen from it, appended, and the loop repeats until an end token or a length limit. A request therefore has a known part, the \emph{prompt}, and a part that grows, the \emph{answer}. The average request of the assistant mix has 2,004 prompt tokens and 96 answer tokens (measured means of the requests the load generator sent, note 12).
+
+Attention is the one place where tokens look at each other. In every layer each token is turned into three vectors per head: a \emph{query} $q$, a \emph{key} $k$ and a \emph{value} $v$. Token $i$ compares its query with the keys of all tokens up to and including itself, turns the scores into weights that sum to one, and takes the weighted sum of their values:
+\begin{equation}\label{eq:ch02-attn}
+  \mathrm{out}_i = \sum_{j \le i} w_{ij}\, v_j, \qquad
+  w_{ij} = \frac{\exp\!\bigl(q_i \cdot k_j / \sqrt{d}\bigr)}{\sum_{m \le i} \exp\!\bigl(q_i \cdot k_m / \sqrt{d}\bigr)},
+\end{equation}
+where $d$ is the head dimension (128 for Qwen3-4B). Qwen3-4B has 32 query heads that share 8 key and value heads, a layout called grouped-query attention (Section~\ref{sec:ch02-kv}). The restriction $j \le i$ is the \emph{causal mask}, and serving depends on it. The key and value of a token depend only on the tokens before it, so once computed they never change, and the engine can keep them instead of recomputing them at every step. Everything else in a layer, the projections and the feed-forward block, acts on each token separately. Those parts cost about 2 floating-point operations (FLOP) per weight and token, which gives the 8.04~GFLOP per token of Section~\ref{sec:ch04-roofline}.
+
+\subsection{Prefill and decode}\label{sec:ch02-pd}
+
+The two parts of a request are processed in two different ways (Figure~\ref{fig:ch02-prefill-decode}). \emph{Prefill} takes the whole prompt in one pass. All prompt tokens are known, so the model processes them in parallel, reads each weight once for all of them, stores their keys and values, and ends with the first answer token. \emph{Decode} produces each later token in a step of its own, because token $t+1$ needs token $t$. A step takes the one new token, reads every weight and the stored keys and values of all earlier tokens, and yields the next token. The time to first token (TTFT) of Section~\ref{sec:ch01-slo} is the wait in the queue plus the prefill, and the time per output token (TPOT), the average gap between the later tokens, is one decode step plus any pause that other work inserts between steps.
+
+\figbp{fig-ch02-prefill-decode.png}{0.95\linewidth}{Prefill and decode on a toy prompt of eight tokens. Prefill (left) processes all prompt tokens in one pass and ends with the first answer token $a_1$. Decode (right) adds one token per step; the blue boxes are the stored keys and values, the orange ones the answer tokens. The measured speeds at the bottom are for the mean request of the mix on an idle L4 with FP8 weights (note 12, section 4).}{fig:ch02-prefill-decode}
+
+The two phases load the GPU in opposite ways. A prefill of 2,004 tokens does 2,004 times the arithmetic of one token for a single read of the weights, so it is limited by how fast the GPU can multiply. A decode step does the arithmetic of one token per request for the same read of the weights, and the GPU spends its time moving bytes. Chapter~\ref{sec:ch04} quantifies this with the roofline: on the L4 a pass needs about 403 FLOP per byte read before it is limited by arithmetic, and a decode step for one request reaches about one in bf16 and two in FP8. The speeds measured on an idle L4 show the effect. A prompt token costs 0.197~ms in prefill, and a decode step takes 21.6~ms, as long as prefilling $21.6 / 0.197 = 110$ prompt tokens (modelled from the two measured speeds; Figure~\ref{fig:ch01-timeline}). One decode step serves every request in the running batch, so its cost per token falls as the batch grows. On paper, at batch 32, a step takes 29.5~ms (Section~\ref{sec:ch04-roofline}), under 1~ms per token.
+
+The phases also disturb each other. A prefill that runs between two decode steps delays every request that is streaming, and a long prompt blocks the decode steps for as long as it takes. This interference is what chunked prefill (Section~\ref{sec:ch02-batching}) and the prefill/decode split (Section~\ref{sec:ch02-pdsplit}) try to remove, and Chapter~\ref{sec:ch05} measures the stalls it causes on one L4.
+
+\subsection{The KV cache}\label{sec:ch02-kv}
+
+The \emph{KV cache} is the store of keys and values that Eq.~(\ref{eq:ch02-attn}) reads at every step. For each token and each layer it holds one key and one value vector per KV head. With $L$ layers, $h$ KV heads, head dimension $d$ and $b$ bytes per number, one token needs $2Lhdb$ bytes (Eq.~\ref{eq:ch04-kv}). For Qwen3-4B in bf16 this is $2 \times 36 \times 8 \times 128 \times 2 = 147{,}456$ bytes, and with an FP8 cache ($b = 1$) 73,728 bytes (modelled from the architecture). A request of the mean size, 2,100 tokens, therefore holds 310~MB in bf16 and 155~MB in FP8 by the end of its answer. Figure~\ref{fig:ch02-kv-growth}a shows how this grows in time: the prefill creates 2,004 tokens of cache in 0.395~s, and in FP8 each decode step adds 73,728 bytes, 0.05\,\% of what the prompt created.
+
+\figbp{fig-ch02-kv-growth.png}{0.98\linewidth}{(a) KV cache of one request of the mean size (2,004 prompt and 96 answer tokens) against time, in bf16 and FP8. The prefill ramp is drawn linear and ends at the measured prefill time of 0.395~s; each of the 95 later steps takes the measured 21.6~ms (note 12, section 4). Sizes are modelled with Eq.~(\ref{eq:ch04-kv}). (b) Bytes per token if Qwen3-4B stored 32, 8 or 1 KV heads (bf16); only the middle bar is the real model. Script: \file{report/figures/src/ch02_figs.py}.}{fig:ch02-kv-growth}
+
+The cache matters in two ways. It takes memory: the more requests run together, the more cache the GPU holds. And it takes bandwidth: every decode step reads the cache of every running request, as well as the weights. The first is a limit on how many requests fit, the second part of the cost of each step (Section~\ref{sec:ch04-roofline}). On the 24~GB L4 with FP8 weights (4.02~GB) the engine allocated a pool of 200,067 tokens (measured, run 24a, note 32, section 4), 14.8~GB at 73,728 bytes per token. The pool holds $200{,}067 / 2{,}100 = 95$ requests of the mean size. In the final configuration it did not bind: at 225 users the server never ran more than 9 requests at once and used 11\,\% of the pool (Section~\ref{sec:ch04-kv}). The cache limits capacity in principle, and in this study the latency limits came first.
+
+The number of KV heads sets the size of the cache, and a family of designs reduces it. Multi-head attention gives every query head its own key and value, which would make Qwen3-4B's cache $2 \times 36 \times 32 \times 128 \times 2 = 589{,}824$ bytes per token. Multi-query attention~\cite{shazeer2019mqa} shares one key and value among all query heads (18,432 bytes for this architecture), and grouped-query attention~\cite{ainslie2023gqa}, the choice of Qwen3-4B, shares one among a group of query heads (Figure~\ref{fig:ch02-kv-growth}b). Multi-head latent attention, used by DeepSeek-V2~\cite{deepseek2024v2}, stores a compressed vector per token instead of full keys and values. These are properties of the model, so a serving system takes them as given; the quantised cache of Section~\ref{sec:ch02-quant} is the one lever that an operator controls.
+
+\subsection{Managing KV memory: PagedAttention}\label{sec:ch02-paged}
+
+Earlier engines gave each request one contiguous slot of KV memory, sized for the longest answer it could produce. Kwon et al.~\cite{kwon2023pagedattention} trace the waste to three sources. Space is reserved for tokens that the request has not produced yet. A slot sized for the maximum length keeps its unused end even after the request finishes shorter. And the gaps between slots of different sizes cannot be used. Separate slots also prevent two requests with the same prompt start from sharing its cache. Take a request of 2,100 tokens in a slot reserved for 8,192 tokens, an assumed round value: $(8{,}192 - 2{,}100)/8{,}192 = 74\,\%$ of the slot is reserved and unused (Figure~\ref{fig:ch02-paged}, left).
+
+PagedAttention borrows the idea of virtual memory from operating systems. The KV pool is cut into small fixed-size \emph{blocks}, and each request has a \emph{block table} that maps its logical blocks, in order, to physical blocks anywhere in the pool. The attention kernel reads the cache through the table. A new block is taken from the pool only when the request crosses a block boundary, so the only waste is the unused tail of the last block, and a block can be referenced by several requests (Figure~\ref{fig:ch02-paged}, right). With blocks of 16 tokens, a request of 2,100 tokens needs $\lceil 2{,}100/16 \rceil = 132$ blocks, 2,112 token slots, of which 12 are unused ($0.6\,\%$). The authors report that waste in the KV cache falls to near zero and that throughput rises 2 to 4 times against FasterTransformer and Orca at the same latency (reported in the abstract, on their hardware and models).
+
+\figbp{fig-ch02-paged.png}{0.98\linewidth}{Contiguous slots (left) against paged blocks (right) for two requests. In the contiguous case every request owns a slot of an assumed 8,192 tokens, and the hatched part is reserved and unused. In the paged case a block table maps logical blocks to physical ones; request B reuses the physical block P0 that holds its prefix with request A. Block sizes in the drawing are small. Script: \file{report/figures/src/ch02_figs.py}.}{fig:ch02-paged}
+
+The gain applies when memory is what limits the batch. Our own engines differ in block size: vLLM used blocks of 16 tokens and SGLang pages of 1 token in the runs of note 20, which means SGLang wastes no tail at all. On one L4 the pool did not bind at the edge (Section~\ref{sec:ch02-kv}), so a smaller tail had little to gain. The simulation of note 20 agrees: pages of 1 and of 16 tokens change the simulated prefix hit rate by at most 0.3 points (note 20, section 3). The same table makes sharing cheap, which prefix caching builds on (Section~\ref{sec:ch02-prefix}).
+
+\subsection{Batching and scheduling}\label{sec:ch02-batching}
+
+\paragraph{Continuous batching.} A GPU decodes many requests at once because the read of the weights is shared (Section~\ref{sec:ch02-pd}). The question is how requests join and leave the batch. In \emph{static batching} a group of requests starts together and the batch ends when its longest answer is done; short requests finish early and wait, and new arrivals wait for the whole batch. Orca~\cite{yu2022orca} schedules at the level of one iteration instead: after every step, finished requests leave and queued ones enter, which the field now calls continuous batching. The authors report 36.9 times the throughput of FasterTransformer on a 175-billion-parameter model at the same latency (reported). Figure~\ref{fig:ch02-batching} shows the effect on eight requests of assumed answer lengths: four slots finish after 14 steps with continuous batching against 17 with static batching. The picture leaves out prefill and the time to admit a request, so it shows only the idle slots that continuous batching removes.
+
+\figbp{fig-ch02-batching.png}{0.92\linewidth}{Eight requests with assumed answer lengths of 4, 9, 3, 6, 5, 4, 8 and 2 tokens on four slots. (a) Static batching: two batches of four, each lasting as long as its longest request; hatched cells are idle slots. (b) Continuous batching: a slot takes the next request as soon as it is free. Total steps: 17 and 14. Script: \file{report/figures/src/ch02_figs.py}, data \file{report/figures/data/ch02-batching.csv}.}{fig:ch02-batching}
+
+\paragraph{Chunked prefill.} Continuous batching still lets a long prefill occupy the GPU for a whole step. Sarathi~\cite{agrawal2023sarathi} and its successor Sarathi-Serve~\cite{agrawal2024sarathi} cut the prompt into chunks of a fixed number of tokens and put one chunk into each step next to the decode tokens of the running requests, so that ongoing decodes are never paused (stall-free scheduling). With a limit of 256 tokens per chunk, the mean prompt of 2,004 tokens takes $\lceil 2{,}004/256 \rceil = 8$ steps, and one chunk costs about 50~ms at the measured prefill speed (Chapter~\ref{sec:ch05}, Section~\ref{sec:ch05-chunk}). A small chunk shortens the gaps that running requests see and delays the first token of the new prompt. On one L4, changing the chunk size moved misses between TPOT and TTFT without lifting attainment beyond the run-to-run spread (Chapter~\ref{sec:ch05}). Sarathi-Serve reports 2.6 times the serving capacity of vLLM for Mistral-7B on one A100 and up to 3.7 times for Yi-34B on two A100, under tail-latency constraints (reported, authors' baseline and models). Capacity there is a request rate, and Section~\ref{sec:ch02-position} shows what a conversion to users needs.
+
+\subsection{Serving engines}\label{sec:ch02-engines}
+
+An \emph{engine} is the program that holds the model on the GPU and runs the loop of the previous sections: it owns the scheduler, the KV pool and the kernels. Table~\ref{tab:ch02-engines} lists the ones that this study uses or discusses.
+
+\begin{table}[tbp]
+\centering\small
+\caption{Engines and layers around them. The last column says what the study did with each. Versions are those of Chapter~\ref{sec:ch05}, Table~\ref{tab:ch05-setup}.}\label{tab:ch02-engines}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\linewidth}{@{}l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+Name & Main idea & In this study \\
+\midrule
+vLLM~\cite{kwon2023pagedattention} & PagedAttention; blocks of tokens identified by a hash, so equal prefixes share blocks & version 0.30.0, compared with SGLang on one L4 and one L40S \\
+SGLang~\cite{zheng2024sglang} & RadixAttention: a tree of token sequences keeps and reuses the KV of earlier requests; a language for structured programs; the authors report up to 6.4 times the throughput of the systems they compare & version 0.5.20, the main engine of every capacity run \\
+TensorRT-LLM~\cite{nvidia2026tensorrtllm} & engine of the GPU vendor; KV cache in blocks, reused across requests, with optional offload of evicted blocks to host memory (documentation) & version 1.3.0rc29, screened on one L4 and stopped: 0.667 and 0.672 standard attainment at 260 and 320 users (Chapter~\ref{sec:ch05}, note 22) \\
+Dynamo~\cite{nvidia2026dynamo} & a layer above engines: a router that weighs load and KV overlap per worker, separate prefill and decode workers, and a KV block manager that offloads to CPU memory, SSD and remote storage (documentation) & described in Chapter~\ref{sec:ch07} \\
+LMCache~\cite{liu2025lmcache} & a KV cache layer outside the engine that moves KV out of GPU memory and shares it between engines and queries, for prefix reuse and for prefill/decode transfer & described in Chapter~\ref{sec:ch07} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Two more components decide how fast a step runs. The attention kernel computes Eq.~(\ref{eq:ch02-attn}) without writing the full matrix of scores to memory: FlashAttention~\cite{dao2022flashattention} tiles the computation to keep it in fast on-chip memory, and its second version~\cite{dao2023flashattention2} improves the work partition across the GPU. FlashInfer~\cite{ye2025flashinfer} provides attention kernels built for serving, including reads through block tables; it is the attention backend of the final configuration (Chapter~\ref{sec:ch05}). How fast the products with the weight matrices run depends on the number format, the subject of Section~\ref{sec:ch02-quant}.
+
+\figbp{fig-ch02-radix.png}{0.88\linewidth}{A radix tree of token sequences for two conversations that share a chat template. A new request of user A (turn 3) walks the orange path and prefills only its new question. The sketch shows structure, not token counts. Script: \file{report/figures/src/ch02_figs.py}.}{fig:ch02-radix}
+
+\subsection{Prefix caching and RadixAttention}\label{sec:ch02-prefix}
+
+A chat turn repeats the conversation so far, so the prompt of turn three begins with the exact tokens of turn two and its answer. If the engine kept the KV of those tokens, it would prefill only the new question. Two designs do this. vLLM identifies each full block by a hash of its tokens and its predecessors and reuses a block when the hash matches, which is why only whole blocks can be shared. SGLang keeps a \emph{radix tree}: each edge is a run of tokens, each node the KV entries of its run, and a new request walks the tree from the root as far as its tokens match; the paper describes eviction of the least recently used leaves and a scheduler that prefers requests with long matches~\cite{zheng2024sglang}. Figure~\ref{fig:ch02-radix} sketches the tree for two conversations. Other work reuses KV that is not a prefix, such as a document that appears at a different position: Prompt Cache~\cite{gim2024promptcache} stores the attention states of reusable prompt modules such as system messages and documents, and CacheBlend~\cite{yao2024cacheblend} combines the stored KV of retrieved passages and recomputes a few tokens to repair it.
+
+The size of the saving depends on the workload. In the traces 90.4\,\% of the chat prompt tokens of BurstGPT are resent history, which is an upper bound on what a prefix cache can save (Chapter~\ref{sec:ch03}, Section~\ref{sec:ch03-sessions}). In the request stream of our benchmark it is about half (note 20, section 2). In our benchmark the measured hit rate was 14.9\,\% of the prompt tokens in a 10-minute level (Chapter~\ref{sec:ch05}, Section~\ref{sec:ch05-prefix}). A simulation of the same request stream points to two causes (note 20, section 2). A 10-minute level sees few long histories, and the GPU pool holds only a few minutes of new KV, so it evicts most histories before a user returns after a think time with a mean of 351.5~s. A saving of 14.9\,\% of the mean prompt is $0.149 \times 2{,}004 \times 0.197 = 59$~ms of prefill per request (modelled from the measured speed), and the cache lifted standard attainment by 8.2 points at 498 users (measured).
+
+\figbp{fig-ch02-pd-split.png}{0.95\linewidth}{(a) On one GPU a long prefill pauses the decode steps of every running request. (b) With the split, GPU P prefills and GPU D decodes; the KV cache of each prompt moves between them. The size of a transfer is modelled: 2,004 tokens $\times$ 73,728 bytes (FP8 cache). Script: \file{report/figures/src/ch02_figs.py}.}{fig:ch02-pd-split}
+
+\subsection{Splitting prefill and decode}\label{sec:ch02-pdsplit}
+
+Chunked prefill lets the two phases share each step. The \emph{prefill/decode split} separates them completely: some GPUs only prefill, others only decode, and the KV cache of a request moves from the first kind to the second after its prefill (Figure~\ref{fig:ch02-pd-split}). Each kind can then be sized and tuned for its own phase, and a decode step is never interrupted by a prompt. DistServe~\cite{zhong2024distserve} builds the idea around goodput, the largest request rate per GPU at which a chosen share of requests meets both its TTFT and its TPOT limit, and reports 7.4 times more requests served or a 12.6 times tighter SLO than the systems it compares with, with more than 90\,\% of requests inside the latency limits (reported). Splitwise~\cite{patel2024splitwise} runs the phases on separate machines, notes that the token phase does not need the newest GPUs, and reports 1.4 times the throughput at 20\,\% lower cost, or 2.35 times the throughput at the same cost and power (reported). Mooncake~\cite{qin2024mooncake} adds a pool of CPU memory and SSD across the cluster for KV, and the authors report 75\,\% more requests handled in the production service they describe and up to 525\,\% more throughput in simulated scenarios (reported).
+
+The price is the transfer. A prompt of 2,004 tokens carries $2{,}004 \times 73{,}728 = 148$~MB of KV cache in FP8 (modelled), and 296~MB in bf16, for every request. Splitwise names fast links inside the cluster for this purpose (abstract). The L4 has no NVLink, and the two-GPU experiments of this study connect the cards over PCIe. On two L4 the split served 0.000 of the requests within the standard tier at 800 users in a single run, against $0.894 \pm 0.009$ for length-aware routing (Chapter~\ref{sec:ch01}, contributions; Chapter~\ref{sec:ch06} gives the evidence and the reading). None of the abstracts above reports a PCIe-only pair of small GPUs.
+
+\subsection{Smaller numbers: quantisation}\label{sec:ch02-quant}
+
+\emph{Quantisation} stores numbers in fewer bits. A decode step reads every weight, so halving the bytes of the weights halves the read, which is the term that dominates a step on the L4: $4.02~\mathrm{GB} / 300~\mathrm{GB/s} = 13.4$~ms in FP8 against 26.8~ms in bf16 (modelled, Section~\ref{sec:ch04-roofline}). Table~\ref{tab:ch02-quant} lists the formats of this study for Qwen3-4B.
+
+\begin{table}[tbp]
+\centering\small
+\caption{Number formats for the 4,022,468,096 weights of Qwen3-4B and for the KV cache. Weight sizes: parameters $\times$ bytes (modelled); the INT4 checkpoint is larger because its embeddings and output layer stay in bf16. Sources: \file{config/models.yaml}, Chapter~\ref{sec:ch04}.}\label{tab:ch02-quant}
+\begin{tabular}{@{}l r r r l@{}}
+\toprule
+Format & Bytes per weight & Weights (GB) & KV per token (B) & Note \\
+\midrule
+bf16 & 2   & 8.04 & 147,456 & reference \\
+FP8  & 1   & 4.02 & 73,728  & official FP8 checkpoint, E4M3 \\
+INT4 & 0.5 & 2.01 (checkpoint 3.4) & --- & weights only, group size 128 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{FP8.} The format~\cite{micikevicius2022fp8} has two variants, E4M3 (4 exponent bits, 3 mantissa bits) with more precision and E5M2 with more range. The weights of the official checkpoint use E4M3 with one scale per block (Chapter~\ref{sec:ch05}). The datasheet of the L4 lists FP8 tensor cores at twice the bf16 peak (242 against 121~TFLOPS, Table~\ref{tab:ch04-gpu}); whether an engine runs them is a property of the engine and version, and Section~\ref{sec:ch05-engines} reports a case where it did not. The cache can be stored in FP8 as well, which halves the bytes per token and doubles the number of tokens that fit in the pool.
+
+\paragraph{Four-bit weights.} AWQ~\cite{lin2024awq} and GPTQ~\cite{frantar2023gptq} compress the weights after training to 3 or 4 bits. GPTQ uses approximate second-order information to choose the rounding of each weight; AWQ observes that keeping about 1\,\% of salient weights accurate, picked by the size of their activations, greatly reduces the quantisation error, and it protects them by scaling. Four bits halve the read again, so that the decode step would be shorter still, and the cost is accuracy and the work of dequantising inside the kernel. In our runs INT4 weights helped latency at small batches and not capacity, and FP8 weights with an FP8 cache about doubled the users of bf16 (Chapter~\ref{sec:ch01}, contributions; the quality checks are in Section~\ref{sec:ch05-quality}).
+
+\subsection{Speculative decoding}\label{sec:ch02-spec}
+
+Decode is slow because it is sequential and memory-bound, and the GPU has arithmetic to spare. \emph{Speculative decoding}~\cite{leviathan2023speculative,chen2023speculative} uses it. A small \emph{draft} model proposes $\gamma$ tokens, the large model checks them all in one pass, as in prefill, and keeps the longest accepted run plus one token of its own (Figure~\ref{fig:ch02-spec}a). The output has the distribution of the large model alone. Suppose each draft token is accepted with probability $\alpha$, independently of the others. The first $k$ drafts are all accepted with probability $\alpha^k$, and the pass always adds one token of its own, so the expected number of tokens per pass is a geometric sum:
+\begin{equation}\label{eq:ch02-spec}
+  E[\mathrm{tokens\ per\ pass}] = \sum_{k=0}^{\gamma} \alpha^{k} = \frac{1 - \alpha^{\gamma+1}}{1 - \alpha}.
+\end{equation}
+Let one pass of the large model cost 1 unit of time, as it does when decode is memory-bound, and let each draft step cost $c$ units. A cycle then costs $1 + \gamma c$, and the speed-up over plain decoding is $E/(1+\gamma c)$. For assumed values $\alpha = 0.7$ and $\gamma = 3$ the pass yields $(1 - 0.7^4)/0.3 = 2.53$ tokens. A draft that costs $c = 0.1$ of a step gives $2.53/1.3 = 1.95$ times the speed. A draft at $c = 0.5$ gives $2.53/2.5 = 1.01$, no gain at all (Figure~\ref{fig:ch02-spec}b). The formula is a model of the idea with assumed inputs, not a measurement.
+
+\figbp{fig-ch02-spec-decode.png}{0.98\linewidth}{(a) One cycle of speculative decoding with $\gamma = 3$ draft tokens. (b) Tokens per unit of large-model time against the acceptance rate, from Eq.~(\ref{eq:ch02-spec}) with a cycle cost of $1 + \gamma c$ (modelled; $c$ is the cost of a draft step relative to a large-model step). Script: \file{report/figures/src/ch02_figs.py}.}{fig:ch02-spec}
+
+Methods differ in where the draft comes from. EAGLE-3~\cite{li2025eagle3} trains a light head that predicts tokens from the features of the large model, and the authors report speed-ups of up to 6.5 times, and 1.38 times the throughput in SGLang at batch size 64 (reported). The gap between the two figures fits a simple reading, which we did not test: as the batch grows, the verification pass competes with the other requests for arithmetic, and the spare arithmetic that speculation uses shrinks. On the L4 the technique did not pay. An EAGLE-3 draft raised the TPOT of a single request from 33.9 to 41.2~ms, and under load it was the worst variant (Chapter~\ref{sec:ch05}, Section~\ref{sec:ch05-sd}). The answers in the traces are short, with medians of 8 to 41 tokens across the three sources (Chapter~\ref{sec:ch03}), which leaves little decode time to save.
+
+\subsection{Offloading and sharing the KV cache}\label{sec:ch02-offload}
+
+When the pool is full, an engine evicts the least recently used blocks and recomputes them if they are needed again. \emph{Offloading} copies them to a larger, slower store instead: CPU memory, local disk or a remote cache. Reloading beats recomputing when moving a block costs less than prefilling it. For the benchmark's own request stream, a CPU simulation assumed 0.2~ms of prefill per token and an estimated reload cost of 3~$\mu$s per token (note 20, header). The saving then depends on the working set. The simulation found that a host pool several times the GPU pool is needed before it pays: 64~GB per L4, about 4 to 5 times the 200,067-token pool, saves 20 to 24\,\% of the prefill work (Chapter~\ref{sec:ch01}, Table~\ref{tab:ch01-rq}, from note 20, sections 3 and 4). A measured test with 8~GB of host memory gave no gain (Chapter~\ref{sec:ch05}, Table~\ref{tab:ch05-prefix}). The simulation explains why: 8~GB hold about 108,000 tokens, fewer than the GPU pool of that run, and the host tier writes through, so it kept nothing that the GPU pool did not already hold (note 20, section 2).
+
+The systems differ in what they store and where. SGLang's HiCache adds a host tier and storage backends below the radix tree. LMCache~\cite{liu2025lmcache} is a layer outside the engine that keeps KV out of GPU memory and shares it between engines. Mooncake~\cite{qin2024mooncake} pools the memory of a whole cluster. CacheGen~\cite{liu2024cachegen} compresses KV into a compact byte stream so that it moves over a network faster. Chapter~\ref{sec:ch07} compares how vLLM, SGLang, TensorRT-LLM and Dynamo handle these tiers and reports the offload experiments.
+
+\subsection{Measuring and sizing a service}\label{sec:ch02-measure}
+
+\begin{table}[!t]
+\centering\footnotesize
+\caption{Headline results as reported in the abstracts of the cited papers. The comparison system and the setting are the authors'; none of the numbers was measured in this study.}\label{tab:ch02-claims}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\linewidth}{@{}l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+Work & Reported result & Against what \\
+\midrule
+Orca~\cite{yu2022orca} & 36.9 times the throughput & FasterTransformer, a 175B model, same latency \\
+PagedAttention~\cite{kwon2023pagedattention} & 2 to 4 times the throughput & FasterTransformer and Orca, same latency \\
+SGLang~\cite{zheng2024sglang} & up to 6.4 times the throughput & state-of-the-art systems of the time, various tasks \\
+Sarathi-Serve~\cite{agrawal2024sarathi} & 2.6 times the capacity (Mistral-7B, 1 A100); up to 3.7 times (Yi-34B, 2 A100) & vLLM, tail-latency limits \\
+DistServe~\cite{zhong2024distserve} & 7.4 times more requests or 12.6 times tighter SLO, over 90\,\% of requests within limits & state-of-the-art systems \\
+Splitwise~\cite{patel2024splitwise} & 1.4 times the throughput at 20\,\% lower cost; or 2.35 times at equal cost and power & current designs \\
+Mooncake~\cite{qin2024mooncake} & 75\,\% more requests in the real service; up to 525\,\% in simulated scenarios & the authors' baselines \\
+Andes~\cite{liu2024andes} & up to 4.7 times the average quality of experience, or up to 61\,\% less GPU resource & state-of-the-art serving systems (version 2 of the preprint) \\
+M\'elange~\cite{griggs2024melange} & up to 77\,\% lower cost in conversational settings & a single GPU type \\
+Speculative decoding~\cite{leviathan2023speculative} & 2 to 3 times faster decoding & T5-XXL, standard implementation \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Load generators and the closed loop.} A load generator sends requests to a server and records their latencies. Two models of the sender can give different results. In an \emph{open} model requests arrive at a given rate whatever the server does; in a \emph{closed} model a user sends the next request only after the previous answer and a think time, so a slow server slows its own load. Schroeder et al.~\cite{schroeder2006open} show that the two models can lead to different conclusions, in particular about scheduling policies. The MLPerf inference benchmark~\cite{reddi2020mlperf} defines a server scenario in which queries arrive at random (Poisson) times, and its score is the highest rate that still meets a latency bound. Most serving papers of Table~\ref{tab:ch02-claims} state their load as a throughput or a request rate. We use the closed loop of Section~\ref{sec:ch01-slo}, because the question is about people; Eq.~(\ref{eq:ch01-little}) links the two, with an arrival rate of $U/(R+Z)$.
+
+\paragraph{SLO attainment and goodput.} DistServe~\cite{zhong2024distserve} measures the share of requests that meet both a TTFT and a TPOT limit and calls the largest rate at which this share reaches a chosen target the goodput of a GPU. Sarathi-Serve~\cite{agrawal2024sarathi} reports capacity under tail-latency limits. Andes~\cite{liu2024andes} argues that the user's experience depends on the whole timeline of tokens, not only on their average: the first token should come quickly and the rest at a pace a person can read; it reports up to 4.7 times the average quality of experience, or up to 61\,\% less GPU resource for the same quality (reported). The pass rule of Section~\ref{sec:ch01-slo} uses the attainment of DistServe with a target of 0.90 and adds a repeat rule for noisy runs.
+
+\paragraph{Traces and simulators.} Studies of production traffic supply the lengths and arrival patterns: the Azure traces come from the study behind DynamoLLM~\cite{stojkovic2025dynamollm}, and BurstGPT~\cite{wang2024burstgpt} reports that request concurrency varies across services and that response lengths relate statistically to request lengths. Chapter~\ref{sec:ch03} analyses three of these sources. A simulator spares GPU time: Vidur~\cite{agrawal2024vidur} models operators from profiles and predictive models, reports latency estimates within 9\,\% and searches deployment configurations for a 70B model on a CPU in about one hour, against an estimated 42,000 GPU hours for a search on real hardware (reported). Pope et al.~\cite{pope2022scaling} build an analytical model of inference cost for partitioning large models. The paper model and queue simulator of Chapter~\ref{sec:ch04} serve the same purpose for one GPU, and their error is part of the results.
+
+\paragraph{Cost and capacity planning.} M\'elange~\cite{griggs2024melange} chooses a mix of GPU types of minimum cost for a given request size, request rate and SLO, and reports up to 77\,\% lower cost in conversational settings than a single GPU type (reported). ServerlessLLM~\cite{fu2024serverlessllm} attacks the other side of cost, the time to start a replica, which Chapter~\ref{sec:ch08} measures for the GPU snapshot of this study. S-LoRA~\cite{sheng2023slora} serves many low-rank adapters on one base model, the setting of the multi-LoRA tests of Chapter~\ref{sec:ch06}.
+
+\subsection{Positioning: what the literature reports and what this report adds}\label{sec:ch02-position}
+
+\begin{table}[!t]
+\centering\footnotesize
+\caption{What prior work establishes, what it leaves open for the question of this report, and the chapter that adds a measurement. The question is users $U$ per GPU and per dollar at each SLO tier on L4 GPUs.}\label{tab:ch02-position}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.17\linewidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X l@{}}
+\toprule
+Theme & Prior work establishes & Open for this question & Ch. \\
+\midrule
+Workload & production traces give lengths and arrival patterns, with bursts that vary by service~\cite{stojkovic2025dynamollm,wang2024burstgpt} & lengths, classes, sessions and think time turned into a closed-loop mix & \ref{sec:ch03} \\
+Prediction & roofline and analytical models~\cite{pope2022scaling}; simulation~\cite{agrawal2024vidur} & error of a paper model for users on an L4; simulator sensitivity & \ref{sec:ch04} \\
+Memory and scheduling & paging~\cite{kwon2023pagedattention}, continuous batching~\cite{yu2022orca}, chunked prefill~\cite{agrawal2024sarathi}, quantisation~\cite{lin2024awq,frantar2023gptq}, speculation~\cite{leviathan2023speculative,li2025eagle3}, each against the authors' baseline & effect of each on users, one at a time, with the pass rule and seeds; engines compared on the same load & \ref{sec:ch05} \\
+Layouts & prefill/decode split~\cite{zhong2024distserve,patel2024splitwise}; KV-aware routing~\cite{nvidia2026dynamo}; many adapters on one model~\cite{sheng2023slora} & 2 to 4 L4 over PCIe: length-aware routing, tensor parallelism, split, mixture of experts, adapters & \ref{sec:ch06} \\
+KV reuse and offload & prefix caching~\cite{zheng2024sglang}, host and cluster tiers~\cite{liu2025lmcache,qin2024mooncake} & whether they pay on this request stream and pool size & \ref{sec:ch07} \\
+System and cost & GPU mix of least cost~\cite{griggs2024melange}; fast starts~\cite{fu2024serverlessllm} & a service sized by the measured edges: gateway, scaler, batch API, snapshot; price per user & \ref{sec:ch08}, \ref{sec:ch09} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Table~\ref{tab:ch02-claims} lists the headline results of the work above as the authors state them. The baselines, models, GPUs and load definitions differ from row to row, so the numbers do not compare with one another, and we do not expect any of them to hold on an L4 with a 4-billion-parameter model.
+
+Two things separate these studies from the question of this report. The first is the unit. The rows give a throughput, a request rate, a quality score or a cost ratio, and none of them counts users. A service is planned by the number of people it serves and by its price. A rate converts to people only with a think time, which the rate-based papers do not state. At the edge of one L4, 225 users with a mean think time $Z$ of 351.5~s send $225/(351.5 + 3) = 0.63$ requests per second, using the 3~s of waiting that the simulator of Section~\ref{sec:ch04-sim} adds to the think time (modelled). In an hour this is $0.63 \times 3{,}600 = 2{,}285$ requests. At the assumed rent of about 1.1~USD per L4-hour (Chapter~\ref{sec:ch01}) one dollar buys $2{,}285 / 1.1 = 2{,}077$ requests, or one hour of service at the standard tier for $225 / 1.1 = 205$ users. Both figures inherit the doubt about the edge itself: at 225 users the mean attainment of three seeds passes and the mean minus one standard deviation does not (Section~\ref{sec:ch01-slo}). A paper that reports 7.4 times more requests says nothing about either figure until the think time and the price are fixed.
+
+The second is the setting. Table~\ref{tab:ch02-position} sets each theme of the chapter against what the literature establishes, what stays open for one small GPU, and where this report adds a measurement.
+
+Across the rows, the report adds one kind of number. It measures the edge in users, per tier and per layout, with a pass rule that guards against a lucky run, for a stated model, GPU and price, and it reports the techniques that did not help. The mechanisms come from the prior work. What this report contributes is their effect on capacity for a 4-billion-parameter model on L4 GPUs, a setting that none of the headline results above describes, and a service built on that capacity.
+
+\makeatletter\@secpenalty=\chiisecpen\makeatother

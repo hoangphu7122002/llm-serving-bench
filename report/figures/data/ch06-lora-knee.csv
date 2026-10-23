@@ -1,0 +1,11 @@
+config,users,standard
+no LoRA (8a),150,0.898
+no LoRA (8a),225,0.956
+r16 x 16 Zipf (13a),150,0.87
+r16 x 16 Zipf (13a),225,0.925
+r64 x 16 Zipf (13b),150,0.847
+r64 x 16 Zipf (13b),225,0.882
+"r16 x 64 uniform, 8 slots (13c)",150,0.879
+"r16 x 64 uniform, 8 slots (13c)",225,0.876
+"r16 x 64 uniform, 16 slots (13d)",150,
+"r16 x 64 uniform, 16 slots (13d)",225,0.817

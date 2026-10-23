@@ -32,3 +32,13 @@ ch08-autoscale-start-time.csv = autoscale_sim.simulate(profile_spike(), start_mi
 ch08-coloc-ladder.csv        = docs/notes/26-embedding-colocation.md "Results (2026-10-16)", embedding rate ladder, seed 1 (hand-copied)
 ch08-coloc-configs.csv       = docs/notes/26 results of 25a, 25c, 26a, 26c and 24a (hand-copied)
 ch08-coldstart.csv           = docs/notes/32 section 1 (220-270 s SGLang, 270-420 s vLLM) and CHANGELOG steps 143, 144 and 148 (hand-copied)
+
+ch02-kv-growth.csv, ch02-kv-variants.csv, ch02-batching.csv, ch02-spec.csv = report/figures/src/ch02_figs.py (formulas and the constants listed at the top of the script; no result file is read)
+
+ch04-make-predict.csv        = results/analysis/predict/make-predict.txt (parsed by report/figures/src/ch04_figs.py): paper-model C, limit, TTFT, TPOT, R and users per tier
+ch04-users.csv, ch04-ablation.csv, ch04-replay.csv, ch04-scale.csv
+                             = results/analysis/predict/{users,replay,scale}.txt (note 12), parsed by report/figures/src/ch04_figs.py
+ch04-calibration.csv         = results/analysis/predict/calibration.txt and docs/notes/12-paper-model-vs-measured.md, section 4 (hand-copied; the datasheet column is checked against src/predict by the script)
+ch06-attainment.csv, ch06-edges.csv = report/figures/src/ch06_extract.py on docs/reports/results-slo-table.md (sessions 8a 12a 24a 4e / 15a-15f / 16d 16e / 15b / 23b / 18e 18g 18h 18i 18j 18k 18m 18n 18s; 4xL4 2+2 U=1200 pooled over 3 seeds as in final-capacity-summary.md; edges from final-capacity-summary.md, 1.1 USD per L4-hour is that file's estimate)
+ch06-ttft-groups.csv          = docs/notes/16-two-gpu-design.md, sections 9.3 and 9.5 (hand-copied, router-side TTFT per replica; written by ch06_figs.py)
+ch06-lora-450.csv, ch06-lora-knee.csv = results-slo-table.md sessions 4i 6b-6f and 8a 13a-13d (note 08 sections 2 and 7; written by ch06_figs.py)
