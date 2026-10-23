@@ -1,9 +1,9 @@
 """Modal vendor CLI — the same six verbs as scripts/vendors/lightning/cli.py.
 
     python scripts/vendors/modal/cli.py setup [--models qwen3-4b,qwen3-4b-fp8]   models → Volume (CPU, once)
-    python scripts/vendors/modal/cli.py check [--gpu L4] [--engine sglang|vllm|all|trtllm]   GPU, versions
+    python scripts/vendors/modal/cli.py check [--gpu L4] [--engine sglang|vllm|all|trtllm] [--memory-gb N]
     python scripts/vendors/modal/cli.py session --plan P --session N [--id ID] [--gpu L4:2] [--hours H]
-                                             [--env KEY=VALUE …] [--image trtllm]
+                                             [--env KEY=VALUE …] [--image trtllm] [--memory-gb N]
     python scripts/vendors/modal/cli.py status                                   running Modal apps
     python scripts/vendors/modal/cli.py stop                                     stop the app (ends billing)
     python scripts/vendors/modal/cli.py score --run NAME [--reference base]   CPU scoring
@@ -20,6 +20,8 @@ The image holds both engine venvs; a plan with VALIDATE_ENGINE=vllm-default uses
 (scripts/steps/_lib.sh engine_python). TensorRT-LLM (note 22) has its own NGC image: `check --engine trtllm`
 and `session --image trtllm` run `modal` with BENCH_TRTLLM=1, the only way app.py defines that image.
 --gpu takes any Modal GPU name (L4, L40S, A10G, …; ":N" = N of them).
+Container RAM: 16 GiB per GPU unless the plan has a top-level `memory_gb: N` key (config/plans/<plan>.yaml,
+e.g. one-l4-hicache-64: a 64 GB host KV pool) or `--memory-gb N` (beats the plan's): N GiB is then the RAM.
 GPU runs cost money: ask the human first (docs/ops/runbook-gpu-session-modal.md).
 """
 
@@ -28,6 +30,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -59,16 +62,39 @@ TRTLLM_ENV = [
 ]  # app.py defines the TensorRT-LLM image + function only with it (note 22)
 
 
+def plan_memory_gb(plan: str) -> float:
+    """The plan's top-level `memory_gb:` (container RAM in GiB), 0.0 = none / no such plan (the default RAM).
+    Read with a regex: this CLI runs outside the project venv (no PyYAML guaranteed)."""
+    path = ROOT / "config" / "plans" / f"{plan}.yaml"
+    if not path.is_file():
+        return 0.0
+    m = re.search(r"^memory_gb:\s*([0-9]+(?:\.[0-9]+)?)", path.read_text(), re.MULTILINE)
+    return float(m.group(1)) if m else 0.0
+
+
+def memory_gb_of(a: argparse.Namespace) -> float:
+    """--memory-gb beats the plan's `memory_gb:`; 0.0 = the default container RAM."""
+    return a.memory_gb or (plan_memory_gb(a.plan) if a.verb == "session" else 0.0)
+
+
 def commands(a: argparse.Namespace) -> list[list[str]]:
     """The processes a verb runs, in order (pure: the tests read these, nothing is started)."""
     if a.verb == "setup":
         return [modal_run("setup", "--models", a.models)]
     if a.verb == "check":
-        cmd = modal_run("check", "--gpu", a.gpu, *(["--engine", a.engine] if a.engine != "sglang" else []))
+        cmd = modal_run(
+            "check",
+            "--gpu",
+            a.gpu,
+            *(["--engine", a.engine] if a.engine != "sglang" else []),
+            *(["--memory-gb", str(a.memory_gb)] if a.memory_gb else []),
+        )
         return [TRTLLM_ENV + cmd if a.engine == "trtllm" else cmd]
     if a.verb == "session":
         args = ["--plan", a.plan, "--session-no", a.session, "--session-id", a.id]
         args += ["--gpu", a.gpu, "--hours", str(a.hours)]
+        if memory_gb_of(a):
+            args += ["--memory-gb", str(memory_gb_of(a))]
         if a.driver:
             args += ["--driver", a.driver]
         if a.env:
@@ -101,6 +127,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     c.add_argument(
         "--engine", default="sglang", choices=["sglang", "vllm", "all", "trtllm"], help="venv(s) to report"
     )
+    c.add_argument(
+        "--memory-gb",
+        type=float,
+        default=0.0,
+        help="container RAM in GiB (default: 16 per GPU); prints what it sees",
+    )
     r = sub.add_parser("session", help="run a plan in a container, billing stops at the timeout")
     r.add_argument("--plan", required=True, help="config/plans/<plan>.yaml")
     r.add_argument("--session", required=True, help="GPU-session number N → session<N>/<id>")
@@ -110,6 +142,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     r.add_argument("--driver", help="plan driver (default: scripts/run_plan.sh)")
     r.add_argument(
         "--image", choices=["trtllm"], help="another image: trtllm = TensorRT-LLM NGC image (note 22)"
+    )
+    r.add_argument(
+        "--memory-gb",
+        type=float,
+        default=0.0,
+        help="container RAM in GiB; default: the plan's `memory_gb:` key, else 16 per GPU",
     )
     r.add_argument(
         "--env",
@@ -150,9 +188,9 @@ def _stream(cmd: list[str], env: dict[str, str]) -> tuple[int, str]:
 def need_usd(a: argparse.Namespace):
     """Estimated cost of the verb (session: GPU × hours; check: ~5 min of its GPU; others: CPU)."""
     if a.verb == "session":
-        return accounts.run_cost(a.gpu, a.hours)
+        return accounts.run_cost(a.gpu, a.hours, memory_gb_of(a) or None)
     if a.verb == "check":
-        return accounts.run_cost(a.gpu, 5 / 60)
+        return accounts.run_cost(a.gpu, 5 / 60, a.memory_gb or None)
     return accounts.CPU_RUN_USD
 
 

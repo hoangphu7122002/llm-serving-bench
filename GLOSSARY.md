@@ -70,7 +70,7 @@ the **Roofline** model: prefill is compute-bound, decode is memory-bandwidth-bou
 - **C (concurrent requests)** — requests in flight inside the engine at once; what the GPU actually sees.
 - **R / Z** — per turn: R = time waiting for the answer (TTFT + generation), Z = **think time** (reading + typing).
 - **Little's law** — U = C × (R + Z) / R: converts engine concurrency into users.
-- **SLO tiers** — strict (TTFT ≤ 0.5 s, TPOT ≤ 30 ms), standard (1 s, 50 ms), relaxed (2 s, 100 ms), all at p90.
+- **SLO tiers** — strict (TTFT ≤ 0.5 s, TPOT ≤ 30 ms), standard (1 s, 50 ms), relaxed (2 s, 100 ms), a load level passes a tier when at least 90 % of all requests, failures included, meet both limits (rag and code requests get twice the TTFT limit); with 3 seeds the rule is mean - sd >= 0.90.
 - **User simulator** — closed-loop load generator: each simulated user sends, waits, thinks Z, sends again.
 - **Workload spec** — the file produced by the trace analysis (classes, length distributions, turns, think time,
   peak factor) that drives every capacity run.

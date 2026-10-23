@@ -446,6 +446,7 @@ def build_validation(
     model: str | None = None,
     sidecar: dict | list | None = None,
     workload: str | None = None,
+    warmup_s: float | None = None,
 ) -> tuple[dict, list[int]]:
     """Runs at given user counts with the REAL think time, exactly those levels (`fixed`; a plain search would
     go on below a failing U), users starting in steady state (`stationary_start`), one engine start. Default:
@@ -481,7 +482,11 @@ def build_validation(
     own load during every level → experiment `sidecars:` (see sidecar_settings). Unset = nothing changes.
 
     `workload` = VALIDATE_WORKLOAD (a workload spec path, e.g. workloads/specs/vlm-images.yaml, note 28):
-    replaces the reused experiment's `workload:` (class `vlm` = image requests). Unset = unchanged."""
+    replaces the reused experiment's `workload:` (class `vlm` = image requests). Unset = unchanged.
+
+    `warmup_s` = VALIDATE_WARMUP_S: seconds of load before each level's measured window (search key
+    `warmup_s`; the reused capacity config has 30 s). A cache that needs minutes to fill (KV offload, note 20
+    §3e: 5 min shows half of the 20-60 min effect) sets 1200. Unset = the reused config's, nothing changes."""
     if search and users:
         raise ValueError("VALIDATE_USERS and VALIDATE_SEARCH cannot be combined")
     if repeats and (search or users):
@@ -523,6 +528,10 @@ def build_validation(
         sc.update(fixed=True, levels=levels)
     sc.update(stationary_start=True, measure_s=measure_s, max_measure_s=measure_s + 300)
     sc.pop("min_requests", None)
+    if warmup_s is not None:
+        if float(warmup_s) < 0:
+            raise ValueError(f"VALIDATE_WARMUP_S: must be >= 0, got {warmup_s}")
+        sc["warmup_s"] = float(warmup_s)
     if workers is not None and int(workers) < 1:
         raise ValueError(f"VALIDATE_WORKERS: must be >= 1, got {workers}")
     if workers and int(workers) > 1:
@@ -1341,6 +1350,7 @@ def write_dry_configs(out: Path) -> dict[str, str]:
         "QUALITY_CORPUS_DIR": str(out / "corpus"),
         "VALIDATION_MEASURE_S": "1",
         "VALIDATION_MAX_U": "4",
+        "VALIDATE_WARMUP_S": "0.2",  # real: 1200 s in plans one-l4-hicache-* (a 20-min warm-up)
         "CACHE_MEASURE_S": "1",
         "CACHE_MAX_U": "4",
         # plan quality-vllm: no earlier sessions on the fake engine: measure every label of the dry experiment
@@ -1635,6 +1645,9 @@ def main(argv: list[str] | None = None) -> None:
     v.add_argument("--tier", default="standard")
     v.add_argument("--measure-s", type=float, default=VALIDATION_MEASURE_S)
     v.add_argument("--max-users", type=int, help="clamp U (dry run only)")
+    v.add_argument(
+        "--warmup-s", type=float, help="seconds of load before each level's window (VALIDATE_WARMUP_S)"
+    )
     v.add_argument("--users", help="comma-separated user counts (default: the predicted U alone)")
     v.add_argument(
         "--engine-args", help="flags merged over the experiment's, as JSON: '{\"chunked-prefill-size\": 256}'"
@@ -1843,6 +1856,7 @@ def main(argv: list[str] | None = None) -> None:
             a.model,
             json.loads(a.sidecar) if a.sidecar else None,
             a.workload,
+            a.warmup_s,
         )
         if levels[-1] <= 0:
             sys.exit("predicted U is 0: nothing to validate")

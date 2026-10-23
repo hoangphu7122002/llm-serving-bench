@@ -298,21 +298,26 @@ def edge_rows(stats: dict[int, dict[str, dict]]) -> tuple[list[str], list[list]]
 
 
 def repeat_level_rows(levels: list[dict]) -> tuple[list[str], list[list]]:
-    """One row per single repeat: U, seed, attainment per tier, n, client lag p99. levels = rep*_U=*.json."""
+    """One row per single repeat: U, seed, attainment per tier, n, client lag p99. levels = rep*_U=*.json.
+    A `prefix hit` column (share of prompt tokens served from the cache, 3 decimals) when any level reports
+    it (engines run with the cache report on, e.g. plans one-l4-hicache-*)."""
     tiers = sorted({t for lv in levels for t in lv["attainment"]}, key=_tier_key)
     rej = has_rejects(levels)
+    hit = any(lv.get("prefix_hit") is not None for lv in levels)
     rows = [
         [
             lv["users"],
             lv.get("seed"),
             *[lv["attainment"].get(t) for t in tiers],
             *([_rate(lv.get("reject_rate"))] if rej else []),
+            *([None if lv.get("prefix_hit") is None else f"{lv['prefix_hit']:.3f}"] if hit else []),
             lv.get("n"),
             lv.get("client_lag_p99_ms"),
         ]
         for lv in sorted(levels, key=lambda lv: (lv["users"], lv.get("seed") or 0))
     ]
-    return ["U", "seed", *tiers, *(["reject rate"] if rej else []), "n", "client lag p99 ms"], rows
+    head = ["U", "seed", *tiers, *(["reject rate"] if rej else []), *(["prefix hit"] if hit else [])]
+    return [*head, "n", "client lag p99 ms"], rows
 
 
 # ---- sidecar (VALIDATE_SIDECAR, note 26): the embedding load next to the LLM's attainment, per level ----

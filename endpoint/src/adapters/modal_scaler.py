@@ -10,7 +10,11 @@ requests" (an experimental SDK call that may change: the first GPU session check
 from __future__ import annotations
 
 import asyncio
+import logging
+import time
 from collections.abc import Mapping
+
+log = logging.getLogger("modal-scaler")
 
 
 class ModalScaler:
@@ -26,7 +30,12 @@ class ModalScaler:
         return self._modal.Server.from_name(app, name)
 
     async def set_replicas(self, pool: str, replicas: int) -> None:
+        t0 = time.monotonic()
         await asyncio.to_thread(lambda: self._server(pool).update_autoscaler(min_containers=replicas))
+        log.info("modal set_replicas %s=%d took %.1fs", pool, replicas, time.monotonic() - t0)
 
     async def ready_replicas(self, pool: str) -> int:
-        return len(await asyncio.to_thread(lambda: self._server(pool)._experimental_list_containers()))
+        t0 = time.monotonic()
+        containers = await asyncio.to_thread(lambda: self._server(pool)._experimental_list_containers())
+        log.info("modal ready_replicas %s=%d took %.1fs", pool, len(containers), time.monotonic() - t0)
+        return len(containers)
