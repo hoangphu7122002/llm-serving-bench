@@ -6,7 +6,7 @@ Each deck is one Markdown file. You edit text, run one command, get PDF + HTML +
 |---|---|
 | `intro-0811.md` | The 4 introduction slides (due 08/11). Written. |
 | `mini-project.md` | Mini-project slides: outline of about 35 slides, every slide is a `[TBD: ...]`. |
-| `seminar.md` | Seminar slides (KV cache): outline of about 23 slides, every slide is a `[TBD: ...]`. |
+| `seminar.md` | Seminar slides (KV cache): written, 34 slides with speaker notes; figures drawn by `figures/make_seminar_figures.py`; one `[TBD]` left (author and date on the cover). |
 | `theme/momos.css` | The look (Poppins, white and warm-white slides, red accent, cream / sage / blue / red-tint cards). No logo, no company name, no mascot. |
 | `theme/dots-background.png` | Dotted ground, used only by the `cover` and `statement` slides. |
 | `build/` | Output, git-ignored. |
