@@ -1,0 +1,32 @@
+# Plan one-l4-hicache-radix — BASELINE of the KV-offload check (note 20 §5 item 3): SGLang radix cache only, ONE L4, U = 260 and 520, 3 seeds, 20 min warm-up.
+# Twin of one-l4-hicache-64 (same load, same flags except HiCache). Run BOTH, this one first (the cheap one: default 16 GiB RAM):
+#   python scripts/vendors/modal/cli.py session --plan one-l4-hicache-radix --session 29a --gpu L4 --hours 3.6
+#   python scripts/vendors/modal/cli.py session --plan one-l4-hicache-64    --session 29b --gpu L4 --hours 3.6     (takes memory_gb: 128 from its own plan)
+#   one seed only (about a third of the cost): add  --env 'VALIDATE_REPEATS={"levels": [260, 520], "seeds": [1]}'  --hours 1.4  to both
+# Runbook, cost table, pre-paid checks, stop rules: docs/ops/plans/hicache-offload.md. Read the result: scripts/analysis/hicache_compare.py.
+# Why: note 20 simulates that a 64 GB host pool (HiCache, write-through) lifts the prefix hit of the assistant workload on 1 x L4 from 22.9 % to 35.8 %
+#   (20 min warm-up, U 260) and cuts prefill busy by 16 %; note 07 measured HiCache with 8 GB (smaller than the GPU pool) = no gain, as the simulation says.
+#   Falsify it: radix only vs radix + 64 GB host, same users, same seeds, a warm-up long enough for histories to build up (the standard 5 min shows half).
+# Flags: the reused FP8 + FP8-KV config of session 4 (flashinfer, mixed chunk) + chunked-prefill-size 256 (the final config; GPU pool 199,770 tokens) +
+#   enable-cache-report (SGLang returns usage.prompt_tokens_details.cached_tokens -> levels/rep<seed>_U=<n>.json "prefix_hit"; session 4's capacity config has no
+#   cache report, so the final-l4-* levels carry prefix_hit null). The radix cache stays at its default (on). Nothing else differs between the twins.
+# Time per level: 20 min warm-up + 10 min window + ~1 min tail = ~31 min; 2 levels x 3 seeds = ~3.1 h + engine start ~3 min + report / push ~5 min.
+#   A level starts only if it ends margin_s before the cap (deadline_stop): the cap cuts the last repeats of U = 520 first (ok-partial).
+# Levels run ascending on ONE engine start; what the previous level left in the radix tree holds other users' prompts (no hits for the next level) and is evicted first.
+# Cost (estimate, Modal 2026-10 prices; table in the runbook): ~$3.5 for 3 seeds at 4 CPU + 16 GiB, the 3.6 h cap <= $4.0.
+name: one-l4-hicache-radix
+session_no: 29a
+question: How much of its prompt does the radix cache alone serve at U = 260 and 520 after a 20 min warm-up (baseline of the 64 GB HiCache check)?
+time_cap_h: 3.6
+steps: [record, validate, report, push]
+final_steps: [report, push]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256, "enable-cache-report": true}'
+  VALIDATE_REPEATS: '{"levels": [260, 520], "seeds": [1, 2, 3]}'
+  VALIDATE_WARMUP_S: 1200
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""
