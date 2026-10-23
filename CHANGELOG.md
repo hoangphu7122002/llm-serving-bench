@@ -1716,6 +1716,10 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - `core/scaling/service.py`: new `_reassert_target`; if ready replicas are below the target, `set_replicas(target)` is sent again at most every `reassert_s` (60 s). Test `test_reconcile_tells_the_platform_the_target_again_when_it_forgot`.
 - Still to do: rerun B and H through the Function URL (user approval for GPU) after the Lambda is redeployed with this fix.
 
+## Step 162 — Note 41: video KV example corrected (2026-10-23)
+
+- Section 5.1 said one minute of video at 2 fps is about 61k tokens, 8.4 GiB. Two frames form one temporal patch, so one minute is 60 pairs x 256 = 15,360 tokens; at 144 KiB per token that is 2.1 GiB. Found by the slide session while checking the seminar deck.
+
 ## Step 161 — Seminar deck written: KV cache management, 34 slides, 11 figures (2026-10-23)
 
 - `slides/seminar.md` (cover, 30 content slides, 3 reference slides, speaker notes on every slide): why the KV cache matters, bytes per token, PagedAttention, radix and prefix caching, GQA / MQA / MLA, sliding window, hybrid and linear attention, FP8 / KIVI, StreamingLLM, H2O, SnapKV, MagicPIG, tiers and offload in six systems, prefill/decode transfer, KV-aware routing, multimodal KV (two slides), prefix-cache side channels (attacks and mitigations), a framework comparison table, then our evidence in four slides (prefix cache + FP8, HiCache 8 GB null result with the note 20 simulation, HiCache 64 GB of Step 158 with "1 seed, no error bars", negative results on L4), open problems, a summary table and 32 numbered references. Serving endpoint excluded.
