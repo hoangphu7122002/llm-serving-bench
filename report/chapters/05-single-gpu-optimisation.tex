@@ -1,22 +1,283 @@
 \section{Single-GPU Optimisation}\label{sec:ch05}
 
-\subsection{Baseline on one L4}
-\todo{Setup and first measurement.}
+This chapter asks how many users one NVIDIA L4 serves at each SLO tier, and which serving techniques raise that number without making the answers worse. One L4 is the unit for the layouts of Chapter~\ref{sec:ch06} and for the cost of Chapter~\ref{sec:ch09}. We start from a plain baseline, Qwen3-4B in bf16 on SGLang with default settings, add one technique at a time and measure each step on the GPU. The first baseline served 0, 16 and 28 users at the strict, standard and relaxed tier. The final configuration (SGLang, FP8 weights and KV cache, chunked prefill of 256 tokens) holds the standard tier at about 225 users, exactly on the pass line; the relaxed tier holds at 260 users and fails at 560, and the strict tier never passes. Most other techniques gave nothing on this GPU and workload, and the paper model of Chapter~\ref{sec:ch04} is 17 to 24 times too optimistic.
 
-\subsection{FP8 weights and FP8 KV cache}
-\todo{What changes, cost in quality.}
+\subsection{Setup and method}\label{sec:ch05-method}
 
-\subsection{Prefix cache}
-\todo{Hit rate on the trace and effect on TTFT.}
+\paragraph{Terms.} Users $U$, the three SLO tiers (with twice the TTFT limit for rag and code requests), attainment, the pass rule and the edge (the largest $U$ that passes) are used exactly as defined in Section~\ref{sec:ch01-slo} of Chapter~\ref{sec:ch01}; the limits are in \file{config/slo.yaml}. Two additions belong to this chapter. The \emph{inter-token gap} is the time between two streamed tokens of one request; its p99 shows stalls. A level run with three seeds (three different request streams against the same server) passes only when the mean minus the sample standard deviation of its attainment is at least 0.90, so that a level above the line by luck does not pass.
 
-\subsection{Chunked prefill}
-\todo{Sarathi-Serve idea and our result.}
+\paragraph{Hardware, engines and model.} Table~\ref{tab:ch05-setup} lists what was measured. The L4 has 24~GB of memory and 300~GB/s of bandwidth, and no NVLink. Reading the weights once takes at least 26.7~ms in bf16 (8~GB) and 13.3~ms in FP8 (4~GB); Chapter~\ref{sec:ch04} derives this decode floor and the compute bound of prefill. The baseline server log shows 7.71~GB of bf16 weights and a KV pool of 52,311 tokens (K and V 3.59~GB each). In the feasibility spike the pool grew to 77,171 tokens with FP8 weights (4.30~GB) and to 154,343 tokens, 2.95 times the bf16 pool, with an FP8 KV cache as well.\footnote{Server logs of \file{results/explore/20260927-1142_spike_NVIDIA-L4/} (\texttt{base-4b}, \texttt{weights-fp8-4b}, \texttt{fp8-full-4b}) and \file{results/runs/20261008-2029_session3_backends/probe/triton-pytorch.server.log}.}
 
-\subsection{Speculative decoding}
-\todo{When it helps and when it does not.}
+\begin{table}[tbp]
+\centering\small
+\caption{What was measured. Sources: \file{config/hardware.yaml}, \file{config/engines/*.yaml}, \file{results/runs/*/validate/env.txt}; notes 06 (section 5), 09 and 22.}\label{tab:ch05-setup}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+GPU & NVIDIA L4, 24~GB, 300~GB/s, 121 (bf16) and 242 (FP8) TFLOPS; one GPU per run. One L40S (48~GB, 864~GB/s) as a reference in Section~\ref{sec:ch05-engines}. \\
+Platforms & Lightning Studio (L4 on GCP) for most runs; Modal for the L40S, TensorRT-LLM and the final three-seed run 24a. SGLang baseline parity across the two: TPOT p50 33.6 against 33.9~ms (one request), 41.1 against 41.1~ms (four). \\
+Model & Qwen3-4B-Instruct-2507~\cite{qwen2025qwen3}, 36 layers, 8 KV heads, head size 128; 8~GB in bf16, 4~GB in the official FP8 checkpoint (block-wise E4M3). \\
+Engines & SGLang 0.5.20~\cite{zheng2024sglang} (main), vLLM 0.30.0~\cite{kwon2023pagedattention}, TensorRT-LLM 1.3.0rc29; Python 3.12, CUDA 13.0. \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
-\subsection{Engines compared}
-\todo{SGLang, vLLM, TensorRT-LLM on the same load.}
+\paragraph{Workload and load generator.} The workload is the assistant mix of Chapter~\ref{sec:ch03}: 76.6\,\% chat, 13.4\,\% rag and 10\,\% code requests with trace-derived lengths, multi-turn conversations (median 2 turns, p90 9) and a lognormal think time truncated at 3,600~s (median 103~s, mean 351.5~s), with prompts of real text (\file{workloads/specs/assistant-mix.yaml}). Only the first baseline used an older synthetic workload of 1,000 prompt and 250 output tokens with a 30~s think time. Figure~\ref{fig:ch05-method} shows one measurement. The load generator runs $U$ closed-loop users; each user sends a turn, waits for the streamed answer, thinks, and sends the next turn with the whole conversation as its prompt. A first version started all users at once and measured a burst rather than users (30, 56 and 68 users for a 0.6B model against 104, 136 and 176 after the fix; note 04, section 1). Every user now starts part-way through a think time, the first 30~s are discarded, and only requests sent inside a window of at least 600~s are scored (\file{config.resolved.yaml} of run 12a).
 
-\subsection{The 1xL4 SLO table}
-\todo{Users per GPU at each SLO tier.}
+\fig{fig-ch05-method.png}{0.8\linewidth}{One capacity measurement. The load generator sends requests to the engine, records the time of every streamed token, and turns the records into the share of requests that pass each tier. Source: \file{src/measure/domain/users.py}, \file{metrics.py}.}{fig:ch05-method}
+
+The engine sees $C$ requests in flight rather than $U$ users. Little's law as stated in Section~\ref{sec:ch01-slo} of Chapter~\ref{sec:ch01}, $U = C(R+Z)/R$, converts one into the other with the mean response time $R$ and the mean think time $Z$. At the bf16 baseline, $C = 3$ and $R = 5.33$~s give $U = 3 \times (5.33 + 351.5)/5.33 \approx 201$ users: a user waits for the GPU only 1.5\,\% of the time.
+
+\paragraph{Three kinds of run.} GPU time is billed by the hour, so we used runs of increasing cost. A \emph{probe} holds exactly $C$ = 1, 4, 8, 16 (later 32) requests in flight with no think time, 1 to 3 minutes per level; it compares variants cheaply, but at $C = 1$ it has only 24 to 44 requests, so one request moves the result by 2 to 4 points. A \emph{capacity search over $C$} finds the largest passing $C$ (300~s per level, 51 to 340 requests) and converts it to users with Little's law; the result is an estimate. A \emph{validation at $U$} runs the real think time in steady state for 10~minutes per level (300 to 1,400 requests) and measures attainment directly; only these numbers are quoted as capacity. Runs are noisy. The three seeds of one level differ by up to 4 points (SGLang, $U = 260$) and 9 points (vLLM, $U = 320$), and all SGLang runs of 2026-10-10 sat about 5 points below the reference run of the day before with no change that explains it (note 09, section 5; note 15, section 1). We therefore do not treat differences below about 5 points in a single run as findings. All attainment values come from the \file{levels/*.json} files of report runs through \file{docs/reports/results-slo-table.md}.
+
+\paragraph{Quality guardrail.} FP8 and INT4 change the numbers of the model, so a gain in users needs a quality check. We used a quality pack on held-out text of the project corpus, 50 tasks per kind with a fixed seed: next-token accuracy and perplexity per request class, a needle and a quote task for long rag prompts, two code tasks, and the share of repetitive or failed answers. A candidate passes when it stays within 1 point of accuracy, 3\,\% of perplexity and 2 to 3 points on task rates of bf16, each tolerance widened to the distance between two harmless bf16 configurations (\file{docs/ops/quality-pack.md}). A planned GSM8K benchmark was dropped on 2026-10-09 to save time (CHANGELOG step 15).
+
+\subsection{Baseline: bf16 on one L4}\label{sec:ch05-baseline}
+
+The first baseline ran Qwen3-4B-Instruct-2507 in bf16 on SGLang 0.5.20 with Triton attention and PyTorch sampling, against the synthetic workload (Figure~\ref{fig:ch05-baseline}b). Standard attainment is 0.966 at 16 users and 0.699 at 17; relaxed attainment is 0.948 at 28 users and 0.897 at 30; strict attainment is zero at every level, even for one user. The baseline therefore serves 0, 16 and 28 users, where the paper model (\texttt{make predict}) expects 25, 140 and 203.\footnote{\file{results/g2-baseline-qwen3-4b/20260927-151950/levels/U=*.json}; note 04, section 2. Note 04 rounds 0.897 to 0.90 and reports 30 relaxed users.} Strict fails because one request alone has a TPOT of 31 to 34~ms, above the 30~ms limit.
+
+\fig{fig-ch05-baseline.png}{0.82\linewidth}{bf16 baseline. (a) The assistant mix at a fixed number of requests in flight (think time 0, 51 to 316 requests per level). (b) The first baseline on the synthetic workload of 1,000 prompt and 250 output tokens. Dotted: the pass line 0.90. Source: \file{report/figures/data/ch05-capacity-c.csv}, \file{ch05-baseline-synthetic.csv}.}{fig:ch05-baseline}
+
+\paragraph{Diagnosis.}\label{sec:ch05-diagnosis} The standard tier falls off a cliff (one more user removes 27 points), and data already collected shows two causes (note 04, section 3). First, the decode step is slow and grows with the batch: the engine log gives 33.9, 37.2, 44.3, 53.9, 47.9 and 61.7~ms for 1, 4, 8, 12, 16 and 29 running requests (Figure~\ref{fig:ch05-fp8}b). One request runs at 79\,\% of the bandwidth floor, which is normal, but each extra request adds about 1~ms per step, twice the 0.49~ms its 1,000 tokens of KV cache cost to read. Note 04 suspected the PyTorch sampler; Section~\ref{sec:ch05-backends} tests and refutes this, and the cause of the per-request cost was not found. Second, a new prompt stalls every running decode. By default SGLang puts up to 4,096 prompt tokens into one step, so a 1,000-token prompt runs in a single step and no running request receives a token meanwhile. The client sees an inter-token gap p99 of about 230~ms against a median of 41~ms. TPOT crosses 50~ms at about $C = 5$, while the decode step alone would reach 50~ms only at 11 to 12 running requests; the stalls are the larger effect.
+
+\paragraph{The baseline on the real mix.}\label{sec:ch05-mix} On the assistant mix the same engine passes the standard tier up to $C = 3$ (0.917; 0.789 at $C = 4$) and the relaxed tier up to $C = 11$ (0.942; 0.849 at $C = 12$); the strict tier never passes (0.137 at $C = 1$; Figure~\ref{fig:ch05-baseline}a). Little's law turns this into 0, 201 and 471 users.\footnote{\file{results/runs/20261008-2029_session3_backends/capacity-baseline/levels/U=*.json} and \file{capacity.json}; note 06, section 3.} Here the TPOT limit is what fails: at $C = 4$, 95 to 97\,\% of the requests of every class meet the TTFT limit but only 77 to 90\,\% meet the TPOT limit (209 requests; note 06, section 2). A decode step of 34~ms leaves 16~ms below the 50~ms limit, and a rag or code prompt of about 3,000 tokens stalls every running request for about 0.5~s. A short answer spreads that stall over few tokens, so its TPOT exceeds the limit; Section~\ref{sec:ch05-fp8} confirms this pattern with FP8. Figure~\ref{fig:ch05-split}(a) shows how the time of a request divides: at $C = 1$ chat requests spend 2\,\% of their time before the first token, rag and code requests 42 and 64\,\%.
+
+\subsection{Technique by technique}\label{sec:ch05-techniques}
+
+Table~\ref{tab:ch05-overview} lists the techniques in the order we tried them, following ADR-0004: first the engine settings with cheap probes, then FP8 with a real capacity measurement.\footnote{\file{docs/ADR/0004-optimization-order-after-baseline-diagnosis.md}; note 05 describes every technique.} Continuous batching~\cite{yu2022orca} and CUDA graphs are on in every run and were not varied. Multi-LoRA was measured on the FP8 configuration and is reported in Chapter~\ref{sec:ch06}. Section~\ref{sec:ch05-final} puts the main steps together in users (Figure~\ref{fig:ch05-ladder}).
+
+\begin{table}[tbp]
+\centering\small
+\caption{The techniques of this chapter. Problem (a) is the slow decode step, problem (b) the stall when a prompt is prefilled (Section~\ref{sec:ch05-baseline}). Sources: notes 05 to 11.}\label{tab:ch05-overview}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{1.5cm}X@{}}
+\toprule
+Technique & Phase & Problem & Verdict on one L4 \\
+\midrule
+FP8 weights & decode; prefill with FP8 arithmetic & (a), strict & \textbf{kept}: about 2$\times$ the capacity estimate, quality as bf16 \\
+FP8 KV cache & decode, memory & pool & \textbf{kept}: pool 2$\times$ in tokens; effect on users not separated \\
+INT4 weights & decode & (a) & not kept: worse quality, no capacity gain \\
+Chunked prefill 256 & prefill & (b) & \textbf{kept}: fewer stalls, later first tokens \\
+FlashInfer, mixed chunk & both & (a), (b) & on in all later runs; gain within noise \\
+\texttt{torch.compile}, \texttt{lpm} & decode, queue & (a) & worse; dropped \\
+Prefix cache & prefill & history & \textbf{kept}: +8 points at a 15\,\% hit rate \\
+HiCache (host KV) & memory & pool & no effect (pool never full) \\
+Speculative decoding & decode & TPOT & harmful; dropped \\
+PD multiplexing & both & (b) & engine failures; not measured \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+\subsubsection{FP8 weights and KV cache}\label{sec:ch05-fp8}
+
+FP8 stores each weight in 8 bits instead of 16 (the official checkpoint uses E4M3 with one scale per block of $128 \times 128$ weights~\cite{micikevicius2022fp8}), so the weights shrink from 7.71 to 4.30~GB in the engine log. Decode reads every weight in every step, so the floor of the step halves. Prefill gains only if the engine also multiplies in FP8 on the L4's FP8 tensor cores (242 against 121 TFLOPS); an engine that converts the weights back to bf16 before multiplying gets the decode gain only, which decided the first vLLM result (Section~\ref{sec:ch05-engines}). An FP8 KV cache halves the bytes per cached token.
+
+\paragraph{The decode step.} FP8 brings the step of one request from 33.9 to 21.6~ms ($-36\,\%$), below the 30~ms strict limit for the first time (Figure~\ref{fig:ch05-fp8}a), and the whole curve against batch size moves down (Figure~\ref{fig:ch05-fp8}b). The step stays 7.8~ms above the paper floor with KV reads (13.8~ms); in bf16 the gap is 6.5~ms (33.9 against 27.4~ms). We did not profile what this fixed cost is (note 12, sections 2 and 4).
+
+\fig{fig-ch05-fp8.png}{0.8\linewidth}{(a) Decode step of one request alone: the floor of the paper model (weights at 300~GB/s plus KV reads) and the measured step. (b) Decode step time against the number of requests running in the batch, from the engine logs of the bf16 baseline and of FP8 with chunk 256. Source: \file{report/figures/data/ch05-fp8-floor.csv}, \file{ch05-step-time.csv} (notes 04, 07, 12).}{fig:ch05-fp8}
+
+\paragraph{Capacity estimate.} In the probes (Figure~\ref{fig:ch05-probe}) the bf16 variants lose the standard tier between $C = 4$ and 8, while FP8 holds it up to $C = 8$: at $C = 4$ and 8 the TPOT p50 is 24 and 27~ms against 38 and 45~ms, and standard attainment is 0.94 and 0.92 against 0.82 and 0.62. In the capacity search (Table~\ref{tab:ch05-fp8-cap}) the standard tier holds up to $C = 5$ instead of 3, which Little's law turns into 498 users against 214 for the best bf16 variant, 2.3 times as many; the strict tier, empty in bf16, holds $C = 2$ (219 users).
+
+\begin{table}[tbp]
+\centering\small
+\caption{Capacity search over $C$ on the assistant mix, bf16 against FP8 weights and KV; users by Little's law with $Z = 351.5$~s. Source: notes 06 and 07 (section 3 each); \file{results/runs/20261009-1254_session4_quant-cache/report/report.md}.}\label{tab:ch05-fp8-cap}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{strict} & \multicolumn{2}{c}{standard} & \multicolumn{2}{c}{relaxed} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+Configuration & $C$ & users & $C$ & users & $C$ & users \\
+\midrule
+bf16, Triton and PyTorch (baseline) & 0 & 0 & 3 & 201 & 11 & 471 \\
+bf16, FlashInfer and mixed chunk    & 0 & 0 & 3 & 214 & 12 & 556 \\
+FP8 weights and KV, same flags      & 2 & 219 & 5 & 498 & 26 & 1,297 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\fig{fig-ch05-probe.png}{0.8\linewidth}{Probes at a fixed number of requests in flight (think time 0, 24 to 195 requests per point). Top: standard attainment; bottom: p99 of the inter-token gap (log scale). (a) bf16 variants of session 3. (b) Precision and chunk size, sessions 4 and 4c. The EAGLE3 point at $C = 1$ rests on 44 requests, the other $C = 1$ points on 24 to 25. Source: \file{report/figures/data/ch05-probe.csv}.}{fig:ch05-probe}
+
+\paragraph{Validation with real think time.} The estimate did not hold. At $U = 498$ (900~s, 1,197 requests) standard attainment was 0.757, and at 300, 375 and 450 users it was 0.850, 0.838 and 0.817, almost flat in load.\footnote{Sessions 4 and 4d of \file{docs/reports/results-slo-table.md}; note 07, sections 3 and 7.} The misses at 300 users show what goes wrong. Of 61 TPOT misses, 54 contain a single gap of more than 300~ms between two tokens, and among answers longer than 100 tokens the median longest gap is 601~ms. One such gap gives a 10-token answer a TPOT of $600/9 = 67$~ms, a miss, and a 300-token answer about 27~ms, a pass. The prefill of a long prompt thus hits short answers at any load, which is what chunked prefill addresses (Section~\ref{sec:ch05-chunk}). Why the capacity search over-estimates by so much was not isolated. Note 07 first suspected bursts of requests above $C = 5$, but the flat curve does not support that; note 06 only observed that the number in flight fluctuates, with a p90 about twice its mean.
+
+\paragraph{FP8 KV cache.} Every capacity run switched FP8 weights and FP8 KV on together, so the share of the KV cache in the gain is not separated. In the spike, one short request had a TPOT of 20.8~ms with FP8 weights and 21.0~ms with FP8 weights and KV: the KV traffic of one request is too small to see. The pool was never the limit at the loads we ran: vLLM used under 6\,\% of it in run 7a, and the L40S at most 12\,\% (note 09, section 3; note 14, section 3). A larger pool should matter for longer contexts, which we did not run.
+
+\subsubsection{Quality of FP8 and INT4}\label{sec:ch05-quality}
+
+The quality pack ran for bf16, FP8 on SGLang, FP8 on vLLM and INT4 weights with an FP8 KV cache (Table~\ref{tab:ch05-quality}). FP8 stays within the noise of two bf16 runs on both engines. Accuracy changes by $-0.5$ to $+0.1$ points (two bf16 runs differ by up to 0.1), perplexity by $-0.2$ to $+0.9$\,\%, and the needle task stays at 100. The value closest to failing is the quote task of vLLM FP8, 8 points lower (4 of 50 tasks), inside the tolerance of 8.5 points that the noise floor sets for this task. INT4 is worse beyond the gates: $-1.1$ to $-1.2$ points of accuracy and $+5$ to $+11$\,\% of perplexity in every class (chat: $17.1/15.4$, $+10.9\,\%$ on unrounded values). Whole answers identical to bf16 are rare (12 to 20\,\% for FP8, but also only 68\,\% between two bf16 runs), because one changed token changes the rest of a greedy answer; we do not use that share as a quality measure. A first check in session 3 (mean KL divergence 0.027, top-1 agreement 95.4\,\%) had failed FP8 only because its noise floor compared one engine with itself, which always agrees (note 06, section 6). With 50 tasks per kind, 2 to 4 tasks are sampling noise, and the pack has no ground-truth benchmark.
+
+\begin{table}[tbp]
+\centering\small
+\caption{Quality pack, 50 tasks per kind, seed 0, reference bf16; ``bf16 noise'' is a second, harmless bf16 configuration. Accuracy: next-token accuracy on held-out text (\%); PPL: perplexity; needle, quote, line valid: task success (\%). Gates: accuracy $-1$ point, perplexity $+3$\,\%, task rates $-2$ to $-3$ points, the quote task widened to $-8.5$ points by the noise floor. Source: \file{results/runs/20261011-2250_session11a_quality-vllm/report/quality.json}, \file{20261009-1555_session4c_int4/report/quality.json}; notes 07 and 15.}\label{tab:ch05-quality}
+\begin{tabular}{@{}lrrrrrrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{accuracy chat / rag / code} & \multicolumn{3}{c}{PPL chat / rag / code} & needle & quote & line valid \\
+\midrule
+bf16 (reference) & 49.9 & 54.6 & 74.6 & 15.4 & 9.46 & 3.49 & 100 & 76 & 84 \\
+bf16 noise       & 49.9 & 54.7 & 74.6 & 15.4 & 9.45 & 3.49 & 100 & 72 & 84 \\
+FP8, SGLang      & 49.4 & 54.3 & 74.5 & 15.4 & 9.49 & 3.52 & 100 & 74 & 80 \\
+FP8, vLLM        & 50.1 & 54.4 & 74.3 & 15.4 & 9.50 & 3.52 & 100 & 68 & 81 \\
+INT4 + FP8 KV    & 48.9 & 53.4 & 73.5 & 17.1 & 9.97 & 3.67 & 100 & 74 & 83 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{INT4.} Four-bit weights halve the bytes again. At $C = 4$ and 8 the TPOT p50 is 15 and 18~ms against 24 and 27~ms for FP8, and strict attainment rises to 0.80 and 0.72 (FP8: about 0.68 and 0.55). At $C = 16$ and 32 the advantage is gone: 250 and 264 output tokens per second against 267 and 305 for FP8. Note 07 attributes this to the kernels: the INT4 weights are converted to 16 bits before each multiplication (Marlin W4A16), while FP8 multiplies on FP8 tensor cores; we did not profile it. Both pass the standard tier up to $C \approx 8$, so INT4 adds no standard capacity and loses quality; it remains an option only for a strict tier at low load. An FP4 KV cache did not start, because SGLang supports it only on Blackwell GPUs (note 07, sections 1 and 5).
+
+\subsubsection{Chunked prefill}\label{sec:ch05-chunk}
+
+Chunked prefill~\cite{agrawal2024sarathi} cuts a prompt into pieces of a fixed number of tokens and runs one piece per step, between the decode steps of the running requests (Figure~\ref{fig:ch05-stall}b). SGLang's default limit is 4,096 tokens, so most prompts of the mix go in one step (Figure~\ref{fig:ch05-stall}a). With mixed chunk (\texttt{--enable-mixed-chunk}), on in every run since session 3, a piece and the decode tokens share one pass (Figure~\ref{fig:ch05-stall}c). A smaller chunk shortens the gaps that running requests see but gives a new prompt more steps before its first token. At the prefill speed measured on the L4 with FP8, 0.197~ms per token (Section~\ref{sec:ch05-model}), a chunk of 256 tokens takes about 50~ms, 512 tokens about 101~ms and 1,024 tokens about 202~ms, and a mean prompt of 2,004 tokens needs 8 steps of 256.
+
+\fig{fig-ch05-stall.png}{0.82\linewidth}{How a new prompt P disturbs a request A that is decoding. (a) Default chunk: one long gap. (b) Chunk of 256 tokens: short gaps, but P needs several steps and waits longer for its first token. (c) Mixed chunk: a slice of P and the decode step of A share one pass. Schematic, not to scale; the measured effect is in Figure~\ref{fig:ch05-chunk}.}{fig:ch05-stall}
+
+Figure~\ref{fig:ch05-chunk} compares four chunk sizes with FP8 at $U = 450$ (real think time, 10~minutes each, no failed requests).\footnote{\file{docs/reports/results-slo-table.md}, sessions 4d to 4g; note 07, sections 7 to 9; note 09, section 1.} Chunk 256 removes the long stalls: the p90 of each request's longest gap falls from 617 to 104~ms, and TPOT misses fall from 12.9 to 4.6\,\%. TTFT misses double, from 6.5 to 13.0\,\%, because each long prompt now waits for its steps (TTFT p90 1.12 against 1.64~s). Chunks of 512 and 1,024 tokens also remove the single large stall, but each of their steps slows the decode batch by 100 to 200~ms for several steps, so TPOT misses return to 13 and 14\,\%, mostly in rag and code requests. Chunk 256 has the highest standard attainment, 0.842 against 0.817 for the default, and the best relaxed attainment (0.982 against 0.951). The standard gain of 2.5 points is within the run-to-run spread, and no chunk size reaches 0.90 at this load: on one GPU, chunking moved misses from TPOT to TTFT. Small chunks also cost prefill speed: on the L40S, SGLang prefilled at 0.0414~ms per token with default chunks and 0.0634~ms with chunk 256 (note 12, section 4). We kept chunk 256 for the smoothest token stream.
+
+\fig{fig-ch05-chunk.png}{0.92\linewidth}{Effect of the chunk size at $U = 450$, one run each. From left: standard attainment, p90 of each request's longest gap between two tokens, share of requests missing the TPOT limit, share missing the TTFT limit. Blue: the chosen chunk of 256 tokens. Source: \file{report/figures/data/ch05-u450-variants.csv}.}{fig:ch05-chunk}
+
+\subsubsection{Backends and two scheduler flags}\label{sec:ch05-backends}
+
+The attention backend (Triton or FlashInfer~\cite{ye2025flashinfer}) and the sampling backend (PyTorch or FlashInfer) were the first suspects for the extra 1~ms per request and step. The probe of session 3 refutes that (Figure~\ref{fig:ch05-probe}a): the TPOT p50 at $C = 1$ is 33.9~ms for every variant, and 59 to 68~ms at $C = 16$. Standard attainment at $C$ = 1, 4, 8 and 16 is 0.88, 0.84, 0.66 and 0.23 for the baseline and 0.84, 0.85, 0.70 and 0.31 for FlashInfer with mixed chunk; a memory fraction of 0.8 changes nothing, and 0.85 ran out of memory. Chunk 512 keeps the inter-token gap p99 at 162~ms against about 700~ms at $C = 16$ without changing attainment, the pattern found again with FP8 above. In the capacity search the FlashInfer variant gave 214 instead of 201 users at the standard tier and 556 instead of 471 at the relaxed tier (note 06, sections 1 and 3), so every later run uses it.
+
+On top of FP8 and chunk 256 we tried two further SGLang flags at $U = 450$. With \texttt{torch.compile} standard attainment fell to 0.746, and the decode step at six running requests became slower (44.1 against 39.7~ms). Reading the SGLang code, note 07 found that it compiles only the fused operations of the decode CUDA graphs and never prefill. The \texttt{lpm} policy, which serves the request with the longest cached prefix first, gave 0.785; the queue held at most 2 to 3 requests at p90, so the order of service had little to act on. All SGLang runs of that day sat about 5 points below the reference run, so part of both losses may be day-to-day spread, but neither flag showed a gain and both were dropped (note 07, section 10; note 09, section 5).
+
+\subsubsection{Prefix cache and HiCache}\label{sec:ch05-prefix}
+
+Each turn of a conversation repeats the earlier turns, so a prefix cache that keeps their KV entries saves prefill: SGLang stores prefixes in a radix tree (RadixAttention~\cite{zheng2024sglang}), vLLM hashes blocks of tokens~\cite{kwon2023pagedattention}. Chapter~\ref{sec:ch03} found that 90.4\,\% of the chat prompt tokens in BurstGPT are re-sent history, an upper bound on the saving. Table~\ref{tab:ch05-prefix} compares the cache on, off, and with HiCache, which writes KV entries evicted from the GPU pool to 8~GB of host memory, at $U = 498$.
+
+\begin{table}[tbp]
+\centering\small
+\caption{Prefix cache at $U = 498$, FP8, default chunk, 10~minutes and 826 requests per run. Source: \file{results/runs/20261009-1254_session4_quant-cache/} (\file{cache-on}, \file{cache-off}, \file{cache-hicache}; \file{report/report.md}).}\label{tab:ch05-prefix}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Run & strict & standard & relaxed & prefix hit & TTFT p50, turns $\ge 2$ \\
+\midrule
+radix cache on       & 0.393 & 0.777 & 0.932 & 14.9\,\% & 216~ms \\
+radix cache off      & 0.327 & 0.695 & 0.912 & --       & 359~ms \\
+HiCache (+8~GB host) & 0.414 & 0.782 & 0.939 & 14.6\,\% & 226~ms \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The cache lifts standard attainment by 8.2 points (0.777 against 0.695) and cuts the TTFT p50 of later turns from 359 to 216~ms, although only 14.9\,\% of the prompt tokens were hits (vLLM: 13 to 14\,\% in runs 7a and 7b). We did not test why so few hits help so much; our reading is that the hits are the long histories of later turns, which are the prefills that cause misses. The hit rate is far below 90\,\% because in a 10-minute window with a mean think time of about 6~minutes few users reach a second turn (note 07, section 4). HiCache changes nothing (0.782, hit rate 14.6\,\%): the GPU pool never filled, so nothing was evicted to the host. Chapter~\ref{sec:ch07} studies KV offload where the pool does fill.
+
+\subsubsection{Speculative decoding}\label{sec:ch05-sd}
+
+In speculative decoding~\cite{leviathan2023speculative} a cheap draft proposes several tokens and the large model verifies them in one pass. We used EAGLE3~\cite{li2025eagle3} with a draft trained for Qwen3-4B-Instruct-2507 (three draft steps, four draft tokens per verification) in bf16, against FlashInfer with mixed chunk. It was slower even for one request alone, with a TPOT p50 of 41.2 against 33.9~ms ($+22\,\%$), and it was the worst variant under load: standard attainment at $C$ = 4, 8 and 16 is 0.51, 0.20 and 0.08 against 0.85, 0.70 and 0.31 (Figure~\ref{fig:ch05-probe}a). Its apparent win at $C = 1$ (0.91 against 0.84) rests on 44 and 25 requests and is within the noise; it made EAGLE3 the winner of a first, flawed selection, after which levels with too few requests were no longer scored (note 06, sections 1 and 4). Note 06 explains the loss by the draft competing for bandwidth and memory. We did not measure the acceptance rate, so the loss is not split between the cost of the draft and rejected tokens. The short answers of the mix (median 8 to 46 tokens, Chapter~\ref{sec:ch03}) leave little decode time to save in any case. The model has no multi-token-prediction head, and n-gram speculation took 122~s for its first request on the 0.6B model in the spike, so neither was pursued.
+
+\subsubsection{Prefill and decode multiplexing}\label{sec:ch05-pdmux}
+
+PD multiplexing (\texttt{--enable-pdmux} in SGLang) splits the 58 streaming multiprocessors (SMs) of the L4 into a prefill group and a decode group with CUDA green contexts, so both phases run at the same time; it could remove the prefill stall without a second GPU. We could not measure it. Green contexts work on the L4 (splits from 40/18 to 30/28 SMs for prefill/decode), but SGLang 0.5.20 failed in five attempts (runs 4j to 4n): an attribute error at start, a negative automatic memory fraction, out of memory during CUDA-graph capture, and twice an index error, because the engine takes the number of attention backends from the command line and the number of stream groups from a configuration file. We stopped on 2026-10-11 and claim nothing about its effect (note 09, section 8).
+
+\subsection{Engines: SGLang, vLLM and TensorRT-LLM}\label{sec:ch05-engines}
+
+Does the choice of engine matter as much as the techniques? We ran the same model, FP8 weights and KV, a prefill limit of 256 tokens per step, the same workload and the same load generator on SGLang, vLLM and TensorRT-LLM. Table~\ref{tab:ch05-engine-facts} lists the differences that matter and Figure~\ref{fig:ch05-engines} the results.
+
+\paragraph{vLLM.} On the first try (run 7a) vLLM reached 0.607 against SGLang's 0.842 at $U = 450$. Its log reports that the L4 has no ``native support for FP8 computation'' and that ``weight-only FP8 compression will be used leveraging the Marlin kernel''. According to note 09, which read the vLLM source without re-checking it, the block-scaled FP8 kernels vLLM 0.30 tries first need an sm90 GPU, and the L4 is sm89. Prefill then ran in bf16, the prompt queue grew and TTFT misses rose to 32\,\%. With \texttt{--linear-backend triton} the log selects a block-scaled FP8 kernel, and vLLM reached 0.825 (run 7b), within the spread of SGLang's 0.842. A token budget of 512 is worse (0.780), as chunk 512 was for SGLang (note 09, sections 3 and 7).
+
+\begin{table}[tbp]
+\centering\small
+\caption{Engine facts on one L4 with FP8 weights and KV. Sources: notes 09 to 12, 14, 15, 22; \file{config/engines/*.yaml}.}\label{tab:ch05-engine-facts}
+\begin{tabularx}{\linewidth}{@{}lXXX@{}}
+\toprule
+ & SGLang 0.5.20 & vLLM 0.30.0 & TensorRT-LLM 1.3.0rc29 \\
+\midrule
+FP8 on the L4 (sm89) & real FP8 arithmetic, block scales, by default & weight-only (Marlin) by default; real FP8 with the Triton linear backend & per-tensor FP8 on sm89 in the docs; block-FP8 checkpoint support unclear \\
+Prefill limit per step & \texttt{--chunked-\allowbreak prefill-\allowbreak size 256} & \texttt{--max-\allowbreak num-\allowbreak batched-\allowbreak tokens 256}, counts decode tokens too & \texttt{max\_\allowbreak num\_\allowbreak tokens 256} with chunked prefill \\
+Prefix cache & radix tree, on & hashed blocks, on & block reuse, on \\
+TPOT of one request & 21 to 23~ms & 23 to 25~ms & 80~ms \\
+Start-up to ready & 1 to 2~min & about 7~min & 225~s \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\fig{fig-ch05-engines.png}{0.88\linewidth}{Engines on one L4 (FP8 weights and KV, chunk or token budget 256) and context. (a) Standard attainment against users; error bars on the three-seed levels; TensorRT-LLM one seed. (b) p90 of the TTFT, log scale; dotted: the 1~s limit for chat. (c) Best-case throughput with short prompts and no think time, one seed. (d) Standard attainment on one L40S; faint: the L4 curve of SGLang. Source: \file{report/figures/data/ch05-slo-rows.csv}, \file{ch05-ttft-p90-u.csv}, \file{ch05-best-case.csv}.}{fig:ch05-engines}
+
+\paragraph{SGLang against vLLM.} In single runs the two engines are equal up to $U = 225$ (0.956 and 0.953; Figure~\ref{fig:ch05-engines}a), and interpolating between levels puts the standard edge at about 260 users for SGLang and about 320 for vLLM (note 10, section 1). Three seeds at exactly those levels give $0.886 \pm 0.021$ and $0.861 \pm 0.045$: both fail, and because the levels differ, they do not show which engine holds more users. Past the knee vLLM degrades more gently: at $U = 600$ its standard attainment is 0.71 against 0.52, and at $U = 750$ its TTFT p90 is 7.5 against 13.6~s (Figure~\ref{fig:ch05-engines}b). At $U = 450$ vLLM has fewer TPOT misses (0.8 against 4.6\,\%) and more TTFT misses (16.9 against 13.0\,\%). Their answers to the same prompts agree (ROUGE-L of at least 0.8) for 52 to 55\,\% of the prompts, 4 to 7 points below the 58 to 61\,\% between two chunk settings of SGLang itself on the L40S; the difference is small, and agreement is not quality. Under load SGLang is not deterministic even with greedy sampling: a canary prompt gave the same answer across load levels in 35 to 86\,\% of cases, vLLM in all of them (note 11, section D).
+
+\paragraph{The L40S as a reference.} On one L40S (864~GB/s, 48~GB) both engines stay far above the L4 (Figure~\ref{fig:ch05-engines}d). Standard attainment is still 0.982 (SGLang) and 0.985 (vLLM) at $U = 1{,}350$, and a search we stopped after about an hour put the standard edge near 1,450 and 1,650 users (single runs, interpolated), 5.2 to 5.6 times the single-run L4 edges of 260 and 320. Note 14 names the prefill queue as the most likely limit, without proof: SGLang processed at most about 10,000 new prompt tokens per second at chunk 256 and its queue then never drained (TTFT p90 28.8~s at $U = 2{,}025$), while at most 12\,\% of the KV pool was used (note 14, sections 1 to 3). Chapter~\ref{sec:ch09} compares the two GPUs per dollar.
+
+\paragraph{Best-case throughput.} A public claim gives about 250 output tokens per second for one L4. With short prompts (100 to 200 tokens), 256 output tokens and no think time (Figure~\ref{fig:ch05-engines}c), one stream gives 43 to 46 tokens per second, 58 to 62\,\% of the bandwidth ceiling of $300/4 = 75$; 16 streams give 616 to 641, and vLLM reaches 2,570 at 128 streams. SGLang dips from 1,122 (32 streams) to 866 (64) before reaching 1,753 at 128; we did not investigate the dip, and 1 to 25 of its requests per level stopped before 256 tokens (note 21). The claim is easy to exceed and says nothing about capacity on our workload.
+
+\paragraph{TensorRT-LLM.} We screened NVIDIA's engine with one rule: continue only if, at the same $U$, its standard attainment is at least 10\,\% above vLLM's. On Modal, on one L4 with the FP8 checkpoint and one seed, it reached 0.667 at $U = 260$ and 0.672 at 320 (523 and 615 requests, none failed), 19 to 22 points below the three-seed SGLang and vLLM values at those levels, and one stream had a TPOT of 80~ms against about 23~ms for vLLM. The gate failed and we stopped the trial. We did not find the cause (settings, the FP8 kernel on sm89 or build defaults), so the result holds only for this untuned release candidate.\footnote{\file{results/runs/20261014-0200_session19b_trtllm-l4-screen}; note 22, sections 7 and 8.}
+
+On one L4 the engine is therefore a second-order choice, provided that both run real FP8 arithmetic. SGLang stays the main engine because every technique of this chapter could be tried on it, it is ready in 1 to 2~minutes against about 7 for vLLM, and the platform parity check was made with it.
+
+\subsection{The final one-GPU result}\label{sec:ch05-final}
+
+The final configuration is SGLang 0.5.20 with Qwen3-4B-Instruct-2507 in FP8 with an FP8 KV cache, FlashInfer attention and sampling, mixed chunk, chunked prefill of 256 tokens, the radix cache on and greedy sampling, on one L4 (\file{validate/engine_cmd.txt} of run 12a). Table~\ref{tab:ch05-final} lists its levels and the matching vLLM levels; Figure~\ref{fig:ch05-engines}(a) shows the whole curves.
+
+\begin{table}[tbp]
+\centering\small
+\caption{Final one-GPU levels. Three-seed rows give mean $\pm$ standard deviation; bold: the level passes (mean minus sd at least 0.90 for three seeds, attainment at least 0.90 for one). Source: \file{docs/reports/results-slo-table.md}; notes 10 and 15; CHANGELOG step 98.}\label{tab:ch05-final}
+\begin{tabular}{@{}lrrlll@{}}
+\toprule
+Engine (run) & $U$ & seeds & strict & standard & relaxed \\
+\midrule
+SGLang (8a)  & 150 & 1 & 0.752 & 0.898 & \textbf{0.952} \\
+SGLang (24a) & 225 & 3 & 0.647 $\pm$ 0.008 & 0.906 $\pm$ 0.017 & \textbf{0.986 $\pm$ 0.012} \\
+SGLang (8a)  & 225 & 1 & 0.717 & \textbf{0.956} & \textbf{1.000} \\
+SGLang (12a) & 260 & 3 & 0.599 $\pm$ 0.009 & 0.886 $\pm$ 0.021 & \textbf{0.973 $\pm$ 0.020} \\
+SGLang (12a) & 560 & 3 & 0.186 $\pm$ 0.056 & 0.506 $\pm$ 0.149 & 0.804 $\pm$ 0.125 \\
+vLLM (12b)   & 320 & 3 & 0.535 $\pm$ 0.069 & 0.861 $\pm$ 0.045 & \textbf{0.961 $\pm$ 0.039} \\
+vLLM (12b)   & 615 & 3 & 0.169 $\pm$ 0.085 & 0.565 $\pm$ 0.144 & 0.802 $\pm$ 0.101 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Standard tier: about 225 users.} At $U = 225$ three seeds give $0.906 \pm 0.017$. The mean is above 0.90, but the mean minus sd, 0.889, is just below, so this level sits on the line. At 260 users, $0.886 - 0.021 = 0.865$ fails. The single runs that had suggested edges of 260 and 320 users were therefore optimistic, and the headline is about 225 users at the standard tier, borderline. How far below 260 the true edge lies was not measured: a planned level at 240 was cut. At the edge levels chat has the lowest standard attainment (0.869 for SGLang at 260, 0.842 for vLLM at 320) against 0.88 to 0.91 for rag and code, but the classes overlap within one standard deviation (note 15, sections 1 to 3).
+
+\paragraph{Relaxed tier: between 260 and 560.} It holds at 260 users for SGLang (mean minus sd 0.953) and 320 for vLLM (0.922) and fails at 560 and 615 (0.679 and 0.701). The single-run edges of about 560 and 615 users do not hold; the true edge lies between and was not located.
+
+\paragraph{Strict tier: never.} The strict tier fails at every level; the best value is 0.752 at $U = 150$, the lowest level run. Two measurements suggest that it is out of reach for this mix on one L4 (note 11, sections A and C). The first is the prompt itself. Requests that found an empty server had a TTFT p50 of 0.83 to 1.36~s when their prompt had 4,000 or more tokens (Figure~\ref{fig:ch05-split}b), above the 0.5~s chat limit and near or above the 1.0~s limit for rag and code; 13 to 17\,\% of the requests have prompts that long, and 24\,\% of the requests of run 24a had 3,000 or more tokens (note 32, section 2). The second is the token rhythm: the TPOT p50 of 21 to 25~ms is inside the 30~ms limit, but its p90 under load is 32 to 35~ms, so the TPOT limit alone caps strict attainment at 0.82 to 0.87. Per class at $U = 260$ strict attainment is 0.642 for chat, 0.618 for code and 0.463 for rag, the class with the longest prompts (note 15, section 2).
+
+\fig{fig-ch05-split.png}{0.88\linewidth}{(a) Where a request spends its time: bf16 on the assistant mix at $C = 1$ and 16 (think time 0; 51 and 316 requests; prefix cache on, prompts include the conversation history). (b) TTFT p50 of requests that found an empty server, by prompt length; SGLang and vLLM with FP8 and chunk 256 at $U = 150$ and 225 (7 to 31 requests per point). Source: \file{report/figures/data/ch05-split.csv}, \file{ch05-ttft-length.csv} (notes 04, 11).}{fig:ch05-split}
+
+\paragraph{Where the misses come from.} At $U \le 300$, 74 to 94\,\% of the standard misses are TTFT misses only, and they go with long prompts in two ways (note 11, section A). A request sent while a prompt of 3,000 or more tokens is still being prefilled misses in 16 to 58\,\% of cases, against about 2\,\% when no such prompt is pending, even with three or more requests in flight (SGLang at $U = 300$: 2.9\,\%). And at $U = 225$ most misses are the long prompts themselves: 9 of 15 (SGLang) and 8 of 16 (vLLM) have 4,000 or more tokens. Both are correlations from the level files; no run isolated the effect of a pending long prompt.
+
+The GPU counters do not show this knee. The median utilisation is 92 to 100\,\% already at $U = 150$, and the L4 runs at its 72~W power cap from $U = 225$, where standard attainment is still 0.956. Output tokens per second grow linearly with users (0.26 to 0.30 per user) up to $U = 600$ and level off at about 190 (SGLang) and 228 (vLLM) at 750 to 900 users (note 11, section B). The standard edge therefore lies well before the throughput limit of the GPU, and the misses there are mostly first-token misses tied to long prompts.
+
+\fig{fig-ch05-ladder.png}{0.9\linewidth}{The main steps. (a) Users at the standard tier estimated by the capacity search over $C$ and Little's law (notes 06 and 07). (b) Standard attainment measured with real think time: FP8 with the default chunk, and FP8 with chunk 256 (open markers: single runs, some from other days; filled: mean and standard deviation of three seeds at $U$ = 225, 260 and 560). Source: \file{report/figures/data/ch05-slo-rows.csv}, \file{ch05-capacity-c.csv}.}{fig:ch05-ladder}
+
+\paragraph{The steps in users.} Figure~\ref{fig:ch05-ladder} puts the steps together. The capacity search estimated 201 users at the standard tier for bf16, 214 with FlashInfer and mixed chunk, and 498 with FP8; checked with real think time, FP8 with chunk 256 holds about 225. The estimate for FP8 was 2.2 times too high, for reasons not isolated (Section~\ref{sec:ch05-fp8}). No validated bf16 value exists on the mix: the only attempt, at $U = 214$, scored 0.42 but was not in a steady state (note 06, section 4). The validated gain of FP8 therefore cannot be given as a ratio. What the data do show is the order of the effects: FP8 opens the strict TPOT limit and about doubles the estimate, chunked prefill removes most stalls, and what remains is the first token of long prompts.
+
+\subsection{Paper model against measurement}\label{sec:ch05-model}
+
+Chapter~\ref{sec:ch04} builds the paper model from datasheet numbers: a roofline for prefill and decode, the KV bytes per token and Little's law. Table~\ref{tab:ch05-model} compares it with the measurements for the mean request of the mix as sent (2,004 prompt tokens, 96 output tokens, $Z = 351.5$~s), with FP8 weights and KV.
+
+\begin{table}[tbp]
+\centering\small
+\caption{Users on one L4 with FP8: paper model against measurement (top), and the corrections of note 12 at the standard tier (bottom). The last row is the queue simulator of note 12, not the load generator. Source: note 12, sections 1 to 4; Table~\ref{tab:ch05-final}.}\label{tab:ch05-model}
+\begin{tabularx}{\linewidth}{@{}Xrrr@{}}
+\toprule
+ & strict & standard & relaxed \\
+\midrule
+paper model (\texttt{make predict}) & 3,907 & 5,301 & 5,933 \\
+measured, single runs, SGLang / vLLM & below 150 & 260 / 320 & 560 / 615 \\
+measured, three seeds & none passes & about 225 & 260 to 560 \\
+ratio paper / measured, single runs (three seeds) & -- & 20 / 17 (24) & 11 / 10 \\
+\midrule
+paper model (datasheet, Little's law) & & 5,301 & \\
++ prefill at 17\,\% of peak, +7.8~ms per decode step & & 3,918 & \\
++ prefill alone fills the GPU (utilisation 1) & & 897 & \\
++ wait behind long prompts, chunk interleaving (simulator) & & 159 & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The paper model is too optimistic in every cell: at the standard tier by 20.4 and 16.6 times against the single-run edges of 260 and 320 users, by 23.6 times against the three-seed edge of 225, and by 9 times for the bf16 baseline (140 against 16 users). The order of the tiers and of the GPUs is right. Two numbers measured on an idle L4 differ most from the datasheet. One decode step takes 21.6~ms instead of 13.8~ms (1.6 times), and prefill costs 0.197~ms per token instead of 0.033~ms (5.9 times, or 17\,\% of the FP8 peak). Inside the same Little's-law model these two numbers lower the standard estimate only from 5,301 to 3,918 users, because Little's law counts only requests that are decoding and never charges the GPU for the prefill every request needs. Charging it changes the picture: the mean request needs $2{,}004 \times 0.197~\mbox{ms} = 0.39$~s of prefill, so a GPU doing nothing but prefill serves at most $354.5/0.395 = 897$ users in the cycle of 354.5~s used by note 12. A queue simulator calibrated on the same two numbers, which adds the wait behind long prompts and the interleaving of 256-token chunks, gives 159 users. In that simulator the prefill speed decides: with datasheet speeds it gives 1,919 users, with only the measured prefill speed 160, and with only the decode overhead 1,894 (note 12, section 3).
+
+The same two numbers, taken only from the L4, predicted the L40S without refitting: prefill at 0.0651 against 0.0634~ms per token measured ($+3\,\%$), and attainment within 1.5 points for each tier at three levels when the simulator replays the arrivals of the real runs. On the L4 itself the simulator is too pessimistic: 159 users against the measured 225 to 320 (0.5 to 0.7 times). Note 12 lists the likely causes without isolating them: the prefix cache, a linear TTFT model, first-come-first-served order, and Poisson instead of closed-loop arrivals. The knee is steep in the model: removing 15\,\% of the prefill work, about the prefix-cache hit rate, moves it from 159 to 377 users (note 12, sections 3 and 4).
+
+\subsection{Summary and limits}\label{sec:ch05-summary}
+
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+\item \textbf{Baseline} (bf16, SGLang defaults): 0, 16 and 28 users on the synthetic workload. Strict fails because one decode step takes 31 to 34~ms; standard fails because a new prompt stalls every running decode.
+\item \textbf{FP8 weights and KV} cut the decode step from 33.9 to 21.6~ms, give a KV pool of 2.95 times as many tokens, about double the capacity estimate (214 to 498 users) and keep quality within the noise of two bf16 runs. INT4 loses quality and adds no standard capacity.
+\item \textbf{Chunked prefill of 256 tokens} cuts the p90 of the longest gap from 617 to 104~ms and the TPOT misses by 2.8 times, at the price of twice the TTFT misses; the net gain of 2.5 points is within noise. The prefix cache adds 8 points at a 15\,\% hit rate.
+\item \textbf{Result}: about 225 users at the standard tier (borderline, three seeds); the relaxed tier holds at 260 and fails at 560; the strict tier never passes. The misses at the standard edge are mostly first-token misses tied to long prompts, well before the GPU's throughput limit.
+\item \textbf{Engines} are equal within noise on one L4 once vLLM uses real FP8 arithmetic; TensorRT-LLM failed its screen.
+\item \textbf{Paper model}: 17 to 24 times too optimistic at the standard tier. A slow prefill (17\,\% of peak) that Little's law never charges explains most of the gap; the calibrated simulator reproduces the L40S but is too pessimistic on the L4.
+\end{itemize}
+
+Three patterns run through the negative results. Changes aimed at decode speed beyond the weight bytes (backends, \texttt{torch.compile}, speculative decoding) did not help; only fewer bytes per weight (FP8, INT4) moved the decode step, and the extra 1~ms per running request remains unexplained. Changes aimed at the prefill stall (the chunk size) moved misses between TPOT and TTFT without lifting attainment beyond the spread. Changes that relieve a full KV pool (HiCache, and the FP8 KV cache as a capacity lever) found no full pool, because the first token limits capacity at loads where the pool is mostly empty. The levers left on one L4 are to make long-prompt prefill cheaper or to keep it away from short requests: the prefix cache does the first, and a second GPU for long prompts (Chapter~\ref{sec:ch06}) the second.
+
+\paragraph{Limits.} Single runs vary by about 5 points between days, and most comparisons rest on one seed with 300 to 1,000 requests; only differences beyond that spread (FP8 against bf16, EAGLE3, vLLM with Marlin, the size of the stalls) are findings, while chunk 256 against the default and FlashInfer against Triton are not. FP8 weights and the FP8 KV cache were never separated in a capacity run. The quality pack has 50 tasks per kind, one configuration per engine and no ground-truth benchmark. PD multiplexing was not measured, and TensorRT-LLM was a one-seed screen on another platform. The standard edge is at most about 225 users (the level of 240 was cut) and the relaxed edge lies between 260 and 560 (SGLang) or 320 and 615 (vLLM); the strict tier was not searched below 150 users, and no per-class strict target was run. All numbers are for one model and one mix with an assumed code share of 10\,\% (Chapter~\ref{sec:ch03}) and prompts of up to about 8,000 tokens; the traces contain longer ones.
+
+Chapter~\ref{sec:ch06} asks what a second and a fourth GPU add and whether sending long prompts to their own GPU removes the head-of-line wait found here; Chapter~\ref{sec:ch07} studies the KV cache beyond the GPU pool.

@@ -1,0 +1,10 @@
+config,running,step_ms
+bf16 (triton+pytorch),1,33.9
+bf16 (triton+pytorch),4,37.2
+bf16 (triton+pytorch),8,44.3
+bf16 (triton+pytorch),12,53.9
+bf16 (triton+pytorch),16,47.9
+bf16 (triton+pytorch),29,61.7
+FP8 + chunk 256,1,21.4
+FP8 + chunk 256,3,29.1
+FP8 + chunk 256,6,39.7
