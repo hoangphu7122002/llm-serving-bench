@@ -1,3 +1,4 @@
+\usepackage{multirow}
 \usepackage{amssymb} % \checkmark in tables
 % \todo{...}: a visible placeholder for text still to write (grey, italic, in brackets).
 \newcommand{\todo}[1]{{\color{gray}\itshape [TODO: #1]}}
@@ -12,3 +13,9 @@
 \newcommand{\todofig}[1]{%
   \begin{center}\fcolorbox{gray}{gray!8}{\parbox{0.85\linewidth}{\centering\small\itshape\color{gray}
     [PLANNED FIGURE] #1}}\end{center}}
+
+% \file{path}: a file path in typewriter that may break at slashes (use unescaped underscores)
+\usepackage{url}
+\urlstyle{tt}
+\newcommand{\file}[1]{\nolinkurl{#1}}
+\setlength{\emergencystretch}{3em}

@@ -27,47 +27,58 @@ def human(x, _=None):
 
 # ------------------------------------------------------------------ 1. pipeline diagram
 def fig_pipeline():
-    fig, ax = plt.subplots(figsize=(6.6, 4.1))
+    fig, ax = plt.subplots(figsize=(6.6, 4.4))
     ax.set_xlim(0, 100)
-    ax.set_ylim(0, 62)
+    ax.set_ylim(0, 66)
     ax.axis("off")
 
-    def box(x, y, w, h, text, fc="#F2F2F2", ec="#333333", fs=7.6, bold=False):
+    def box(x, y, w, h, text, fc="#F2F2F2", ec="#333333", fs=7.4, bold=False):
         ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.25,rounding_size=0.8", fc=fc, ec=ec, lw=0.9))
-        ax.text(x + w / 2, y + h / 2, text, ha="center", va="center", fontsize=fs, fontweight="bold" if bold else "normal")
+        ax.text(x + w / 2, y + h / 2, text, ha="center", va="center", fontsize=fs, fontweight="bold" if bold else "normal", linespacing=1.25)
 
-    def arrow(x1, y1, x2, y2, style="-|>", ls="-"):
-        ax.add_patch(FancyArrowPatch((x1, y1), (x2, y2), arrowstyle=style, mutation_scale=9, lw=0.9, color="#333333", ls=ls))
+    def arrow(x1, y1, x2, y2):
+        ax.add_patch(FancyArrowPatch((x1, y1), (x2, y2), arrowstyle="-|>", mutation_scale=9, lw=0.9, color="#333333"))
 
-    # raw sources
-    for i, (name, rows) in enumerate((("azure-conv.csv\n27.3 M rows", 0), ("azure-code.csv\n16.8 M rows", 1), ("burstgpt.csv\n5.0 M rows", 2))):
-        box(1, 46 - i * 9.5, 19, 7.5, name, fc="#FFFFFF")
-        arrow(20.5, 49.5 - i * 9.5, 27.5, 45.5)
-    ax.text(10.5, 58, "3 raw CSV files", ha="center", fontsize=8, fontweight="bold")
-    box(28, 38.5, 19, 14, "Step 0\nclean + unify\n(drop in_tok<=0 or\nout_tok<=0)", fc="#DDEBF7", bold=False)
-    arrow(47.5, 45.5, 54.5, 45.5)
-    box(55, 40, 17, 11, "requests.parquet\n49,063,752 rows\n353 MB", fc="#FFFFFF")
-    ax.text(63.5, 58, "one schema", ha="center", fontsize=8, fontweight="bold")
-    ax.text(63.5, 54.5, "ts, source, kind, in_tok,\nout_tok, session_id, elapsed_s", ha="center", va="center", fontsize=6.6)
+    def line(xs, ys):
+        ax.plot(xs, ys, color="#333333", lw=0.9, solid_capstyle="butt")
 
-    # steps 1-6
+    # raw sources -> Step 0 -> parquet
+    names = ("azure-conv.csv\n27.30 M rows", "azure-code.csv\n16.80 M rows", "burstgpt.csv\n5.34 M rows")
+    for i, name in enumerate(names):
+        y = 53 - i * 8.5
+        box(1, y, 19, 6.5, name, fc="#FFFFFF", fs=7)
+        arrow(20.6, y + 3.25, 26.4, 51)
+    ax.text(10.5, 62, "3 raw CSV files", ha="center", fontsize=8, fontweight="bold")
+    box(27, 44, 18, 14, "Step 0\nclean + unify\ndrops 0.39 M\nBurstGPT rows\n(a length <= 0)", fc="#DDEBF7")
+    arrow(45.6, 51, 52.4, 51)
+    box(53, 44, 25, 14, "requests.parquet\n49,063,752 rows\n353 MB", fc="#FFFFFF", fs=7.2)
+    ax.text(89, 58, "one schema", ha="center", fontsize=8, fontweight="bold")
+    ax.text(89, 51, "ts, source, kind,\nin_tok, out_tok,\nsession_id,\nelapsed_s", ha="center", va="center", fontsize=6.6, linespacing=1.3)
+
+    # parquet -> bus -> six step boxes
     steps = [
-        ("Step 1\nlengths", "p50/p90/p99, CDFs\n(Variety)"),
-        ("Step 2\nclasses", "chat / rag / code\n+ k-means check"),
-        ("Step 3\nprefill vs decode", "token share and\nGPU-time share"),
-        ("Step 4\narrivals", "per minute, peak,\ninter-arrival CV (Velocity)"),
+        ("Step 1\nlengths", "p50 / p90 / p99\nCDFs"),
+        ("Step 2\nclasses", "chat / rag / code\n+ k-means"),
+        ("Step 3\nprefill/decode", "token share and\nGPU-time share"),
+        ("Step 4\narrivals", "per minute, peak,\ngap CV"),
         ("Step 5\nsessions", "turns, history,\nprefix potential"),
-        ("Step 6\nthink time Z", "gap between two turns\nof one session"),
+        ("Step 6\nthink time Z", "gap between\ntwo turns"),
     ]
+    cx = [1 + i * 16.4 + 7.3 for i in range(6)]
+    line([66, 66], [43.7, 35.2])
+    ax.text(68, 40.3, "each step reads the Parquet,\nwrites a CSV + a figure", fontsize=6.8, style="italic", va="center")
+    line([cx[0], cx[-1]], [35.2, 35.2])
     for i, (t, d) in enumerate(steps):
         x = 1 + i * 16.4
-        box(x, 17, 14.6, 9, t, fc="#E2F0D9")
-        ax.text(x + 7.3, 12.8, d, ha="center", va="center", fontsize=6.4)
-        arrow(63.5, 40, x + 7.3, 26.6, ls="-")
-    box(30, 0.5, 40, 5.2, "Step 7: workload spec (YAML) + validation (KS test)", fc="#FCE4D6", bold=True)
-    arrow(50, 8.3, 50, 5.9)
-    ax.text(50, 33.2, "each step reads the Parquet and writes a CSV + a figure", ha="center", fontsize=7, style="italic")
-    ax.text(97, 3.2, "drives every\ncapacity run", ha="right", va="center", fontsize=7, style="italic")
+        box(x, 19, 14.6, 14, "", fc="#E2F0D9")
+        ax.text(x + 7.3, 29.6, t, ha="center", va="center", fontsize=7, fontweight="bold", linespacing=1.2)
+        ax.text(x + 7.3, 23, d, ha="center", va="center", fontsize=6.1, linespacing=1.25)
+        arrow(cx[i], 35.2, cx[i], 33.6)
+        line([cx[i], cx[i]], [18.7, 14])
+    line([cx[0], cx[-1]], [14, 14])
+    arrow(50, 14, 50, 9.2)
+    box(24, 3.5, 52, 5.5, "Step 7: workload spec (YAML) + validation (KS test)", fc="#FCE4D6", bold=True, fs=7.4)
+    ax.text(50, 0.8, "drives every capacity run", ha="center", va="center", fontsize=7, style="italic")
     save(fig, "fig-ch03-pipeline.png")
 
 
@@ -96,14 +107,13 @@ def fig_heatmap():
     h = pd.read_csv(DATA / "ch03-hist2d.csv")
     fig, axs = plt.subplots(1, 3, figsize=(6.8, 2.7), sharey=True)
     vmax = h["count"].max()
+    ed = np.unique(np.concatenate([h.in_lo, h.in_hi, h.out_lo, h.out_hi])).astype(float)
+    n = len(ed) - 1
     for ax, s in zip(axs, SOURCES):
         t = h[h.source == s]
-        ed_in = np.unique(np.concatenate([t.in_lo, t.in_hi]))
-        ed_out = np.unique(np.concatenate([t.out_lo, t.out_hi]))
-        ed = np.logspace(0, 5.1, 52)
-        H = np.zeros((51, 51))
-        ii = np.searchsorted(ed, t.in_lo.values * 1.0001) - 1
-        jj = np.searchsorted(ed, t.out_lo.values * 1.0001) - 1
+        H = np.zeros((n, n))
+        ii = np.searchsorted(ed, t.in_lo.values)
+        jj = np.searchsorted(ed, t.out_lo.values)
         H[ii, jj] = t["count"].values
         m = ax.pcolormesh(ed, ed, np.where(H.T > 0, H.T, np.nan), norm=LogNorm(vmin=10, vmax=vmax), cmap="viridis", rasterized=True)
         ax.plot([1000], [250], marker="*", color="red", ms=9, mec="white", mew=0.5)
@@ -117,7 +127,8 @@ def fig_heatmap():
     axs[0].set_ylabel("output tokens")
     cb = fig.colorbar(m, ax=axs, fraction=0.03, pad=0.02)
     cb.set_label("requests per bin")
-    axs[2].text(1.3e3, 330, "old synthetic\n1000 x 250", color="red", fontsize=7, va="bottom")
+    axs[2].text(1.3e3, 330, "old synthetic\n1000 x 250", color="red", fontsize=7, va="bottom",
+                bbox=dict(fc="white", ec="none", alpha=0.85, pad=1))
     save(fig, "fig-ch03-lengths-heatmap.png")
 
 
@@ -173,11 +184,13 @@ def fig_classes():
     for k in ("chat", "code", "rag"):
         t = s[s["class"] == k]
         ax.scatter(t.in_tok, t.out_tok, s=2.2, alpha=0.35, color=CLS_COLOR[k], label=k, rasterized=True, linewidths=0)
+    wb = dict(fc="white", ec="none", alpha=0.9, pad=1.5)
     ax.axvline(2048, color="black", ls="--", lw=0.9)
     ax.axhline(100, color="black", ls="--", lw=0.9)
-    ax.text(2400, 3.2, "prompt >= 2048", fontsize=7.5)
-    ax.text(1.3, 112, "output <= 100", fontsize=7.5)
-    ax.text(2300, 40, "rag", color=CLS_COLOR["rag"], fontsize=10, fontweight="bold")
+    ax.text(2400, 1.3, "prompt >= 2048", fontsize=7.5, bbox=wb)
+    ax.text(1.3, 112, "output <= 100", fontsize=7.5, bbox=wb)
+    ax.annotate("rag", xy=(6000, 35), xytext=(3.5e4, 400), color=CLS_COLOR["rag"], fontsize=10, fontweight="bold", ha="center", va="center", bbox=wb,
+                arrowprops=dict(arrowstyle="-|>", color="black", lw=0.8))
     ax.set_xscale("log")
     ax.set_yscale("log")
     ax.set_xlabel("prompt tokens")
@@ -205,10 +218,10 @@ def fig_prefill_decode():
     ax.axhline(50, color="black", lw=0.8, ls="--")
     ax.set_xticks(x)
     ax.set_xticklabels(["chat", "rag", "code", "pooled"])
-    ax.set_ylim(0, 118)
+    ax.set_ylim(0, 105)
     ax.set_ylabel("prefill share (%)")
     ax.set_title("Two ways to count (whole trace)")
-    ax.legend(loc="upper left", fontsize=7.2, frameon=False)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.14), fontsize=7.2, frameon=False)
     ax.grid(False)
     ax = axs[1]
     h = pd_csv.groupby("hour_utc")[["prompt_tokens", "output_tokens", "prefill_gpu_s", "decode_gpu_s"]].sum()
@@ -222,7 +235,7 @@ def fig_prefill_decode():
     ax.set_ylabel("prefill share (%)")
     ax.set_ylim(0, 105)
     ax.set_title("Prefill share by hour of day")
-    ax.legend(loc="center right", fontsize=6.8, frameon=True, ncol=1, bbox_to_anchor=(1.0, 0.43))
+    ax.legend(loc="upper center", fontsize=6.8, frameon=False, ncol=2, bbox_to_anchor=(0.5, -0.22))
     save(fig, "fig-ch03-prefill-decode.png")
 
 
@@ -294,7 +307,7 @@ def fig_arrivals_day():
     ax.set_xlabel("hour of day 3 of the trace")
     ax.set_ylabel("requests per minute (log)")
     ax.set_title("One day, minute by minute")
-    ax.legend(loc="lower left", frameon=False, fontsize=7.5)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=3, frameon=False, fontsize=7.2, columnspacing=1.0, handlelength=1.4)
     ax = axs[1]
     for s in SOURCES:
         t = h[h.source == s]
@@ -312,6 +325,7 @@ def fig_arrivals_day():
     ax.set_ylabel("load / mean load")
     ax.set_title("Daily profile (all days folded)")
     ax.set_xticks(range(0, 24, 4))
+    fig.tight_layout(w_pad=2.5)
     save(fig, "fig-ch03-arrivals-day.png")
 
 
@@ -328,7 +342,7 @@ def fig_bursts():
         full.loc[t.second.values] = t.requests.values
         ax.fill_between(range(600), full.values, step="mid", color=SRC_COLOR[s], alpha=0.85, lw=0)
         ax.axhline(full.mean(), color="black", ls="--", lw=0.9)
-        ax.text(598, full.mean(), f" mean {full.mean():.1f}/s", ha="right", va="bottom", fontsize=7.3)
+        ax.text(598, full.mean(), f" mean {full.mean():.1f}/s", ha="right", va="bottom", fontsize=7.3, bbox=dict(fc="white", ec="none", alpha=0.9, pad=0.8))
         ax.set_ylabel("requests / s")
         ax.set_title(f"{s}: busiest hour, first 10 minutes", fontsize=8.5)
         ax.set_xlim(0, 600)
@@ -341,14 +355,18 @@ def fig_bursts():
         ex = (np.exp(-t.lo / mean) - np.exp(-t.hi / mean)) * 100
         xm = np.sqrt(t.lo * t.hi)
         ax.bar(xm, share, width=(t.hi - t.lo), color=SRC_COLOR[s], alpha=0.75, label="trace")
-        ax.plot(xm, ex, color="black", lw=1.4, label="Poisson (same mean)")
+        ax.plot(xm, ex, color="black", lw=1.4, label="Poisson")
         ax.set_xscale("log")
         ax.set_title(f"gaps between requests, CV = {st.loc[s, 'cv']:.2f}", fontsize=8.5)
         ax.set_ylabel("% of gaps per bin")
         if i == 2:
             ax.set_xlabel("gap between two requests (s, log)")
         if i == 0:
-            ax.legend(frameon=False, fontsize=7.3, loc="upper left")
+            ax.legend(frameon=False, fontsize=7.3, loc="upper right", handlelength=1.2)
+        if s == "burstgpt":
+            ax.annotate("gap = 0 s (timestamps in whole seconds): 66.3 %", xy=(xm.iloc[0], share.iloc[0]),
+                        xytext=(2e-3, share.iloc[0] * 0.9), fontsize=6.8, va="center",
+                        bbox=dict(fc="white", ec="none", alpha=0.9, pad=1), arrowprops=dict(arrowstyle="-", lw=0.6))
     fig.tight_layout()
     save(fig, "fig-ch03-bursts.png")
 
@@ -380,7 +398,7 @@ def fig_sessions():
     ax2 = ax.twinx()
     ax2.plot(p.turn, p.reusable_share * 100, color="#C00000", ls="--", marker="s", ms=3, lw=1.3)
     ax2.axhline(90.41, color="gray", lw=0.8, ls=":")
-    ax2.text(12.5, 87, "overall 90.4 %", fontsize=7.5, color="gray")
+    ax2.text(12, 66, "dotted line:\noverall 90.4 %", fontsize=7.5, color="dimgray", va="center", ha="center", bbox=dict(fc="white", ec="none", alpha=0.9, pad=1))
     ax2.set_ylabel("prompt already seen in previous turn (%)", color="#C00000")
     ax2.set_ylim(0, 105)
     ax2.grid(False)
@@ -405,9 +423,10 @@ def fig_think():
     ax2.set_ylim(0, 1.02)
     ax2.grid(False)
     ax2.spines["right"].set_visible(True)
+    ypos = {"median 103 s": 0.97, "mean 351.5 s": 0.80, "p90 1032 s": 0.63}
     for v, lab, col in ((103, "median 103 s", "green"), (351.5, "mean 351.5 s", "black"), (1032, "p90 1032 s", "#C00000")):
         ax.axvline(v, color=col, ls="--", lw=1)
-        ax.text(v * 1.06, ax.get_ylim()[1] * 0.97, lab, fontsize=7.8, va="top", color=col)
+        ax.text(v * 1.06, ax.get_ylim()[1] * ypos[lab], lab, fontsize=7.8, va="top", color=col, bbox=dict(fc="white", ec="none", alpha=0.9, pad=1))
     ax.set_title("Think time between two turns of one BurstGPT session (162,957 gaps kept)")
     save(fig, "fig-ch03-think-time.png")
 
@@ -437,8 +456,15 @@ def fig_spec():
             ax.set_xlabel("tokens" if i == 1 else "")
             if j == 0:
                 ax.set_ylabel("share of requests $\\leq x$")
-    axs[0, 0].legend(loc="lower right", frameon=False, fontsize=7.5)
+    h_, l_ = axs[0, 0].get_legend_handles_labels()
     fig.tight_layout()
+    fig.legend(h_, l_, loc="lower center", ncol=2, frameon=False, fontsize=7.8, bbox_to_anchor=(0.5, -0.06))
+    for ax, tk in ((axs[0, 1], [2000, 4000, 8000]), (axs[1, 1], [3, 10, 30, 100])):
+        lo, hi = ax.get_xlim()
+        ax.set_xticks(tk)
+        ax.set_xlim(lo, hi)
+        ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:,.0f}"))
+        ax.xaxis.set_minor_formatter(FuncFormatter(lambda v, _: ""))
     save(fig, "fig-ch03-spec-vs-trace.png")
 
 
@@ -453,9 +479,9 @@ def fig_engines():
             bars = ax.bar(np.arange(3) + (k - 1) * 0.27, v, 0.26, color=col[e], label=e)
             for b, val in zip(bars, v):
                 ax.text(b.get_x() + b.get_width() / 2, val * (1.08 if key == "median_s" else 1) + (0 if key == "median_s" else 40),
-                        f"{val:g}" if key == "median_s" else f"{val:,.0f}", ha="center", fontsize=6.3, rotation=90 if key != "median_s" else 0, va="bottom")
+                        f"{val:.2f}" if key == "median_s" else f"{val:,.0f}", ha="center", fontsize=6.3, rotation=90 if key != "median_s" else 0, va="bottom")
         ax.set_xticks(range(3))
-        ax.set_xticklabels(["Q1 percentiles", "Q2 per minute", "Q3 per hour of day"])
+        ax.set_xticklabels(["Q1\npercentiles", "Q2\nper minute", "Q3\nper hour of day"])
         ax.set_ylabel(ylab)
         ax.set_title(f"{ttl}, 49,063,752 rows, one laptop")
         ax.grid(False)
@@ -477,14 +503,13 @@ def fig_attainment():
         bars = ax.bar(x + (k - 1) * 0.27, d[tier], 0.26, color=colr, label=tier)
         for b in bars:
             ax.text(b.get_x() + b.get_width() / 2, b.get_height() + 0.015, f"{b.get_height():.2f}", ha="center", fontsize=7.5)
-    ax.axhline(0.90, color="black", ls="--", lw=0.9)
-    ax.text(2.45, 0.915, "pass line 0.90", ha="right", fontsize=7.5)
+    ax.axhline(0.90, color="black", ls="--", lw=0.9, label="pass line 0.90")
     ax.set_xticks(x)
     ax.set_xticklabels([f"{p} tokens\n(n = {n})" for p, n in zip(d.prompt_tokens, d.n)])
-    ax.set_ylim(0, 1.12)
+    ax.set_ylim(0, 1.3)
     ax.set_ylabel("share of requests meeting the tier")
     ax.set_title("1 x L4, 225 users, 3 seeds pooled: attainment by prompt length")
-    ax.legend(frameon=False, loc="upper right", ncol=3, bbox_to_anchor=(1.0, 1.0), fontsize=7.8)
+    ax.legend(frameon=False, loc="upper center", ncol=4, bbox_to_anchor=(0.5, 1.0), fontsize=7.8)
     ax.grid(False)
     save(fig, "fig-ch03-attainment-by-length.png")
 

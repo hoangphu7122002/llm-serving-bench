@@ -47,7 +47,8 @@ for m in ("in_tok", "out_tok"):
 save("ch03-cdf.csv", "source,measure,x,cdf", rows)
 
 # ---- 2. 2-D histogram of (prompt, output) on log bins (Step 1)
-ed = np.logspace(0, 5.1, 52)
+# edges = unique rounded integers, so no bin is empty by construction at small token counts
+ed = np.unique(np.round(np.logspace(0, 5.1, 52)))
 rows = []
 for s in SOURCES:
     d = con.sql(f"SELECT in_tok, out_tok FROM {SRC} WHERE source='{s}'").fetchnumpy()
@@ -55,7 +56,7 @@ for s in SOURCES:
     for i in range(H.shape[0]):
         for j in range(H.shape[1]):
             if H[i, j] > 0:
-                rows.append((s, round(ed[i], 2), round(ed[i + 1], 2), round(ed[j], 2), round(ed[j + 1], 2), int(H[i, j])))
+                rows.append((s, int(ed[i]), int(ed[i + 1]), int(ed[j]), int(ed[j + 1]), int(H[i, j])))
 save("ch03-hist2d.csv", "source,in_lo,in_hi,out_lo,out_hi,count", rows)
 
 # ---- 3. concentration: share of prompt tokens carried by the longest x % of requests (Lorenz curve)
