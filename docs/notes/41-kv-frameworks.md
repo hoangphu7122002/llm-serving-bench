@@ -273,7 +273,7 @@ One visual token costs the same KV bytes as one text token (same decoder), so im
   https://arxiv.org/abs/2511.21631 (2025-11-26)
 - Worked example (computed): Qwen3-VL-8B has 36 layers, 8 KV heads, head_dim 128, bf16, so 2 x 36 x 8 x 128 x 2 =
   147,456 B = 144 KiB per token. A 1024 x 1024 image is about 1024 tokens, about 144 MiB. One minute of video at 2 fps with an
-  assumed 256 tokens per frame pair is about 61k tokens, about 8.4 GiB.
+  assumed 256 tokens per frame pair (60 pairs) is about 15,360 tokens, about 2.1 GiB.
 - Pruning visual tokens cuts KV directly. FastV prunes after layer 2 by attention: about 45% FLOPs cut on LLaVA-1.5-13B,
   ECCV 2024; layers 0-2 still hold full KV (https://arxiv.org/abs/2403.06764). VisionZip prunes inside the vision encoder
   (https://huggingface.co/papers/2412.04467). VLCache reuses about 98% of vision-token KV and recomputes about 2%

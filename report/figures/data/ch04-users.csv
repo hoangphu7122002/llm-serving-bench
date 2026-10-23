@@ -1,0 +1,11 @@
+config,model,strict,standard,relaxed
+L4 FP8,P0 paper,3907,5301,5933
+L4 FP8,P1 calibrated Little,1854,3918,5141
+L4 FP8,P1b prefill rho=1,897,897,897
+L4 FP8,P2 simulator,<50,159,511
+L40S FP8,P0 paper,17661,19087,19087
+L40S FP8,P1 calibrated Little,11794,15496,16197
+L40S FP8,P1b prefill rho=1,2718,2718,2718
+L40S FP8,P2 simulator,1278,1906,2181
+L4 bf16,P0 paper,355,1620,2243
+L40S bf16,P0 paper,7156,8497,8497

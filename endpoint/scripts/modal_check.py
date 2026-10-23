@@ -38,6 +38,8 @@ ADMISSION_TABLE = os.environ.get("LLMEP_ADMISSION_TABLE")
 POOL, MODEL = "llm-short", "qwen3-4b"
 results: list[tuple[str, bool, str]] = []
 violations: list[str] = []
+LAG_GRACE = 2  # samples capacity may stay above ready x slots: the scaler writes capacity once per tick
+max_lag = 0  # the longest such run seen, reported as a number
 
 
 def modal_containers(app: str) -> list[str]:
@@ -136,11 +138,20 @@ async def wait_for(check, timeout_s: float, every_s: float = 5.0):
 
 async def sampler(ctx: Ctx, stop: asyncio.Event, series: list[tuple[float, float, int | None]]):
     """capacity and ready every 5 s; capacity above ready x slots is a promise the platform cannot keep."""
+    global max_lag  # noqa: PLW0603
+    run = 0
     while not stop.is_set():
         cap, ready = await ctx.capacity(), await asyncio.to_thread(ctx.ready)
         series.append((time.time(), cap, ready))
         if ready is not None and cap > ready * ctx.slots:
-            violations.append(f"capacity {cap:g} > ready {ready} x slots {ctx.slots}")
+            run += 1
+            max_lag = max(max_lag, run)
+            if (
+                run > LAG_GRACE
+            ):  # a short lag after a replica leaves is the tick delay; a longer one is a break
+                violations.append(f"capacity {cap:g} > ready {ready} x slots {ctx.slots} for {run} samples")
+        else:
+            run = 0
         await asyncio.sleep(5)
 
 
@@ -226,7 +237,7 @@ async def idle_to_floor(ctx: Ctx):
     record(
         "D idle -> floor",
         bool(got) and not violations,
-        f"capacity {await ctx.capacity():g}; invariant breaks: {violations[:3]}",
+        f"capacity {await ctx.capacity():g}; invariant breaks: {violations[:3]}; longest lag {max_lag} samples",
     )
 
 

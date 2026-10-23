@@ -1,0 +1,4 @@
+variant,kv_heads,bytes_per_token_bf16
+MHA 32 KV heads,32,589824
+GQA (Qwen3-4B) 8 KV heads,8,147456
+MQA 1 KV head,1,18432

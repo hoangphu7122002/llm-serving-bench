@@ -34,3 +34,13 @@ ch09-l40s.csv                 = docs/reports/results-slo-table.md, sessions 9a, 
 ch09-ablation.csv             = docs/reports/results-slo-table.md (standard attainment of a variant against its reference at the same U)
 ch09-mix.csv                  = report/figures/data/ch03-pd-shares.csv and ch03-pd-costs.csv (fp8-calibrated) weighted by the mixes of workloads/specs/assistant-mix{-code0,,-code30}.yaml
 ch09 hand-copied constants    = prices (docs/ops/runbook-gpu-session-modal.md, note 39), best-case 1,122 tok/s (note 21), capacity-search estimates 201 / 214 / 498 (notes 06, 07), gateway run values (CHANGELOG step 152), model values 5,301 / 159 / 19,087 / 1,906 (notes 12, 14; Chapter 4)
+
+ch02-kv-growth.csv, ch02-kv-variants.csv, ch02-batching.csv, ch02-spec.csv = report/figures/src/ch02_figs.py (formulas and the constants listed at the top of the script; no result file is read)
+
+ch04-make-predict.csv        = results/analysis/predict/make-predict.txt (parsed by report/figures/src/ch04_figs.py): paper-model C, limit, TTFT, TPOT, R and users per tier
+ch04-users.csv, ch04-ablation.csv, ch04-replay.csv, ch04-scale.csv
+                             = results/analysis/predict/{users,replay,scale}.txt (note 12), parsed by report/figures/src/ch04_figs.py
+ch04-calibration.csv         = results/analysis/predict/calibration.txt and docs/notes/12-paper-model-vs-measured.md, section 4 (hand-copied; the datasheet column is checked against src/predict by the script)
+ch06-attainment.csv, ch06-edges.csv = report/figures/src/ch06_extract.py on docs/reports/results-slo-table.md (sessions 8a 12a 24a 4e / 15a-15f / 16d 16e / 15b / 23b / 18e 18g 18h 18i 18j 18k 18m 18n 18s; 4xL4 2+2 U=1200 pooled over 3 seeds as in final-capacity-summary.md; edges from final-capacity-summary.md, 1.1 USD per L4-hour is that file's estimate)
+ch06-ttft-groups.csv          = docs/notes/16-two-gpu-design.md, sections 9.3 and 9.5 (hand-copied, router-side TTFT per replica; written by ch06_figs.py)
+ch06-lora-450.csv, ch06-lora-knee.csv = results-slo-table.md sessions 4i 6b-6f and 8a 13a-13d (note 08 sections 2 and 7; written by ch06_figs.py)

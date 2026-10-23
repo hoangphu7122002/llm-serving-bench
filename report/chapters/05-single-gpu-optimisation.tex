@@ -155,7 +155,7 @@ HiCache (+8~GB host) & 0.414 & 0.782 & 0.939 & 14.6\,\% & 226~ms \\
 \end{tabular}
 \end{table}
 
-The cache lifts standard attainment by 8.2 points (0.777 against 0.695) and cuts the TTFT p50 of later turns from 359 to 216~ms, although only 14.9\,\% of the prompt tokens were hits (vLLM: 13 to 14\,\% in runs 7a and 7b). We did not test why so few hits help so much; our reading is that the hits are the long histories of later turns, which are the prefills that cause misses. The hit rate is far below 90\,\% because in a 10-minute window with a mean think time of about 6~minutes few users reach a second turn (note 07, section 4). HiCache changes nothing (0.782, hit rate 14.6\,\%): the GPU pool never filled, so nothing was evicted to the host. Chapter~\ref{sec:ch07} studies KV offload where the pool does fill.
+The cache lifts standard attainment by 8.2 points (0.777 against 0.695) and cuts the TTFT p50 of later turns from 359 to 216~ms, although only 14.9\,\% of the prompt tokens were hits (vLLM: 13 to 14\,\% in runs 7a and 7b). We did not test why so few hits help so much; our reading is that the hits are the long histories of later turns, which are the prefills that cause misses. The hit rate is far below 90\,\% because in a 10-minute window with a mean think time of about 6~minutes few users reach a second turn (note 07, section 4). HiCache changes nothing (0.782, hit rate 14.6\,\%): the 8~GB host pool holds about 108,000 tokens, fewer than the GPU pool, and a host copy that shadows the GPU adds nothing (note 20). Chapter~\ref{sec:ch07} studies KV offload where the pool does fill.
 
 \subsubsection{Speculative decoding}\label{sec:ch05-sd}
 

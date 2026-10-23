@@ -1709,3 +1709,42 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - `slides/`: one Markdown file per deck, a Marp theme `slides/theme/momos.css` (Poppins 400/600, 1920x1080, cream / sage / blue / red-tint cards, one red takeaway band, dotted ground only on cover and statement slides; no logo, name or mascot) and `make slides` (PDF + HTML + PPTX in `slides/build/`, git-ignored), `make slides-todo` (lists every `[TBD ...]`, exits 1 while any remains), `make slides-clean`. Marp CLI is pinned to 4.5.1.
 - `slides/intro-0811.md` is the 4-slide intro deck with the same text, figures and speaker notes; its PDF matches `docs/slides/intro-0811.pdf` in layout and colours (checked page by page). `slides/mini-project.md` (35 slides) and `slides/seminar.md` (23 slides) are outlines: headings plus `[TBD: ...]`, no invented numbers.
 - The PPTX is one picture per slide (not editable text; speaker notes kept): editable export needs LibreOffice, not installed. Edit the Markdown and rebuild instead. Student guide: `slides/README.md`.
+
+## Step 159 — Scaler: tell the platform the target again when it forgot (fix, 2026-10-23)
+
+- Case B rerun (triton-13, quota now 1000): 0 containers for 10 minutes, scaler ticks fine, never called `set_replicas`. Cause: the scaler memory in DynamoDB (`scaler#llm-short`: target 1, days old) outlived the pool app; after the app was stopped and redeployed `min_containers` was 0 again, but `reconcile()` only wrote the replica count at the very first look. The first 0/3 run fits the same cause (capacity 8 left in the item, ready 0, 502s). The snapshot hypothesis (container counted before `wake()`) was ruled out: the SDK reports a container ready only after the post-snapshot enter methods.
+- `core/scaling/service.py`: new `_reassert_target`; if ready replicas are below the target, `set_replicas(target)` is sent again at most every `reassert_s` (60 s). Test `test_reconcile_tells_the_platform_the_target_again_when_it_forgot`.
+- Still to do: rerun B and H through the Function URL (user approval for GPU) after the Lambda is redeployed with this fix.
+
+## Step 162 — Note 41: video KV example corrected (2026-10-23)
+
+- Section 5.1 said one minute of video at 2 fps is about 61k tokens, 8.4 GiB. Two frames form one temporal patch, so one minute is 60 pairs x 256 = 15,360 tokens; at 144 KiB per token that is 2.1 GiB. Found by the slide session while checking the seminar deck.
+
+## Step 161 — Seminar deck written: KV cache management, 34 slides, 11 figures (2026-10-23)
+
+- `slides/seminar.md` (cover, 30 content slides, 3 reference slides, speaker notes on every slide): why the KV cache matters, bytes per token, PagedAttention, radix and prefix caching, GQA / MQA / MLA, sliding window, hybrid and linear attention, FP8 / KIVI, StreamingLLM, H2O, SnapKV, MagicPIG, tiers and offload in six systems, prefill/decode transfer, KV-aware routing, multimodal KV (two slides), prefix-cache side channels (attacks and mitigations), a framework comparison table, then our evidence in four slides (prefix cache + FP8, HiCache 8 GB null result with the note 20 simulation, HiCache 64 GB of Step 158 with "1 seed, no error bars", negative results on L4), open problems, a summary table and 32 numbered references. Serving endpoint excluded.
+- `slides/figures/make_seminar_figures.py` (run with `.venv/bin/python`, matplotlib, 11 PNG at 200 dpi): KV growth, KV bytes per token by model and precision (computed from configs), bytes per token by architecture, paged blocks, radix tree, eviction methods, offload tiers, and four charts of our numbers (notes 07, 16, 18, 20, Step 158).
+- Sources: paper numbers were re-read at the arXiv abstract (PagedAttention, SGLang, GQA, MQA, StreamingLLM, H2O, SnapKV, MagicPIG, KIVI, DistServe, Splitwise, Jamba, Mamba, Preble, FastV, Mooncake title); framework and extras numbers come from note 41 and its research files. No number is invented; paper results are written as "paper reports".
+- Still `[TBD]`: author name and seminar date on the cover. Still UNVERIFIED and marked on the slides: Gemma 3 global-layer split (62 // 6), Qwen3-Next state dtype, HiCache / KVBM / LMCache eviction policies, KVBM status in Dynamo v1.6.0, TensorRT-LLM release tag, LLaVA-1.5 token count, VisionZip and VLCache numbers, SGLang and TensorRT-LLM multimodal keys, the vLLM CVE details. Venues not confirmed at the primary source are not claimed (SGLang, MagicPIG, Splitwise, Mooncake paper page: arXiv only).
+- Found on the way: note 41 section 5.1 (and the research file) says one minute of video at 2 fps with 256 tokens per frame pair is about 61k tokens and 8.4 GiB; 60 frame pairs x 256 is 15,360 tokens, about 2.1 GiB. The slide does not use that example; note 41 still needs the fix. The research file also gave a per-token TTFT pair for Early Bird (miss 0.45 ms, hit 0.22 us) that looks wrong; it is not used.
+- Not checked: the PPTX (one picture per slide) was built but not opened in PowerPoint.
+
+## Step 158 — KV offload on one L4: HiCache 64 GB against radix only, 1 seed, prediction supported (plans 29a / 29b, 2026-10-23) · note 20 §5 item 3
+
+- Run 20261023-1225 on one L4 (Modal, ngocle workspace), Qwen3-4B FP8, U = 260 and 520, one seed each: radix only (16 GiB RAM) against `--enable-hierarchical-cache --hicache-size 64` (128 GiB RAM, `hicache_size: 64` in the server arguments). `scripts/analysis/hicache_compare.py` reads the two run folders.
+- Result: prefix hit 23.1 % -> 34.6 % at U=260 (+11.5 points) and 16.0 % -> 29.2 % at U=520 (+13.2); prefill busy 0.210 -> 0.179 and 0.489 -> 0.414 (-15 %); standard SLO share 0.914 -> 0.927 at 260 and 0.582 -> 0.770 at 520 (relaxed 0.869 -> 0.951).
+- Reading: note 20's simulation predicted hit 23 -> 36 % and prefill busy -16 % with 64 GB; both measured values fall inside that prediction, so it is supported. One seed only: the gain at U=520 (standard +0.19) is large enough to be worth 3 seeds before it goes in the report as a headline; no error bars yet.
+- Not checked: the host-pool size line in `server.log` was not found by grep (only the server arguments confirm 64 GB); whether `cached_tokens` counts tokens loaded back from the host tier is still open.
+- Cost about 3.5 USD (estimate); both apps stopped, no container left. Raw output in `results/runs/20261023-1225_session29{a,b}_*` (not committed; HF push by the harness).
+
+## Step 160 — Mini-project deck written: 38 slides, 21 large figures, speaker notes (2026-10-23)
+
+- `slides/mini-project.md`: the 35-slide outline filled and extended to 38 (chunked prefill, paper-model gap and the HPC Lab offload test got their own slides; the HiCache 64 GB result of Step 158 is on slide 24: hit 23.1 to 34.6 % at U=260, 16.0 to 29.2 % at U=520, prefill busy -15 %, standard 0.582 to 0.770 at U=520, "1 seed, no error bars"). Every number is from `docs/notes/`, `docs/reports/` or a CHANGELOG step, named in the speaker note of its slide.
+- `slides/figures/make_mini_figures.py` draws the figures (about 11 inch wide, 17-24 pt text) from `results/traces/*.csv`, `report/figures/data/*.csv` and numbers copied by hand with their source in a comment; the arrivals figure is redrawn larger.
+- AWS cases B and H are written as open (Step 159 fix merged, rerun pending), no pass claimed. Two `[TBD]` left: the student ID on the cover and the repository / report / contact links on the last slide (the repository is private).
+- Noted, not fixed: the cost basis of USD 1.1 per L4-hour (final-capacity-summary) differs from the Modal rate of USD 0.80 per hour in note 39; the cost slides say "estimate". The 4 x L4 edge row mixes seeds (summary: 3 seeds 0.924 +- 0.006; SLO table 18m: 2 seeds 0.923 +- 0.008).
+
+## Step 163 — AWS endpoint: real-pool cases B, H, D after the scaler fix, logic works, three gates not met (2026-10-23) · note 42
+
+- Reruns through the Function URLs after #211: B 200s 71% of 193 (gate 80%), H 194 of 200 in 1800 s with chat 200s 100%, D capacity lag of 1 to 2 ticks. No pass is claimed.
+- Scaler 0 to 1 within 17 s, 1 to 2 to 3, back to 0; `set_replicas` 0.5 to 0.7 s. Lambda quota raised to 1000. PR #218 adds a grace window to the D check.
