@@ -64,11 +64,12 @@ rows = []
 for s in SOURCES + ["all"]:
     w = "" if s == "all" else f"WHERE source='{s}'"
     h = np.array(con.sql(f"SELECT in_tok v, count(*) n FROM {SRC} {w} GROUP BY 1 ORDER BY 1 DESC").fetchall(), float)
-    req = np.cumsum(h[:, 1]) / h[:, 1].sum()
-    tok = np.cumsum(h[:, 0] * h[:, 1]) / (h[:, 0] * h[:, 1]).sum()
+    # requests of equal length are ordered arbitrarily among themselves, so inside a tie group the token share rises
+    # linearly with the request share: interpolate between group ends (reading only group ends draws false plateaus)
+    req = np.concatenate([[0.0], np.cumsum(h[:, 1]) / h[:, 1].sum()])
+    tok = np.concatenate([[0.0], np.cumsum(h[:, 0] * h[:, 1]) / (h[:, 0] * h[:, 1]).sum()])
     for x in np.unique(np.concatenate([np.logspace(-5, 0, 120), [0.01, 0.05, 0.10, 0.25, 0.5]])):
-        i = min(np.searchsorted(req, x), len(req) - 1)
-        rows.append((s, round(float(x), 6), round(float(tok[i]), 6)))
+        rows.append((s, round(float(x), 6), round(float(np.interp(x, req, tok)), 6)))
 save("ch03-lorenz.csv", "source,top_share_of_requests,share_of_prompt_tokens", rows)
 
 # ---- 4. requests per hour of the trace (Step 4): azure per hour (168 h), burstgpt per hour (2640 h)
@@ -140,8 +141,11 @@ z = np.asarray(
 )
 kept = z[(z >= 0) & (z <= 3600)]
 print("Z pairs", len(z), "kept", len(kept), "median", np.median(kept), "p90", np.quantile(kept, 0.9), "mean", kept.mean())
-ed = np.logspace(0, np.log10(3600), 61)
-H, _ = np.histogram(np.maximum(kept, 1), bins=ed)
+# Z is a whole number of seconds (BurstGPT timestamps and elapsed_s are integers): bin edges sit half-way between integers,
+# so every bin holds whole seconds only (plain log edges give empty bins and spikes below 20 s)
+ed = np.unique(np.round(np.logspace(0, np.log10(3600), 41))) - 0.5
+ed = np.append(ed, 3600.5)
+H, _ = np.histogram(np.maximum(kept, 1), bins=ed)  # a gap of 0 s is counted with 1 s (log axis)
 save("ch03-think-hist.csv", "lo,hi,count", [(round(ed[i], 3), round(ed[i + 1], 3), int(c)) for i, c in enumerate(H)])
 
 # ---- 11. trace samples per class from its own source (as Step 7), for the spec-vs-trace figure
