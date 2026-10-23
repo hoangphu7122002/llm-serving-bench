@@ -14,3 +14,5 @@ Rebuild the PDF (needs Google Chrome):
 
 The same slides are in the Slides artifact "Mini-project Introduction (08-11)" (Momos design look without the logo, name or mascots); the speaker notes are only in the artifact.
 Figures come from `results/traces/` (`fig_lengths_cdf.png`, `fig_arrivals.png`); the arrivals figure is small on the slide and should be redrawn larger for the final deck.
+
+Slides are now also written as Markdown with Marp in `slides/` (`make slides`, guide in `slides/README.md`); that is the source to edit from now on.
