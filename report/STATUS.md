@@ -10,7 +10,7 @@ Order: 3, 1, 5, 6, 4, 2, 8, 9; chapter 7 after the GPU experiments; chapter 10 l
 | 5 | Single-GPU Optimisation | feat/report-ch05-single-gpu | written (~19 pages) | 9 | `qa/05-factcheck.md`, `qa/audit-ch05.md` | 4 new bib entries to check |
 | 6 | Multi-GPU | | not started | | | |
 | 4 | Performance Model | | not started | | | |
-| 2 | Background and Related Work | | not started | | | |
+| 2 | Background and Related Work | feat/report-ch02-background | written and audited (~15.5 pages) | 8 of 8 | yes (qa/02-factcheck.md) | 21 new bib entries checked on arXiv; venues/pages of 9 to re-check (see qa file) |
 | 8 | Serving System | | not started | | | |
 | 9 | Evaluation | | not started | | | |
 | 7 | KV Cache Frameworks and Offloading | | waits for GPU experiments | | | |
