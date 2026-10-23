@@ -120,6 +120,29 @@ Cold start shown as 235 / 257 / 291 s; simulation 4 min; 1.1 USD/h with the 27 %
 - `pool.py` docstring points to `config/engines/sglang-default.yaml` but hard-codes the flags.
 - Chapter length about 17.7 pages after trims (below).
 
+## Flow figures (added; code in `figures/src/ch08_figs.py`, no data files)
+
+| fig | element | source | verdict |
+|---|---|---|---|
+| flow-request | order auth, route, fair share, slot, relay, release; 401/404/429/503/502 | EP `core/gateway/service.py`, `relay.py`, `gate.py` | ok |
+| flow-request | T = 30 s, 90 s when pool has no replica; lease renewed every 30 s | `gate.py` (`renew_every_s=30`), `service.py` (`pool_empty`), text of 8.2; ch8 slots paragraph | ok |
+| flow-request | retry once on no status, 429, 503, 5xx | `relay.py` `is_retryable` | ok |
+| flow-scaler | up: 70 % of slots for 1 min, oldest ticket 5 s, refusal at once; down: queue empty, under 10 % for 10 min | `core/scaling/rules.py`, `service.py` (`overload_for_s`, `idle_fraction`), Table 8.1 | ok |
+| flow-scaler | cooldown 120 s up / 600 s down; max 4; idempotent; slots taken away before a replica goes | `ScalerSettings`, text 8.4, `pool.py` max_containers | ok |
+| flow-scaler | ready = containers that answer; capacity = ready x slots | `adapters/modal_scaler.py` (`ready_replicas`), `service.py` `_sync_capacity` | ok |
+| flow-scaler | start 235 / about 257 s, restore 14 to 26 s | CL 143, 144, 148 | ok |
+| flow-coldstart | lane A steps (image, setup, weights, CUDA graphs) | note 32 s1 | ok |
+| flow-coldstart | lane B: 3 warm-up chats, release GPU memory, snapshot, 291 s | CL 144 | ok |
+| flow-coldstart | lane C: /resume_memory_occupation, 26 and 14 s | CL 144 | ok; bar C drawn at 26 s |
+| flow-failure | SSE error after first byte; 400/401 no retry then 502; retry fails -> 502 + Retry-After | `relay.py` (non-retryable also ends in 502) | ok |
+| flow-failure | batch: retry on 408, 429, 5xx or no status; 4 attempts; delay up to 2 x 2^(n-1), cap 60 s; DLQ; errors.jsonl | `core/batch/retry.py` | ok |
+| flow-failure | no fallback pool | no such code in `core/` | ok (stated as "no second pool is tried") |
+| flow-bench | closed loop, think time, seeded, warm-up not counted, failure = miss | `scripts/slo_check.py` header | ok |
+| flow-bench | standard tier TTFT 1 s, TPOT 50 ms; pass 0.90; 3 seeds mean - sd | note 25, `config/slo.yaml`, CH1 | ok |
+| flow-bench | 1.1 USD per L4-hour assumed | CH8 Table 8.2 | ok |
+
+Float parameters (`topfraction` etc.) were added to `common/macros.tex` and `\figs` (short caption for the list of figures); the chapter grows by 2 pages in the whole report (86 to 88).
+
 ## Chapter 1 forward references (not edited here)
 
 - CH1 §1.1 (line 17) points to Chapter 9 for the 1.1 USD per L4-hour price; the price and its alternative (0.80 USD/h, note 39) are discussed in §8.10 (`sec:ch08-cost`).

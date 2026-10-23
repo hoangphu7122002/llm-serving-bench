@@ -284,6 +284,147 @@ def fig_lambda():
     save(fig, "fig-ch08-lambda.png")
 
 
+# ---- 9. flow diagrams (request, scaler loop, cold start, failures, benchmark) ------------------------------------------
+def _seq(ax, x1, x2, y, text, ls="-", color=INK, above=True, fs=6.3, ha="center"):
+    arrow(ax, x1, y, x2, y, ls=ls, color=color)
+    tx = (x1 + x2) / 2 if ha == "center" else min(x1, x2) + 1
+    ax.text(tx, y + 0.9, text, fontsize=fs, ha=ha, va="bottom", color=color, bbox=dict(fc="white", ec="none", pad=0.6))
+
+
+def fig_flow_request():
+    fig, ax = canvas(6.8, 4.7, 100, 78)
+    xs = {"c": 9, "g": 38, "a": 66, "p": 91}
+    names = {"c": "Client", "g": "Gateway", "a": "Admission\nstate", "p": "Pool replica\n(SGLang, 1 L4)"}
+    for k, x in xs.items():
+        box(ax, x - 8.5, 72, 17, 5.5, names[k], fc="#E8F1FA" if k == "g" else "#FFFFFF", ec=BLUE if k == "g" else INK, fs=6.6, bold=True)
+        ax.plot([x, x], [2, 72], color="#999999", lw=0.7, ls=(0, (4, 3)), zorder=0)
+    c, g, a, p = xs["c"], xs["g"], xs["a"], xs["p"]
+    y = 68
+    _seq(ax, c, g, y, "POST /v1/chat/completions + key"); y -= 5.8
+    for lab, rej in (("1 authenticate the key", "401"), ("2 route: model, prompt length", "404 unknown model"), ("3 fair share (usage, 60 s)", "429 + Retry-After")):
+        box(ax, g + 2.5, y - 2.3, 24, 4.6, lab, fc="#FFFFFF", fs=6.0)
+        arrow(ax, g, y, c, y, ls="--", color=RED)
+        ax.text((g + c) / 2, y + 0.9, rej, fontsize=6.3, color=RED, va="bottom", ha="center")
+        y -= 6.0
+    y -= 0.4
+    _seq(ax, g, a, y, "4 take a slot (priority, arrival)"); y -= 5.0
+    box(ax, a - 12, y - 2.4, 24, 5.0, "slot free: granted\nelse queue, wait <= T", fc="#FFF3D6", ec=YELLOW, fs=6.0); y -= 6.6
+    _seq(ax, a, g, y, "granted"); y -= 5.0
+    arrow(ax, g, y, c, y, ls="--", color=RED); ax.text(c + 1, y + 0.9, "503 + Retry-After if no slot after T", fontsize=6.3, color=RED, va="bottom")
+    ax.text(g + 1.5, y - 1.2, "T = 30 s; 90 s while the pool has no replica", fontsize=5.9, color=GREY, va="top", bbox=dict(fc="white", ec="none", pad=0.6)); y -= 7.2
+    _seq(ax, g, p, y, "5 stream request"); y -= 5.0
+    _seq(ax, p, g, y, "SSE chunks (tokens)"); y -= 4.4
+    ax.text(p - 1, y - 2.0, "no answer before 1st byte: retry once, else 502 to client", fontsize=5.9, color=RED, ha="right", va="center", bbox=dict(fc="white", ec="none", pad=0.6)); y -= 5.0
+    _seq(ax, g, c, y, "tokens relayed; TTFT, TPOT measured"); y -= 5.0
+    _seq(ax, g, a, y, "6 release the slot; lease renewed every 30 s while streaming", fs=5.9, ha="left"); y -= 4.6
+    ax.text(0.5, 0.2, "red dashed: refusal or failure path", fontsize=6.0, color=GREY)
+    save(fig, "fig-ch08-flow-request.png")
+
+
+def fig_flow_scaler():
+    fig, ax = canvas(6.8, 3.6, 100, 56)
+    # row 1: metrics -> rules -> decision -> platform
+    box(ax, 0.5, 36, 21, 17, "1 Metrics, per pool\nin-flight vs capacity\nage of oldest ticket\nrefusals\nready replicas", fc="#FFFFFF", fs=6.2)
+    box(ax, 26, 36, 22, 17, "2 Alert rules\nup: in-flight >= 70% of\nslots for 1 min, oldest\nticket >= 5 s, or any refusal\ndown: queue empty, < 10%\nfor 10 min", fc="#FDEBDD", ec=ORANGE, fs=5.8)
+    box(ax, 53, 36, 21, 17, "3 Decision\n+1 or -1 replica\nkeep min..max (max 4)\nwarm schedule = floor\ncooldown: none, if too\nsoon after a change", fc="#FFF3D6", ec=YELLOW, fs=5.9)
+    box(ax, 79, 36, 20.5, 17, "4 Platform call\nset min_containers\n(idempotent: same\ncount once);\ndown: slots go first", fc="#EDF7F2", ec=GREEN, fs=6.0)
+    for x1, x2 in ((21.5, 26), (48, 53), (74, 79)):
+        arrow(ax, x1, 44.5, x2, 44.5)
+    # row 2: start -> health -> capacity -> traffic
+    box(ax, 79, 9, 20.5, 17, "5 Replica starts\nno snapshot: 235 s first\ndeploy, about 257 s later\nsnapshot restore:\n14 to 26 s", fc="#FFFFFF", fs=5.8)
+    box(ax, 53, 9, 21, 17, "6 Health\nready = container that\nanswers (Modal's\nregistered containers);\nnot yet ready: no slots", fc="#FFFFFF", fs=5.9)
+    box(ax, 26, 9, 22, 17, "7 Capacity\nready replicas x slots\nwritten to admission\nstate (8 slots in\nthe checks)", fc="#E8F1FA", ec=BLUE, fs=6.0)
+    box(ax, 0.5, 9, 21, 17, "8 Traffic\ngateway grants slots,\nqueued requests start;\nin-flight rises or falls", fc="#FFFFFF", fs=6.0)
+    arrow(ax, 89, 36, 89, 26)
+    for x1, x2 in ((79, 74), (53, 48), (26, 21.5)):
+        arrow(ax, x1, 17.5, x2, 17.5)
+    arrow(ax, 11, 26, 11, 36, ls="--", color=GREY)
+    ax.text(12, 31, "closes the loop", fontsize=5.9, color=GREY, va="center")
+    ax.text(0.5, 2.8, "scaler runs: Alertmanager webhook on the laptop, scheduled function once a minute on AWS (same rules). reconcile() also re-asserts\nthe target when ready < target. A pool at 0 shows no load, so a refusal alone is an overload signal.", fontsize=5.9, color=GREY, va="center")
+    save(fig, "fig-ch08-flow-scaler.png")
+
+
+def fig_flow_coldstart():
+    fig = plt.figure(figsize=(6.8, 3.3))
+    ax = fig.add_axes([0, 0.30, 1, 0.70]); ax.set_xlim(0, 100); ax.set_ylim(0, 40); ax.axis("off")
+    lanes = [
+        ("A  No snapshot", ["pull image,\nstart container", "setup before\nthe engine", "load weights", "capture\nCUDA graphs", "ready;\nfirst chat"], GREY, "235 s first deploy,\n257 s on a later day"),
+        ("B  First start,\nsnapshot on", ["same steps\nas A", "warm up:\n3 chats", "release GPU\nmemory", "Modal takes\nthe snapshot", "ready"], YELLOW, "291 s (also\nmakes the snapshot)"),
+        ("C  Restore", ["restore\ncontainer", "/resume_memory_\noccupation", "ready;\nfirst chat"], BLUE, "26 s and 14 s\n(two restores)"),
+    ]
+    for i, (lab, steps, col, tot) in enumerate(lanes):
+        y = 28 - i * 13.5
+        ax.text(0.5, y + 4.2, lab, fontsize=6.8, fontweight="bold", va="center", color=INK)
+        n = len(steps); w = 11.6; gap = 1.4; x0 = 17
+        for j, st in enumerate(steps):
+            box(ax, x0 + j * (w + gap), y, w, 8.4, st, fc="#FFFFFF" if j < n - 1 else "#EDF7F2", ec=col, lw=1.1, fs=5.5)
+            if j: arrow(ax, x0 + j * (w + gap) - gap, y + 4.2, x0 + j * (w + gap), y + 4.2)
+        ax.text(82.5, y + 4.2, tot, fontsize=6.1, ha="left", va="center", color=INK)
+    ax2 = fig.add_axes([0.18, 0.06, 0.58, 0.17])
+    vals = [(257, GREY, "A  about 257 s"), (291, YELLOW, "B  291 s"), (26, BLUE, "C  14 to 26 s (bar: 26)")]
+    for k, (v, col, lab) in enumerate(vals):
+        ax2.barh(2 - k, v, color=col, ec=INK, lw=0.5, height=0.7)
+        ax2.text(v + 5, 2 - k, lab, va="center", fontsize=6.3)
+    ax2.set_xlim(0, 420); ax2.set_ylim(-0.6, 2.6); ax2.set_yticks([]); ax2.grid(False)
+    ax2.set_xlabel("seconds to a replica that answers (to scale; A: later-day value, C: slower restore)", fontsize=6.3)
+    ax2.tick_params(labelsize=6.3)
+    ax2.spines["left"].set_visible(False)
+    save(fig, "fig-ch08-flow-coldstart.png")
+
+
+def fig_flow_failure():
+    fig, ax = canvas(6.8, 3.5, 100, 54)
+    ax.text(0.5, 52, "Online request, after the slot is granted", fontsize=7.2, fontweight="bold", va="center")
+    box(ax, 0.5, 38, 15, 9, "pool call\nstarts", fc="#FFFFFF", fs=6.3)
+    box(ax, 20, 38, 24, 9, "a byte arrived\nbefore it failed?", fc="#FFF3D6", ec=YELLOW, fs=6.3)
+    box(ax, 49, 38, 24, 9, "no status, 429, 503\nor other 5xx?", fc="#FFF3D6", ec=YELLOW, fs=6.3)
+    box(ax, 78, 38, 21.5, 9, "retry once; the\nclient sees nothing", fc="#EDF7F2", ec=GREEN, fs=6.0)
+    arrow(ax, 15.5, 42.5, 20, 42.5); arrow(ax, 44, 42.5, 49, 42.5); arrow(ax, 73, 42.5, 78, 42.5)
+    ax.text(46.5, 43.6, "no", fontsize=6, color=GREY, ha="center", va="bottom")
+    ax.text(75.5, 43.6, "yes", fontsize=6, color=GREY, ha="center", va="bottom")
+    box(ax, 20, 24, 24, 9, "yes: SSE error event;\nthe client regenerates", fc="#FFFFFF", ec=RED, fs=6.0)
+    box(ax, 49, 24, 24, 9, "other status (400, 401):\nno retry, 502", fc="#FFFFFF", ec=RED, fs=6.0)
+    box(ax, 78, 24, 21.5, 9, "retry fails too:\n502 + Retry-After", fc="#FFFFFF", ec=RED, fs=6.0)
+    arrow(ax, 32, 38, 32, 33, color=RED); arrow(ax, 61, 38, 61, 33, color=RED); arrow(ax, 88.7, 38, 88.7, 33, color=RED)
+    ax.text(62, 35.5, "no", fontsize=6, color=GREY, va="center")
+    ax.text(33, 35.5, "yes", fontsize=6, color=GREY, va="center")
+    ax.text(99.5, 52, "Refused before any pool call: 429 (department over share)\nor 503 (no slot within T), both with Retry-After", fontsize=5.9, color=RED, va="center", ha="right")
+    ax.text(0.5, 20.5, "Batch task (worker, an ordinary client at the lowest priority)", fontsize=7.2, fontweight="bold", va="center")
+    box(ax, 0.5, 8, 15, 8, "task fails", fc="#FFFFFF", fs=6.3)
+    box(ax, 21, 8, 24, 8, "status 408, 429, 5xx\nor none?", fc="#FFF3D6", ec=YELLOW, fs=6.0)
+    box(ax, 51, 8, 24, 8, "attempts < 4?", fc="#FFF3D6", ec=YELLOW, fs=6.2)
+    box(ax, 79.5, 8, 20, 8, "send again, random\ndelay up to 2, 4, ...\n60 s", fc="#EDF7F2", ec=GREEN, fs=5.4)
+    arrow(ax, 15.5, 12, 21, 12); arrow(ax, 45, 12, 51, 12); arrow(ax, 75, 12, 79.5, 12)
+    ax.text(48, 13, "yes", fontsize=6, color=GREY, ha="center", va="bottom"); ax.text(77.2, 13, "yes", fontsize=6, color=GREY, ha="center", va="bottom")
+    box(ax, 21, 0.5, 24, 4.6, "no: errors.jsonl", fc="#FFFFFF", ec=RED, fs=6.0)
+    box(ax, 51, 0.5, 24, 4.6, "no: dead-letter queue", fc="#FFFFFF", ec=RED, fs=6.0)
+    arrow(ax, 33, 8, 33, 5.1, color=RED); arrow(ax, 63, 8, 63, 5.1, color=RED)
+    save(fig, "fig-ch08-flow-failure.png")
+
+
+def fig_flow_bench():
+    fig, ax = canvas(6.8, 3.7, 100, 58)
+    box(ax, 0.5, 40, 22, 16, "Load generator\nU closed-loop users:\nsend, read to the end,\nthink Z, repeat;\nseeded, warm-up\nnot counted", fc="#FFFFFF", fs=5.8)
+    box(ax, 27, 40, 17, 16, "Gateway\nauth, queue,\nroute, relay", fc="#E8F1FA", ec=BLUE, fs=6.2)
+    box(ax, 49, 40, 17, 16, "Pool\nreplicas on L4\n(or the engine\nalone)", fc="#EDF7F2", ec=GREEN, fs=6.2)
+    box(ax, 71, 40, 28.5, 16, "Per-request log\nTTFT, TPOT, status;\na failure or time-out counts\nas a miss", fc="#FFF3D6", ec=YELLOW, fs=6.0)
+    for x1, x2 in ((22.5, 27), (44, 49)):
+        arrow(ax, x1, 48, x2, 48)
+    arrow(ax, 66, 48, 71, 48)
+    arrow(ax, 49, 43, 44, 43, color=GREY); arrow(ax, 27, 43, 22.5, 43, color=GREY)
+    box(ax, 71, 20, 28.5, 14, "SLO check per tier\nstandard: TTFT 1 s,\nTPOT 50 ms\nattainment = share of all\ncounted requests that meet it", fc="#FDEBDD", ec=ORANGE, fs=5.8)
+    box(ax, 38, 20, 28, 14, "Pass rule\n>= 0.90 (one seed: mean)\nthree seeds: mean minus\nsd >= 0.90", fc="#FFF3D6", ec=YELLOW, fs=6.0)
+    box(ax, 0.5, 20, 33, 14, "Edge users\nlargest U that passes;\nraise U until it fails", fc="#FFFFFF", fs=6.2)
+    arrow(ax, 85, 40, 85, 34); arrow(ax, 71, 27, 66, 27); arrow(ax, 38, 27, 33.5, 27)
+    box(ax, 0.5, 1, 45, 11, "Users per GPU = edge / GPUs", fc="#EDF7F2", ec=GREEN, fs=6.4)
+    box(ax, 53, 1, 46.5, 11, "Users per USD per hour = edge / (GPUs x price)\nprice 1.1 USD per L4-hour (assumed)", fc="#EDF7F2", ec=GREEN, fs=6.0)
+    arrow(ax, 17, 20, 17, 12); arrow(ax, 76, 12.5, 76, 12.5)
+    arrow(ax, 30, 20, 70, 12, rad=0.0)
+    arrow(ax, 12, 38, 12, 34.5, color=GREY, ls="--")
+    ax.text(13, 37, "next U", fontsize=5.8, color=GREY, va="center")
+    save(fig, "fig-ch08-flow-bench.png")
+
+
 if __name__ == "__main__":
     fig_architecture()
     fig_modal_entry()
@@ -293,3 +434,8 @@ if __name__ == "__main__":
     fig_batch()
     fig_deployment()
     fig_lambda()
+    fig_flow_request()
+    fig_flow_scaler()
+    fig_flow_coldstart()
+    fig_flow_failure()
+    fig_flow_bench()
