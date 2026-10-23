@@ -1,9 +1,10 @@
 """Modal vendor CLI — the same six verbs as scripts/vendors/lightning/cli.py.
 
     python scripts/vendors/modal/cli.py setup [--models qwen3-4b,qwen3-4b-fp8]   models → Volume (CPU, once)
-    python scripts/vendors/modal/cli.py check [--gpu L4] [--engine sglang|vllm|all|trtllm] [--memory-gb N]
+    python scripts/vendors/modal/cli.py check [--gpu L4] [--engine sglang|vllm|all|trtllm|dynamo]
+                                             [--memory-gb N]
     python scripts/vendors/modal/cli.py session --plan P --session N [--id ID] [--gpu L4:2] [--hours H]
-                                             [--env KEY=VALUE …] [--image trtllm] [--memory-gb N]
+                                             [--env KEY=VALUE …] [--image trtllm|dynamo] [--memory-gb N]
     python scripts/vendors/modal/cli.py status                                   running Modal apps
     python scripts/vendors/modal/cli.py stop                                     stop the app (ends billing)
     python scripts/vendors/modal/cli.py score --run NAME [--reference base]   CPU scoring
@@ -19,6 +20,7 @@ and prints the `modal volume get` line. `-n` prints the commands instead of runn
 The image holds both engine venvs; a plan with VALIDATE_ENGINE=vllm-default uses /opt/vllm
 (scripts/steps/_lib.sh engine_python). TensorRT-LLM (note 22) has its own NGC image: `check --engine trtllm`
 and `session --image trtllm` run `modal` with BENCH_TRTLLM=1, the only way app.py defines that image.
+NVIDIA Dynamo (plan dynamo-a100): the same with `--engine dynamo` / `--image dynamo` and BENCH_DYNAMO=1.
 --gpu takes any Modal GPU name (L4, L40S, A10G, …; ":N" = N of them).
 Container RAM: 16 GiB per GPU unless the plan has a top-level `memory_gb: N` key (config/plans/<plan>.yaml,
 e.g. one-l4-hicache-64: a 64 GB host KV pool) or `--memory-gb N` (beats the plan's): N GiB is then the RAM.
@@ -60,6 +62,8 @@ TRTLLM_ENV = [
     "env",
     "BENCH_TRTLLM=1",
 ]  # app.py defines the TensorRT-LLM image + function only with it (note 22)
+DYNAMO_ENV = ["env", "BENCH_DYNAMO=1"]  # the same for the Dynamo image (plan dynamo-a100)
+IMAGE_ENV = {"trtllm": TRTLLM_ENV, "dynamo": DYNAMO_ENV}
 
 
 def plan_memory_gb(plan: str) -> float:
@@ -89,7 +93,7 @@ def commands(a: argparse.Namespace) -> list[list[str]]:
             *(["--engine", a.engine] if a.engine != "sglang" else []),
             *(["--memory-gb", str(a.memory_gb)] if a.memory_gb else []),
         )
-        return [TRTLLM_ENV + cmd if a.engine == "trtllm" else cmd]
+        return [IMAGE_ENV.get(a.engine, []) + cmd]
     if a.verb == "session":
         args = ["--plan", a.plan, "--session-no", a.session, "--session-id", a.id]
         args += ["--gpu", a.gpu, "--hours", str(a.hours)]
@@ -101,7 +105,7 @@ def commands(a: argparse.Namespace) -> list[list[str]]:
             args += ["--env-json", json.dumps(dict(kv.split("=", 1) for kv in a.env))]
         if a.image:
             args += ["--image", a.image]
-            return [TRTLLM_ENV + modal_run("session", *args, detach=True)]
+            return [IMAGE_ENV[a.image] + modal_run("session", *args, detach=True)]
         return [modal_run("session", *args, detach=True)]  # long: must not depend on the laptop
     if a.verb == "status":
         return [["modal", "app", "list"]]
@@ -125,7 +129,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     c = sub.add_parser("check", help="GPU, versions, flags")
     c.add_argument("--gpu", default="L4", help="e.g. L4, L40S (default: %(default)s)")
     c.add_argument(
-        "--engine", default="sglang", choices=["sglang", "vllm", "all", "trtllm"], help="venv(s) to report"
+        "--engine",
+        default="sglang",
+        choices=["sglang", "vllm", "all", "trtllm", "dynamo"],
+        help="venv(s) to report; dynamo: + the NVLink verdict and a NIXL WRITE (plan dynamo-a100)",
     )
     c.add_argument(
         "--memory-gb",
@@ -141,7 +148,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     r.add_argument("--hours", type=float, default=3.0, help="hard cap (default: %(default)s)")
     r.add_argument("--driver", help="plan driver (default: scripts/run_plan.sh)")
     r.add_argument(
-        "--image", choices=["trtllm"], help="another image: trtllm = TensorRT-LLM NGC image (note 22)"
+        "--image",
+        choices=["trtllm", "dynamo"],
+        help="another image: trtllm = TensorRT-LLM NGC image (note 22); dynamo = NVIDIA Dynamo (dynamo-a100)",
     )
     r.add_argument(
         "--memory-gb",

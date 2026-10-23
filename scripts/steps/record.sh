@@ -4,7 +4,8 @@
 # Inputs:   the checkout, the staged venv ($ENGINE_PYTHON, default from stage_env.sh), the GPU.
 # Outputs:  $SESSION_DIR/{git-log.txt, nvidia-smi.txt (+ topo -m), sglang-help.txt}
 #           TensorRT-LLM plans (VALIDATE_ENGINE of kind trtllm, note 22): trtllm-help.txt + trtllm-versions.txt instead
-#           of sglang-help.txt, from that engine's venv. Every other plan records SGLang exactly as before.
+#           of sglang-help.txt, from that engine's venv. Dynamo plans (kind dynamo, plan dynamo-a100): dynamo-versions.txt +
+#           dynamo-{frontend,vllm}-help.txt and the launcher's flags. Every other plan records SGLang exactly as before.
 # Read it:  sglang-help.txt = the engine's own flag list for this version. The step fails in seconds if a flag the
 #           run uses is missing (cheaper than discovering it after the probe). Skipped when DRY=1 (plan dry_skip).
 source "$(dirname "$0")/_lib.sh"; begin record
@@ -12,6 +13,7 @@ source "$(dirname "$0")/_lib.sh"; begin record
   | tee "$SESSION_DIR/git-log.txt"
 KIND=sglang
 if [ -n "${VALIDATE_ENGINE:-}" ] && [ "$(steps engine-kind "$VALIDATE_ENGINE")" = trtllm ]; then KIND=trtllm; fi
+if [ -n "${VALIDATE_ENGINE:-}" ] && [ "$(steps engine-kind "$VALIDATE_ENGINE")" = dynamo ]; then KIND=dynamo; fi
 engine_python "$KIND"
 nvidia-smi | tee "$SESSION_DIR/nvidia-smi.txt"
 # several GPUs (plans two-l4-*): how they are linked (PCIe / NVLink, P2P) — what tensor parallel all-reduce gets
@@ -26,6 +28,21 @@ if [ "$KIND" = trtllm ]; then
   [ -s "$SESSION_DIR/trtllm-help.txt" ] || { echo "no trtllm-serve --help output"; exit 1; }
   for flag in max_num_tokens max_batch_size max_seq_len served_model_name extra_llm_api_options; do
     grep -q -- "--$flag" "$SESSION_DIR/trtllm-help.txt" || { echo "flag --$flag missing in this trtllm-serve"; exit 1; }
+  done
+  finish_step
+  exit 0
+fi
+if [ "$KIND" = dynamo ]; then  # plan dynamo-a100: versions + the flags scripts/vendors/dynamo/launch.sh passes
+  "$ENGINE_PYTHON" -c "import importlib.metadata as m; print(*[f'{p} {m.version(p)}' for p in ('ai-dynamo', 'vllm', 'nixl', 'torch')])" \
+    2>&1 | tee "$SESSION_DIR/dynamo-versions.txt" || true
+  "$ENGINE_PYTHON" -m dynamo.frontend --help >"$SESSION_DIR/dynamo-frontend-help.txt" 2>&1 || true
+  "$ENGINE_PYTHON" -m dynamo.vllm --help >"$SESSION_DIR/dynamo-vllm-help.txt" 2>&1 || true
+  for flag in http-port router-mode discovery-backend; do
+    grep -q -- "--$flag" "$SESSION_DIR/dynamo-frontend-help.txt" || { echo "flag --$flag missing in dynamo.frontend"; exit 1; }
+  done
+  for flag in disaggregation-mode kv-transfer-config kv-events-config served-model-name block-size max-num-batched-tokens \
+    gpu-memory-utilization max-model-len; do
+    grep -q -- "--$flag" "$SESSION_DIR/dynamo-vllm-help.txt" || { echo "flag --$flag missing in dynamo.vllm"; exit 1; }
   done
   finish_step
   exit 0

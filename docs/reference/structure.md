@@ -76,7 +76,8 @@ llm-serving-bench/
 │   └── plans/                  #   backends.yaml · quant-cache.yaml · … · two-l4-*.yaml (2xL4 layouts) · pd-debug*.yaml (PD debug
 │                               #   matrix, note 18) · four-l4-*.yaml (4xL4 layouts, note 16 §9; -admit: §9.2):
 │                               #   steps, params, time cap, the question; optional `memory_gb:` = Modal container RAM (only
-│                               #   one-l4-hicache-64, note 20 §5 item 3: docs/ops/plans/hicache-offload.md)
+│                               #   host-KV-pool plans: one-l4-hicache-64, trtllm-l40s-host; runbooks in docs/ops/plans/)
+│                               #   trtllm-l40s*.yaml (TRT-LLM on L40S) · dynamo-a100.yaml (Dynamo matrix, 2 x A100)
 │
 ├── workloads/specs/            # synthetic-1000x250.yaml (matches make predict) · assistant-mix.yaml (placeholder)
 │
@@ -88,7 +89,7 @@ llm-serving-bench/
 │   │                           #   BENCH_RESUME=1 (Modal): a preemption restart resumes (resume.json, cap from 1st start)
 │   ├── steps/                  #   one file per step, shared by every plan: record · preflight · quality · probe · winner ·
 │   │                           #   capacity · validate · cache · loras · lora-preflight · pd-debug · best-case · pd-vllm-matrix · smoke · report · push (+ _lib.sh); each runs
-│   │                           #   alone, resumable, DRY=1
+│   │                           #   alone, resumable, DRY=1; plan dynamo-a100: topo (NVLink gate) · dynamo-matrix · dynamo-report
 │   ├── plan_steps.py           #   python helpers of the steps (configs from winner.json, quality f7 / pack + gate, preflight,
 │   │                           #   cache configs, LoRA flags + FP8/bf16 LoRA preflight, time guards, dry-run configs,
 │   │                           #   resume-init after a preemption)
@@ -102,9 +103,11 @@ llm-serving-bench/
 │       │   ├── setup_studio.sh #       on a Studio (CPU): SGLang venv + models + venv archive; idempotent
 │       │   ├── stage_env.sh    #       on a GPU machine: extract the venv archive to local /tmp
 │       │   └── smoke_test.sh   #       on a GPU machine: preflight + docker GPU + server + bench_serving
+│       ├── dynamo/             #     NVIDIA Dynamo, any vendor (plan dynamo-a100): launch.sh (frontend + 2 vLLM workers =
+│       │                       #       one engine, kind dynamo) · scrape.py (/metrics → jsonl) · link_probe.py (GPU0↔GPU1, NIXL)
 │       └── modal/              #     Modal (serverless containers, per-second billing, $30/month credit)
 │           ├── README.md · cli.py   # the six verbs (`make session|score VENDOR=modal`)
-│           ├── app.py          #       image (pinned SGLang + vLLM venvs) · volumes (models, results, cache) · setup / check / session
+│           ├── app.py          #       image (pinned SGLang + vLLM venvs; gated trtllm / dynamo images) · volumes · setup / check / session
 │           │                   #       (same driver) · score (CPU: pull from the HF runs repo, score, push reports)
 │           ├── sglang-requirements.txt  # exact package versions of the Studio SGLang venv
 │           └── vllm-requirements.txt    # vllm 0.30.0 venv (uv pip compile; pins torch 2.13.0 like SGLang)
