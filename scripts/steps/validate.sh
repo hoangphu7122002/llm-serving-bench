@@ -48,6 +48,8 @@
 #           replacing the reused config's; class `vlm` = the users themselves send image requests (one synthetic
 #           image + text each, SLO TTFT x2 like rag / code). A dry run fixes its think time at 0.2 s (dry-workload).
 #           VALIDATE_SEARCH "below_start": false: a failing `start` ends the search at 0 (no probe of U = 1).
+#           VALIDATE_DIR=validate-agg-kv (plan dynamo-a100, step dynamo-matrix): run dir + config name of this run instead of
+#           validate/ + configs/validation.yaml (one per variant). A topo.json without NVLink (step topo) skips the validation.
 # Outputs:  configs/validation.yaml · $SESSION_DIR/validate/{summary.parquet, levels/U=<U>.json, …}
 # Read it:  fixed levels (one engine start), users start mid-think (stationary_start). levels/U=<U>.json "attainment" per tier:
 #           standard ≥ 0.90 → the prediction holds; clearly lower → the open question for the report (think-time model
@@ -73,6 +75,14 @@ if [ -n "${LORA_BASE_FROM:-}" ]; then
     log "WARNING: no LoRA preflight verdict (plan $LORA_BASE_FROM, id $SESSION_ID): LoRA base = the config's own (FP8)"
   fi
 fi
+# VALIDATE_DIR (plan dynamo-a100, step dynamo-matrix: one run dir per variant): $SESSION_DIR/<VALIDATE_DIR> + configs/<VALIDATE_DIR>.yaml
+VDIR="${VALIDATE_DIR:-validate}"
+VCFG="$SESSION_DIR/configs/validation.yaml"
+[ "$VDIR" = validate ] || VCFG="$SESSION_DIR/configs/$VDIR.yaml"
+# a topo step ran first (plan dynamo-a100): no NVLink between GPU0 and GPU1 (or unknown) → skip, nothing is measured
+if [ -f "$SESSION_DIR/topo.json" ] && ! steps topo-ok "$SESSION_DIR/topo.json"; then
+  log "no NVLink (topo.json): validation skipped"; exit 1
+fi
 # a smoke step ran first (plan trtllm-l4-screen, note 22): nothing started → skip; FP8 failed → its bf16 fallback base
 if [ -z "$BASE_FILE" ] && [ -f "$SESSION_DIR/smoke.json" ]; then
   if ! steps smoke-ok "$SESSION_DIR/smoke.json"; then log "smoke failed (smoke.json): validation skipped"; exit 0; fi
@@ -93,7 +103,7 @@ if [ -n "${VALIDATE_ENGINE:-}" ]; then
   if [ "$DRY" = 1 ]; then log "DRY: the fake engine stands in for $VALIDATE_ENGINE"; else ENGINE_FLAG="$VALIDATE_ENGINE"; fi
 fi
 steps validate --capacity-json "$SRC/$BEST/capacity.json" \
-  --experiment "$SRC/configs/$BEST.yaml" --out "$SESSION_DIR/configs/validation.yaml" \
+  --experiment "$SRC/configs/$BEST.yaml" --out "$VCFG" \
   ${VALIDATION_MEASURE_S:+--measure-s "$VALIDATION_MEASURE_S"} ${VALIDATION_MAX_U:+--max-users "$VALIDATION_MAX_U"} \
   ${VALIDATE_USERS:+--users "$VALIDATE_USERS"} ${VALIDATE_ENGINE_ARGS:+--engine-args "$VALIDATE_ENGINE_ARGS"} \
   ${ENGINE_FLAG:+--engine "$ENGINE_FLAG"} ${VALIDATE_SEARCH:+--search "$VALIDATE_SEARCH"} \
@@ -102,5 +112,5 @@ steps validate --capacity-json "$SRC/$BEST/capacity.json" \
   ${VALIDATE_SIDECAR:+--sidecar "$VALIDATE_SIDECAR"} ${WORKLOAD:+--workload "$WORKLOAD"} \
   ${VALIDATE_LORA:+--lora "$VALIDATE_LORA" --lora-root "$LORA_ROOT" --lora-kind "$ENGINE_KIND"} ${BASE_FILE:+--base "$BASE_FILE"}
 export BENCH_DEADLINE_MARGIN_S="${PLAN_MARGIN_S:-600}"  # VALIDATE_SEARCH starts no level later than SESSION_DEADLINE - this
-cli run "$SESSION_DIR/configs/validation.yaml" --run-dir "$SESSION_DIR/validate"
+cli run "$VCFG" --run-dir "$SESSION_DIR/$VDIR"
 finish_step

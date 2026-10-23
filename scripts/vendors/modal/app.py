@@ -33,6 +33,10 @@ TensorRT-LLM (plan trtllm-l4-screen, note 22): a SEPARATE image from NGC
 (nvcr.io/nvidia/tensorrt-llm/release:<TRTLLM_TAG>) with its own function gpu_run_trtllm, defined only when
 BENCH_TRTLLM=1 (set by `cli.py … --image trtllm` / `check --engine trtllm`, and inside that image): other
 `modal run`s never see, pull or build it, so a bad tag or a failed layer cannot break the other plans.
+NVIDIA Dynamo (plan dynamo-a100, docs/ops/plans/dynamo-a100.md): the same pattern, image `dynamo` (pip venv
+/opt/dynamo with ai-dynamo[vllm]) and function gpu_run_dynamo, defined only when BENCH_DYNAMO=1 (`cli.py …
+--image dynamo` / `check --engine dynamo`); `check --engine dynamo --gpu A100-80GB:2` prints the NVLink
+verdict.
 """
 
 from __future__ import annotations
@@ -66,6 +70,13 @@ TRTLLM_TAG = "1.3.0rc29"
 TRTLLM_IMAGE = f"nvcr.io/nvidia/tensorrt-llm/release:{TRTLLM_TAG}"
 TRTLLM_PY = "/usr/bin/python3"
 TRTLLM_ON = os.environ.get("BENCH_TRTLLM") == "1"  # laptop: set by cli.py; container: set in the trtllm image
+# NVIDIA Dynamo (plan dynamo-a100, docs/ops/plans/dynamo-a100.md): a pip venv /opt/dynamo with ai-dynamo[vllm]
+# (v1.6.0 pins vllm 0.31.0 + nixl[cu13] 1.4.1, pyproject.toml at the tag) on the same CUDA 13 base as the main
+# image; a separate image + function gpu_run_dynamo, defined only when BENCH_DYNAMO=1 (cli.py --image dynamo /
+# check --engine dynamo). That the wheel set installs and imports on this base is UNVERIFIED until `check`.
+DYNAMO_VERSION = "1.6.0"
+DYNAMO_PY = "/opt/dynamo/bin/python"
+DYNAMO_ON = os.environ.get("BENCH_DYNAMO") == "1"  # laptop: set by cli.py; container: set in the dynamo image
 CACHE_DIR = "/cache"  # Volume "bench-cache": compile caches that survive between containers
 CPU, MEMORY_MB = 4.0, 16384  # like the Studio's L4 machine (GCP g2-standard-4: 4 vCPU, 16 GB)
 
@@ -197,6 +208,44 @@ def trtllm_image():
             " --group data --group bench || echo 'bench venv FAILED'"
         )
         .env(TRTLLM_ENV)
+    )
+    return _with_repo(img)
+
+
+DYNAMO_ENV = {
+    "ENGINE_PYTHON": DYNAMO_PY,
+    "ENGINE_PYTHON_DYNAMO": DYNAMO_PY,  # _lib.sh engine_python dynamo (preset dynamo-vllm)
+    "PYTHON_CMD": BENCH_PY,
+    "MODEL_DIR": "/models",
+    "BENCH_PLATFORM": "modal",
+    "BENCH_DYNAMO": "1",  # the container defines gpu_run_dynamo too (DYNAMO_ON)
+    "HF_HOME": "/models/.hf",
+    "PYTHONUNBUFFERED": "1",
+    "FLASHINFER_WORKSPACE_BASE": f"{CACHE_DIR}/flashinfer",
+    "TRITON_CACHE_DIR": f"{CACHE_DIR}/triton",
+    "VLLM_CACHE_ROOT": f"{CACHE_DIR}/vllm-dynamo",  # vLLM 0.31.0 compile artefacts, apart from 0.30.0's
+}
+
+
+def dynamo_image():
+    img = (
+        modal.Image.from_registry("nvidia/cuda:13.0.1-devel-ubuntu24.04", add_python="3.12")
+        .apt_install("git", "curl", "procps")
+        .apt_install("libnuma1", "libibverbs1", "ibverbs-providers")  # UCX / NIXL runtime libraries
+        .run_commands("git config --global --add safe.directory '*'")
+        .pip_install("uv")
+        .run_commands(
+            "uv venv -q -p /usr/local/bin/python /opt/dynamo",
+            f"uv pip install -q -p {DYNAMO_PY} --prerelease=allow 'ai-dynamo[vllm]=={DYNAMO_VERSION}'"
+            " || echo 'dynamo install FAILED'",
+        )
+        .add_local_file(ROOT / "pyproject.toml", "/opt/bench-src/pyproject.toml", copy=True)
+        .add_local_file(ROOT / "uv.lock", "/opt/bench-src/uv.lock", copy=True)
+        .run_commands(
+            "cd /opt/bench-src && UV_PROJECT_ENVIRONMENT=/opt/bench uv sync -q --frozen --no-default-groups"
+            " --group data --group bench"
+        )
+        .env(DYNAMO_ENV)
     )
     return _with_repo(img)
 
@@ -334,6 +383,23 @@ if TRTLLM_ON:  # only BENCH_TRTLLM=1 (cli.py --image trtllm) defines it: other r
         return _run(f"timeout --signal=INT {_attempt_s(hours, env)} bash -c {_quote(cmd)}", env)
 
 
+if DYNAMO_ON:  # only BENCH_DYNAMO=1 (cli.py --image dynamo) defines it: other runs never build that image
+
+    @app.function(
+        image=dynamo_image(),
+        volumes=GPU_VOLUMES,
+        secrets=[hf_secret],
+        gpu="A100-80GB:2",
+        cpu=CPU * 2,
+        memory=MEMORY_MB * 2,
+        timeout=24 * 3600,
+    )
+    def gpu_run_dynamo(cmd: str, gpu: str, hours: float, env: dict[str, str]) -> int:
+        """gpu_run in the Dynamo image (plan dynamo-a100)."""
+        env = {"BENCH_GPU": _gpu_name(gpu), "BENCH_GPU_COUNT": str(_gpu_count(gpu)), **env}
+        return _run(f"timeout --signal=INT {_attempt_s(hours, env)} bash -c {_quote(cmd)}", env)
+
+
 def _remote(gpu: str, image_name: str = "", memory_gb: float = 0.0):
     """gpu_run on `gpu`; CPU and RAM scale with the GPU count ("L4:2" → 8 cores, 32 GB): each replica runs
     its own engine processes (tokenizer, scheduler, detokenizer) next to the router and the load generator.
@@ -348,8 +414,14 @@ def _remote(gpu: str, image_name: str = "", memory_gb: float = 0.0):
                 "--image trtllm needs BENCH_TRTLLM=1 (python scripts/vendors/modal/cli.py sets it)"
             )
         fn = globals()["gpu_run_trtllm"]
+    elif image_name == "dynamo":
+        if not DYNAMO_ON:
+            raise SystemExit(
+                "--image dynamo needs BENCH_DYNAMO=1 (python scripts/vendors/modal/cli.py sets it)"
+            )
+        fn = globals()["gpu_run_dynamo"]
     elif image_name:
-        raise SystemExit(f"--image {image_name}: '' (default) | trtllm")
+        raise SystemExit(f"--image {image_name}: '' (default) | trtllm | dynamo")
     memory_mb = int(memory_gb * 1024) if memory_gb > 0 else MEMORY_MB * n
     return fn.with_options(gpu=gpu, cpu=CPU * n, memory=memory_mb)
 
@@ -387,12 +459,14 @@ def check(gpu: str = "L4", engine: str = "sglang", memory_gb: float = 0.0) -> No
 
     --memory-gb N: ask for N GiB of container RAM (plans with a `memory_gb:` key) and print what the container
     really sees (/proc/meminfo, cgroup limit) after the checks."""
-    if engine not in ("sglang", "vllm", "all", "trtllm"):
-        raise SystemExit(f"--engine {engine}: sglang | vllm | all | trtllm")
+    if engine not in ("sglang", "vllm", "all", "trtllm", "dynamo"):
+        raise SystemExit(f"--engine {engine}: sglang | vllm | all | trtllm | dynamo")
     cmd = _check_cmd(engine)
     if memory_gb > 0:
         cmd += f"; {MEMINFO_CMD}"
-    rc = _remote(gpu, "trtllm" if engine == "trtllm" else "", memory_gb).remote(cmd, gpu, 0.25, _git_env())
+    rc = _remote(gpu, engine if engine in ("trtllm", "dynamo") else "", memory_gb).remote(
+        cmd, gpu, 0.25, _git_env()
+    )
     raise SystemExit(rc)
 
 
@@ -404,7 +478,7 @@ def probe(
     e.g. does MPI spawn work here (note 22). --engine trtllm needs BENCH_TRTLLM=1 (cli.py sets it);
     --engine "" = the default (SGLang / vLLM) image. --memory-gb N: N GiB of container RAM
     (docs/ops/plans/hicache-offload.md)."""
-    rc = _remote(gpu, "trtllm" if engine == "trtllm" else "", memory_gb).remote(
+    rc = _remote(gpu, engine if engine in ("trtllm", "dynamo") else "", memory_gb).remote(
         cmd, gpu, minutes / 60, _git_env()
     )
     raise SystemExit(rc)
@@ -443,9 +517,55 @@ def _trtllm_check_cmd() -> str:
     )
 
 
+DYNAMO_FRONTEND_FLAGS = ("http-port", "router-mode", "discovery-backend")
+DYNAMO_VLLM_FLAGS = (
+    "disaggregation-mode",
+    "kv-transfer-config",
+    "kv-events-config",
+    "served-model-name",
+    "block-size",
+    "max-num-batched-tokens",
+)
+
+
+def _dynamo_check_cmd() -> str:
+    """Dynamo image (plan dynamo-a100): GPUs, the NVLink verdict between GPU0 and GPU1 (topo -m, nvlink -s,
+    copy GB/s; scripts/plan_steps.py topo = the plan's own gate), one NIXL / UCX WRITE GPU1 -> GPU0 (the
+    start-up that failed under gVisor on L4, note 19), versions, imports and the launcher's flags. Says
+    MISSING instead of stopping."""
+    py = (
+        "import importlib.metadata as m; print(*[f'{p} {m.version(p)}' for p in"
+        " ('ai-dynamo', 'vllm', 'nixl', 'torch')])"
+    )
+    probe = "/tmp/link-probe.txt"
+    return (
+        "nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader; "
+        "nvidia-smi topo -m 2>&1 | tee /tmp/topo.txt; nvidia-smi nvlink -s 2>&1 | tee /tmp/nvlink.txt; "
+        f"timeout 300 {DYNAMO_PY} scripts/vendors/dynamo/link_probe.py --nixl 2>&1 | tee {probe}; "
+        f"PYTHONPATH=src {BENCH_PY} scripts/plan_steps.py topo --topo /tmp/topo.txt --nvlink /tmp/nvlink.txt"
+        f" --probe {probe} --out /tmp/topo.json | sed 's/^/NVLINK VERDICT /'; "
+        f'{{ {DYNAMO_PY} -c "{py}" || echo "dynamo venv MISSING ({DYNAMO_PY})"; }}; '
+        f"{{ {DYNAMO_PY} -c 'import dynamo.vllm, dynamo.frontend; print(\"dynamo import ok\")'"
+        " 2>&1 | tail -3; }; "
+        f"{{ {BENCH_PY} -c 'import polars, httpx; print(\"bench venv ok\")'"
+        " || echo 'bench venv MISSING'; }; "
+        "ls /models; echo commit $BENCH_GIT_COMMIT dirty=$BENCH_GIT_DIRTY; "
+        f"{DYNAMO_PY} -m dynamo.frontend --help > /tmp/fhelp.txt 2>&1; "
+        f"{DYNAMO_PY} -m dynamo.vllm --help > /tmp/whelp.txt 2>&1; "
+        f"for f in {' '.join(DYNAMO_FRONTEND_FLAGS)}; do "
+        'grep -q -- "--$f" /tmp/fhelp.txt && echo "frontend flag --$f ok"'
+        ' || echo "frontend flag --$f MISSING"; done; '
+        f"for f in {' '.join(DYNAMO_VLLM_FLAGS)}; do "
+        'grep -q -- "--$f" /tmp/whelp.txt && echo "worker flag --$f ok"'
+        ' || echo "worker flag --$f MISSING"; done'
+    )
+
+
 def _check_cmd(engine: str) -> str:
     if engine == "trtllm":
         return _trtllm_check_cmd()
+    if engine == "dynamo":
+        return _dynamo_check_cmd()
     sglang_cmd = (
         "nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader && "
         "{ nvidia-smi topo -m || true; } && "  # several GPUs: PCIe / NVLink between them (tensor parallel)

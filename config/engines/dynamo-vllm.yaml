@@ -1,0 +1,24 @@
+# NVIDIA Dynamo with the vLLM backend, one node, 2 GPUs — TRIAL, plan dynamo-a100 (runbook docs/ops/plans/dynamo-a100.md).
+# Version: ai-dynamo[vllm]==1.6.0 (release 2026-10-22; its `vllm` extra pins vllm 0.31.0 and nixl[cu13] 1.4.1, pyproject.toml at tag
+# v1.6.0), Modal image `dynamo` (BENCH_DYNAMO=1, scripts/vendors/modal/app.py). Not run yet: the launcher's flags come from the v1.6.0
+# example scripts examples/backends/vllm/launch/{agg_router,disagg}.sh; the record step greps `--help` of both modules and fails in
+# seconds if one is missing.
+# The engine is a LAUNCHER (scripts/vendors/dynamo/launch.sh) in one process group: frontend (OpenAI API on {port}) + 2 vLLM workers
+# (GPU0, GPU1) + a /metrics scraper. measure/adapters/engine.py kind `dynamo` = the command below formatted with {python} {port}
+# {model_path}, then `args` as --flag value (experiments override them with `engine_args`, the variants of the plan do).
+# ready_chat: the frontend answers /health before the workers have registered: ready = /health 200 AND one 1-token chat answered.
+kind: dynamo
+health: /health                     # UNVERIFIED path on the v1.6.0 frontend; ready_chat makes readiness independent of it
+ready_chat: true
+command: [bash, scripts/vendors/dynamo/launch.sh, --python, "{python}", --port, "{port}", --model, "{model_path}"]
+args:
+  layout: agg                       # agg = 2 identical workers (GPU0, GPU1) | disagg = decode GPU0 + prefill GPU1 (NIXL KV transfer)
+  router: kv                        # frontend --router-mode: kv (KV-aware) | round-robin
+  served-model-name: default        # the client sends model "default"
+  block-size: 64                    # the KV router hashes blocks of this size (v1.6.0 examples use 64; vLLM's default is 16)
+  max-num-batched-tokens: 256       # agg workers + the decode worker: the token budget of our vLLM configs (note 09 / 15)
+  prefill-max-num-batched-tokens: 2048  # disagg prefill worker: no decode to protect, bigger chunks = more prefill throughput
+  gpu-memory-utilization: 0.90      # = config/engines/vllm-default.yaml
+  max-model-len: 32768              # = vLLM / TRT-LLM presets (longest prompt ~8k + 20 turns)
+  kv-connector: NixlConnector       # disagg only: vLLM KV connector (kv_producer on prefill, kv_consumer on decode)
+  metrics-every-s: 5                # scraper interval (frontend + both workers' /metrics → $SESSION_DIR/<run dir>/dynamo-metrics.jsonl)
