@@ -874,14 +874,14 @@ Follow one request. The gateway maps the API key to a department, applies a work
 <figure>
 <img src="figures/mini-autoscale.png" alt="Simulated cost per day for a weekday, a weekend and a spike: autoscaling against a fixed four-L4 fleet" width="800">
 </figure>
-<p class="small">Simulation: minimum 1 replica, 4 min start, USD 1.1 per GPU-hour (estimate)</p>
+<p class="small">Simulation: minimum 1 replica, 4 min start, USD 0.80 per GPU-hour (assumed, GPU only)</p>
 </div>
 </div>
 
 > Idle means no GPU container; the first request after idle waits for a start
 
 <!--
-The scaler is a small rule engine. A pool at zero replicas shows no load, so a refused request is itself the signal to scale up. Otherwise it scales up when in-flight requests stay at or above 70 percent of capacity for 30 seconds, with a cooldown of 60 seconds. It scales down when in-flight stays under 10 percent of capacity for 300 seconds, one replica at a time, with a longer cooldown. The minimum is zero, so an idle service holds no GPU container, and Modal bills per second. The first request after an idle period waits for a start, which the snapshot cut to seconds. The figure is a simulation, not a measurement: with a minimum of one replica and a four-minute start, autoscaling costs 57 dollars a day on a weekday against 106 for a fixed four-GPU fleet, 46 percent less, and 26 on a weekend. On the AWS side everything is pay per use, with a one dollar budget alarm; the monthly AWS bill was not measured. Sources: scaler config, notes 24, 25, docs/reports/autoscale-sim.md.
+The scaler is a small rule engine. A pool at zero replicas shows no load, so a refused request is itself the signal to scale up. Otherwise it scales up when in-flight requests stay at or above 70 percent of capacity for 30 seconds, with a cooldown of 60 seconds. It scales down when in-flight stays under 10 percent of capacity for 300 seconds, one replica at a time, with a longer cooldown. The minimum is zero, so an idle service holds no GPU container, and Modal bills per second. The first request after an idle period waits for a start, which the snapshot cut to seconds. The figure is a simulation, not a measurement: with a minimum of one replica and a four-minute start, autoscaling costs 42 dollars a day on a weekday against 77 for a fixed four-GPU fleet, 46 percent less, and 19 on a weekend, at 0.80 dollars per L4-hour. On the AWS side everything is pay per use, with a one dollar budget alarm; the monthly AWS bill was not measured. Sources: scaler config, notes 24, 25, docs/reports/autoscale-sim.md.
 -->
 
 ---
@@ -983,7 +983,7 @@ We tested the control loop on real GPUs, not only on a fake engine. Nine cases, 
 
 ###### Real-GPU checks
 
-# AWS: what ran, and what is still open
+# AWS: A and D pass; B and H miss their gates
 
 <div class="cards">
 <div class="card sage">
@@ -1002,9 +1002,9 @@ The account allowed **10** concurrent Lambda executions in total, so the scaler 
 </div>
 <div class="card red">
 
-### Open: B and H
+### B and H: gates missed
 
-Case B on AWS found a stale scaler memory in DynamoDB; the fix is merged. The rerun of **B** and **H** through the function URL is not done yet
+After the scaler fix (#211): **B** 71 % of 193 chats answered 200 (gate 80 %); **H** 194 of 200 batch tasks done in 1,800 s. One run each
 
 </div>
 </div>
@@ -1012,12 +1012,13 @@ Case B on AWS found a stale scaler memory in DynamoDB; the fix is merged. The re
 | Where the cases ran | Result |
 |---|---|
 | Laptop gateway, pool on Modal (real L4) | 9 of 9 pass |
-| AWS gateway and scaler, pool on Modal | B (overload) and H (batch of 200): open, no pass claimed |
+| AWS, before the fix | A cold start: 200 after 28 s. D idle: pass |
+| AWS, after the fix | B: FAIL (gate). H: FAIL (gate), 0 failed. D: FAIL (invariant) |
 
-> Nine of nine pass on the laptop stack; on AWS, cases B and H are open
+> Nine of nine pass on the laptop stack; on AWS the logic works but three gates are not met
 
 <!--
-The same stack was applied on AWS with Terraform: 55 resources in one region, the two web Lambdas behind streaming function URLs, DynamoDB for slots and state, SQS and S3 for the Batch API, and scheduled scaler and sweeper functions. Health checks answer 200 and a chat without a key gets 401. Two things limited us. The account allowed only 10 concurrent Lambda executions in total, shared with other functions, so the scaler could not reserve concurrency and a demo with many streaming callers was blocked; the quota is now 1,000. And the AWS reruns of cases B and H are not done: the first rerun of B found that scaler memory in DynamoDB outlived the pool and the scaler never asked Modal for replicas again. The fix is merged, but the rerun needs a redeployed Lambda and GPU time, so B and H on AWS are open and we claim no pass. Sources: CHANGELOG steps 141, 142 and 159.
+The same stack was applied on AWS with Terraform: 55 resources in one region, the two web Lambdas behind streaming function URLs, DynamoDB for slots and state, SQS and S3 for the Batch API, and scheduled scaler and sweeper functions. The account allowed only 10 concurrent Lambda executions, shared with other functions, so calls were throttled; the quota is now 1,000. Before the scaler fix, case A passed with a first chat 200 after 28 seconds and case D passed. The first run of B found stale scaler memory in DynamoDB, fixed in PR 211. After the fix the scale-up worked as designed: first replica within 17 seconds of the first refusals, then up to three, back to zero when idle, each set_replicas call 0.5 to 0.7 seconds. But three gates failed and we claim no pass. B: capacity went from 8 to 16 as designed, but the gateway has no queue, so callers that arrived while capacity was still 8 got 503; 71 percent of 193 chats were 200, the gate is 80. H: 194 of 200 batch tasks finished inside the 1,800 second limit with none failed, and chat stayed at 100 percent 200 of 258; it is slow, not wrong, because worker concurrency is 2. D: capacity reached zero, but two samples showed capacity one to two scaler ticks behind the replicas, so the invariant check failed; PR 218 adds a grace window. Also, a fresh pool deploy invalidates the snapshot, so the first capacity took about 5 minutes and the gateway answered 503 after its 90 seconds. One deploy per run, no repeats, so no variance. Sources: docs/notes/42-aws-serverless-results.md, CHANGELOG steps 141, 142 and 159.
 -->
 
 ---
@@ -1064,11 +1065,11 @@ Last, we measured the SLO through the gateway on one real L4. Simulated users wi
 
 | Layout (SGLang, FP8 + FP8 KV) | Standard edge | Per GPU | Per $/h |
 |---|---|---|---|
-| 1 × L4 | ~225, borderline (3 seeds) | ~225 | ~205 |
-| 2 × L4, length-aware | 640 holds, 800 fails (3 seeds) | ~320 | ~290 |
-| 4 × L4, 2 long + 2 short | 1,200 holds, 1,500 fails (1 seed) | ~300 | ~270 |
+| 1 × L4 | ~225, borderline (3 seeds) | ~225 | ~281 |
+| 2 × L4, length-aware | 640 holds, 800 fails (3 seeds) | ~320 | ~400 |
+| 4 × L4, 2 long + 2 short | 1,200 holds, 1,500 fails (1 seed) | ~300 | ~375 |
 
-<p class="small">Cost is an estimate of about USD 1.1 per L4-hour. Strict never passes, on any layout (about 0.60, 0.55 to 0.63, 0.67). Source: docs/reports/final-capacity-summary.md.</p>
+<p class="small">Cost assumes USD 0.80 per L4-hour (Modal list price, GPU only; CPU and memory add about 40 %). Strict never passes, on any layout (about 0.60, 0.55 to 0.63, 0.67). Source: docs/reports/final-capacity-summary.md.</p>
 
 <div class="cards">
 <div class="card sage">
@@ -1094,10 +1095,10 @@ TP=2, prefill/decode split, sticky routing, threshold 4,000, admission control (
 </div>
 </div>
 
-> The best price is two L4: about 290 users per dollar-hour
+> The best price is two L4: about 400 users per dollar-hour
 
 <!--
-The summary table of the whole study. For each layout, the number of users at the standard edge, per GPU, and per dollar-hour at an estimated 1.1 dollars per L4-hour. One L4: about 225 users, borderline, 205 per dollar-hour. Two L4 with length-aware routing: 640 users hold and 800 fail, three seeds, about 320 per GPU and 290 per dollar-hour. Four L4: 1,200 hold, 1,500 fail on one seed, about 300 per GPU and 270 per dollar-hour. So scaling is close to linear but a user is not cheaper beyond two GPUs. Strict never passes on any layout. The edge of four GPUs between 1,200 and 1,500 is not pinned. The price is an estimate, not a bill: the Modal rate listed in another note is lower, so the dollar columns should be read as relative. Every number is a cell of the SLO table in docs/reports/results-slo-table.md.
+The summary table of the whole study. For each layout, the number of users at the standard edge, per GPU, and per dollar-hour at an assumed 0.80 dollars per L4-hour, GPU only. One L4: about 225 users, borderline, 281 per dollar-hour. Two L4 with length-aware routing: 640 users hold and 800 fail, three seeds, about 320 per GPU and 400 per dollar-hour. Four L4: 1,200 hold, 1,500 fail on one seed, about 300 per GPU and 375 per dollar-hour. So scaling is close to linear but a user is not cheaper beyond two GPUs. Strict never passes on any layout. The edge of four GPUs between 1,200 and 1,500 is not pinned. The price is the Modal list price of the GPU alone, not a bill; adding CPU and memory (about 0.32 dollars per hour) raises every dollar figure by 40 percent, so read the dollar columns as relative. Every number is a cell of the SLO table in docs/reports/results-slo-table.md.
 -->
 
 ---
@@ -1109,7 +1110,7 @@ The summary table of the whole study. For each layout, the number of users at th
 <div class="cols fixed" style="--left:1000px">
 <figure>
 <img src="figures/mini-cost.png" alt="Bars of dollars per hour for 1,000 users: about 4.9 on one L4, 3.4 on two, 3.7 on four" width="1000">
-<figcaption>1,000 ÷ users per dollar-hour; estimate of USD 1.1 per L4-hour</figcaption>
+<figcaption>1,000 ÷ users per dollar-hour; USD 0.80 per L4-hour, GPU only</figcaption>
 </figure>
 <div class="col-tight">
 
@@ -1134,7 +1135,7 @@ EC2 Mac: 24 h minimum, about USD 21; about USD 3.9 per million output tokens at 
 > A Mac fits a small local pool for development, not a replacement for an L4 under load
 
 <!--
-Converting the table to a price: about 4.9 dollars an hour per thousand users on one L4, 3.4 on two and 3.7 on four, computed as 1,000 divided by users per dollar-hour, so the two-GPU layout is the cheapest. We also asked whether a laptop could serve the model. A MacBook with an M1 Pro and 16 GB running llama.cpp with a 4-bit version of the same model decodes 29 tokens per second for one request and saturates near 63 tokens per second for eight; the first token takes 5.3 seconds at eight requests. Renting an EC2 Mac costs about 21 dollars minimum because of a 24-hour host minimum, and about 3.9 dollars per million output tokens at full load, using the M1 Pro speed as a stand-in. So a Mac fits development, not production. Not measured: L4 tokens per second on the same script, and the quality of the 4-bit weights. Sources: docs/notes/39 and CHANGELOG step 147.
+Converting the table to a price: about 3.6 dollars an hour per thousand users on one L4, 2.5 on two and 2.7 on four, computed as 1,000 divided by users per dollar-hour, so the two-GPU layout is the cheapest. We also asked whether a laptop could serve the model. A MacBook with an M1 Pro and 16 GB running llama.cpp with a 4-bit version of the same model decodes 29 tokens per second for one request and saturates near 63 tokens per second for eight; the first token takes 5.3 seconds at eight requests. Renting an EC2 Mac costs about 21 dollars minimum because of a 24-hour host minimum, and about 3.9 dollars per million output tokens at full load, using the M1 Pro speed as a stand-in. So a Mac fits development, not production. Not measured: L4 tokens per second on the same script, and the quality of the 4-bit weights. Sources: docs/notes/39 and CHANGELOG step 147.
 -->
 
 ---
@@ -1173,18 +1174,18 @@ Prefix cache +9 points, offload only with a big host pool; split, TP and MoE fai
 
 ### The limits
 
-- L4 only; the cost is an estimate
+- L4 only; the cost is a list-price estimate
 - Simulated users, think time modelled from BurstGPT
 - BurstGPT timestamps are whole seconds
 - Synthetic prompt structure: no shared system prompt
 - Many results are one seed
-- AWS cases B and H are open
+- AWS cases B and H missed their gates
 
 </div>
 </div>
 
 <!--
-Three lessons. One: measure, do not trust the datasheet. The paper model was 17 to 20 times too optimistic on the L4 because prefill and the queue are missing from Little's law. Two: prefill sets the user count. Routing long and short prompts to different replicas gave 2.5 to 2.8 times the one-GPU edge on two GPUs, which no extra hardware would have done. Three: a technique is only as good as the workload it meets. The prefix cache gives nine points at a 15 percent hit; offload needs a host pool several times the GPU pool; prefill and decode split, tensor parallel and the MoE failed on L4 and PCIe. And the limits, honestly: we only used L4; users are simulated and their think time is modelled from BurstGPT, whose timestamps are whole seconds; our prompts have a synthetic structure with no shared system prompt; many results are one seed; the dollar numbers are estimates; and AWS cases B and H are still open.
+Three lessons. One: measure, do not trust the datasheet. The paper model was 17 to 20 times too optimistic on the L4 because prefill and the queue are missing from Little's law. Two: prefill sets the user count. Routing long and short prompts to different replicas gave 2.5 to 2.8 times the one-GPU edge on two GPUs, which no extra hardware would have done. Three: a technique is only as good as the workload it meets. The prefix cache gives nine points at a 15 percent hit; offload needs a host pool several times the GPU pool; prefill and decode split, tensor parallel and the MoE failed on L4 and PCIe. And the limits, honestly: we only used L4; users are simulated and their think time is modelled from BurstGPT, whose timestamps are whole seconds; our prompts have a synthetic structure with no shared system prompt; many results are one seed; the dollar numbers are estimates; and on AWS cases B and H did not meet their gates.
 -->
 
 ---
@@ -1205,7 +1206,7 @@ Three lessons. One: measure, do not trust the datasheet. The paper model was 17 
 
 - KV offload where the KV overflows: 3 seeds, longer warm-up
 - Prefill/decode split with fast links, and TensorRT-LLM against vLLM and SGLang
-- AWS cases B and H, and a final run through the gateway
+- AWS cases B and H again with a warm snapshot, and a final run through the gateway
 
 </div>
 </div>
@@ -1213,7 +1214,7 @@ Three lessons. One: measure, do not trust the datasheet. The paper model was 17 
 > One L4 holds about 225 users at the standard tier, and a serverless endpoint serves them
 
 <!--
-So, how many users can one L4 serve? About 225 at the standard latency tier, FP8 weights and KV cache, three seeds, borderline. Two L4 with length-aware routing serve 640, about 320 per GPU. The strict tier is never met, because 29 percent of prompts need more than half a second of prefill, so a real service should define its tiers per prompt length class. And we built the endpoint that serves them: a gateway with fair share, a scaler that goes to zero, a batch API, and a GPU snapshot that cuts the start to seconds. With more GPU time, from a node at the HPC Lab, we would run the KV offload check with three seeds where the KV truly overflows, test prefill and decode split over fast links, compare TensorRT-LLM with vLLM and SGLang, and rerun the AWS cases B and H.
+So, how many users can one L4 serve? About 225 at the standard latency tier, FP8 weights and KV cache, three seeds, borderline. Two L4 with length-aware routing serve 640, about 320 per GPU. The strict tier is never met, because 29 percent of prompts need more than half a second of prefill, so a real service should define its tiers per prompt length class. And we built the endpoint that serves them: a gateway with fair share, a scaler that goes to zero, a batch API, and a GPU snapshot that cuts the start to seconds. With more GPU time, from a node at the HPC Lab, we would run the KV offload check with three seeds where the KV truly overflows, test prefill and decode split over fast links, compare TensorRT-LLM with vLLM and SGLang, and rerun the AWS cases B and H with a warm snapshot.
 -->
 
 ---

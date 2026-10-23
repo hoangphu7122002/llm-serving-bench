@@ -655,10 +655,10 @@ def fig_ttft_budget():
 
 
 def fig_autoscale():
-    """Slide 25: cost per day, autoscaling against a fixed 4 x L4 (docs/reports/autoscale-sim.md, simulation, USD)."""
+    """Slide 25: cost per day, autoscaling against a fixed 4 x L4 (report/chapters/08-serving-system.tex tab:ch08-sim, simulation at USD 0.80 per L4-hour)."""
     profiles = ["weekday", "weekend", "spike\n(100 to 1200 in 5 min)"]
-    auto = [57, 26, 29]
-    static = [106, 106, 106]
+    auto = [42, 19, 21]
+    static = [77, 77, 77]
     fig, ax = plt.subplots(figsize=(8.5, 5.0))
     w = 0.34
     b1 = ax.bar([i - w / 2 for i in range(3)], auto, w, color=RED, label="autoscale 1 / 2 / 4")
@@ -666,7 +666,7 @@ def fig_autoscale():
     bar_labels(ax, b1, "${:.0f}", dy=1.5, fs=19)
     bar_labels(ax, b2, "${:.0f}", dy=1.5, fs=19)
     ax.set_xticks(range(3), profiles)
-    ax.set_ylim(0, 125)
+    ax.set_ylim(0, 92)
     ax.set_ylabel("simulated cost per day (USD)")
     ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=2, fontsize=16)
     save(fig, "autoscale")
@@ -710,9 +710,9 @@ def fig_gateway_slo():
 
 def fig_cost():
     """Slide 32: dollars per hour for 1,000 users at the standard edge = 1000 / (users per dollar-hour)
-    (users per dollar-hour from docs/reports/final-capacity-summary.md: ~205, ~290, ~270; estimate $1.1 per L4-hour)."""
+    (users per dollar-hour from docs/reports/final-capacity-summary.md: 281, 400, 375 = edge / (GPUs x 0.80); $0.80 per L4-hour, GPU only)."""
     labels = ["1 x L4", "2 x L4", "4 x L4"]
-    per_dollar = [205, 290, 270]
+    per_dollar = [281, 400, 375]
     cost = [1000 / u for u in per_dollar]
     fig, ax = plt.subplots(figsize=(11, 5.6))
     bars = ax.bar(range(3), cost, color=[BLUE, RED, BLUE], width=0.55)

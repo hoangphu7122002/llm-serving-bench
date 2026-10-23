@@ -1748,3 +1748,8 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - Reruns through the Function URLs after #211: B 200s 71% of 193 (gate 80%), H 194 of 200 in 1800 s with chat 200s 100%, D capacity lag of 1 to 2 ticks. No pass is claimed.
 - Scaler 0 to 1 within 17 s, 1 to 2 to 3, back to 0; `set_replicas` 0.5 to 0.7 s. Lambda quota raised to 1000. PR #218 adds a grace window to the D check.
+
+## Step 164 — Mini-project deck refreshed: AWS B/H results (note 42) and 0.80 USD per L4-hour (2026-10-23)
+
+- Slides 32 and 38 and speaker notes: AWS B and H are no longer "open"; they missed their gates (B 71% of 193, H 194 of 200), A and D (before #211) passed. No pass claimed.
+- Price moved from 1.1 to 0.80 USD per L4-hour (GPU only, as in report #220): users per $/h 281, 400, 375; cost per 1,000 users 3.6, 2.5, 2.7 USD per hour; autoscale simulation 42, 19, 21 against 77 USD per day. Figures redrawn.
