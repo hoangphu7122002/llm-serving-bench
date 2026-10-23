@@ -1,0 +1,12 @@
+run,series,users,standard
+30e,"TensorRT-LLM, budget 2,048",1350,0.95
+30e,"TensorRT-LLM, budget 2,048",1518,0.933
+30e,"TensorRT-LLM, budget 2,048",1687,0.891
+30a,"TensorRT-LLM, budget 256",1350,0.001
+30a,"TensorRT-LLM, budget 256",1518,0.001
+9a/9b/10a/10b,"SGLang, chunk 256",1350,0.982
+9a/9b/10a/10b,"SGLang, chunk 256",1518,0.849
+9a/9b/10a/10b,"SGLang, chunk 256",1687,0.733
+9a/9b/10a/10b,"vLLM, budget 256",1350,0.985
+9a/9b/10a/10b,"vLLM, budget 256",1518,0.959
+9a/9b/10a/10b,"vLLM, budget 256",1687,0.883

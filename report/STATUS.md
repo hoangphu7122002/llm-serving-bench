@@ -14,7 +14,7 @@ Order: 3, 1, 5, 6, 4, 2, 8, 9; chapter 7 after the GPU experiments; chapter 10 l
 | 8 | Serving System | feat/report-ch08-system | written and audited (~19.5 pages) | 13 | yes (qa/08-factcheck.md) | no new bib entries; human-check items and Ch1 mismatches in the qa file |
 | 9 | Evaluation | feat/report-ch09-evaluation | written, audited (17 pages) | 10 | `qa/09-factcheck.md` | gateway run is one single-seed bf16 run; class mix, think time and L40S per-dollar are modelled or single runs; see chapter reply |
 | 7 | KV Cache Frameworks and Offloading | feat/report-ch07 | written and audited (16 pages); TensorRT-LLM, Dynamo, vLLM/LMCache subsections are marked not run with [TBD for the student] | 7 | `qa/07-factcheck.md` | 7 web-page bib entries fetched, titles fixed (NIXL version and doc-page years unverifiable); ch07 CSVs need `git add -f`; HiCache 64 GB result is one seed, no error bars; Ch1 row Q6 needs an update |
-| 10 | Discussion, Limitations, Conclusion | | last | | | |
+| 10 | Discussion, Limitations, Conclusion | feat/report-ch10 | written (~9 pages) | 3 | `qa/10-factcheck.md` | new facts from CHANGELOG steps 167, 168 (PR 227, not yet on main); ch10 CSVs need `git add -f` |
 
 Figures so far: 15 of the 60-80 target.
 

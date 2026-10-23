@@ -1,0 +1,18 @@
+result,value,kind,source
+"1 × L4, standard edge","225, borderline (0.906 ± 0.017)",3,final-capacity-summary.md; run 24a
+"2 × L4, standard edge",640 (0.931 ± 0.014),3,final-capacity-summary.md; run 15f
+"4 × L4, standard edge","1,200 (0.924 ± 0.006)",3,"final-capacity-summary.md; runs 18g, 18m"
+"4 × L4, first failing level","1,500 (0.838)",1,final-capacity-summary.md; run 18h
+"4 × L4, relaxed edge","1,800 (0.930)",1,results-slo-table.md
+"1 × L40S, standard edge","1,434 SGLang; 1,602 vLLM",1,results-slo-table.md; sessions 9 and 10
+"TensorRT-LLM, 1 × L40S","1,518 users, 0.933",1,CHANGELOG step 167; run 30e
+"Dynamo router, 2 × A100","0.983 against 0.898 at 1,500",1,"CHANGELOG step 168; runs 31a, 31c"
+HiCache 64 GB host pool,0.582 to 0.770 at 520 users,1,"CHANGELOG step 158; runs 29a, 29b"
+SLO through the gateway,0.73 to 0.87 at 4 to 32 users,1,CHANGELOG step 152
+Edges 260 and 320 (first search),interpolated; fail with 3 seeds,M,note 10; note 15
+Users at other think times,225 becomes 67 at Z = 103 s,M,"Chapter 9, think-time model"
+"Offload saving, 64 GB pool",20 to 24 % of prefill work,M,note 20; Chapter 7
+Price of a GPU-hour,"0.80 USD per L4, GPU only",A,runbook-gpu-session-modal.md
+Think time and code share,351.5 s mean; 10 % code,A,Chapter 3; assistant-mix.yaml
+"Offload on TensorRT-LLM, KVBM","host offload, KVBM: untested",N,"Chapter 7, tests not run"
+"Prefill/decode split, fast link",NIXL did not start; untested,N,note 19; CHANGELOG step 168
