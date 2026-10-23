@@ -115,7 +115,7 @@ def fig_heatmap():
         ii = np.searchsorted(ed, t.in_lo.values)
         jj = np.searchsorted(ed, t.out_lo.values)
         H[ii, jj] = t["count"].values
-        m = ax.pcolormesh(ed, ed, np.where(H.T > 0, H.T, np.nan), norm=LogNorm(vmin=10, vmax=vmax), cmap="viridis", rasterized=True)
+        m = ax.pcolormesh(ed, ed, np.where(H.T > 0, H.T, np.nan), norm=LogNorm(vmin=1, vmax=vmax), cmap="viridis", rasterized=True)
         ax.plot([1000], [250], marker="*", color="red", ms=9, mec="white", mew=0.5)
         ax.set_xscale("log")
         ax.set_yscale("log")
@@ -150,9 +150,9 @@ def fig_longtail():
     ax.set_ylabel("share of all prompt tokens (%)")
     ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
     ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
-    pt = d[(d.source == "all") & (np.isclose(d.top_share_of_requests, 0.10))]
-    ax.plot([10], [pt.share_of_prompt_tokens.iloc[0] * 100], "ko", ms=5)
-    ax.annotate("longest 10 % of requests\n= 33.7 % of prompt tokens", xy=(10, 33.7), xytext=(0.12, 38), fontsize=7.8,
+    pt = d[(d.source == "all") & (np.isclose(d.top_share_of_requests, 0.10))].share_of_prompt_tokens.iloc[0] * 100
+    ax.plot([10], [pt], "ko", ms=5)
+    ax.annotate(f"longest 10 % of requests\n= {pt:.1f} % of prompt tokens", xy=(10, pt), xytext=(0.12, 38), fontsize=7.8,
                 arrowprops=dict(arrowstyle="-", lw=0.7))
     ax.legend(loc="lower right", frameon=False)
     save(fig, "fig-ch03-long-tail.png")
@@ -166,18 +166,26 @@ def fig_classes():
     ax = axs[0]
     order = ["all", "azure-conv", "azure-code", "burstgpt"]
     bottom = np.zeros(4)
+    cnt = c[c.source != "all"].groupby(["source", "class"])["count"].sum()
+    tot = {s: (cnt.sum() if s == "all" else cnt[s].sum()) for s in order}
     for k in CLASSES:
-        v = np.array([c[(c.source == s) & (c["class"] == k)].share.sum() for s in order])
+        n = np.array([cnt.xs(k, level="class").sum() if s == "all" else cnt.get((s, k), 0) for s in order], float)
+        v = n / np.array([tot[s] for s in order], float)
         ax.bar(range(4), v * 100, bottom=bottom * 100, color=CLS_COLOR[k], label=k, width=0.7)
         for i in range(4):
+            lab = f"{round(v[i] * 1000 + 1e-9) / 10:.1f}"  # half-up on the exact count ratio (8.35 -> 8.4)
             if v[i] > 0.04:
-                ax.text(i, (bottom[i] + v[i] / 2) * 100, f"{v[i]*100:.1f}", ha="center", va="center", fontsize=7.5, color="white")
+                ax.text(i, (bottom[i] + v[i] / 2) * 100, lab, ha="center", va="center", fontsize=7.5, color="white")
+            elif v[i] > 0:
+                ax.annotate(lab, xy=(i + 0.35, (bottom[i] + v[i] / 2) * 100), xytext=(i + 0.5, 88), fontsize=7, ha="center",
+                            arrowprops=dict(arrowstyle="-", lw=0.6))
         bottom += v
     ax.set_xticks(range(4))
     ax.set_xticklabels(["pooled", "azure-\nconv", "azure-\ncode", "burst-\ngpt"])
     ax.set_ylabel("share of requests (%)")
-    ax.set_title("Class share per source")
-    ax.legend(loc="lower right", frameon=True, fontsize=7.5)
+    ax.set_title("Class share per source", pad=16)
+    ax.set_ylim(0, 100)
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 0.99), ncol=3, frameon=False, fontsize=7.5, handlelength=1.0, columnspacing=0.8)
     ax.grid(False)
     ax = axs[1]
     s = smp.sample(14000, random_state=0)
@@ -201,64 +209,70 @@ def fig_classes():
     save(fig, "fig-ch03-classes.png")
 
 
-# ------------------------------------------------------------------ 6. prefill vs decode, per class and by hour
+# ------------------------------------------------------------------ 6. prefill vs decode, per class (three ways to count)
+VARIANT = {"bf16-datasheet": ("GPU time, datasheet (bf16)", "#E69F00"), "fp8-calibrated": ("GPU time, calibrated (FP8, note 12)", "#B2182B")}
+
+
 def fig_prefill_decode():
-    g = pd_csv.groupby("class")[["prompt_tokens", "output_tokens", "prefill_gpu_s", "decode_gpu_s"]].sum()
-    g.loc["all"] = g.sum()
-    tok = g.prompt_tokens / (g.prompt_tokens + g.output_tokens) * 100
-    tim = g.prefill_gpu_s / (g.prefill_gpu_s + g.decode_gpu_s) * 100
-    fig, axs = plt.subplots(1, 2, figsize=(6.8, 3.0), gridspec_kw={"width_ratios": [1.05, 1]})
-    ax = axs[0]
+    sh = pd.read_csv(DATA / "ch03-pd-shares.csv").set_index(["variant", "class"])
     names = ["chat", "rag", "code", "all"]
+    fig, ax = plt.subplots(figsize=(6.2, 2.5))
     x = np.arange(4)
-    b1 = ax.bar(x - 0.19, [tok[n] for n in names], 0.36, color="#7F7F7F", label="share of tokens that are prompt")
-    b2 = ax.bar(x + 0.19, [tim[n] for n in names], 0.36, color="#E69F00", label="share of GPU time spent on prefill")
-    for b in list(b1) + list(b2):
-        ax.text(b.get_x() + b.get_width() / 2, b.get_height() + 1.2, f"{b.get_height():.1f}", ha="center", fontsize=7.3)
+    series = [("tokens", "#7F7F7F", [sh.loc[("bf16-datasheet", n), "prefill_token_share"] for n in names])]
+    for v, (lab, col) in VARIANT.items():
+        series.append((lab, col, [sh.loc[(v, n), "prefill_time_share"] for n in names]))
+    for k, (lab, col, vals) in enumerate(series):
+        bars = ax.bar(x + (k - 1) * 0.27, np.array(vals) * 100, 0.26, color=col, label=lab)
+        for b in bars:
+            ax.text(b.get_x() + b.get_width() / 2, b.get_height() + 1.2, f"{b.get_height():.0f}", ha="center", fontsize=7.2)
     ax.axhline(50, color="black", lw=0.8, ls="--")
     ax.set_xticks(x)
     ax.set_xticklabels(["chat", "rag", "code", "pooled"])
-    ax.set_ylim(0, 105)
+    ax.set_ylim(0, 108)
     ax.set_ylabel("prefill share (%)")
-    ax.set_title("Two ways to count (whole trace)")
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.14), fontsize=7.2, frameon=False)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=3, fontsize=7.2, frameon=False, handlelength=1.0, columnspacing=1.0)
     ax.grid(False)
-    ax = axs[1]
-    h = pd_csv.groupby("hour_utc")[["prompt_tokens", "output_tokens", "prefill_gpu_s", "decode_gpu_s"]].sum()
-    ax.plot(h.index, h.prompt_tokens / (h.prompt_tokens + h.output_tokens) * 100, color="#7F7F7F", lw=2, label="pooled, tokens")
-    ax.plot(h.index, h.prefill_gpu_s / (h.prefill_gpu_s + h.decode_gpu_s) * 100, color="black", lw=2, ls="--", label="pooled, GPU time")
-    for k in CLASSES:
-        t = pd_csv[pd_csv["class"] == k].set_index("hour_utc")
-        ax.plot(t.index, t.prefill_time_share * 100, color=CLS_COLOR[k], lw=1.2, label=f"{k}, GPU time")
-    ax.axhline(50, color="black", lw=0.8, ls=":")
-    ax.set_xlabel("hour of day (trace clock)")
-    ax.set_ylabel("prefill share (%)")
-    ax.set_ylim(0, 105)
-    ax.set_title("Prefill share by hour of day")
-    ax.legend(loc="upper center", fontsize=6.8, frameon=False, ncol=2, bbox_to_anchor=(0.5, -0.22))
     save(fig, "fig-ch03-prefill-decode.png")
 
 
-# ------------------------------------------------------------------ 7. request mix by hour
+# ------------------------------------------------------------------ 7. request mix and prefill share by hour of day
 def fig_hour_mix():
     t = pd_csv.pivot_table(index="hour_utc", columns="class", values="requests", aggfunc="sum")[list(CLASSES)] / 1e6
-    fig, ax = plt.subplots(figsize=(6.4, 2.9))
+    hh = pd.read_csv(DATA / "ch03-pd-hourly.csv")
+    fig, axs = plt.subplots(1, 2, figsize=(6.9, 2.9))
+    ax = axs[0]
     bottom = np.zeros(24)
     for k in CLASSES:
         ax.bar(t.index, t[k], bottom=bottom, color=CLS_COLOR[k], label=k, width=0.8)
         bottom += t[k].values
     ax.set_xlabel("hour of day (trace clock)")
-    ax.set_ylabel("requests in that hour of day, all days (millions)")
-    ax.set_xticks(range(0, 24, 2))
+    ax.set_ylabel("requests, all days (millions)")
+    ax.set_xticks(range(0, 24, 4))
+    ax.set_title("Requests by class and code share")
     ax2 = ax.twinx()
-    ax2.plot(t.index, t["code"] / t.sum(axis=1) * 100, color="black", marker="o", ms=3.5, lw=1.3, label="code share (right axis)")
+    ax2.plot(t.index, t["code"] / t.sum(axis=1) * 100, color="black", marker="o", ms=2.5, lw=1.2, label="code share (right)")
     ax2.set_ylabel("code share of requests (%)")
     ax2.set_ylim(0, 60)
     ax2.grid(False)
     ax2.spines["right"].set_visible(True)
     h1, l1 = ax.get_legend_handles_labels()
     h2, l2 = ax2.get_legend_handles_labels()
-    ax.legend(h1 + h2, l1 + l2, loc="upper left", ncol=4, frameon=False, fontsize=7.8, bbox_to_anchor=(0, 1.16))
+    ax.legend(h1 + h2, l1 + l2, loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=4, frameon=False, fontsize=7.0,
+              handlelength=1.0, columnspacing=0.8)
+    ax = axs[1]
+    tok = hh[hh.variant == "bf16-datasheet"]
+    ax.plot(tok.hour, tok.pooled_token_share * 100, color="#7F7F7F", lw=1.8, label="tokens")
+    for v, (lab, col) in VARIANT.items():
+        d = hh[hh.variant == v]
+        ax.plot(d.hour, d.pooled_time_share * 100, color=col, lw=1.8, label=lab.replace("GPU time, ", "GPU time,\n"))
+    ax.axhline(50, color="black", lw=0.8, ls=":")
+    ax.set_xlabel("hour of day (trace clock)")
+    ax.set_ylabel("prefill share, pooled (%)")
+    ax.set_ylim(0, 105)
+    ax.set_xticks(range(0, 24, 4))
+    ax.set_title("Prefill share by hour of day")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=3, frameon=False, fontsize=6.8, handlelength=1.2, columnspacing=0.8)
+    fig.tight_layout(w_pad=1.5)
     save(fig, "fig-ch03-hour-mix.png")
 
 
@@ -357,6 +371,8 @@ def fig_bursts():
         ax.bar(xm, share, width=(t.hi - t.lo), color=SRC_COLOR[s], alpha=0.75, label="trace")
         ax.plot(xm, ex, color="black", lw=1.4, label="Poisson")
         ax.set_xscale("log")
+        nz = t[t["count"] > 0]
+        ax.set_xlim(t.lo.iloc[0], nz.hi.iloc[-1] * 1.5)
         ax.set_title(f"gaps between requests, CV = {st.loc[s, 'cv']:.2f}", fontsize=8.5)
         ax.set_ylabel("% of gaps per bin")
         if i == 2:
@@ -411,12 +427,13 @@ def fig_sessions():
 def fig_think():
     d = pd.read_csv(DATA / "ch03-think-hist.csv")
     xm = np.sqrt(d.lo * d.hi)
-    fig, ax = plt.subplots(figsize=(6.2, 3.0))
-    ax.bar(xm, d["count"], width=(d.hi - d.lo), color="#4C78A8", alpha=0.85)
+    fig, ax = plt.subplots(figsize=(6.2, 2.7))
+    dens = d["count"] / d["count"].sum() * 100 / np.log10(d.hi / d.lo)  # % of gaps per decade: bins of unequal width compare
+    ax.bar(xm, dens, width=(d.hi - d.lo), color="#4C78A8", alpha=0.85)
     ax.set_xscale("log")
+    ax.set_xlim(0.9, 4000)
     ax.set_xlabel("think time Z (s, log scale)")
-    ax.set_ylabel("pairs of consecutive requests")
-    ax.yaxis.set_major_formatter(FuncFormatter(human))
+    ax.set_ylabel("% of gaps per decade of Z")
     ax2 = ax.twinx()
     ax2.plot(d.hi, d["count"].cumsum() / d["count"].sum(), color="#C00000", lw=1.6)
     ax2.set_ylabel("cumulative share", color="#C00000")
@@ -427,7 +444,6 @@ def fig_think():
     for v, lab, col in ((103, "median 103 s", "green"), (351.5, "mean 351.5 s", "black"), (1032, "p90 1032 s", "#C00000")):
         ax.axvline(v, color=col, ls="--", lw=1)
         ax.text(v * 1.06, ax.get_ylim()[1] * ypos[lab], lab, fontsize=7.8, va="top", color=col, bbox=dict(fc="white", ec="none", alpha=0.9, pad=1))
-    ax.set_title("Think time between two turns of one BurstGPT session (162,957 gaps kept)")
     save(fig, "fig-ch03-think-time.png")
 
 
@@ -453,7 +469,7 @@ def fig_spec():
             ax.set_xscale("log")
             k = ks[(ks["class"] == c.name) & (ks.measure == m)].ks.iloc[0]
             ax.set_title(f"{c.name}, {'prompt' if m == 'in_tok' else 'output'} (KS {k:.2f})", fontsize=8.3)
-            ax.set_xlabel("tokens" if i == 1 else "")
+            ax.set_xlabel("tokens (log)" if i == 1 else "")
             if j == 0:
                 ax.set_ylabel("share of requests $\\leq x$")
     h_, l_ = axs[0, 0].get_legend_handles_labels()
@@ -476,7 +492,7 @@ def fig_engines():
     for ax, key, ylab, ttl in ((axs[0], "median_s", "median wall time (s, log)", "Time"), (axs[1], "peak_rss_mb", "peak memory (MB)", "Memory")):
         for k, e in enumerate(("duckdb", "polars", "spark")):
             v = [d[(d["query"] == q) & (d.engine == e)][key].iloc[0] for q in ("Q1", "Q2", "Q3")]
-            bars = ax.bar(np.arange(3) + (k - 1) * 0.27, v, 0.26, color=col[e], label=e)
+            bars = ax.bar(np.arange(3) + (k - 1) * 0.27, v, 0.26, color=col[e], label={"duckdb": "DuckDB", "polars": "Polars", "spark": "Spark"}[e])
             for b, val in zip(bars, v):
                 ax.text(b.get_x() + b.get_width() / 2, val * (1.08 if key == "median_s" else 1) + (0 if key == "median_s" else 40),
                         f"{val:.2f}" if key == "median_s" else f"{val:,.0f}", ha="center", fontsize=6.3, rotation=90 if key != "median_s" else 0, va="bottom")
@@ -508,7 +524,7 @@ def fig_attainment():
     ax.set_xticklabels([f"{p} tokens\n(n = {n})" for p, n in zip(d.prompt_tokens, d.n)])
     ax.set_ylim(0, 1.3)
     ax.set_ylabel("share of requests meeting the tier")
-    ax.set_title("1 x L4, 225 users, 3 seeds pooled: attainment by prompt length")
+    ax.set_title("1 × L4, 225 users, 3 seeds pooled: attainment by prompt length")
     ax.legend(frameon=False, loc="upper center", ncol=4, bbox_to_anchor=(0.5, 1.0), fontsize=7.8)
     ax.grid(False)
     save(fig, "fig-ch03-attainment-by-length.png")

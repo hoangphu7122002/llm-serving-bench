@@ -1,3 +1,6 @@
 ch03-engine-compare.csv      = docs/notes/40-engine-compare.md, section 3 "Full 49 M rows" (hand-copied)
 ch03-attainment-by-length.csv = docs/notes/32-free-log-analysis.md, section 2 (hand-copied)
 all other ch03-*.csv          = report/figures/src/ch03_extract.py on data/traces/requests.parquet
+ch03-pd-costs.csv, ch03-pd-shares.csv, ch03-pd-hourly.csv, ch03-pd-batch.csv
+                             = report/figures/src/ch03_calibrated.py (PYTHONPATH=src) on results/traces/prefill_decode.csv
+                               + class_lengths.csv; paper model of src/predict, datasheet and calibrated (note 12, section 4)
