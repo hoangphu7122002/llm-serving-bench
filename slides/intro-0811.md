@@ -163,7 +163,7 @@ These are the five questions of the project. One: is the workload prefill-heavy 
 
 <div class="tiles">
 <p class="tile sage">KV cache offload to host memory on larger GPUs</p>
-<p class="tile blue">Prefill/decode split over NVLink (it failed on L4 over PCIe)</p>
+<p class="tile blue">Prefill/decode split with fast links (it failed on L4: one prefill queue)</p>
 <p class="tile red">TensorRT-LLM against vLLM and SGLang</p>
 <p class="tile cream">Final SLO and users-per-GPU run on high-end hardware</p>
 </div>
