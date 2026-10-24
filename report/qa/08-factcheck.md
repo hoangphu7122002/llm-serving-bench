@@ -151,6 +151,10 @@ Float parameters (`topfraction` etc.) were added to `common/macros.tex` and `\fi
 - CH1 Q5 / contributions (cases A-I, 291 -> 14-26 s, race 20 of 200, 28 s) match CH8.
 - CH1 and CH6 numbers used in CH8 (225, 640, 1,200, R = 2.45 s, Z = 351.5 s, 205 / 291 / 273 users per USD/h) match. CH8 does not use 147,456 B/token.
 
+## System figures (Step 171)
+
+The Step 171 figures, the move of the chapter text to the code and their checks are in `qa/08-factcheck-system.md`.
+
 ## Undefined references
 
 None: `sec:ch09` and `sec:ch10` are defined by the chapter 9 and 10 stubs. CH8 references them in §8.8 and §8.12; they must keep these labels.
