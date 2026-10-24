@@ -1834,3 +1834,11 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **Meaning:** the prefix-hit gain is stable across load (+11.5 points at U=320, +12.7 at U=520) and close to SGLang HiCache (#29b: 16.0 to 29.2 %). Attainment moves +0.016 standard, +0.010 strict, -0.004 relaxed: inside noise, so no pass claim. More cache hits did not turn into lower first-token latency on one L4 here; the prefill saved is small next to queueing at this load.
 - **Not tested:** 2+ seeds, other U, the `lmcache` backend, prefill-busy comparison.
 - Compute log: 2 x L4 runs on ngocle, about 2 USD estimate; check the real balance (keep at least 5 USD).
+
+## Step 171 — System architecture and sequence figures, colour and black-and-white (2026-10-24)
+
+- **New figures** in `report/figures/system/` (PNG 300 dpi + PDF, each in `-color` and `-bw`): `fig-sys-overview`, `fig-sys-api`, `fig-sys-batch`, `fig-sys-aws`, and eight sequences `fig-seq-{chat,queue,batch-a,batch-b,failure,scale-a,scale-b,embed}`. Source: `report/figures/src/{sysdiag,sysdiag_overview,seqdiag,seqdiag_figs}.py` (matplotlib; `python sysdiag_overview.py --audit`, `python seqdiag_figs.py`).
+- **Accessibility:** classes differ by shape, border style and light hatch plus text tags; arrows by line style and end marker, never by colour or thickness alone. The `-bw` set uses no colour.
+- **Drawn from the code, not note 33:** no LiteLLM and no Postgres (own gateway; batch state in Redis or DynamoDB); on AWS no ALB, Nginx, ECS or VPC (two Lambda Function URLs, T = 0); Batch API, workers, SQS and DLQ are built (check H on a real L4), only redrive and the DLQ alert are design only; the slot wake-up is a Redis list (BLPOP), not pub/sub; a pre-first-byte failure is retried once on the same pool URL; SSE statuses are `queued` and `running`.
+- **Design only (marked in the figures):** VLM start on demand and GPU borrow (the VLM pool itself was measured alone on one L4, Step 114), drain, health probe, redrive, EC2 GPU pool on AWS (scaler code exists, Terraform creates none).
+- **To do by the owners of chapter 8 and the slides:** insert the figures; chapter 8 text that still says LiteLLM, Postgres, ALB or `starting` should follow the code.
