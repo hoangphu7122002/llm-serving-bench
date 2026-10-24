@@ -103,3 +103,24 @@ vLLM default block size; `--enable-prefix-caching` default in v1; SGLang HiCache
 | P2P 274 GB/s; prefix hit 5-9 %; queue wait 1.4 vs 3.1 s | Step 168 | ok |
 | NIXL/UCX fails, no /sys/class/net | Step 168, note 19 | ok |
 | Ch9 "pool that never filled" replaced by "host pool smaller than the GPU pool" | note 20 | fixed |
+
+## Update 2026-10-24: vLLM native KV offload on one L4 (CHANGELOG Steps 169, 170)
+
+New subsection `sec:ch07-vllm-offload` with `tab:ch07-vllm-offload`; the `[TBD for the student]` marker and its mention in the intro and in `sec:ch07-notrun` are removed.
+
+| Claim | Value in text | Source | Status |
+|---|---|---|---|
+| Flags and connector | `--kv-offloading-size 64 --kv-offloading-backend native` start `OffloadingConnector`, 64 GiB host pool, next to FP8 KV and prefix caching, no error | Step 169; `config/plans/one-l4-vllm-offload-64.yaml` | ok |
+| Setup | vLLM 0.30, one L4, FP8, budget 256, warm-up 1,200 s, window 600 s, 1 seed, U = 320 and 520 | Steps 169, 170; plan yaml (VALIDATE_WARMUP_S 1200, VALIDATION_MEASURE_S 600, seed 1) | ok |
+| Host hits in `cached_tokens` | counted ("External prefix cache hit rate 13.8 %") | Step 169 | ok |
+| U = 320 | hit 23.3 -> 34.8 %; standard 0.904 -> 0.915; strict 0.575 -> 0.603; relaxed 0.989 -> 0.981; failed 0 | Step 169 table (runs 32a, 32b) | ok |
+| U = 520 | hit 16.2 -> 28.9 %; standard 0.783 -> 0.799; strict 0.294 -> 0.304; relaxed 0.958 -> 0.954; failed 0 | Step 170 table (runs 33a, 33b) | ok |
+| Differences | hit +11.5 / +12.7 points; standard +0.011 / +0.016; strict +0.028 / +0.010; relaxed -0.008 / -0.004 | computed from the two tables | ok |
+| Noise of single runs | 0.02 to 0.05; no pass claim | Steps 169, 170 | ok |
+| GPU pool use at U = 320 | about 2 % | Step 169 ("KV usage about 2 %") | ok |
+| Extra hits did not lower TTFT | stated for U = 520 only | Step 170 ("prefill saved is small next to queueing at this load") | fixed (first draft applied it to both levels) |
+| Agreement with HiCache 64 GB | both +11 to +13 points of hit; HiCache 520 standard 0.582 -> 0.770 vs vLLM 0.783 -> 0.799 | Table `tab:ch07-hicache`; Steps 158, 170 | ok (text says the baselines differ, one seed each) |
+| Not tested | 2+ seeds, `lmcache` backend | Steps 169, 170 | ok |
+| Still not run | TensorRT-LLM host offload, Dynamo KVBM, LMCache, HiCache on an L40S with an overflowing working set | `docs/plan/deliverables.md`; Steps 167, 168 (no offload) | ok, stated as "not run", no marker |
+| Ch10 limits, future work, Q6; Ch1 contributions item | vLLM connector moved from "not run" to "run, hit up, attainment in noise" | this table | fixed |
+| Ch1 Q6 row of `tab:ch01-rq` | not extended: the added clause made the table 28 pt too tall | build log | left as before |
