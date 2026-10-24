@@ -1768,3 +1768,69 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - Confirmed: vLLM block size 16 and prefix caching on by default; HiCache eviction is LRU by default (code, not docs); LMCache eviction LRU default; TensorRT-LLM docs commit 0372799 = v1.4.0rc1, Ada L40/L40S listed, no INT8 KV, no MLA page; NIXL v1.5.0; LLaVA-1.5 576 tokens; Gemma 3 has 10 global layers (5, 11, ..., 59); SGLang image hash -> pad token id in the radix key; vLLM CVE-2025-46570 numbers. Still unverified: TensorRT-LLM multimodal vs block reuse, allocator internals, CacheBlend / CacheGen defaults, Qwen3-Next state dtype, hybrid-model prefix snapshots, Mooncake single-node speed.
 - Answer to the open question of Step 158: in SGLang v0.5.20 tokens loaded back from the host tier ARE counted in `cached_tokens` (`req.prefix_indices` is extended by `init_load_back`, then `cached_tokens += pre_len - already_computed`; reported only with `--enable-cache-report`). So the 23.1 -> 34.6 % and 16.0 -> 29.2 % `prefix_hit` of Step 158 include host hits. `meta_info.cached_tokens_details` ({device, host}) gives the split; our harness does not read it yet. A load-back is skipped below 10 host tokens, and a declined load-back is not credited.
 - Slides: Gemma 3, HiCache, KVBM, LMCache, LLaVA, VisionZip, VLCache, SGLang, CVE and TensorRT-LLM tag marks replaced by the verdicts; the figure PNG is unchanged (its caption in the deck is updated).
+
+## Step 167 — TensorRT-LLM on one L40S: the 30a collapse was our token budget 256, with budget 2048 it holds 1518 users at standard (2026-10-24) · runs 30a, 30c, 30d, 30e
+
+- **30a (budget 256, same as SGLang chunk and vLLM budget):** standard 0.001 at U 1350 and 1518, 257 output tok/s, KV pool 477,952 tokens, GPU util 48 %. Not a valid engine comparison (see below).
+- **30c (budget 256, U 450 / 900):** standard 0.82 / 0.89 where SGLang and vLLM score about 1.0. Per-request TTFT grows with the prompt: median 0.14 s under 500 tokens, 1.02 s over 6000 tokens, at light load. Cause: `max_num_tokens 256` is a per-iteration budget that decode tokens share, and one TRT-LLM iteration takes about 30 ms, so a 6000-token prompt needs about 24 iterations. In SGLang and vLLM a 256 budget is cheaper per iteration, so "same number" was not "same behaviour".
+- **30d (budget 2048, U 450 / 900):** TTFT p90 under 0.6 s for every prompt length (over 6000 tokens: 0.52 s). Standard is still 0.79 / 0.96 because TPOT p90 is 66 ms against the 50 ms limit (median 29.6 ms; the single-stream 28.6 ms is high for an L40S, cause not found: CPU or per-iteration overhead is only a hypothesis).
+- **30e (budget 2048, U 1350 / 1518 / 1687, seed 0 = same request stream as 9a / 9b / 10a / 10b), standard / relaxed / strict:**
+
+| U | TRT-LLM 2048 | SGLang chunk 256 | vLLM budget 256 |
+|---|---|---|---|
+| 1350 | 0.950 / 0.995 / 0.858 | 0.982 / 1.000 / 0.886 | 0.985 / 1.000 / 0.881 |
+| 1518 | 0.933 / 0.990 / 0.804 | 0.849 / 0.964 / 0.617 | 0.959 / 0.998 / 0.801 |
+| 1687 | 0.891 / 0.984 / 0.746 | 0.733 / 0.918 / 0.473 | 0.883 / 0.982 / 0.649 |
+
+- **Reading:** TRT-LLM holds standard at 1518 (pass 0.90), like vLLM and unlike SGLang; at 1687 it is at 0.891, just under the gate, vLLM at 0.883. Below 1500 it is a little behind both (TPOT). 1 seed, noise about 0.02 to 0.05: the three engines are within noise of each other at 1518 and 1687, SGLang is clearly behind there. The conclusion "TRT-LLM is much slower" is wrong and is not in any slide or note.
+- **Lesson for the report:** equal flag values across engines are not equal settings; a token budget must be tuned per engine. Offload twin 30b not run (not needed for the main question).
+- Compute log: 30c, 30d, 30e on ngocle; with the Dynamo runs (Step 168) the ngocle balance went from 17.47 to 9.52 USD (7.95 USD measured for both steps). Raw runs on HF `runs/20261023-1822*`, `1902*`, `2241*`, `2327*`.
+
+## Step 168 — Dynamo 1.6.0 on 2 x A100-80GB NVLink: KV-aware router beats round-robin, prefill/decode split cannot start (2026-10-24) · runs 31a, 31b, 31c
+
+- **NVLink is real on Modal:** CUDA P2P 274 GB/s between the two A100-SXM4. **NIXL/UCX still fails** (no `/sys/class/net` in gVisor, same as on L4, note 19), so the prefill/decode split could not run; a negative result and a reason to ask HPC Lab for real hardware.
+- **Aggregated, 2 workers, standard attainment (1 seed):**
+
+| U | KV router | round-robin |
+|---|---|---|
+| 1500 | 0.983 | 0.898 |
+| 2250 | 0.960 | 0.871 |
+| 3000 | 0.863 | 0.652 |
+
+- **Why:** prefix hit is about the same (5 to 9 %), so the gain is not cache reuse; it is load balance (worker queue wait 1.4 s against 3.1 s at U 3000). The prediction "small gain" was too low.
+- **Script bug found and fixed:** `agg-rr` failed twice at start (31a, 31b) because the harness picked port 39295 and Dynamo reads its worker ports as signed 16-bit numbers (max 32767). `_free_port` now picks 20000 to 32700, with a test. `agg-kv` ran only by luck of the port. 31c reran `agg-rr` and passed.
+- Compute log: 31a (2 variants planned, 1 ran), 31b (failed at start), 31c on ngocle; 7.95 USD measured together with Step 167 (balance 17.47 to 9.52 USD, 9.52 left).
+
+## Step 169 — vLLM 0.30 native KV offload to host RAM works on one L4 with FP8 KV, but at U=320 it gives no SLO gain (2026-10-24) · runs 32a, 32b
+
+- **It works:** `--kv-offloading-size 64 --kv-offloading-backend native` starts `OffloadingConnector` (CPUOffloadingSpec, 64 GiB shm mmap) next to `kv-cache-dtype fp8_e4m3` and prefix caching. No error. Host hits are counted in `cached_tokens` (log: "External prefix cache hit rate 13.8 %"), so our prefix-hit metric sees them.
+- **U=320, 1 seed, budget 256, L4 (noise 0.02 to 0.05):**
+
+| | baseline (32a) | offload 64 GiB (32b) |
+|---|---|---|
+| prefix hit | 0.233 | 0.348 |
+| standard | 0.904 | 0.915 |
+| strict | 0.575 | 0.603 |
+| relaxed | 0.989 | 0.981 |
+| failed | 0 | 0 |
+
+- **Meaning:** prefix hit +11.5 points is real (the host tier keeps blocks the GPU pool dropped). Attainment differences are inside noise: no pass claim. At U=320 the GPU pool is almost empty (KV usage about 2 %), so there is little to restore; the benefit should show only near the GPU-pool limit (compare #29b HiCache at U=520).
+- **Not tested:** higher load, 2 seeds, the `lmcache` backend.
+- Compute log: 2 x L4 runs (about 0.7 h each) on ngocle, about 2 USD estimate; check the real balance.
+
+## Step 170 — vLLM host KV offload at U=520: prefix hit +12.7 points again, SLO still inside noise (2026-10-24) · runs 33a, 33b
+
+- **Setup:** same as Step 169 (one L4, FP8 KV, budget 256, 20 min warm-up, 10 min window, 1 seed) but U=520, the high-load point of #29b.
+- **Result (noise 0.02 to 0.05):**
+
+| | baseline (33a) | offload 64 GiB (33b) |
+|---|---|---|
+| prefix hit | 0.162 | 0.289 |
+| standard | 0.783 | 0.799 |
+| strict | 0.294 | 0.304 |
+| relaxed | 0.958 | 0.954 |
+| failed | 0 | 0 |
+
+- **Meaning:** the prefix-hit gain is stable across load (+11.5 points at U=320, +12.7 at U=520) and close to SGLang HiCache (#29b: 16.0 to 29.2 %). Attainment moves +0.016 standard, +0.010 strict, -0.004 relaxed: inside noise, so no pass claim. More cache hits did not turn into lower first-token latency on one L4 here; the prefill saved is small next to queueing at this load.
+- **Not tested:** 2+ seeds, other U, the `lmcache` backend, prefill-busy comparison.
+- Compute log: 2 x L4 runs on ngocle, about 2 USD estimate; check the real balance (keep at least 5 USD).

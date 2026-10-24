@@ -19,6 +19,7 @@ workers are).
 from __future__ import annotations
 
 import os
+import random
 import signal
 import socket
 import subprocess
@@ -119,9 +120,17 @@ def build_command(
 
 
 def _free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+    # below 32700: Dynamo reads its worker ports (P + 1 .. P + 22) from a signed 16-bit setting
+    # (DYN_SYSTEM_PORT), and the OS picks ephemeral ports above 32767 on Linux
+    for _ in range(100):
+        port = random.randint(20000, 32700)
+        with socket.socket() as s:
+            try:
+                s.bind(("127.0.0.1", port))
+            except OSError:
+                continue
+            return port
+    raise EngineError("no free port below 32700")
 
 
 class Engine:

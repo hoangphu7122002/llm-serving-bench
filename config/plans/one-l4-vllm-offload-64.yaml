@@ -1,0 +1,23 @@
+# Plan one-l4-vllm-offload-64 (32b) — vLLM 0.30.0 KV offload to host RAM on ONE L4, 1 seed (budget left ~9.5 USD, reserve 5). Twin: one-l4-vllm-offload-base.
+# Config = final-l4-vllm (12b: FP8, linear-backend triton, budget 256) at U 320 (standard edge: 12b 0.861 +- 0.045, 3 seeds), seed 1, 20 min warm-up
+# so the host tier fills, 10 min window. Read: prefix hit and standard attainment against the twin; 1 seed = noise 0.02-0.05, no pass claim.
+# Risks (UNVERIFIED): --kv-offloading-size with FP8 KV and the 0.30.0 hybrid KV manager; cached_tokens may not count host-tier hits.
+# Run: python scripts/vendors/modal/cli.py session --plan one-l4-vllm-offload-64 --session 32b --gpu L4 --hours 1.0
+name: one-l4-vllm-offload-64
+session_no: 32b
+question: Does a 64 GiB host KV tier (vLLM native offload) raise the prefix hit and the standard attainment at U 320 over the GPU-only baseline?
+time_cap_h: 1.0
+memory_gb: 96
+steps: [validate, report, push]
+final_steps: [report, push]
+dry_skip: []
+deadline_guard: true
+margin_s: 300
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE: vllm-default
+  VALIDATE_ENGINE_ARGS: '{"max-num-batched-tokens": 256, "linear-backend": "triton", "kv-offloading-size": 64, "kv-offloading-backend": "native"}'
+  VALIDATE_REPEATS: '{"levels": [320], "seeds": [1]}'
+  VALIDATE_WARMUP_S: 1200
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""
