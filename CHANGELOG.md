@@ -1817,3 +1817,20 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **Meaning:** prefix hit +11.5 points is real (the host tier keeps blocks the GPU pool dropped). Attainment differences are inside noise: no pass claim. At U=320 the GPU pool is almost empty (KV usage about 2 %), so there is little to restore; the benefit should show only near the GPU-pool limit (compare #29b HiCache at U=520).
 - **Not tested:** higher load, 2 seeds, the `lmcache` backend.
 - Compute log: 2 x L4 runs (about 0.7 h each) on ngocle, about 2 USD estimate; check the real balance.
+
+## Step 170 — vLLM host KV offload at U=520: prefix hit +12.7 points again, SLO still inside noise (2026-10-24) · runs 33a, 33b
+
+- **Setup:** same as Step 169 (one L4, FP8 KV, budget 256, 20 min warm-up, 10 min window, 1 seed) but U=520, the high-load point of #29b.
+- **Result (noise 0.02 to 0.05):**
+
+| | baseline (33a) | offload 64 GiB (33b) |
+|---|---|---|
+| prefix hit | 0.162 | 0.289 |
+| standard | 0.783 | 0.799 |
+| strict | 0.294 | 0.304 |
+| relaxed | 0.958 | 0.954 |
+| failed | 0 | 0 |
+
+- **Meaning:** the prefix-hit gain is stable across load (+11.5 points at U=320, +12.7 at U=520) and close to SGLang HiCache (#29b: 16.0 to 29.2 %). Attainment moves +0.016 standard, +0.010 strict, -0.004 relaxed: inside noise, so no pass claim. More cache hits did not turn into lower first-token latency on one L4 here; the prefill saved is small next to queueing at this load.
+- **Not tested:** 2+ seeds, other U, the `lmcache` backend, prefill-busy comparison.
+- Compute log: 2 x L4 runs on ngocle, about 2 USD estimate; check the real balance (keep at least 5 USD).
