@@ -1866,3 +1866,7 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **Did:** added `docs/lessons/` for a blog-style series about this repo (kinds `series`, `concept`, `fieldnote`, `method`; status `draft`, `review`, `approved`; files flat `NN-slug.md`). `README.md` is the index and the process, `TEMPLATE.md` the fieldnote skeleton, `STYLE.md` builds on `report/STYLE.md`.
 - **Check script:** `scripts/lessons_check.py` verifies that every decimal, percentage and user count in a post appears in the results table, a note or this file; scans for keys, account names, private paths and course context; checks front matter, the Limits, Reproduce and Sources sections, the Vietnamese box and the closing line. Unit test `tests/unit/scripts/test_lessons_check.py` (8 tests, ruff clean).
 - **Not done:** no post yet. Three pilots follow (series part 3, fieldnote B4, concept KV cache). Publication is unlisted until the user approves; the hub repo takes approved posts only.
+
+## Step 176 — Plan 27f: vLLM VLM images at U=350, 3 seeds (planned 2026-10-16, merged 2026-10-25)
+
+- `config/plans/one-l4-vlm-seeds-vllm-350.yaml`: same level as SGLang 27d, to compare engines at equal load. Dry run passes; ~$0.7; not run yet.
