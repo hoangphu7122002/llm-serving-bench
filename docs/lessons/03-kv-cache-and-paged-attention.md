@@ -7,7 +7,7 @@ series: concepts
 part: 1
 project: llm-serving-bench
 tags: [kv-cache, paged-attention, prefix-cache, offload, l4, sglang, vllm]
-status: review
+status: approved
 ---
 
 Take one chat request of 2,100 tokens (2,004 prompt, 96 answer) served by Qwen3-4B on one NVIDIA L4, a 24 GB GPU. By the end of its answer the GPU holds about 155 MB of cached keys and values for it, with an FP8 cache. Below we derive that number, show how engines lay it out, and report what a bigger cache changed. <!-- src: report/chapters/04-performance-model.tex -->
