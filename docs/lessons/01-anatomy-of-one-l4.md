@@ -7,7 +7,7 @@ series: series
 part: 3
 project: llm-serving-bench
 tags: [l4, sglang, qwen3-4b, kv-cache, capacity, fp8]
-status: draft
+status: approved
 ---
 
 ## 1. Motivation
