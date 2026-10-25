@@ -1891,3 +1891,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - **Did:** the user approved the reworked post 02 (TRT-LLM and the 256-token budget): `draft` to `approved`, README index updated. `lessons_check.py` passes (0 problems).
 - **Not done:** the independent numeric re-review of Step 178 was still running when the user approved.
+
+## Step 181 — Lessons 01-03: review fixes, posts stand without the private repo (2026-10-25) · `docs/lessons/`, `scripts/lessons_check.py`
+
+- **Did (review):** applied the independent numeric review after checking each finding against its source. One KV pool size everywhere (200,084, run 29a log); the chunk probe is now stated as measured (server logs: memory fraction 0.684 -> 0.827, pool 154,343 -> 199,770, only the chunk changed), the mechanism stays "our reading"; scoring windows corrected (final 600 s, about 290 to 1,300 requests; baseline 300 s, 116 requests at 16 users); misses at 225 users credited to run 8a; units (13.7 GiB, SGLang host "GB" is decimal), TPOT median wording, "at least 0.667", SGLang counts host-loaded tokens, cost split, typo and rounding fixes; figures 02_attainment (labels over the pass line) and 03_pool_tokens (peak as a dark segment, 200,084) redrawn.
+- **Did (new rule):** the repo stays private, so Reproduce now gives generic engine commands, versions and the load method ("our runs, Oct 2026"), and Sources lists public references only (papers, engine docs, model cards, public traces). Run ids, Notes and Steps moved into HTML comments, which the hub strips. `lessons_check.py` now rejects Note/CHANGELOG/Step/report chapter/make target/figure script/run id anywhere visible, Reproduce, Sources and code blocks included; STYLE and TEMPLATE say so. Unit tests: 11 pass; `lessons_check.py`: 0 problems. Word counts 1,498 / 796 / 1,500.
+- **Not done:** the user has not re-read the changed posts; they stay `approved`.

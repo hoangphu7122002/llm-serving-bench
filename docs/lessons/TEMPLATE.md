@@ -29,7 +29,7 @@ results table; fieldnotes open with the symptom (this skeleton). Use "we". -->
 
 ### 3.1 How we found it
 
-<!-- The steps, the dead ends, the run ids. Generic code only, no repo paths. -->
+<!-- The steps and the dead ends. Generic code only: no repo paths, run ids, Notes or Steps. -->
 
 ### 3.2 The cause
 
@@ -45,10 +45,11 @@ results table; fieldnotes open with the symptom (this skeleton). Use "we". -->
 
 ## 6. Reproduce
 
-<!-- Command, run id, cost. -->
+<!-- Generic engine commands with versions and key flags, the load method, "our runs, <month year>", cost. No run ids. -->
 
 ## 7. Sources
 
-<!-- Run ids; the repo steps and notes belong here (not number-checked, stripped from nothing). -->
+<!-- Public references only: papers, engine docs, model cards, public traces, plus "our runs, <month year>".
+Repo run ids, Notes and Steps go in an HTML comment here (stripped on sync). -->
 
 Written with Claude Code. Numbers checked against the runs under Sources.

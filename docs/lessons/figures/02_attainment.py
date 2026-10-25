@@ -64,9 +64,14 @@ def main() -> None:
                 va="bottom",
                 fontsize=10,
                 color=INK,
+                zorder=4,
+                # white box keeps labels readable where they cross the pass line (0.849, 0.883)
+                bbox=dict(facecolor="white", edgecolor="none", pad=0.6),
             )
 
-    ax.axhline(PASS_LINE, color=INK, linestyle="--", linewidth=1.2, label=f"pass line {PASS_LINE:.2f}")
+    ax.axhline(
+        PASS_LINE, color=INK, linestyle="--", linewidth=1.2, label=f"pass line {PASS_LINE:.2f}", zorder=3
+    )
 
     ax.set_xticks(range(len(USERS)), [f"{u:,} users" for u in USERS])
     ax.set_ylim(0, 1.18)
