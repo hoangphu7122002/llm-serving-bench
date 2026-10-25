@@ -7,7 +7,9 @@ Base: [`report/STYLE.md`](../../report/STYLE.md). Read it first. Its rules on cl
 - **Voice is "we", past tense for what we did.** The reader is an engineer new to the repo, so define a term on first use in one clause. Do not assume Chapter 1.
 - **Markdown, not LaTeX.** Write numbers as 1,518 and `353 MB`; layouts as `1 x L4`.
 - **Numbered sections** `1`, `1.1`. ASCII diagrams in fenced blocks, kept under 80 columns.
-- **Short code** with `file:line` above it. Show a command only when the reader can run it.
+- **Code is generic and self-contained.** The repo is private, so readers cannot open it: no `file:line`, no repo paths, no run ids or Step numbers in the body. Show pseudocode, a 10-30 line script, or one shell command with flags that the reader can adapt to their own server (vLLM, SGLang, TRT-LLM). For an experiment, show the method: the load generator loop, the metric, the config knob. Say "a custom script is needed" when it is. Repo run ids and Steps belong only in Sources.
+- **Open with a short table of contents** after the Motivation (blog.dotieuthien.com style), then numbered H2 sections with numbered H3 subsections: concept, then mechanism, then a worked case.
+- **Draw the mechanism step by step in ASCII** (memory layouts, queue states, timelines) and walk a calculation with round numbers before giving our measured numbers.
 - **Tell failures plainly.** Say what broke, what it cost, and what we do not know.
 
 ## Added rules
