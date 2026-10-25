@@ -39,6 +39,7 @@ python -m sglang.launch_server --model-path <model> --chunked-prefill-size 256
 Assume 56 requests are decoding when a 6,000-token prompt arrives. At budget 256 the prompt gets 200 tokens per step and waits 30 steps for its first token; at 2,048 it waits 4. At about 30 ms per step, as we measured for TRT-LLM on the L40S, that is 900 ms of prefill before any queueing (computed). <!-- calc: 30 * 30 = 900 --> A 2,048-token step costs more, by an amount we did not measure.
 
 ![Bar charts: with 56 decode tokens, a step holds 200 prompt tokens at budget 256 and 1,992 at 2,048, so a 6,000-token prompt waits 30 steps against 4.](figures/02_budget_step.png)
+
 *Worked example: 56 decoding requests assumed, step counts computed.*
 
 ## 3. What happened
@@ -48,6 +49,7 @@ TRT-LLM first ran with the other engines' settings: FP8 weights and KV cache, pr
 With only `max_num_tokens` changed to 2048, TTFT p90 at light load fell under 0.6 s for every prompt length. We then reran the high levels on the other engines' request stream.
 
 ![Grouped bars of standard attainment on one L40S: TRT-LLM scores 0.001 at budget 256 and 0.933 at 2,048 at 1,518 users, against 0.959 for vLLM and 0.849 for SGLang.](figures/02_attainment.png)
+
 *One seed per bar; dashed line = 0.90 pass rule.*
 
 Single runs move by 0.02 to 0.05, so at 1,518 and 1,687 users TRT-LLM and vLLM tie within noise; SGLang trails both.
