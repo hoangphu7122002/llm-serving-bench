@@ -12,86 +12,185 @@ status: draft
 
 ## 1. Motivation
 
-One NVIDIA L4 is the unit of this repository: the 2 x L4 and 4 x L4 layouts are built from it, and the cost per user is its hourly price divided by its users. This post collects what the card holds in memory and how many users it carries with Qwen3-4B-Instruct-2507. Two of the user numbers below look comparable and are not; Section 4.3 says why.
+One NVIDIA L4 is the unit of this series: the 2 x L4 and 4 x L4 layouts are built from it, and the cost per user is its hourly price divided by its users. This post collects what the card holds in memory and how many users it carries with Qwen3-4B-Instruct-2507. Two of the user numbers below look comparable and are not; Section 6.3 says why.
 
 | | value | kind of number |
 |---|---|---|
-| GPU | 24 GB, 300 GB/s, no NVLink | datasheet |
+| GPU | 24 GB (23,034 MiB, about 22.5 GiB usable), 300 GB/s, no NVLink | datasheet, nvidia-smi |
 | KV cache per token, bf16 / FP8 | 144 KiB / 72 KiB | computed from the model config |
-| Weights in memory, bf16 / FP8 | 7.71 GB (server log) / 4.0 GB <!-- src: report/chapters/05-single-gpu-optimisation.tex --> | measured / modelled |
+| Weights in memory, bf16 / FP8 | 7.71 GiB / 4.30 GiB <!-- src: results/g2-baseline-qwen3-4b/20260927-151950/server.log --> | measured (server logs) |
 | KV pool, first bf16 baseline | 52,311 tokens | measured (server log) |
-| KV pool, final FP8 configuration | 200,067 tokens | measured (server log, run 24a) |
-| KV pool used at 225 users | 11 % at peak, 9 requests running | measured (run 24a) |
+| KV pool, final FP8 configuration | about 200,000 tokens | measured (server logs) |
+| KV pool used at 225 users | 11 % at peak, 9 requests running | measured |
 | Users, bf16 baseline, synthetic load, think time 30 s | strict 0, standard 16, relaxed 28 | measured, 1 seed |
 | Users, final FP8 configuration, assistant mix | strict never, standard about 225, relaxed at least 260 | measured, 3 seeds |
 
-## 2. Memory: where the 24 GB go
+**Contents**
 
-### 2.1 One token of cache
+1. Motivation
+2. Concept: what a serving GPU holds
+3. Mechanism: how the engine splits the memory
+4. Worked case: the memory of one L4
+5. Concept: from requests to users
+6. Worked case: the users of one L4
+7. Limits, 8. Reproduce, 9. Sources
 
-Every token a request has seen keeps a key and a value vector in every layer. Qwen3-4B has 36 layers, 8 KV heads and a head size of 128, so one token costs 36 x 8 x 128 x 2 (K and V) x 2 bytes = 147,456 bytes = 144 KiB in bf16 (computed). With an FP8 KV cache the last factor is 1 byte, so 72 KiB. A request of the mean size of our workload, 2,004 prompt and 96 answer tokens, therefore holds 2,100 x 72 KiB, about 155 MB of FP8 cache, or 310 MB in bf16 (computed in report chapter 4).
+## 2. Concept: what a serving GPU holds
 
-### 2.2 What the server log says
+### 2.1 Three tenants
 
-The first baseline (bf16 weights, bf16 cache, SGLang 0.5.20, 2026-09-27) printed its budget at start:
+A serving GPU holds the weights, read once per decode step; the KV cache, one key and one value vector per layer for every token a request has seen; and working memory for activations, CUDA graphs and the runtime.
 
-`results/g2-baseline-qwen3-4b/20260927-151950/server.log:11-12`
+Take round numbers first. A 24 GB card with 8 GB of weights and 4 GB of working memory leaves 12 GB for the cache. At 100 KiB per token that is about 120,000 tokens; at 50 KiB, about 240,000. Halving the bytes per token doubles the requests that fit, and halving the weights frees more room on top.
+
+### 2.2 Bytes per token
+
+The cost of one token follows from four numbers in the model's config: layers, KV heads, head size and bytes per element. A short function is enough:
+
+```python
+import json
+
+def kv_bytes_per_token(config_path: str, kv_bytes: int = 2) -> int:
+    """KV cache bytes for one token: K and V, every layer, every KV head.
+
+    kv_bytes: 2 for a bf16/fp16 cache, 1 for an FP8 cache.
+    """
+    with open(config_path) as f:
+        cfg = json.load(f)
+    layers = cfg["num_hidden_layers"]
+    kv_heads = cfg.get("num_key_value_heads", cfg["num_attention_heads"])
+    heads = cfg["num_attention_heads"]
+    head_dim = cfg.get("head_dim") or cfg["hidden_size"] // heads
+    return layers * kv_heads * head_dim * 2 * kv_bytes   # 2 = K and V
+
+# Qwen3-4B: 36 layers, 8 KV heads, head_dim 128
+# bf16 cache: 147456 bytes = 144 KiB;  FP8 cache: 73728 bytes = 72 KiB
+```
+
+For Qwen3-4B that gives 36 x 8 x 128 x 2 x 2 bytes = 147,456 bytes = 144 KiB per token in bf16, and 72 KiB with an FP8 cache (computed). A request of the mean size of our workload, 2,004 prompt and 96 answer tokens, holds 2,100 x 72 KiB, about 155 MB of FP8 cache, or 310 MB in bf16 (computed).
+
+## 3. Mechanism: how the engine splits the memory
+
+### 3.1 The memory fraction, step by step
+
+SGLang sizes everything from one knob, `--mem-fraction-static` (vLLM's equivalent is `--gpu-memory-utilization`). The fraction is the share of total GPU memory for weights plus KV pool: after its static allocation, a process leaves (1 - fraction) x total free, counted from the memory free when that process starts. The same round numbers as above, with a fraction of 0.75 (hypothetical):
+
+```
+ 1 char = 1 GB                       0       8       16      24
+                                     |-------|-------|-------|
+ step 1  the card                    ........................   24 GB
+ step 2  keep (1 - 0.75) free        ..................######   18 | 6 GB
+ step 3  load bf16 weights           WWWWWWWW..........######    8 GB
+ step 4  KV pool = what is left      WWWWWWWWKKKKKKKKKK######   10 GB
+ step 5  same card, FP8 weights      WWWWKKKKKKKKKKKKKK######   14 GB of KV
+
+ W weights   K KV pool   # kept free: activations, CUDA graphs, runtime
+```
+
+Step 4 gives 10 GB / 144 KiB, about 68,000 tokens. Step 5, with 4 GB of FP8 weights and an FP8 cache, gives 14 GB / 72 KiB, about 190,000 tokens: almost three times as many from the same card (computed, hypothetical fraction).
+
+Turning the knob by hand did not help us. In a bf16 probe on the L4, a fraction of 0.8 changed nothing and 0.85 ran out of memory. When three models shared one L4, the language model was set to 0.60 and got a pool of 28.8k tokens, which ran 98 % full.
+
+### 3.2 Reading the split from the log
+
+The engine prints each allocation at start, so one command and one `grep` show the split. The model and flags are those of our final configuration; adapt the rest:
+
+```bash
+python -m sglang.launch_server --model-path Qwen/Qwen3-4B-Instruct-2507-FP8 \
+  --kv-cache-dtype fp8_e4m3 --chunked-prefill-size 256 \
+  --attention-backend flashinfer --enable-mixed-chunk --port 30000 \
+  2>&1 | tee server.log
+grep -E "avail mem|KV Cache is allocated|max_total_num_tokens" server.log
+```
+
+Our bf16 baseline (SGLang's default chunk of 4,096 prompt tokens) printed, trimmed:
 
 ```console
-Load weight end. ... mem usage=7.71 GB.
+Load weight begin. avail mem=21.79 GB
+Load weight end. ... avail mem=14.08 GB, mem usage=7.71 GB.
 KV Cache is allocated. dtype: torch.bfloat16, #tokens: 52311, K size: 3.59 GB, V size: 3.59 GB
+Memory pool end. avail mem=4.76 GB
+Capture target prefill CUDA graph end. ... mem usage=0.79 GB, avail mem=3.95 GB.
+Capture target decode CUDA graph end. ... mem usage=0.13 GB, avail mem=3.82 GB.
 ```
 
-The log's "GB" is a binary gigabyte: 52,311 tokens x 147,456 bytes = 7.71 x 10^9 bytes <!-- calc: 52311 * 147456 / 10**9 = 7.71 -->, which is 7.18 GiB, the K plus V that the log prints (computed). Note 04 adds that 3.95 GB was still free after CUDA-graph capture. The three logged items add up to 7.71 + 7.18 + 3.95 = 18.84 GiB <!-- calc: 7.71 + 7.18 + 3.95 = 18.84 -->; the card's 24 GB is 22.35 GiB <!-- calc: 24 * 10**9 / 2**30 = 22.35 -->, and the rest, about 3.5 GiB by difference, is not itemised in any log or note we have.
+A later run with the final FP8 flags printed:
 
-The final configuration (FP8 weights, FP8 KV cache, chunked prefill of 256 tokens) looks different. Report chapter 4 splits the 24 GB as 4.0 GB of FP8 weights (modelled from the parameter count), a pool of 200,067 tokens x 73,728 bytes = 14.8 GB (measured in run 24a), and 5.2 GB for activations, CUDA graphs and the engine's reserve, which we did not break down. Figure 1 draws both, roughly to scale.
+```console
+Load weight begin. avail mem=21.82 GB
+Load weight end. ... quant=fp8, fmt=e4m3, avail mem=17.52 GB, mem usage=4.30 GB.
+KV Cache is allocated. dtype: torch.float8_e4m3fn, #tokens: 200084, K size: 6.87 GB, V size: 6.87 GB
+Memory pool end. avail mem=1.73 GB
+Capture target prefill CUDA graph begin. ... avail mem=1.16 GB
+Capture target prefill CUDA graph end. ... mem usage=0.24 GB, avail mem=0.92 GB.
+Capture target decode CUDA graph end. ... mem usage=0.21 GB, avail mem=0.71 GB.
+```
+
+The log's "GB" is a binary gigabyte (GiB): 52,311 tokens x 147,456 bytes = 7.18 GiB, exactly the K plus V the first log prints (computed). Read every figure below as GiB. The card has 23,034 MiB, about 22.5 GiB usable, so the datasheet's "24 GB" and the log's "GB" are different units.
+
+## 4. Worked case: the memory of one L4
+
+### 4.1 Two layouts
+
+Subtracting consecutive `avail mem` values itemises the whole card. Figure 1 draws the result; the table gives the numbers.
 
 ```
- one L4, 24 GB        1 char = about 0.5 GB, rough scale
-                      0         5         10        15        20      24
-                      |---------|---------|---------|---------|-------|
- bf16 baseline        WWWWWWWWWWWWWWWWKKKKKKKKKKKKKKKffffffff?????????
-                      weights         KV pool        free    rest
-                                      52,311 tokens
+ one L4, about 22.5 GiB usable        1 char = 0.5 GiB
+                      0         5         10        15        20  22.5
+                      |---------|---------|---------|---------|----|
+ bf16, chunk 4,096    xWWWWWWWWWWWWWWWKKKKKKKKKKKKKKppppggfffffffff
+ FP8, chunk 256       xWWWWWWWWWKKKKKKKKKKKKKKKKKKKKKKKKKKKKppppggf
 
- FP8 + FP8 KV         WWWWWWWWKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK??????????
- (run 24a)            weights KV pool                       rest
-                              200,067 tokens
-
- W weights   K KV pool   f free after CUDA-graph capture   ? not itemised
+ x in use before the engine starts    W weights    K K and V cache
+ p rest of the pool step (not named)   g CUDA graphs and small gaps
+ f free at the end
 ```
 
 *Figure 1. The memory of one L4 in the first baseline and in the final configuration.*
 
-The pool grew from 52,311 to 200,067 tokens, 3.8 times <!-- calc: 200067 / 52311 = 3.8 -->. The feasibility spike shows the steps: FP8 weights (4.30 GB) gave 77,171 tokens, and an FP8 cache on top gave 154,343, exactly twice that and 2.95 times the bf16 pool <!-- src: report/chapters/05-single-gpu-optimisation.tex -->. Run 24a then logged 200,067 with the final flags. The notes do not explain the step from 154,343 to 200,067; the runs differ in platform and engine flags, and nobody compared their logs.
+| step, from the log (GiB) | bf16, chunk 4,096 | FP8 + FP8 KV, chunk 256 |
+|---|---|---|
+| free when SGLang starts | 21.79 <!-- src: results/g2-baseline-qwen3-4b/20260927-151950/server.log --> | 21.82 <!-- calc: 4.30 + 15.79 + 0.57 + 0.24 + 0.21 + 0.71 = 21.82 --> |
+| weights | 7.71 <!-- src: results/g2-baseline-qwen3-4b/20260927-151950/server.log --> | 4.30 |
+| pool step | 9.32 <!-- calc: 14.08 - 4.76 = 9.32 --> | 15.79 <!-- calc: 17.52 - 1.73 = 15.79 --> |
+| of which K and V | 7.18 | 13.74 <!-- calc: 200084 * 73728 / 2**30 = 13.74 --> |
+| free after the pool step | 4.76 <!-- src: results/g2-baseline-qwen3-4b/20260927-151950/server.log --> | 1.73 <!-- calc: 0.57 + 0.24 + 0.21 + 0.71 = 1.73 --> |
+| not named, before graph capture | 0.02 | 0.57 <!-- calc: 1.73 - 1.16 = 0.57 --> |
+| CUDA graphs, prefill + decode | 0.79 + 0.13 | 0.24 + 0.21 |
+| free at the end | 3.82 <!-- src: results/g2-baseline-qwen3-4b/20260927-151950/server.log --> | 0.71 |
+| tokens in the pool | 52,311 | 200,084 |
 
-### 2.3 Who decides the split
+Each column sums to the memory free at start. About 0.7 GiB of the 22.5 is in use before SGLang loads anything (computed). The pool step takes 2.14 GiB <!-- calc: 9.32 - 7.18 = 2.14 --> (bf16) and 2.05 GiB <!-- calc: 15.79 - 13.74 = 2.05 --> (FP8) beyond K and V; the log does not say for what. The bf16 baseline left 3.82 GiB unused at the end <!-- src: results/g2-baseline-qwen3-4b/20260927-151950/server.log -->; the FP8 configuration left 0.71 GiB.
 
-SGLang sizes the pool from one knob, `mem-fraction-static`. In SGLang 0.5.20 each server process keeps (1 - fraction) of the GPU memory free at its own start (CHANGELOG step 102); weights and KV pool live in the rest. The engine command of run 24a does not set it, so SGLang chose the value, and the notes do not record it; note 04 only says it is low on an L4. Our paper model assumes 90 % of memory for weights and cache and predicts 238,410 tokens, 19 % more than the engine allocated <!-- src: report/chapters/04-performance-model.tex -->.
+### 4.2 How the pool grew
 
-Turning the knob by hand did not help. In the bf16 probe of session 3, a fraction of 0.8 changed nothing and 0.85 ran out of memory. When three models shared one L4 (run 25c), the language model got 0.60 and a pool of 28.8k tokens, which ran 98 % full.
+The pool grew from 52,311 to about 200,000 tokens, 3.8 times <!-- calc: 200084 / 52311 = 3.8 -->. A feasibility test with one or two requests shows the steps. FP8 weights gave 77,171 tokens, and an FP8 cache on top gave 154,343, twice that and 2.95 times the bf16 pool <!-- src: report/chapters/05-single-gpu-optimisation.tex -->. Runs with the final flags then logged 200,067 and 200,084 tokens.
 
-### 2.4 How full the pool gets
+The last step from 154,343 tokens is not explained by any measurement. Our reading, not tested: after the pool step the bf16 log with a 4,096-token chunk still had 4.76 GiB free <!-- src: results/g2-baseline-qwen3-4b/20260927-151950/server.log -->, the FP8 log with a 256-token chunk only 1.73 GiB <!-- calc: 17.52 - 15.79 = 1.73 -->, so a smaller chunk seems to let SGLang reserve less working memory and give more to the pool.
 
-A pool of 200,067 tokens holds 95 requests of the mean size (2,100 tokens). At 225 users the server never ran more than 9 requests at once and used 11 % of the pool at its peak, about 22,000 tokens (run 24a, note 32 as quoted in report chapter 4). With the card to itself, the language model was not short of memory; the pool binds only when the GPU is shared, as in run 25c.
+The final configuration left the memory fraction to SGLang, and we did not record the value it chose. Our paper model assumes 90 % of memory for weights and cache and predicts 238,410 tokens, 19 % more than the engine allocated <!-- src: report/chapters/04-performance-model.tex -->.
 
-## 3. Time: the budget that does bind
+### 4.3 How full the pool gets
 
-Two latencies decide whether a request counts: the time to the first token (TTFT, mostly prefill of the prompt) and the time per output token (TPOT, decode). Decode reads all weights once per step. At 300 GB/s that takes at least 4 GB / 300 GB/s = 13.3 ms in FP8 and 26.7 ms in bf16 <!-- calc: 8 / 300 * 1000 = 26.7 -->. The measured step of the bf16 baseline with one request was 33.9 ms, about 79 % of the bandwidth floor (note 04). With FP8 weights, one stream of short prompts got 43-46 tok/s against a ceiling of about 75 tok/s (note 21).
+A pool of 200,000 tokens holds 95 requests of the mean size (2,100 tokens). At 225 users the server never ran more than 9 requests at once. Peak use was 11 % of the pool, about 22,000 tokens.
 
-Prefill costs about 0.2 ms per prompt token on an L4 (note 15). Sent into an empty server, prompts of under 1k tokens got their first token after 0.05 s at p50, 2-4k prompts after 0.41 s, and prompts of 4k tokens or more after 1.36 s (SGLang, note 11, section C). The standard tier allows 1 s for chat and 2 s for rag and code:
+## 5. Concept: from requests to users
 
-`config/slo.yaml:6-10` (the `vlm` class cut)
+### 5.1 Two latencies and a pass rule
 
-```yaml
-pass_ratio: 0.90
-tiers:
-  strict:   {ttft_s: 0.5, tpot_s: 0.030, ttft_by_class: {rag: 1.0, code: 1.0}}
-  standard: {ttft_s: 1.0, tpot_s: 0.050, ttft_by_class: {rag: 2.0, code: 2.0}}
-  relaxed:  {ttft_s: 2.0, tpot_s: 0.100, ttft_by_class: {rag: 4.0, code: 4.0}}
-```
+A request counts when two latencies stay inside a limit: the time to the first token (TTFT, mostly prefill of the prompt) and the time per output token (TPOT, decode). We use three tiers; rag and code prompts are long, so they get twice the TTFT limit.
 
-A level passes a tier when at least 90 % of all requests meet both limits; with three seeds, mean minus sd must reach 0.90. A long prompt also delays everyone queued behind it (Figure 2). In the bf16 baseline SGLang put up to 4,096 prompt tokens into one step, so a 1,000-token prompt paused every running decode and the client saw an inter-token gap p99 of about 230 ms against a median of 41 ms (note 04; report chapter 5).
+| tier | TTFT chat | TTFT rag, code | TPOT |
+|---|---|---|---|
+| strict | 0.5 s | 1.0 s | 30 ms |
+| standard | 1.0 s | 2.0 s | 50 ms |
+| relaxed | 2.0 s | 4.0 s | 100 ms |
+
+Attainment is the share of all requests, failures included, that meet both limits of a tier. A load level passes when attainment is at least 0.90; with three seeds (three different request streams), mean minus sd must reach 0.90.
+
+Round numbers show where the time goes. Decode reads all weights once per step, so 8 GB at 300 GB/s costs at least 26.7 ms per token <!-- calc: 8 / 300 * 1000 = 26.7 --> and 4 GB costs 13.3 ms. Prefill on an L4 costs about 0.2 ms per prompt token, so a 1,000-token prompt needs about 0.2 s and a 5,000-token prompt about 1 s, the whole standard TTFT budget of a chat request (computed).
+
+Measured, the bf16 decode step with one request took 33.9 ms against a roofline floor of 26.8 ms: the engine reached about 79 % of peak bandwidth. The engine also does not run a long prefill beside the decodes for free. With the default chunk SGLang put up to 4,096 prompt tokens into one step, so a 1,000-token prompt paused every running decode, and the client saw an inter-token gap p99 of about 230 ms against a median of 41 ms. Figure 2 sketches it.
 
 ```
  time ──────────────────────────────────────────────────────────►
@@ -103,32 +202,74 @@ A level passes a tier when at least 90 % of all requests meet both limits; with 
 
 *Figure 2. One prefill stalls the running decodes and the requests behind it.*
 
-## 4. Users
+### 5.2 Users and Little's law
 
-A "user" here is one closed loop of the load generator: send a turn, wait for the whole streamed answer (response time R), think for a time Z, send the next turn. Little's law links users U to requests in flight C: U = C (R + Z) / R. The think time therefore converts the same GPU into very different user counts.
+A user is one closed loop: send a turn, wait for the whole streamed answer (response time R), think for a time Z, send the next turn. Little's law links users U to requests in flight C:
 
-### 4.1 The first baseline: 16 users
+```
+ U = C x (R + Z) / R
 
-The first baseline ran bf16 on SGLang with Triton attention and PyTorch sampling, on a synthetic load: 1,000 prompt tokens, 250 output tokens, one turn per user, Z = 30 s (note 04). It served 0 users at strict, because one request alone has a TPOT of about 31 ms against a 30 ms limit. It served 16 at standard: 97 % at 16 users and 70 % at 17. The paper model expected 25, 140 and 203.
+ C = 4 in flight, R = 2 s, Z = 100 s  ->  U = 4 x 102 / 2 = 204
+ C = 4 in flight, R = 2 s, Z =  10 s  ->  U = 4 x  12 / 2 =  24
+```
 
-The relaxed figure appears in two versions. Note 04 reports 30 users. The level file at 30 users scores 0.897, which the note rounded to 90 %; at three decimals it misses the 0.90 rule, and the last passing level is 28 users with 0.948 <!-- src: report/chapters/05-single-gpu-optimisation.tex -->. Report chapter 5 uses 28, and so do we. The standard figure, 16, is the same in both readings (0.966 at 16, 0.699 at 17 <!-- src: report/chapters/05-single-gpu-optimisation.tex -->).
+The same GPU, holding the same 4 requests, serves 204 or 24 users <!-- calc: 4 * (2 + 100) / 2 = 204 --> depending on how long people think (hypothetical numbers). A user count without its think time says little.
 
-### 4.2 The final configuration: about 225 users
+### 5.3 How we measure users
 
-The final configuration is SGLang with FP8 weights, FP8 KV cache, chunked prefill of 256, FlashInfer and mixed chunks. The workload is the assistant mix: multi-turn chat, rag and code with trace-derived lengths, and a think time with a median of 103 s and a mean of 351.5 s. Each level ran 10 minutes.
+No standard benchmark tool runs closed-loop users with think time and scores SLO tiers, so a custom script is needed. Ours follows this loop:
 
-| U | seeds | strict | standard | relaxed | run |
-|---|---|---|---|---|---|
-| 225 | 1 | 0.717 | 0.956 | 1.000 | 8a |
-| 225 | 3 | 0.647 ± 0.008 | 0.906 ± 0.017 | 0.986 ± 0.012 | 24a |
-| 260 | 3 | 0.599 ± 0.009 | 0.886 ± 0.021 | 0.973 ± 0.020 | 12a |
-| 560 | 3 | 0.186 ± 0.056 | 0.506 ± 0.149 | 0.804 ± 0.125 | 12a |
+```python
+async def user(server, think_time, record):
+    await sleep(uniform(0, think_time.sample()))   # staggered start
+    history = []
+    while not stopped:
+        prompt = history + [next_turn()]           # whole chat so far
+        t_send = now()
+        first, last, n_tokens = None, None, 0
+        async for token in server.stream(prompt):
+            first = first or now()
+            last, n_tokens = now(), n_tokens + 1
+        ttft = first - t_send
+        tpot = (last - first) / max(n_tokens - 1, 1)
+        record(t_send, request_class, ttft, tpot, failed=first is None)
+        history = prompt + [answer]
+        await sleep(think_time.sample())           # lognormal, cut at 3600 s
 
-At 225 users the standard mean is 0.906, but mean minus sd is 0.889, just under the rule, so we call 225 borderline. At 260 users standard fails with 0.886 ± 0.021. The edge lies between 225 and 260; the planned level at 240 was lost when run 24a was cancelled after its three U=225 seeds. Relaxed holds at 260 and fails at 560. Strict never passes: 0.60 at 260, and 0.752 at 150 users, the lowest level we ran (run 8a).
+def attainment(records, tier, warmup_s, window_s):
+    end = warmup_s + window_s
+    window = [r for r in records if warmup_s <= r.t_send < end]
+    ok = [r for r in window if not r.failed
+          and r.ttft <= tier.ttft[r.request_class] and r.tpot <= tier.tpot]
+    return len(ok) / len(window)       # failures count as misses
+```
 
-### 4.3 From 16 to 225 is a change of workload
+Staggered starts matter: a first version started all users at once and, for a 0.6B model, found 30, 56 and 68 users per tier against 104, 136 and 176 after the fix. We score only requests sent in a window of at least 600 s after a warm-up, 300 to 1,400 requests per level on one L4.
 
-Before comparing the two numbers: they share the GPU and the model, and almost nothing else. The precision went from bf16 to FP8, the engine flags changed, the prompts went from a fixed 1,000 tokens to a mix with a mean of 2,004, the answers from 250 tokens to a mean of 96, and the mean think time from 30 s to 351.5 s. The think time moves the user count most. At the baseline edge each request in flight stood for 16 / 4.5 = 3.6 users <!-- calc: 16 / 4.5 = 3.6 -->; at the final edge, for about 225 / 2 = 112.
+## 6. Worked case: the users of one L4
+
+### 6.1 The first baseline: 16 users
+
+The first baseline ran bf16 on SGLang with Triton attention and PyTorch sampling, on a synthetic load: 1,000 prompt tokens, 250 output tokens, one turn per user, Z = 30 s. It served 0 users at strict, because one request alone has a TPOT of about 31 ms against a 30 ms limit. It served 16 at standard: 97 % at 16 users and 70 % at 17. A paper model had expected 25, 140 and 203.
+
+The relaxed figure exists in two versions. Our first write-up reports 30 users. The level at 30 users scores 0.897, which that write-up rounded to 90 %; at three decimals it misses the 0.90 rule, and the last passing level is 28 users with 0.948 <!-- src: report/chapters/05-single-gpu-optimisation.tex -->. We use 28. The standard figure, 16, is the same in both readings (0.966 at 16, 0.699 at 17 <!-- src: report/chapters/05-single-gpu-optimisation.tex -->).
+
+### 6.2 The final configuration: about 225 users
+
+The final configuration is SGLang with FP8 weights, FP8 KV cache, chunked prefill of 256, FlashInfer and mixed chunks. The workload is our assistant mix: multi-turn chat, rag and code with lengths taken from public traces. The think time is a truncated lognormal fitted to request gaps in a public trace: median 116 s (the raw trace median is 103 s), mean 351.5 s, cut at 3,600 s. Each level ran 10 minutes.
+
+| U | seeds | strict | standard | relaxed |
+|---|---|---|---|---|
+| 225 | 1 | 0.717 | 0.956 | 1.000 |
+| 225 | 3 | 0.647 ± 0.008 | 0.906 ± 0.017 | 0.986 ± 0.012 |
+| 260 | 3 | 0.599 ± 0.009 | 0.886 ± 0.021 | 0.973 ± 0.020 |
+| 560 | 3 | 0.186 ± 0.056 | 0.506 ± 0.149 | 0.804 ± 0.125 |
+
+At 225 users the standard mean is 0.906, but mean minus sd is 0.889, just under the rule, so we call 225 borderline. At 260 users standard fails with 0.886 ± 0.021. The edge lies between the two; a planned level at 240 was lost when the run was cancelled after its three seeds at 225. Relaxed holds at 260 and fails at 560. Strict never passes: 0.60 at 260, and 0.752 at 150 users, the lowest level we ran.
+
+### 6.3 From 16 to 225 is a change of workload
+
+Same GPU and model. Five things changed: the precision (bf16 to FP8), the engine flags, the prompts (a fixed 1,000 tokens to a mix with a mean of 2,004), the answers (250 tokens to a mean of 96), and the mean think time (30 s to 351.5 s). With Z = 30 s one request in flight stood for 16 / 4.5 = 3.6 users <!-- calc: 16 / 4.5 = 3.6 -->; with Z = 351.5 s, for about 225 / 2 = 112.
 
 ```
  baseline, synthetic   16 users x R 11 s / (11 s + Z 30 s) = 4.3 in flight
@@ -137,79 +278,73 @@ Before comparing the two numbers: they share the GPU and the model, and almost n
                        measured                             1.7-2.2 in flight
 ```
 
-*Figure 3. Requests in flight at each edge (Little's law; note 04 and CHANGELOG step 115).*
+*Figure 3. Requests in flight at each edge (Little's law and measured).*
 
-At its edge the 225-user GPU carried about 2 requests at a time, fewer than the 16-user GPU carried at its edge. A user of the assistant mix waits for the GPU for a small share of each cycle: with the 2.45 s response time of an empty L4, 225 users keep 225 x 2.45 / (2.45 + 351.5) = 1.6 requests in flight on average <!-- src: report/chapters/01-introduction.tex -->. So 225 / 16 = 14 times more users does not mean the L4 got 14 times faster. FP8 and chunked prefill did make each request cheaper, but this pair of runs cannot say by how much.
+Little's law splits that factor of about 30 into its two parts (computed). Users per request in flight are (R + Z) / R. The baseline had R = 11 s and Z = 30 s, so 3.7 <!-- calc: (11 + 30) / 11 = 3.7 -->. At the final edge, 2 requests in flight give R = 2 x 351.5 / (225 - 2) = 3.2 s <!-- calc: 2 * 351.5 / 223 = 3.2 -->, so about 112. Changing Z alone at R = 11 s gives 33, a factor of 8.9 <!-- calc: (11 + 351.5) / 11 / 3.7 = 8.9 -->; changing R alone at Z = 30 s gives 10.4 <!-- calc: (3.2 + 30) / 3.2 = 10.4 -->, a factor of 2.8 <!-- calc: 10.4 / 3.7 = 2.8 -->. The two do not multiply exactly, so depending on the order the think time accounts for about 9-11 times and the shorter response time for about 3 times. FP8, chunked prefill and the shorter answers all shortened R, and this pair of runs cannot separate them. So 225 / 16 = 14 times more users does not mean the L4 got 14 times faster: at its edge it carried about 2 requests at a time, fewer than the 16-user GPU.
 
-### 4.4 The missing row: bf16 on the assistant mix
+### 6.4 The missing row: bf16 on the assistant mix
 
-The clean way to split the gain would be bf16 and FP8 on the same assistant mix. We do not have a verified bf16 number. Session 3 ran a capacity search over C with no think time: bf16 passed standard up to C = 3, which Little's law turns into about 201 users (214 with FlashInfer and mixed chunks). That is an estimate. The one run that put real users on bf16, at U = 214, scored 0.416 at standard but did not reach steady state: think times were not truncated and all users started fresh, a measurement bug fixed later (CHANGELOG step 12). It was never re-run. Until it is, any "FP8 gave X more users" claim on this workload rests on Little's law estimates.
+We have no verified bf16 number on the assistant mix, which would split the gain cleanly. A search over requests in flight with no think time found that bf16 passes standard up to C = 3, which Little's law turns into about 201 users (214 with FlashInfer and mixed chunks). That is an estimate. The one run that put real users on bf16, at U = 214, scored 0.416 at standard but did not reach steady state: think times were not truncated and all users started fresh, a load-generator bug fixed later. It was never re-run, so any "FP8 gave X more users" claim here rests on estimates.
 
-## 5. What sets the edge at 225
+### 6.5 What sets the edge at 225
 
-The pool was 11 % full and the GPU still had throughput to give. At 225 users SGLang produced 52 output tok/s at a mean utilisation of 78 % (note 11, section B), and output grew roughly in proportion to users up to 600 users (154 tok/s, where standard had fallen to 0.521). The best-case run of note 21 is a different setup (prompts of 100-200 tokens, 256 output tokens, no think time, one seed), so it bounds the engine rather than our workload: there SGLang reached 1,122 tok/s at 32 streams.
+At 225 users SGLang produced 52 output tok/s at a mean utilisation of 78 %, and output grew roughly in proportion to users up to 600 users (154 tok/s, where standard had fallen to 0.521). A best-case test is a different setup (prompts of 100-200 tokens, 256 output tokens, no think time, one seed), so it bounds the engine rather than our workload: there SGLang peaked at 1,752.6 tok/s with 128 streams (its 64-stream level was anomalous, below the 32-stream one) and vLLM at 2,570.
 
-The misses at the edge are first-token misses. In run 8a at 225 users, 13 of the 15 standard misses were TTFT-only, and 9 of the 15 came from prompts of 4k tokens or more (note 11, section A). In run 24a, standard attainment was 0.92 for prompts under 1k tokens, 0.94 for 1-3k and 0.79 for 3k or more (CHANGELOG step 115). Note 11 also found that when no long prefill was pending, only about 2 % of requests missed even with several in flight, against 16-58 % when one was pending. That link is a correlation; no run isolated it, so the head-of-line reading in Figure 2 is our reading of the evidence.
+The misses at the edge are first-token misses. In a single-seed run at 225 users, 13 of the 15 standard misses were TTFT-only, and 9 of the 15 came from prompts of 4k tokens or more. In the three-seed run, standard attainment was 0.92 for prompts under 1k tokens, 0.94 for 1-3k and 0.79 for 3k or more. When no long prefill was pending, only about 2 % of requests missed even with several in flight, against 16-58 % when one was pending. That link is a correlation; no run isolated it, so the head-of-line picture of Figure 2 is our reading of the evidence.
 
-Strict fails for both reasons at once. The 4k+ prompts (13 % of requests) need 0.83-1.36 s of TTFT on an empty L4, above even the 1.0 s strict limit for rag and code, and under load the TPOT p90 is 32-35 ms against a 30 ms limit (note 11, section C).
+Strict fails for both reasons at once. The 4k+ prompts (13 % of requests) need 0.83-1.36 s of TTFT on an empty L4, above even the 1.0 s strict limit for rag and code, and under load the TPOT p90 is 32-35 ms against a 30 ms limit.
 
-At about $1.1 per L4-hour on Modal (an estimate including CPU and memory of the container), 225 users come to about 205 users per $/h (final capacity summary).
+The price is an assumption. At 0.80 USD per L4-hour (the GPU alone, a list price) one L4 serves 281 users per USD per hour; at about 1.1 USD (including the container's CPU and memory) about 205.
 
-## 6. Limits
+## 7. Limits
 
 - The edge rests on 3 seeds at 225 and 260 users, and an sd from 3 seeds is itself uncertain. U=240 was never measured.
-- The bf16 baseline is one seed on a synthetic workload with an older load generator, and no verified bf16 result exists on the assistant mix (Section 4.4).
+- The bf16 baseline is one seed on a synthetic workload with an older load generator, and no verified bf16 result exists on the assistant mix.
 - Every user count depends on the think-time model; no trace records think time, so it is fitted from gaps between requests.
-- About 3.5 GiB (bf16) and 5.2 GB (FP8) of the card are not itemised, the automatic memory fraction was not recorded, and the step from 154,343 to 200,067 tokens is unexplained.
-- Runs 8a and 12a ran on Lightning, run 24a on Modal; the parity check (TPOT 33.6 against 33.9 ms) covered one request only.
+- The automatic memory fraction was not recorded, the 2 GiB of the pool step beyond K and V is not named in the log, and the step from 154,343 to about 200,000 tokens is only our reading.
+- The three-seed runs ran on two platforms (Lightning, Modal). Parity was checked with two fixed-concurrency probes (TPOT 33.6 against 33.9 ms at C = 1, 41.1 against 41.1 ms at C = 4), not with a load run.
 
-## 7. Reproduce
+## 8. Reproduce
 
-The final edge (run 24a: 3 seeds at U=225; the plan also lists U=240, which was cut). About 40 minutes of one L4, about $0.7 (estimate, CHANGELOG step 98). Rehearse for free first on the fake engine:
+Final edge: run 24a, plan `config/plans/one-l4-edge-seeds.yaml` (3 seeds at U=225; U=240 was cut), about 40 minutes of one L4, about $0.7 (estimate, CHANGELOG Step 98).
 
 ```bash
-make dry PLAN=one-l4-edge-seeds SESSION_NO=24a
+make dry PLAN=one-l4-edge-seeds SESSION_NO=24a          # free rehearsal on the fake engine
 python scripts/vendors/modal/cli.py session --plan one-l4-edge-seeds --session 24a --gpu L4 --hours 1.6
 ```
 
-`config/plans/one-l4-edge-seeds.yaml:17-21`
-
-```yaml
-params:
-  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
-  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256}'
-  VALIDATE_REPEATS: '{"levels": [225, 240], "seeds": [1, 2, 3]}'
-  VALIDATION_MEASURE_S: 600
-```
-
-The bf16 baseline was run with `python -m bench.run config/experiments/g2-baseline-qwen3-4b.yaml`; today's entry point is the line below. The whole session, including a 0.6B warm-up model, took about 98 minutes of L4.
+bf16 baseline: `results/g2-baseline-qwen3-4b/20260927-151950`, about 98 minutes of L4 for the whole session (first run with an older entry point, `python -m bench.run`).
 
 ```bash
 make run EXP=config/experiments/g2-baseline-qwen3-4b.yaml
 make predict ARGS="--model qwen3-4b-fp8 --kv-dtype fp8"       # paper model, CPU only
-python scripts/analysis/slo_table.py                            # rebuild the SLO table from levels/*.json, CPU only
+python scripts/analysis/slo_table.py                            # SLO table from levels/*.json, CPU only
 ```
 
-Run folders: `results/g2-baseline-qwen3-4b/20260927-151950`, `results/runs/20261011-1753_session8a_validate-u-chunk256`, `results/runs/20261012-0003_session12a_final-l4-sglang`, `results/runs/20261014-2347_session24a_one-l4-edge-seeds`, `results/runs/20261008-2029_session3_backends`.
+FP8 memory log: `results/runs/20261023-1225_session29a_one-l4-hicache-radix/validate/server.log` (same flags as the final configuration plus `--enable-cache-report`; `nvidia-smi.txt` there gives 23,034 MiB). Other run folders: `results/runs/20261011-1753_session8a_validate-u-chunk256` (1 seed at U=225, misses by type), `results/runs/20261012-0003_session12a_final-l4-sglang` (U=260 and 560), `results/runs/20261008-2029_session3_backends` (bf16 on the assistant mix, U=214), `results/explore/20260927-1142_spike_NVIDIA-L4` (pool sizes). The load generator and the SLO tiers are in `src/measure/` and `config/slo.yaml`.
 
-## 8. Sources
+## 9. Sources
 
 - `docs/reports/results-slo-table.md`: rows 3 (U=214), 8a, 12a, 24a.
-- `docs/reports/final-capacity-summary.md`: edge per layout, users per $/h.
-- Note 04 (`docs/notes/04`): bf16 baseline, KV pool, free memory, in-flight count, diagnosis.
-- Note 11 (`docs/notes/11`): misses by type and prompt length, GPU utilisation, strict tier.
-- Note 15 (`docs/notes/15`): run 12a with error bars, prefill cost per token.
-- Note 21 (`docs/notes/21`): best-case throughput and the single-stream ceiling.
-- CHANGELOG steps 6, 7, 12, 98, 102, 103, 108, 115.
-- Report chapters 1, 4, 5 and 9: memory budget of run 24a, the 28-user relaxed reading, the bf16 log figures, the price assumption.
+- `docs/reports/final-capacity-summary.md`: edge per layout, users per $/h at 1.1 USD.
+- Server logs of the bf16 baseline and of run 29a: every memory figure of Section 4.1.
+- Note 04: bf16 baseline, decode step against the roofline, in-flight count, inter-token gaps, the 30-user relaxed figure.
+- Note 06: Modal and Lightning parity probes.
+- Note 11: misses by type and prompt length, GPU utilisation and tok/s, strict tier.
+- Note 13 and note 20: think time, trace median 103 s, fitted median 116 s, mean 351 s.
+- Note 15: run 12a with error bars, prefill cost per token.
+- Note 21: best-case throughput.
+- Note 26, "Memory split": the memory-fraction rule and the ~22.5 GiB usable.
+- CHANGELOG Steps 5 (staggered starts), 6, 7, 12 (bf16 on the assistant mix, U=214), 98 (24a), 103 and 108 (three models on one L4), 115 (24a by prompt length, in flight, KV peak), 164 (0.80 USD per L4-hour, 281 users per $/h).
+- Report chapters 1, 4, 5 and 9: pool of run 24a (200,067 tokens, peak 9 running), the 28-user relaxed reading, pool steps of the feasibility test, the memory-fraction probe (0.8, 0.85), the paper-model pool, the price assumptions.
 
 > **Học nhanh**
 >
-> - Một L4 có 24 GB; FP8 weights chiếm khoảng 4 GB.
-> - Mỗi token KV tốn 72 KiB (FP8), pool chứa khoảng 200.000 token.
-> - Ở 225 users, pool chỉ dùng 11 %: bộ nhớ không phải giới hạn.
-> - Giới hạn là thời gian tới token đầu: prompt từ 3k token chỉ đạt 0,79.
-> - Baseline bf16 phục vụ 16 users, nhưng với think time 30 s, không so thẳng với 225 được.
+> - Một L4 dùng được khoảng 22.5 GiB; FP8 weights chiếm 4.30 GiB.
+> - Mỗi token KV tốn 72 KiB (FP8), pool chứa khoảng 200,000 token.
+> - Ở 225 users, pool chỉ dùng 11 % lúc cao nhất.
+> - Giới hạn là thời gian tới token đầu: prompt từ 3k token chỉ đạt 0.79.
+> - Baseline bf16 phục vụ 16 users với think time 30 s, không so thẳng với 225 được.
 > - Chưa có kết quả bf16 đáng tin trên assistant mix (lần chạy U=214 không ổn định).
 
 Written with Claude Code. Numbers checked against the runs under Sources.
