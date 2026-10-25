@@ -1886,3 +1886,8 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - **Did:** the user approved the reworked posts 01 and 03 (`review` to `approved`, README index updated). Post 02 stays `draft`. `lessons_check.py` passes (0 problems).
 - **Not done:** the independent numeric re-review of Step 178 was still running when the user approved.
+
+## Step 180 — Lesson 02 approved (2026-10-25) · `docs/lessons/`
+
+- **Did:** the user approved the reworked post 02 (TRT-LLM and the 256-token budget): `draft` to `approved`, README index updated. `lessons_check.py` passes (0 problems).
+- **Not done:** the independent numeric re-review of Step 178 was still running when the user approved.
