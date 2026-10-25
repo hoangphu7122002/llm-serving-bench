@@ -38,10 +38,43 @@ GPU next), not at faster arithmetic. Three things follow: (1) any change that do
 unlikely to move the standard edge (this matches offload and chunk results); (2) the L4 power cap may be a hidden limit, nobody
 logged SM clocks; (3) our deltas of 0.01-0.03 are inside seed noise (sd 0.02-0.05, Step 59, 167), so small effects need paired runs.
 
+Hypotheses behind this reading (his rule 5: write inference as inference, each with its check):
+
+| Claim | Evidence now | Status | Check |
+|---|---|---|---|
+| Standard misses come from waiting behind a long prefill | 2 % vs 16-58 % miss by pending long prefill (Step 52) | measured, per run only | 0.1 by bucket and engine |
+| L4 is power-capped and clocks drop under load | util and power flat at 72 W from U 225 | inferred, clocks never logged | 0.5 sampler |
+| Decode is near its roof | 43-46 of ~75 tok/s single stream (note 21) | measured | none |
+| Prefill ceiling ~5k tok/s explains the edge | 0.2 ms/token (Step 59) | inferred | 0.12 arithmetic |
+| The client does not cap high-U edges | 4 x L4 needed 4 worker processes (Step 85) | unknown | 0.10 probe |
+| Offload hits are on prompts that were never the problem | hit +12 pt, SLO flat (Steps 169, 170) | inferred | 0.2 |
+
 What the reference engineer's method adds, in four rules we adopt: profile what the GPU is doing before changing anything
 (his GPU was 20-60 % busy, the cause was CPU waiting, found only by sampling); one change per run with a switch to turn it off;
 check that answers do not change under load; and look at **short requests waiting behind long ones** by length bucket (his short
 sentences waited 2.87 s behind a FIFO queue vs 0.10 s alone).
+
+---
+
+## 0b. Method: nine rules taken from PHASE1.md and OPTIMIZATION.md of zipformer-asr-lite
+
+Same question as ours ("how many users does one GPU serve inside a latency limit"). He answers it in two documents: first
+understand and measure the unmodified server, then change one thing at a time. What we copy, and where it lands:
+
+| # | His rule (example) | Our application | Where |
+|---|---|---|---|
+| 1 | Read the baseline's code and write its request path and **built-in limits** (15 decoding at once, unbounded queue, reject only > 300 s) before measuring | One page for vLLM/SGLang on 1 x L4: max concurrent sequences, token budget, KV pool tokens, max model length, queue behaviour, what the engine rejects | 0.11 |
+| 2 | The baseline must match before comparing (his Python port was 4-10 % slower than C++, so C++ stayed the baseline) | Every variant first matches the base at light load (our parity probe); a variant that fails parity is not compared at high load | 0.9 |
+| 3 | One request alone first: fixed cost plus a per-unit cost ("90 ms + 5 ms per second of audio") | TTFT = a + b x prompt tokens and TPOT vs batch size, per engine and config | 0.8 |
+| 4 | Name each load shape by its real-world twin and give the arithmetic (N speakers -> one request every 10/N s) | Table U -> offered requests/s and tokens/s for our closed loop; open-loop and burst named the same way | 0.12, 3.x |
+| 5 | "Why capacity stops there" is written as **inference, not profiled**, each claim with its check | Hypothesis table in section 0 (claim, evidence, status: inferred / profiled / measured) | section 0 |
+| 6 | A "Limits" list in every document (one machine, one run per level, order not interleaved, few requests at small levels) | Every Step in the CHANGELOG for this plan ends with Limits; run rows carry machine and order | all phases |
+| 7 | Anyone recomputes every table from raw per-request files without a GPU, and the rerun command and cost are printed | `scripts/analysis/slo_table.py` already does this for the SLO table; extend the same promise to each new table, and write the rerun cost per plan | 0.13 |
+| 8 | Every optimization states **what it costs** ("at light load each sentence is slightly slower") and the failed attempt is written down | Each phase result has "cost" and "tried and failed" lines (short-first: long-prompt wait; async: ?) | all phases |
+| 9 | Warm to the boundary before serving (largest batch at start, so memory peaks before traffic) | Pool "ready" only after the longest prompt has run once; first-request latency after cold start measured | 1.4 |
+
+Two habits that are free: pass criteria written before the run ("every request succeeds and P90 <= limit"), and an
+arithmetic cross-check of a measured ceiling (his "about 410 audio-seconds per second, measured ~350"). Ours is 0.12.
 
 ---
 
@@ -78,12 +111,18 @@ hours are readable. Everything here costs laptop time only.
 | 0.5 Telemetry sampler: per second `nvidia-smi --query-gpu=utilization.gpu,utilization.memory,clocks.sm,clocks.mem,power.draw,clocks_throttle_reasons.active` plus engine process CPU % and RSS, written into the run summary next to the existing GPU util and power samples | `src/measure/` (extend the existing GPU sampler; additive keys only) | Answers "power-capped? CPU-bound?" in every later run at zero extra GPU cost |
 | 0.6 Paired design in the runner: `VALIDATE_ORDER` A B B A inside one container, same seed per pair, summary reports the paired difference with a bootstrap interval | `src/measure/`, a plan field, unit test | Removes machine drift (Modal gives a different L4 each container) for effects below noise |
 | 0.7 Cost table: users per USD-hour from the edges (225 / 640 / ~1200 users at 1 / 2 / 4 L4, L40S edge) and price per hour from the compute log (0.80 USD per L4-hour, Step 164) | `docs/reports/` and chapter 7 table | One readable cost number per layout |
+| 0.8 Fit the fixed and per-unit cost: from light-load requests of existing runs, TTFT = a + b x prompt tokens (per engine, per config) and TPOT vs concurrent sequences; report a, b with intervals | `scripts/analysis/` (new `cost_fit.py`), table in `results/analysis/report/` | One calibrated pair per engine instead of loose numbers (~0.2 ms/token); feeds `predict_vs_measured.py` and lets two configs be compared by (a, b) |
+| 0.9 Noise gate and parity: before and after each run record GPU model and UUID, SM clock, throttle reasons, GPU idle at start (<= 5 % for 5 s), container id; a run is labelled `noisy` if any check fails, and an A/B pair with different GPU models is rejected; a variant must match the base at light load (parity probe) before high-load levels run | `src/measure/` (additive keys in the run record), `slo_table.py` shows the label | Machines differ per container (Modal); this is the guard the ABBA order (0.6) needs to be believable |
+| 0.10 Load-generator probe: event-loop lag and CPU of the client process per second, client location (inside the Modal container or not), and the U where lag exceeds 50 ms; compare 1 vs K workers | `src/measure/` sampler, plan `VALIDATE_WORKERS` (exists, Step 85; 4 L4 already needed it) | Shows whether the measuring client caps the high edges (1200 users) before we trust them or run Poisson at high rate |
+| 0.11 Engine request-path page: built-in limits of vLLM and SGLang as we launch them (max sequences, token budget, KV pool tokens and the "maximum concurrency" the engine prints at start, queue and rejection behaviour) | `docs/notes/` new note, read from startup logs of stored runs, no GPU | Rule 1: know the limits before explaining the knee; also material for the seminar |
+| 0.12 Ceiling arithmetic: requests/s capacity = prefill tokens/s / mean prompt tokens, users = req/s x (think + turn time); compare with the measured edge 225 and with the paper model (note 12) | same script as 0.8 | Cross-check of the knee from numbers alone; if it matches, the prefill-bound reading is supported; if not, something else limits |
+| 0.13 Recompute promise: each new table has a one-line command that rebuilds it from the raw request files, and each plan states its rerun cost | `scripts/analysis/`, plan pages | Rule 7 |
 
 - **Expected gain:** none directly; it may make 1.1 unnecessary or sharper. **Risk:** low; log files may lack the request-level
   fields (prompt length, pending-prefill flag); if so 0.1 needs the stored `requests.jsonl` from HF, still no GPU.
 - **Acceptance:** 0.1 table for at least three runs; 0.5 sampler on a 2-minute smoke on a laptop with the fake engine; 0.6 test
   passes; 0.4 note reviewed.
-- **Effort:** 3-4 days. **Decision:** none.
+- **Effort:** 6-7 days (0.1-0.7 about 3-4, 0.8-0.13 about 3). **Decision:** none.
 
 ---
 
@@ -128,6 +167,15 @@ One GPU start per batch of plans (rule "batch GPU sessions"); all plans are PRs 
   default in 0.30.0 and the interaction with FP8 KV and prefix caching before running.]
 - **Tasks:** flag in the engine preset, ABBA at U 225 and 320, 3 rounds. **Expected gain:** small unless the GPU has idle gaps.
   **Risk:** low. **Stop rule:** do not run if 0.5 shows no CPU-bound signature. **Effort:** 0.5 day, ~$1.5.
+
+#### 1.4 Pool "ready" means warmed to the boundary
+
+- **Why:** rule 9. After a GPU-snapshot restore (Step 144, 14-26 s) the first requests may hit lazy initialisation or graph capture;
+  the scaler marks a pool ready when it answers, not when it is warm.
+- **Tasks:** measure TTFT of the first 20 requests after cold start vs after the longest prompt has run once; if different, add a
+  warm-up request to the pool start path (`endpoint/` pool app) and a readiness flag. **Expected gain:** removes a cold-start
+  latency spike in scale-up tests [est]. **Risk:** low. **Stop rule:** no difference: report and drop.
+  **Effort:** 0.5 day, ~$0.5. **Decision:** none.
 
 ### Phase 2: make the small claims safe
 
@@ -183,7 +231,7 @@ Week by week (proposal; ~5 working days each; GPU weeks assume the credit reset 
 
 | Week | Work | Exit check |
 |---|---|---|
-| W1 (10-26 to 11-01) | Phase 0 in full, no GPU; write the plans for 1.1, 1.2, 2.1 as PRs | Bucketed wait table, paired harness merged; decision on 1.1 and 1.3 |
+| W1 (10-26 to 11-01) | Phase 0 (0.1-0.7 first, 0.8-0.13 as time allows), no GPU; write the plans for 1.1, 1.2, 2.1, 1.4 as PRs | Bucketed wait table, paired harness merged; decision on 1.1 and 1.3 |
 | W2 (11-02 to 11-08) | One GPU start: 1.1 + 1.2 + 2.1 (one batch); 08/11 intro slides use Phase 0 facts only | Edge with or without short-first; TRT-LLM L4 verdict |
 | W3 (11-09 to 11-15) | 1.3 if the signal exists; Phase 3 as one start; analysis and CHANGELOG | Load-shape rows in the SLO table |
 | W4 (11-16 to 11-22) | Phase 4 (VLM tokens); Phase 5 figure; chapter 7 integration by triton-05 | Chapter 7 draft with all new rows |

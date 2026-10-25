@@ -1854,3 +1854,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **Found in our own data (no new run):** the 1 x L4 standard miss is TTFT behind a pending >= 3k prefill (2 % vs 16-58 %, Step 52); decode is near its bandwidth roof (58-62 %, note 21); offload, chunk size and caching do not move it; the TRT-LLM L4 screen (Step 80) used the 256 token budget that Step 167 showed is invalid; the load generator is closed-loop with think time, so open-loop and burst arrivals are untested.
 - **Plan:** Phase 0 free (bucketed wait table, hit-by-bucket, offload answer identity, prefill roofline, GPU clock and throttle sampler, paired ABBA runner, cost per user); Phase 1 short-first scheduling, TRT-LLM L4 with budget 2048, async scheduling; Phase 2 paired offload; Phase 3 Poisson, burst, soak; Phase 4 VLM image tokens. About 19-23 USD of GPU after the credit reset, none before.
 - **Not done:** no GPU run, no code. Open decisions in section 5 of the plan.
+
+## Step 174 — GPU optimization plan: nine method rules from the reference engineer's two documents, six more measuring tasks (proposal, nothing run, 2026-10-25) · `docs/plan/gpu-optimization-plan.md`
+
+- **Did:** read PHASE1.md and OPTIMIZATION.md of zipformer-asr-lite in full and added section 0b (nine rules with where each lands in our plan), a hypothesis table with status (inferred vs measured), Phase 0 tasks 0.8-0.13 (cost fit a + b x tokens, noise gate and parity, load-generator probe, engine request-path page, ceiling arithmetic, recompute promise) and task 1.4 (pool ready after warm-up).
+- **Checked against the repo:** `slo_table.py` already recomputes the SLO table from raw files; `VALIDATE_WORKERS` exists because 4 x L4 hit client lag (Step 85); no per-run clock or throttle record, no (a, b) fit, no noise gate.
+- **Not done:** no run, no code. Limits: the reference numbers are from one RTX 3060 and other models, only the method transfers.
