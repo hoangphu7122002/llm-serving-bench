@@ -6,10 +6,14 @@ Base: [`report/STYLE.md`](../../report/STYLE.md). Read it first. Its rules on cl
 
 - **Voice is "we", past tense for what we did.** The reader is an engineer new to the repo, so define a term on first use in one clause. Do not assume Chapter 1.
 - **Markdown, not LaTeX.** Write numbers as 1,518 and `353 MB`; layouts as `1 x L4`.
-- **Numbered sections** `1`, `1.1`. ASCII diagrams in fenced blocks, kept under 80 columns.
+- **Numbered sections** `1`, `1.1`. Charts are PNG, drawn with code (see Figures); ASCII only for a tiny layout a chart cannot show.
 - **Code is generic and self-contained.** The repo is private, so readers cannot open it: no `file:line`, no repo paths, no run ids or Step numbers in the body. Show pseudocode, a 10-30 line script, or one shell command with flags that the reader can adapt to their own server (vLLM, SGLang, TRT-LLM). For an experiment, show the method: the load generator loop, the metric, the config knob. Say "a custom script is needed" when it is. Repo run ids and Steps belong only in Sources.
-- **Open with a short table of contents** after the Motivation (blog.dotieuthien.com style), then numbered H2 sections with numbered H3 subsections: concept, then mechanism, then a worked case.
-- **Draw the mechanism step by step in ASCII** (memory layouts, queue states, timelines) and walk a calculation with round numbers before giving our measured numbers.
+- **Open with "Key results"** (3-5 lines or a small table, numbers only), then the story. Results first, then only what the reader needs to trust them.
+- **Short.** Series and concept posts at most 1,500 words, fieldnotes and methods at most 800 (the script counts; code blocks, Reproduce and Sources are free). Prefer a table or a figure to a paragraph.
+- **One language: English.** No Vietnamese box.
+- **Self-contained.** No link to a repo file, no `file:line`, no repo path in the visible text. Keep run ids and numbers. Reproduce is a command, a run id and a cost.
+- **Figures** are PNG made by a script committed next to the post (`docs/lessons/figures/NN_name.py` and `NN_name.png`), embedded as `![alt text](figures/NN_name.png)` with an italic caption line right below. Alt text says what the chart shows, with the main number.
+- **Walk a calculation** with round numbers before giving our measured numbers.
 - **Tell failures plainly.** Say what broke, what it cost, and what we do not know.
 
 ## Added rules
@@ -19,8 +23,7 @@ Base: [`report/STYLE.md`](../../report/STYLE.md). Read it first. Its rules on cl
 3. **Label the kind of number:** measured, computed from a config, or assumed. A computed number says how: "144 KiB per token = 36 layers x 8 KV heads x 128 x 2 x 2 bytes (computed)".
 4. **Two numbers are compared only when the setup matches.** If think time, seeds or hardware differ, say so before the comparison.
 5. **Mark the mechanism** as shown by evidence or as "our reading".
-6. **Limits, Reproduce and Sources sections are required** (the script checks the headings). The closing line is fixed.
-7. **Vietnamese box "Học nhanh"**: 5-7 lines, plain words, one point and one number per line.
+6. **Key results, Limits, Reproduce and Sources sections are required** (the script checks the headings). The closing line is fixed.
 
 ## Prose that sounds machine-written
 

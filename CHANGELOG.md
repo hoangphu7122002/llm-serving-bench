@@ -1875,3 +1875,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - **Did:** the user read and approved post 01 (Anatomy of one L4) and post 03 (KV cache and paged attention): `status: draft` to `approved`, README index updated. `lessons_check.py` passes on both (0 problems). The hub `cms` syncs approved posts only; the site stays noindex.
 - **Not done:** post 02 (TRT-LLM and the 256-token budget) stays draft.
+
+## Step 178 — Lessons rework: English only, short, PNG figures, no repo references (2026-10-25) · `docs/lessons/`
+
+- **Did:** after the user's feedback, posts 01, 02 and 03 were cut to the new limits (series/concept 1,500 words, fieldnote 800), the Vietnamese box was replaced by an English "Key results" block at the top, ASCII diagrams became PNG charts drawn by scripts in `docs/lessons/figures/`, and file:line and repo paths left the visible text. Posts 01 and 03 went back from `approved` to `review`.
+- **Check script:** `lessons_check.py` now requires "Key results", enforces the word limits, checks image alt text and files, and rejects repo paths in the visible text. Unit tests: 9 pass.
+- **Not done:** the user has not re-read the posts; the hub still serves the older copies of 01 and 03 until the cms sync PR is merged.
