@@ -36,6 +36,6 @@ Then `status` moves `draft` to `review` to `approved`. The user approves.
 
 | file | kind | title | status |
 |---|---|---|---|
-| [01-anatomy-of-one-l4.md](01-anatomy-of-one-l4.md) | series | Anatomy of one L4 | review |
+| [01-anatomy-of-one-l4.md](01-anatomy-of-one-l4.md) | series | Anatomy of one L4 | approved |
 | [02-trtllm-token-budget.md](02-trtllm-token-budget.md) | fieldnote | TRT-LLM and the 256-token budget | draft |
-| [03-kv-cache-and-paged-attention.md](03-kv-cache-and-paged-attention.md) | concept | KV cache and paged attention | review |
+| [03-kv-cache-and-paged-attention.md](03-kv-cache-and-paged-attention.md) | concept | KV cache and paged attention | approved |

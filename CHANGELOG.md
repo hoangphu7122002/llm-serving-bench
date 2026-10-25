@@ -1881,3 +1881,8 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **Did:** after the user's feedback, posts 01, 02 and 03 were cut to the new limits (series/concept 1,500 words, fieldnote 800), the Vietnamese box was replaced by an English "Key results" block at the top, ASCII diagrams became PNG charts drawn by scripts in `docs/lessons/figures/`, and file:line and repo paths left the visible text. Posts 01 and 03 went back from `approved` to `review`.
 - **Check script:** `lessons_check.py` now requires "Key results", enforces the word limits, checks image alt text and files, and rejects repo paths in the visible text. Unit tests: 9 pass.
 - **Not done:** the user has not re-read the posts; the hub still serves the older copies of 01 and 03 until the cms sync PR is merged.
+
+## Step 179 — Lessons 01 and 03 approved again after the rework (2026-10-25) · `docs/lessons/`
+
+- **Did:** the user approved the reworked posts 01 and 03 (`review` to `approved`, README index updated). Post 02 stays `draft`. `lessons_check.py` passes (0 problems).
+- **Not done:** the independent numeric re-review of Step 178 was still running when the user approved.
