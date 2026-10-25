@@ -37,11 +37,11 @@ One seed.
 
 ## 3. Reproduce
 
-Run 20261014-0200, cost 9.99 USD.
+Our runs, Oct 2026: one L4 for 2 hours, cost 9.99 USD; we run 3 seeds, 30 steps each.
 
 ## 4. Sources
 
-Note 22, line 3.4.
+- Kwon et al., PagedAttention, https://arxiv.org/abs/2309.06180, section 4.2.
 
 {lc.CLOSING}
 """
@@ -126,3 +126,31 @@ def test_repo_refs_images_and_word_limit(tmp_path):
     assert any("image file not found" in x for x in out)
     long = GOOD.replace("One seed.", "word " * 900)
     assert any("words; the limit" in x for x in _check(long, tmp_path))
+
+
+def test_repo_internal_refs_fail_anywhere_visible(tmp_path):
+    for ref in (
+        "Note 22, section 3.",
+        "notes 13 and 20.",
+        "CHANGELOG Step 167.",
+        "Step 80 has it.",
+        "Report chapter 7.",
+        "Chapter 5 says so.",
+        "Run `make session PLAN=x`.",
+        "Figure script 01_memory_split.py.",
+        "Run 20261014-0200_session19b_trtllm-l4-screen.",
+        "Server log of session 4.",
+        "Runs 24a and 29a.",
+    ):
+        out = _check(GOOD.replace("- Kwon et al.", f"- {ref} Kwon et al."), tmp_path)
+        assert any("repo-internal" in x for x in out), ref
+    fenced = GOOD.replace("python run.py --rate 0.123", "make dry PLAN=one-l4-edge-seeds")
+    assert any("repo-internal" in x for x in _check(fenced, tmp_path))
+    (tmp_path / "CHANGELOG.md").write_text("Step 167", encoding="utf-8")
+    hidden = GOOD.replace("One seed.", "One seed. <!-- src: CHANGELOG.md --> <!-- calc: 1 + 1 = 2 -->")
+    assert _check(hidden, tmp_path) == []
+
+
+def test_repo_path_fails_in_sources_too(tmp_path):
+    out = _check(GOOD.replace("- Kwon et al.", "- results/runs/x/smoke.json; Kwon et al."), tmp_path)
+    assert any("repo path" in x for x in out)

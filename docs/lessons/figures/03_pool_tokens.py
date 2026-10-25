@@ -9,19 +9,19 @@ import matplotlib.pyplot as plt
 
 # KV pool in tokens, measured from SGLang server logs, all on 1 x L4.
 # First three: feasibility spike, report Chapter 5 (52,311 / 77,171 / 154,343).
-# Final configuration: run 24a, docs/notes/32 section 4 (200,067).
+# Final configuration: run 29a server log, `#tokens: 200084` (run 24a logged 200,067, note 32 section 4).
 # Three models on one L4: run 25c, docs/notes/26 and report Chapter 4 (28.8k = 28,800).
 POOLS = {
     "bf16 weights,\nbf16 KV": 52_311,
     "FP8 weights,\nbf16 KV": 77_171,
     "FP8 weights,\nFP8 KV": 154_343,
-    "final config\n(FP8, FP8)": 200_067,
+    "final config\n(FP8, FP8)": 200_084,
     "3 models\nco-hosted": 28_800,
 }
-# Peak pool use at 225 users, run 24a: max token usage 0.11 of 200,067, about 22k (docs/notes/32 section 4).
+# Peak pool use at 225 users, run 24a: max token usage 0.11 of the pool, about 22k (docs/notes/32 section 4).
 PEAK_USE = 22_000
 
-BLUE, ORANGE = "#2a78d6", "#eb6834"
+BLUE, ORANGE, DARK = "#2a78d6", "#eb6834", "#0b3a75"
 INK, MUTED = "#1f1f1f", "#55544f"
 
 
@@ -35,11 +35,13 @@ def main() -> None:
         colour = ORANGE if "co-hosted" in row else BLUE
         ax.barh(y, POOLS[row] / 1000, height=0.62, color=colour)
         ax.text(POOLS[row] / 1000 + 3, y, f"{POOLS[row]:,}", ha="left", va="center", color=INK, fontsize=14)
-    ax.axvline(PEAK_USE / 1000, color=INK, linestyle="--", linewidth=1.5)
+    # Peak use as a dark segment inside the final-config bar only (a vertical line crossed every bar).
+    final = rows.index(next(r for r in rows if r.startswith("final")))
+    ax.barh(final, PEAK_USE / 1000, height=0.62, color=DARK)
     ax.text(
-        PEAK_USE / 1000 + 3,
-        len(rows) - 0.55,
-        "peak use at 225 users: about 22,000\n(11 % of the final pool)",
+        2,
+        len(rows) - 0.25,
+        "dark segment: peak use at 225 users,\nabout 22,000 tokens (11 % of the final pool)",
         ha="left",
         va="top",
         color=INK,

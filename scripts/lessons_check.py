@@ -15,7 +15,11 @@ Three checks per post (`docs/lessons/NN-slug.md`; README, TEMPLATE and STYLE are
 3. shape    front matter fields and values; "Key results", "Limits", "Reproduce" and "Sources"
             headings; the closing line; word limit (series/concept 1500, fieldnote/method 800, the
             fenced code, Reproduce and Sources not counted); every image has alt text and an existing
-            file; no repo path or `file:line` in the visible text (a post must stand without the repo).
+            file; no repo path or `file:line` in the visible text, Reproduce and Sources included, and
+            no repo-internal reference anywhere visible, code blocks included: Note NN, CHANGELOG,
+            Step NN, report chapter, `make` target, figure script (NN_name.py), run folder or run id
+            (session 4, run 24a). The repo is private, so a post must stand without it; the
+            <!-- src: --> and <!-- calc: --> markers keep the trail and are stripped on sync.
 
 Usage:  python scripts/lessons_check.py [FILE ...]      (default: docs/lessons/[0-9]*.md)
 Output: one line per problem, `path:line: [check] message`; exit 1 if any, else 0. Stdlib only.
@@ -45,6 +49,17 @@ CLOSING = "Written with Claude Code. Numbers checked against the runs under Sour
 REPO_REF = re.compile(
     r"\b[\w/.-]+\.(?:py|yaml|yml|md|json|sh):\d+|(?<![\w/])(?:docs|scripts|results|src|config|tests|report|slides|endpoint)/[\w./-]+"
 )
+# Repo-internal references a reader of the published post cannot follow (the repo is private).
+INTERNAL_REF = [
+    re.compile(
+        r"\bnotes?\s+\d{1,3}\b|\bchangelog\b|\breport\s+chapters?\b|\bchapters?\s+\d"
+        r"|\bsessions?\s+\d|\bruns?\s+\d{1,3}[a-z]\b",
+        re.I,
+    ),
+    re.compile(
+        r"\bSteps?\s+\d|(?:^\s*|`)make\s+[a-z][\w-]*|\b\d{2}_[\w-]+\.py\b|\b20\d{6}-\d{4,6}(?:_[\w-]+)?"
+    ),
+]
 IMAGE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)")
 
 # A number: 1,518 · 0.906 · 12 · not part of a word, a version (v0.5.20, 1.3.0rc29) or a path.
@@ -220,9 +235,24 @@ def check_body(lines: list[str], end: int, kind: str, path: Path | None) -> list
                 skip_level = 0
             if any(re.search(rf"\b{s}\b", h.group(2)) for s in UNCHECKED_SECTIONS):
                 skip_level = level
-        if skip_level or in_fence:
-            continue
         text = COMMENT.sub(" ", line)
+        if any(rx.search(URL.sub(" ", text)) for rx in INTERNAL_REF):
+            probs.append(
+                (
+                    i,
+                    "repo-internal reference (Note, CHANGELOG Step, report chapter, make target, "
+                    "figure script, run id) in the visible text; keep it in a <!-- src: --> marker",
+                )
+            )
+        if in_fence:
+            continue
+        visible = IMAGE.sub(" ", URL.sub(" ", text))
+        if REPO_REF.search(visible):
+            probs.append(
+                (i, "repo path or file:line in the visible text (drop it; keep it in a <!-- src: --> marker)")
+            )
+        if skip_level:
+            continue
         words += len(text.split())
         for m in IMAGE.finditer(text):
             if not m.group(1).strip():
@@ -233,9 +263,6 @@ def check_body(lines: list[str], end: int, kind: str, path: Path | None) -> list
                 and not (path.parent / m.group(2)).is_file()
             ):
                 probs.append((i, f"image file not found: {m.group(2)}"))
-        visible = IMAGE.sub(" ", URL.sub(" ", text))
-        if REPO_REF.search(INLINE_CODE.sub(lambda m: m.group(0), visible)):
-            probs.append((i, "repo path or file:line in the visible text (move it to Sources or drop it)"))
     limit = WORD_LIMITS.get(kind)
     if limit and words > limit:
         probs.append((end + 1, f"{words} words; the limit for a {kind} is {limit}"))
