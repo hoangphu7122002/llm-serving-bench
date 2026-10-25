@@ -1855,6 +1855,12 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **Plan:** Phase 0 free (bucketed wait table, hit-by-bucket, offload answer identity, prefill roofline, GPU clock and throttle sampler, paired ABBA runner, cost per user); Phase 1 short-first scheduling, TRT-LLM L4 with budget 2048, async scheduling; Phase 2 paired offload; Phase 3 Poisson, burst, soak; Phase 4 VLM image tokens. About 19-23 USD of GPU after the credit reset, none before.
 - **Not done:** no GPU run, no code. Open decisions in section 5 of the plan.
 
+## Step 174 — GPU optimization plan: nine method rules from the reference engineer's two documents, six more measuring tasks (proposal, nothing run, 2026-10-25) · `docs/plan/gpu-optimization-plan.md`
+
+- **Did:** read PHASE1.md and OPTIMIZATION.md of zipformer-asr-lite in full and added section 0b (nine rules with where each lands in our plan), a hypothesis table with status (inferred vs measured), Phase 0 tasks 0.8-0.13 (cost fit a + b x tokens, noise gate and parity, load-generator probe, engine request-path page, ceiling arithmetic, recompute promise) and task 1.4 (pool ready after warm-up).
+- **Checked against the repo:** `slo_table.py` already recomputes the SLO table from raw files; `VALIDATE_WORKERS` exists because 4 x L4 hit client lag (Step 85); no per-run clock or throttle record, no (a, b) fit, no noise gate.
+- **Not done:** no run, no code. Limits: the reference numbers are from one RTX 3060 and other models, only the method transfers.
+
 ## Step 175 — Lessons skeleton: README, TEMPLATE, STYLE, `lessons_check.py` (2026-10-25) · `docs/lessons/`
 
 - **Did:** added `docs/lessons/` for a blog-style series about this repo (kinds `series`, `concept`, `fieldnote`, `method`; status `draft`, `review`, `approved`; files flat `NN-slug.md`). `README.md` is the index and the process, `TEMPLATE.md` the fieldnote skeleton, `STYLE.md` builds on `report/STYLE.md`.
