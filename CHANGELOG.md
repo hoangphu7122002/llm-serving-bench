@@ -1860,3 +1860,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **Did:** read PHASE1.md and OPTIMIZATION.md of zipformer-asr-lite in full and added section 0b (nine rules with where each lands in our plan), a hypothesis table with status (inferred vs measured), Phase 0 tasks 0.8-0.13 (cost fit a + b x tokens, noise gate and parity, load-generator probe, engine request-path page, ceiling arithmetic, recompute promise) and task 1.4 (pool ready after warm-up).
 - **Checked against the repo:** `slo_table.py` already recomputes the SLO table from raw files; `VALIDATE_WORKERS` exists because 4 x L4 hit client lag (Step 85); no per-run clock or throttle record, no (a, b) fit, no noise gate.
 - **Not done:** no run, no code. Limits: the reference numbers are from one RTX 3060 and other models, only the method transfers.
+
+## Step 175 — Lessons skeleton: README, TEMPLATE, STYLE, `lessons_check.py` (2026-10-25) · `docs/lessons/`
+
+- **Did:** added `docs/lessons/` for a blog-style series about this repo (kinds `series`, `concept`, `fieldnote`, `method`; status `draft`, `review`, `approved`; files flat `NN-slug.md`). `README.md` is the index and the process, `TEMPLATE.md` the fieldnote skeleton, `STYLE.md` builds on `report/STYLE.md`.
+- **Check script:** `scripts/lessons_check.py` verifies that every decimal, percentage and user count in a post appears in the results table, a note or this file; scans for keys, account names, private paths and course context; checks front matter, the Limits, Reproduce and Sources sections, the Vietnamese box and the closing line. Unit test `tests/unit/scripts/test_lessons_check.py` (8 tests, ruff clean).
+- **Not done:** no post yet. Three pilots follow (series part 3, fieldnote B4, concept KV cache). Publication is unlisted until the user approves; the hub repo takes approved posts only.
