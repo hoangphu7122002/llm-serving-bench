@@ -1,0 +1,115 @@
+"""lessons_check: number tracing, leak patterns, post shape (front matter, sections, closing line)."""
+
+from script_loader import load_script
+
+lc = load_script("lessons_check")
+
+CORPUS = lc.numbers_in(
+    "standard 0.906 ± 0.017 at U=225; prefix hit 23.1 % -> 34.6 %; 1 297 users; 1,518 users"
+)
+
+GOOD = f"""---
+title: "A post"
+description: "One line."
+pubDatetime: 2026-10-25T00:00:00Z
+kind: fieldnote
+series: field notes
+part: 4
+tags: [trtllm, l4]
+status: draft
+---
+
+## 1. Symptom
+
+Standard attainment was 0.906 at U=225, with 1,297 users elsewhere.
+
+```bash
+python run.py --rate 0.123
+```
+
+## 2. Limits
+
+One seed.
+
+## 3. Reproduce
+
+Run 20261014-0200, cost 9.99 USD.
+
+## 4. Sources
+
+Note 22, line 3.4.
+
+> **Học nhanh** — một dòng.
+
+{lc.CLOSING}
+"""
+
+
+def _check(text, tmp_path, corpus=CORPUS):
+    p = tmp_path / "04-post.md"
+    p.write_text(text, encoding="utf-8")
+    return lc.check_file(p, corpus, root=tmp_path)
+
+
+def test_canon_drops_separators_and_trailing_zeros():
+    assert lc.canon("1,518") == "1518"
+    assert lc.canon("0.90") == "0.9"
+    assert lc.canon("12.0") == "12"
+    assert {"1297", "1518", "0.906", "34.6"} <= CORPUS
+
+
+def test_claimed_numbers_catch_decimals_percent_users_and_skip_versions():
+    line = "SGLang v0.5.20 and 1.3.0rc29: 0.667 at U=260, 12 % misses, 225 users, `0.555` in code"
+    assert lc.claimed_numbers(line) == ["0.667", "12", "225", "260"]
+
+
+def test_good_post_passes(tmp_path):
+    assert _check(GOOD, tmp_path) == []
+
+
+def test_untraced_number_is_reported_with_its_line(tmp_path):
+    out = _check(GOOD.replace("0.906 at", "0.912 at"), tmp_path)
+    assert len(out) == 1 and "[number]" in out[0] and "0.912" in out[0] and ":14:" in out[0]
+
+
+def test_calc_marker_accepts_correct_arithmetic_only(tmp_path):
+    ok = GOOD.replace("elsewhere.", "elsewhere, a ratio of 4.03. <!-- calc: 0.906 / 0.225 = 4.03 -->")
+    assert _check(ok, tmp_path) == []
+    bad = ok.replace("= 4.03 -->", "= 4.10 -->").replace("of 4.03", "of 4.10")
+    assert any("calc does not hold" in x for x in _check(bad, tmp_path))
+
+
+def test_src_marker_adds_that_file(tmp_path):
+    (tmp_path / "report.md").write_text("rag 0.492", encoding="utf-8")
+    text = GOOD.replace("elsewhere.", "elsewhere; rag 0.492. <!-- src: report.md -->")
+    assert _check(text, tmp_path) == []
+    missing = text.replace("src: report.md", "src: nope.md")
+    assert any("src file not found" in x for x in _check(missing, tmp_path))
+
+
+def test_leaks_fail(tmp_path):
+    for leak in (
+        "key sk-abcdefghijklmnop",
+        "ghp_" + "a" * 36,
+        "AKIA" + "ABCDEFGHIJKLMNOP",
+        "account 123456789012",
+        "mail someone@example.com",
+        "path /Users/hoangphu/Triton",
+        "workspace ngocle",
+        "https://x.io/a?token=abc",
+        "the HCMUT course",
+    ):
+        out = _check(GOOD.replace("One seed.", f"One seed. {leak}"), tmp_path)
+        assert any("[leak]" in x for x in out), leak
+
+
+def test_shape_needs_fields_sections_box_and_closing_line(tmp_path):
+    out = _check(
+        GOOD.replace("kind: fieldnote", "kind: essay").replace("## 2. Limits", "## 2. Caveats"), tmp_path
+    )
+    assert any("kind 'essay'" in x for x in out)
+    assert any("'Limits' section" in x for x in out)
+    out = _check(GOOD.replace("status: draft\n", "").replace("Học nhanh", "Quick"), tmp_path)
+    assert any("'status'" in x for x in out) and any("Học nhanh" in x for x in out)
+    out = _check(GOOD.replace(lc.CLOSING, "Thanks for reading."), tmp_path)
+    assert any("last line" in x for x in out)

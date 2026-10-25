@@ -1,0 +1,38 @@
+# Lessons
+
+A blog-style series about this repository: what we built to serve LLMs on one L4 and what the measurements showed. Readers are engineers new to the repo. Posts are in English; each ends with a short Vietnamese box ("Học nhanh").
+
+Posts are drafts here. The hub repo (`cms`) publishes only posts with `status: approved`.
+
+## Kinds
+
+| kind | question it answers | length | open with |
+|---|---|---|---|
+| `series` | what is this system and how does it work (branch A, parts 0-10) | 1,500-2,500 words | 3-5 line Motivation, then a results table |
+| `fieldnote` | what surprised us (branch B, about 13 posts) | about 1,000 words | the symptom |
+| `concept` | how does one mechanism work (KV cache, paged attention, ...) | 1,500-2,500 words | a worked numeric example |
+| `method` | how do we measure or decide | 1,000-1,500 words | the question and the rule |
+
+## Files
+
+- `NN-slug.md`, flat, `NN` is a running number in the order files are created.
+- `TEMPLATE.md` is the skeleton. `STYLE.md` is the writing checklist. Neither is a post.
+- Front matter fields: `title`, `description`, `pubDatetime`, `kind`, `series`, `part`, `tags`, `status` (`draft`, `review`, `approved`).
+
+## Checks before a human reads a draft
+
+```bash
+python scripts/lessons_check.py              # all posts
+python scripts/lessons_check.py docs/lessons/NN-slug.md
+```
+
+1. Author writes.
+2. `scripts/lessons_check.py` checks that numbers appear in the repo's sources, that nothing private leaks, and that the post has the required shape.
+3. An independent reviewer checks every numeric sentence and flags prose that sounds machine-written.
+
+Then `status` moves `draft` to `review` to `approved`. The user approves.
+
+## Index
+
+| file | kind | title | status |
+|---|---|---|---|
