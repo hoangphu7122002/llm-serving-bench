@@ -1,6 +1,6 @@
 # Lessons
 
-A blog-style series about this repository: what we built to serve LLMs on one L4 and what the measurements showed. Readers are engineers new to the repo. Posts are in English; each ends with a short Vietnamese box ("Học nhanh").
+A blog-style series about this repository: what we built to serve LLMs on one L4 and what the measurements showed. Readers are engineers new to the repo. Posts are in English only and short (series/concept up to 1,500 words, fieldnote/method up to 800); each opens with a "Key results" block and uses PNG figures drawn by scripts in `figures/`.
 
 Posts are drafts here. The hub repo (`cms`) publishes only posts with `status: approved`.
 
@@ -36,6 +36,6 @@ Then `status` moves `draft` to `review` to `approved`. The user approves.
 
 | file | kind | title | status |
 |---|---|---|---|
-| [01-anatomy-of-one-l4.md](01-anatomy-of-one-l4.md) | series | Anatomy of one L4 | approved |
+| [01-anatomy-of-one-l4.md](01-anatomy-of-one-l4.md) | series | Anatomy of one L4 | review |
 | [02-trtllm-token-budget.md](02-trtllm-token-budget.md) | fieldnote | TRT-LLM and the 256-token budget | draft |
-| [03-kv-cache-and-paged-attention.md](03-kv-cache-and-paged-attention.md) | concept | KV cache and paged attention | approved |
+| [03-kv-cache-and-paged-attention.md](03-kv-cache-and-paged-attention.md) | concept | KV cache and paged attention | review |

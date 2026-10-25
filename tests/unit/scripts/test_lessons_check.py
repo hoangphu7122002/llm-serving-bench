@@ -19,6 +19,10 @@ tags: [trtllm, l4]
 status: draft
 ---
 
+## Key results
+
+Standard attainment was 0.906 at U=225.
+
 ## 1. Symptom
 
 Standard attainment was 0.906 at U=225, with 1,297 users elsewhere.
@@ -38,8 +42,6 @@ Run 20261014-0200, cost 9.99 USD.
 ## 4. Sources
 
 Note 22, line 3.4.
-
-> **Học nhanh** — một dòng.
 
 {lc.CLOSING}
 """
@@ -68,7 +70,7 @@ def test_good_post_passes(tmp_path):
 
 
 def test_untraced_number_is_reported_with_its_line(tmp_path):
-    out = _check(GOOD.replace("0.906 at", "0.912 at"), tmp_path)
+    out = _check(GOOD.replace("0.906 at", "0.912 at", 1), tmp_path)
     assert len(out) == 1 and "[number]" in out[0] and "0.912" in out[0] and ":14:" in out[0]
 
 
@@ -109,7 +111,18 @@ def test_shape_needs_fields_sections_box_and_closing_line(tmp_path):
     )
     assert any("kind 'essay'" in x for x in out)
     assert any("'Limits' section" in x for x in out)
-    out = _check(GOOD.replace("status: draft\n", "").replace("Học nhanh", "Quick"), tmp_path)
-    assert any("'status'" in x for x in out) and any("Học nhanh" in x for x in out)
+    out = _check(GOOD.replace("status: draft\n", "").replace("Key results", "Summary"), tmp_path)
+    assert any("'status'" in x for x in out) and any("Key results" in x for x in out)
     out = _check(GOOD.replace(lc.CLOSING, "Thanks for reading."), tmp_path)
     assert any("last line" in x for x in out)
+
+
+def test_repo_refs_images_and_word_limit(tmp_path):
+    bad = GOOD.replace(
+        "## 2. Limits", "See scripts/run.py:42 and `docs/x.md`.\n\n![](missing.png)\n\n## 2. Limits"
+    )
+    out = _check(bad, tmp_path)
+    assert any("repo path" in x for x in out) and any("alt text" in x for x in out)
+    assert any("image file not found" in x for x in out)
+    long = GOOD.replace("One seed.", "word " * 900)
+    assert any("words; the limit" in x for x in _check(long, tmp_path))

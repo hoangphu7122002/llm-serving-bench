@@ -12,8 +12,10 @@ Three checks per post (`docs/lessons/NN-slug.md`; README, TEMPLATE and STYLE are
 2. leaks    API keys (sk-, ghp_, github_pat_, hf_, AKIA), 12-digit AWS account ids, e-mail addresses,
             private paths, account and machine names, tokens in URLs, course context.
             Extra patterns: env LESSONS_DENY="name1,name2" (kept out of git on purpose).
-3. shape    front matter fields and values; "Limits", "Reproduce" and "Sources" headings; the
-            "Học nhanh" box; the closing line.
+3. shape    front matter fields and values; "Key results", "Limits", "Reproduce" and "Sources"
+            headings; the closing line; word limit (series/concept 1500, fieldnote/method 800, the
+            fenced code, Reproduce and Sources not counted); every image has alt text and an existing
+            file; no repo path or `file:line` in the visible text (a post must stand without the repo).
 
 Usage:  python scripts/lessons_check.py [FILE ...]      (default: docs/lessons/[0-9]*.md)
 Output: one line per problem, `path:line: [check] message`; exit 1 if any, else 0. Stdlib only.
@@ -36,10 +38,14 @@ SOURCES = ("docs/reports/results-slo-table.md", "docs/notes/*.md", "CHANGELOG.md
 KINDS = {"series", "concept", "fieldnote", "method"}
 STATUSES = {"draft", "review", "approved"}
 REQUIRED_FIELDS = ("title", "description", "pubDatetime", "kind", "series", "part", "tags", "status")
-REQUIRED_SECTIONS = ("Limits", "Reproduce", "Sources")
+REQUIRED_SECTIONS = ("Key results", "Limits", "Reproduce", "Sources")
+WORD_LIMITS = {"series": 1500, "concept": 1500, "fieldnote": 800, "method": 800}
 UNCHECKED_SECTIONS = ("Reproduce", "Sources")
 CLOSING = "Written with Claude Code. Numbers checked against the runs under Sources."
-QUICK_BOX = "Học nhanh"
+REPO_REF = re.compile(
+    r"\b[\w/.-]+\.(?:py|yaml|yml|md|json|sh):\d+|(?<![\w/])(?:docs|scripts|results|src|config|tests|report|slides|endpoint)/[\w./-]+"
+)
+IMAGE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)")
 
 # A number: 1,518 · 0.906 · 12 · not part of a word, a version (v0.5.20, 1.3.0rc29) or a path.
 NUM = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
@@ -163,7 +169,9 @@ def front_matter(lines: list[str]) -> tuple[dict[str, str], int]:
     return {}, -1
 
 
-def check_shape(lines: list[str], fm: dict[str, str], end: int) -> list[tuple[int, str]]:
+def check_shape(
+    lines: list[str], fm: dict[str, str], end: int, path: Path | None = None
+) -> list[tuple[int, str]]:
     probs: list[tuple[int, str]] = []
     if end < 0:
         return [(1, "no front matter (--- block at the top)")]
@@ -186,11 +194,51 @@ def check_shape(lines: list[str], fm: dict[str, str], end: int) -> list[tuple[in
     for name in REQUIRED_SECTIONS:
         if not any(re.search(rf"\b{name}\b", h) for h in headings):
             probs.append((end + 1, f"missing a '{name}' section"))
-    if not any(QUICK_BOX in x for x in lines):
-        probs.append((end + 1, f"missing the '{QUICK_BOX}' box"))
+    probs += check_body(lines, end, kind, path)
     body = [x.strip().strip("*_ ") for x in lines if x.strip()]
     if not body or body[-1] != CLOSING:
         probs.append((len(lines), f"last line must be: {CLOSING}"))
+    return probs
+
+
+def check_body(lines: list[str], end: int, kind: str, path: Path | None) -> list[tuple[int, str]]:
+    """Word limit, images and repo references in the visible text."""
+    probs: list[tuple[int, str]] = []
+    words = 0
+    in_fence = False
+    skip_level = 0
+    for i, line in enumerate(lines, start=1):
+        if i - 1 <= end:
+            continue
+        if line.strip().startswith("```"):
+            in_fence = not in_fence
+            continue
+        h = HEADING.match(line) if not in_fence else None
+        if h:
+            level = len(h.group(1))
+            if skip_level and level <= skip_level:
+                skip_level = 0
+            if any(re.search(rf"\b{s}\b", h.group(2)) for s in UNCHECKED_SECTIONS):
+                skip_level = level
+        if skip_level or in_fence:
+            continue
+        text = COMMENT.sub(" ", line)
+        words += len(text.split())
+        for m in IMAGE.finditer(text):
+            if not m.group(1).strip():
+                probs.append((i, "image without alt text"))
+            if (
+                path is not None
+                and not m.group(2).startswith("http")
+                and not (path.parent / m.group(2)).is_file()
+            ):
+                probs.append((i, f"image file not found: {m.group(2)}"))
+        visible = IMAGE.sub(" ", URL.sub(" ", text))
+        if REPO_REF.search(INLINE_CODE.sub(lambda m: m.group(0), visible)):
+            probs.append((i, "repo path or file:line in the visible text (move it to Sources or drop it)"))
+    limit = WORD_LIMITS.get(kind)
+    if limit and words > limit:
+        probs.append((end + 1, f"{words} words; the limit for a {kind} is {limit}"))
     return probs
 
 
@@ -257,7 +305,7 @@ def check_file(path: Path, corpus: set[str], root: Path = ROOT) -> list[str]:
     fm, end = front_matter(lines)
     out = []
     for check, probs in (
-        ("shape", check_shape(lines, fm, end)),
+        ("shape", check_shape(lines, fm, end, path)),
         ("leak", check_leaks(lines)),
         ("number", check_numbers(lines, end, corpus, root)),
     ):

@@ -13,6 +13,10 @@ status: draft
 <!-- Delete the guidance comments. Series and concept posts open with 3-5 lines of Motivation and a
 results table; fieldnotes open with the symptom (this skeleton). Use "we". -->
 
+## Key results
+
+<!-- 3-5 lines or a small table, numbers only. -->
+
 ## 1. Symptom
 
 <!-- What we saw, with the number. 3-5 lines. -->
@@ -25,7 +29,7 @@ results table; fieldnotes open with the symptom (this skeleton). Use "we". -->
 
 ### 3.1 How we found it
 
-<!-- The steps, the dead ends, the run ids. Short code with file:line where it helps. -->
+<!-- The steps, the dead ends, the run ids. Generic code only, no repo paths. -->
 
 ### 3.2 The cause
 
@@ -45,10 +49,6 @@ results table; fieldnotes open with the symptom (this skeleton). Use "we". -->
 
 ## 7. Sources
 
-<!-- CHANGELOG steps, notes (docs/notes/NN), run folders. -->
-
-> **Học nhanh**
->
-> - 5-7 dòng tiếng Việt, đơn giản, mỗi dòng một ý có con số.
+<!-- Run ids; the repo steps and notes belong here (not number-checked, stripped from nothing). -->
 
 Written with Claude Code. Numbers checked against the runs under Sources.
