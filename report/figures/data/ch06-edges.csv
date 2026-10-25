@@ -1,0 +1,4 @@
+layout,gpus,holds,fails,per_gpu_holds,per_gpu_fails,per_usd_h_holds,per_usd_h_fails,usd_per_gpu_hour
+1xL4,1,225,260,225.0,260.0,281.25,325.0,0.8
+2xL4 length-aware,2,640,800,320.0,400.0,400.0,500.0,0.8
+4xL4 2 long + 2 short,4,1200,1500,300.0,375.0,375.0,468.75,0.8

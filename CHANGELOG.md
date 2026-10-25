@@ -1447,7 +1447,426 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - SGLang U=350: 0.991 / 0.928 / 0.995 (0.971 +- 0.038, mean - sd 0.933): passes. vLLM U=300: 1.000 x 3. Client lag 58-64 ms (> 50 ms gate): slightly pessimistic. vLLM edge between 300 and 400 not searched.
 - Note 28, compute-log rows, light results of 27d / 27e.
 
-## Step 118 — Plan 27f: vLLM VLM images at U=350, 3 seeds (2026-10-16)
+## Step 119 — Note 34: plan for a Modal spike before building the proxy (2026-10-16)
+
+- Seven tests (SSE longevity, parallel streams, cold-start behaviour, scaler latency, replica choice, auth / RTT, real SGLang behind the wrapper) answer the open items of note 33; six run on CPU with a fake engine. Budget read from billing: main ~$0.75, backup ~$1.76; estimated ~$0.6 in total. Table of architecture changes per result. Plan only; code PR and run come after the merge.
+- `docs/notes/34-modal-spike-plan.md`, structure.md.
+
+## Step 120 — Code for the Modal spike (note 34): fake engine, Modal app, probes S1-S6 (2026-10-16)
+
+- `scripts/spike/modal_probe/`: `fake_engine.py` (raw ASGI SSE engine, TTFT / TPOT / start-up delay set per request or deploy), `app.py` (one Modal app per variant from env: `PROBE_VARIANT`, `PROBE_START_DELAY`, `PROBE_MIN`, `PROBE_MAX_INPUTS`, `PROBE_KIND=asgi|flash`; function timeout 3600 s), `client.py` (probes S1-S6, time caps, light JSON to `results/spike/`).
+- Unit tests run the engine and the client against each other in-process (no Modal). Nothing deployed or run yet; S7 (real SGLang) reuses the existing plan driver and is not in this PR.
+- Found while writing: the default Modal function timeout is 300 s (set to 3600 here, else S1 would measure the default); Flash needs `proxy_regions` and `target_inputs` instead of `max_inputs`.
+
+## Step 121 — Results: Modal spike S1-S6 on CPU with a fake engine (2026-10-17)
+
+- Streams of 30 min work; a cold request gets HTTP 303 after ~151 s and completes (200 after 246 s) when the client follows redirects; `min_containers` takes effect at once (delay = engine start-up); no affinity on a plain URL (200 calls: 159 / 41 over 2 containers); 100-1000 parallel streams show only client-side failures from the laptop, Modal adds containers gradually.
+- Bug fixed: `PROBE_*` env was not visible in the container (baked into the image now); `--follow` added to the client. Note 33 section 11 updated. Cost ~$0.25 (backup). S7 and parts of S2 / S5 / S6 not done.
+- `docs/notes/35-modal-spike-results.md`, `results/spike/`, compute-log row, structure.md.
+
+## Step 122 — Results: Modal spike, in-region probes and scale-down time (2026-10-17)
+
+- From a container in the same region: 100-1000 streams fail <= 0.3% (laptop: 13%); TTFT grows 0.7 -> 10 s because Modal queues without priority; `/health` RTT p50 0.28 s, first token at TTFT 0 p50 0.16 s (entry overhead of a web endpoint); `scaledown_window` 60 / 300 / 600 / 1200 s -> gone after 126 / 354 / 662 / 1268 s (window + ~55-68 s); entry overhead 0.16-0.5 s varies between runs; Flash (old decorator) answered 502, not measured.
+- Architecture notes: keep in-flight below ready capacity (our queue, not Modal's), through-Modal edges to be measured (S7), VLM window ~540 s. Flash deployed but not measured; run cut when the laptop shut down, all apps stopped by hand.
+- `docs/notes/36-modal-spike-in-region.md`, `scripts/spike/modal_probe/remote_client.py`, `results/spike/*-remote.json`, compute-log row.
+
+## Step 123 — Plan and code for S7: the real engine behind a Modal web endpoint (2026-10-17)
+
+- Measures the delta between SGLang on localhost and through the Modal URL (TTFT, TPOT at 8-48 streams of 500/150 tokens and 4-12 of 3000/150), ~$0.3-0.4 of GPU; not a capacity search. `s7_app.py` (1 x L4, benchmark image and Volumes, hard stop 3000 s), probe `s7` in `client.py` (+ TPOT), `remote_client.py --probe s7`, driver `s7_run.py` (credit check, always stops the app). 6 unit tests, no Modal. Stacked on PR #156. Not run yet.
+- `docs/notes/37-s7-plan.md`, structure.md.
+
+## Step 124 — Results: S7, the real SGLang engine behind a Modal web endpoint (2026-10-17)
+
+- TPOT through Modal = direct (25-52 ms, no overhead). TTFT: +0.13 s at p50 with the GPU in the caller's region, +0.2-0.5 s when it is not (GPU landed in eu-south in one run, us-east in the other); p95 overhead +0.1-0.8 s, noisy. Engine bends between 24 and 48 streams of 500/150 tokens. Decision: pin the GPU region of every pool; edges of note 30 are an upper bound through Modal.
+- Bugs found: PATH without the venv bin (flashinfer JIT could not find ninja: container restart loop, ~$0.3 lost), a driver that printed 300 characters and crashed before saving (now saves after each step, wall limit, hard stop 1500 s), a commit during the deploy that broke the upload (do not touch git while deploying).
+- `docs/notes/38-s7-results.md`, `results/spike/*_s7*.json`, compute-log rows. Credit left: backup ~$0.49, main ~$0.40.
+
+## Step 125 — `endpoint/`: the serving endpoint codebase, layers core · adapters · apps (2026-10-17)
+
+- A new project folder (the benchmark code is untouched) in the layout of the owner's servant repo: `core/` (standard library only; one folder per concept: routing, ratelimit, admission, slo, scaling, batch, gateway, ports), `adapters/` (the only place a vendor SDK is imported), `apps/` (composition roots). Logic in small classes (`Router`, `FairShareLimiter`, `SlotLedger`, `ScalingPolicy`, `RetryPolicy`, `GatewayService`, ...).
+- Working today: the gateway (auth, fair share, slot queue with deadline, SSE status frames, stream relay, TTFT / TPOT, `/metrics`) with in-memory adapters, `HttpUpstream` (follows Modal's 303), `ModalScaler`, a fake pool for `make dev`. Planned: Redis admission, SQS tasks, scaler and batch apps. 55 tests; the architecture test forbids vendor SDKs outside `adapters/` and proves it rejects violations. ADR 0001-0004.
+
+## Step 126 — `endpoint/` adapters: Redis, SQS, S3, AWS scaler, Prometheus, wired into the gateway (2026-10-17)
+
+- Adapters (the only place vendor SDKs live): `redis_admission` (slots + queue shared by gateway copies, one Lua script per operation reproducing `SlotLedger`), `redis_usage`, `sqs_tasks` (+ `<queue>-dlq`), `s3_blobs`, `aws_scaler` (one Auto Scaling Group per pool), `prometheus_telemetry`; memory `blobs`. New port `BlobStore`.
+- The gateway picks them by config (`state.backend: memory | redis` with no default, `telemetry: memory | prometheus`); capacity of the config is written at startup (FastAPI lifespan).
+- Core changes the adapters forced: `UsageStore` became async, `Admission` gained `renew` (a long stream must renew its lease or the slot is given away; the gate renews every 30 s) and `stats`, `TaskQueue.dead_letter` takes the task (SQS cannot read a message by its receipt).
+- 84 tests; new `tests/contract/` runs one spec per port against every adapter (fakeredis with Lua, moto); ADR-0005.
+
+## Step 127 — `endpoint/`: Redis and LocalStack in CI-style runs, and the scaler app (2026-10-17)
+
+- `docker-compose.yml` (Redis 7.4, LocalStack 3.8) + `make integration`: the contract tests also run against the real servers (39/39 pass first time: Lua scripts, SQS DLQ, S3 behave like the fakes). PRs #160 and #161.
+- `apps/scaler`: Alertmanager webhook (`POST /alerts`, labels `pool` + `signal`) -> `ScalerService` -> platform (`modal` | `aws` | `memory`) and a reconcile loop that writes `capacity = ready replicas x slots` into the shared Redis. Idempotent (a repeated alert never scales twice), cooldowns (up 120 s, down 600 s), slots taken away before a replica goes, `WarmSchedule` floor before peak hours.
+- The gateway can leave capacity to the scaler (`state.capacity_owner: scaler`, needs redis) and exports `pool_capacity`.
+- `config/prometheus/`: PoolOverload (wait > 5 s or in-flight > 70% for 1 min) and PoolIdle (empty queue, < 10% for 10 min) with promtool unit tests (`make rules`), Alertmanager grouped by pool + signal so N gateway copies scale once.
+- Not verified: the whole loop (Prometheus -> Alertmanager -> scaler -> Modal) with real containers; `ModalScaler.ready_replicas` may count a starting container.
+
+## Step 128 — `endpoint/`: Batch API and batch worker (2026-10-17)
+
+- `apps/batch_api`: OpenAI-style `POST /v1/files`, `POST /v1/batches`, `GET /v1/batches/{id}`, `POST .../cancel`, `GET /v1/files/{id}/content` (a department sees only its own files and batches; 404 otherwise). Validation fails the batch before anything is queued (not JSON, duplicate `custom_id`, wrong url, no `body.model`).
+- `apps/batch_worker`: pulls tasks from SQS, calls the gateway with the department key and `X-Priority: batch` (so batch uses spare capacity only), stores one result blob per task, counts it once (`BatchStore.record`, idempotent), retries 408/429/5xx with full-jitter backoff, dead-letters after 4 attempts (counted failed), keeps permanent errors (4xx) in `errors.jsonl`; the worker that records the last task assembles `output.jsonl` / `errors.jsonl`. Cancel and the 24 h expiry stop work; late tasks are dropped.
+- New ports `BatchStore` (memory, Redis with Lua CAS) and `GatewayClient` (HTTP). New contract spec `test_batches_contract.py` (also on real Redis, with 20 concurrent records).
+- Limits of v1: a worker that dies between FINALIZING and COMPLETED leaves the batch stuck (no sweeper yet); redrive of the DLQ = a new batch; state in Redis (14 days), not Postgres.
+
+## Step 129 — `endpoint/`: the whole stack in Docker Compose, checked end to end on a fake engine (2026-10-17)
+
+- `make stack`: Redis, LocalStack (SQS, S3 + bucket), fake engine (`apps/fake_engine`, SSE / JSON with set TTFT and TPOT), gateway (`capacity_owner: scaler`, Prometheus metrics), scaler (fake platform, short cooldowns), Batch API, batch worker, Prometheus, Alertmanager; one `Dockerfile`; configs in `config/compose/` (same rules as `config/prometheus/` with shorter `for:`).
+- `scripts/smoke.py` (`make e2e`) **passes on the first full run**: scaler gives `llm-short` 4 slots; chat stream, embeddings; batch of 5 through SQS -> worker -> gateway -> S3 completes; 30 long chats on 4 slots make `PoolOverload` fire, Alertmanager call the scaler and capacity grow 4 -> 8 (28/30 answered 200, 2 waited past 30 s -> 503 by design).
+- Found while wiring: with a platform that starts at 0 replicas the scaler never told it the minimum; the first `reconcile` now sets `max(min_replicas, schedule floor)`. Host ports are 18080 / 18081 / 18090 because 8080 was taken by another project.
+- Not verified: scale-down in the stack (idle needs 10 min quiet), Modal / AWS platforms (no credit), the stuck-FINALIZING case.
+
+## Step 130 — `endpoint/`: failure checks on the stack, all pass (2026-10-17)
+
+- `scripts/chaos.py` (`make chaos`) on the Compose stack, 4/4 PASS: (1) scale down: after a load capacity 4 -> 8 -> 4 once the pool is idle (idle rule 90 s, `down_quiet_s` 60 s in the stack config); (2) a restarting gateway keeps the capacity the scaler wrote (`capacity_owner: scaler`); (3) a batch of 12 completes 12/12 after the worker is killed mid-batch (unacked tasks come back after the visibility timeout, 30 s in the stack); (4) engine stopped: tasks retry, 2 land in `batch-tasks-dlq` after 4 attempts, the batch ends `completed` with 2 failed.
+- `tasks.visibility_timeout_s` is now a config key of the batch apps (default stays 300 s).
+- Still open: Modal / AWS platforms (no credit), a batch stuck in FINALIZING (no sweeper), through-Modal capacity edges.
+
+## Step 131 — `endpoint/`: batch sweeper closes the stuck-FINALIZING gap (2026-10-17)
+
+- `BatchSweeper` (runs inside the batch worker process every `sweep_interval_s`, 60 s): expires a batch past its 24 h window that nobody touches, finalizes a batch whose tasks are all counted but never moved to FINALIZING, assembles again a batch stuck in FINALIZING; a lost result blob fails the batch instead of hiding it. `BatchFinalizer` is now shared by worker and sweeper.
+- `BatchStore` gained `updated_at` (stamped by every status change and counted task), `list_active` and `claim_stale` (atomic, exactly one caller takes a stale batch: two sweepers at once finalize once). Redis: Lua claim, `batches:active` set.
+- Config: `worker.sweep_interval_s`, `worker.stale_s` (300 s; the stack uses 5 s / 20 s).
+- Tests: 130 pass; 65 on real Redis / LocalStack; chaos check 5 on the stack: a batch forced back to FINALIZING with an old `updated_at` is completed by the sweeper (output file written). Smoke test still passes.
+- Still open: Modal / AWS platforms (no credit), through-Modal capacity edges.
+
+
+
+## Step 132 — `endpoint/`: Modal pool app and the stop-everything guard (2026-10-18)
+
+- Plan for the real-GPU check (30 USD of Modal credit, L4 only, no region pin because latency is not under test): cases A cold start, B overload 1->2, C burst 1->4, D idle 4->0, E warm schedule, F kill a container, G gateway restart with 3 replicas, H batch of 200 on the real pool; B, D, F, A first. Each case has a pass condition read from the scaler `/state`, Modal and the chat results; the laptop Compose stack runs the gateway side, and only the pool is on Modal. Each GPU session is approved one batch at a time.
+- `endpoint/deploy/modal/pool.py`: app `llmep-<pool>`, function `serve`, SGLang on 1 L4, weights from the Volume `bench-models`, `min_containers=0` (the scaler raises it), `max_containers=4` as a hard ceiling, `scaledown_window=60 s`, `max-running-requests` = slots per replica. Knobs come from `LLMEP_*` env vars; `LLMEP_POOL` has no default.
+- `endpoint/deploy/modal/down.py`: stops every live app whose name starts with `llmep-` (nothing else in the workspace), `--after-hours N` as a session deadline, `--dry-run`. Unit-tested on the selection.
+- Not verified: the pool has not run yet (image build, cold start, `/health` path), and the JSON field names of `modal app list --json` are assumed (the workspace had no apps to read).
+
+## Step 133 — `endpoint/`: `scripts/modal_check.py` (cases A-H) and a pool path fix (2026-10-18)
+
+- `scripts/modal_check.py --target fake|modal --slots N [A..H]`: the eight cases of Step 132, each PASS/FAIL with the exit code = failures; a sampler checks capacity <= ready replicas x slots while a case runs (modal only). `--target fake` runs the logic on the Compose stack (A and F skip: the fake pool never sits at 0 and has no containers to kill).
+- Fix in `deploy/modal/pool.py`: the Volume folder is `qwen3-4b-instruct-2507` (`LLMEP_MODEL_DIR`); clients still send `qwen3-4b`. The merged version pointed at a folder that does not exist.
+- New Modal workspace `ngocle-31211022553`: secret `hf`, Volumes `bench-models` / `bench-results` / `bench-cache`, qwen3-4b downloaded on CPU. No GPU spent yet.
+- Dry run on the fake Compose stack (slots 4): B, C, D, E, G, H PASS; A and F skip by design. Two script bugs found and fixed first: a load that ends in waves lets in-flight dip under 70% and resets the overload alert (now N steady workers), and one `/metrics` read hit a connection the gateway had just closed (now retried 3 times).
+- Not verified: the pool has never run; A and F have only been exercised as skips.
+
+## Step 134 — `endpoint/`: laptop stack with the pool on Modal as a Modal Server, behind a proxy token (2026-10-18)
+
+- Research before building (docs, SDK 1.6.1, GitHub issues of `modal-client` / `modal-examples`): no issue found about Modal's autoscaler fighting an external controller (the search is keyword-only, so this lowers the doubt, it does not prove anything). Found: `@app.server()` is closer to this design than `web_server` + `@modal.concurrent`: no request queue (no container = error, the gateway already queues), `target_concurrency=0` turns Modal's load-based scaling off so the scaler alone sets the count, `max_concurrency` caps a container, proxy auth is on by default. Overrides written with `update_autoscaler` are reset by the next deploy. Modal's docs and the SDK docstring disagree on the error for a full container (429 vs 503): the gateway must treat both as retryable. Memory snapshots are out (modal-client #4132: restore segfaults ~60% on one H100 case). SGLang can need more than 5 minutes to start (modal-examples #1553), the pool allows 15.
+- `deploy/modal/pool.py` is now a `@app.server` class (`target_concurrency=0`, `max_concurrency` = slots, `min_containers=0`, `max_containers=4`, `scaledown_window=60 s`, 4 CPU and 16 GiB like the earlier runner: the first version set neither and would have started with the default tiny memory). `check` raises one replica, waits for `/health`, sends one chat and returns to 0.
+- `adapters/modal_scaler.py` now drives `modal.Server`: `update_autoscaler(min_containers=n)`; ready replicas = containers "registered to serve requests" (`_experimental_list_containers`, may change; the fallback is `Server.stats()`: `container_total_count - container_creating_at_end_count`).
+- `make modal-up` (`scripts/modal_stack.py`): Redis, LocalStack, Prometheus, Alertmanager in Docker (profile `modal`); gateway, scaler (platform `modal`), Batch API, worker on the host. Templates in `config/modal/*.tmpl.yaml`; values come from `.env.modal` (git-ignored: `MODAL_PROXY_KEY`, `MODAL_PROXY_SECRET`); the pool URL is read from the deployed Server of the active profile. Rendered into `.modal-run/` with mode 600; a missing variable fails at render; nothing is printed. `make modal-down` stops every `llmep-*` app.
+- Decision (with the user): keep SQS and S3 for the batch queue and files. Modal `Queue` has only put / get / iterate: `get` removes the item at once, so a worker that dies loses the task; there is no ack, visibility timeout, attempt count or dead-letter queue. Modal `Dict` has no Lua or sorted sets, so it cannot be the admission state. GPU pool and weights stay on Modal.
+- Pool settings for the checks: 8 slots per replica (`LLMEP_SLOTS=8`, same in `config/modal/scaler.tmpl.yaml`), min 0, max 4, cooldowns 20 s up / 60 s down. Run `modal_check.py --target modal --slots 8`.
+- Tests: `ModalScaler` against a fake `modal.Server`; the templates render to valid YAML and pass the gateway, scaler and batch config loaders. `make modal-up` and the pool have not run (they need the proxy token and the first GPU session). To verify there: that Modal adds no container on its own, that the container count is right while a replica starts, and what a request gets when no container exists.
+
+## Step 135 — `endpoint/`: `DynamoAdmission`, the no-queue slot ledger for the serverless gateway (2026-10-18)
+
+- `adapters/dynamo_admission.py`: Admission port on one DynamoDB item per pool (`capacity`, `version`, `leases`). Every change is a compare-and-set on `version`, so gateway copies never grant more than `capacity`. No waiting queue: a full pool answers False at once, `wait` only re-tries for `timeout_s`. `batch_reserve` keeps slots for chat. Leases lapse by expiry, `renew` extends.
+- Refusals are counted per minute (`refused_since`): with no queue and no replica there is no load to see, so the scaler needs it to scale from 0.
+- Contract test on moto (slot cases, batch reserve, bounded wait, 20 concurrent acquires over 4 copies grant exactly 5, refusal window at capacity 0). The queue cases of the Admission contract do not apply. `test-adapters` extra gets `moto[dynamodb]`.
+- Not verified: the real gateway loop with `wait` returning False quickly; nothing created on AWS.
+
+## Step 136 — `endpoint/`: `DynamoBatchStore`, batch state on DynamoDB (2026-10-18)
+
+- `adapters/dynamo_batches.py`: BatchStore port, one item per batch + one small item per finished task. `transition` / `claim_stale` are conditional updates. `record` is one transaction (finished-task item must not exist + counter bump), so a redelivered task counts as nothing; a transaction conflict is retried with backoff, only a failed condition means "already counted". Non-terminal batches carry `active`; `list_active` scans for it (the table holds jobs, not requests). TTL attribute `ttl` (14 days).
+- The shared BatchStore contract test now also runs on moto (`dynamo`): 24 pass. moto's in-process backend is not thread-safe, so the fixture serializes its calls; real DynamoDB does not need that.
+- Not verified: contention on a real table (moto never conflicts); `list_active` scan cost at large table size.
+
+## Step 137 — `endpoint/`: scaler state in DynamoDB and a scheduled `tick` (2026-10-18)
+
+- New port `ScalerStateStore` (`load` / `save` per pool): `ScalerService` no longer keeps target, last change, last busy time in RAM. `RamScalerState` is the default (core), `adapters/dynamo_scaler_state.py` keeps one item `scaler#<pool>` (same table as `DynamoAdmission`, keys do not overlap). One scaler runs at a time, so there is no compare-and-set.
+- `ScalerService.tick(refused)`: reconcile, then the Prometheus rules evaluated in the service itself: overload after `overload_for_s` (60 s) of load above the rule's fraction, or at once when requests were refused; idle when in-flight is under `idle_fraction` of capacity (the policy still waits `down_quiet_s`). The hysteresis start time is stored with the state. `PoolState.refused` makes the policy scale on refusals: a pool at 0 replicas shows no load.
+- `apps/scaler`: `state.backend: dynamo` (`table`, optional `region_name`, `endpoint_url`) and `run_tick(config)`, what the scheduled function will call. Refusals count since the last change, over at most `refused_window_s`, at minute granularity; the up cooldown covers the overlap.
+- Tests: tick cases (refusal at 0, hysteresis, reset, idle, state across a new service), the state store on moto, and scale-from-zero end to end on one moto table (refused, tick starts a replica, next tick opens slots).
+- Not verified: the scaler Lambda itself (PR 4); capacity lags a ready replica by up to one schedule period unless the function loops inside one invocation.
+
+## Step 138 — `endpoint/`: `state.backend: dynamo` for the gateway, the batch apps and the scaler (2026-10-18)
+
+- `adapters/dynamo_usage.py`: UsageStore on DynamoDB (one item per department and second, ADD + TTL; a snapshot reads the window's seconds in batches). The shared UsageStore contract runs on moto too.
+- Gateway: `state.backend: dynamo` (`table`, `batch_reserve`, `region_name`, `endpoint_url`) builds `DynamoAdmission` + `DynamoUsageStore` on one table; `capacity_owner: scaler` works with it. Serverless setting: `queue_timeout_s: 0`, so a full pool or a pool at 0 answers 503 + Retry-After at once and the refusal is counted. Batch apps: `state.backend: dynamo` builds `DynamoBatchStore` (own table). All additive; the redis and memory paths are untouched.
+- `ScalerService.tick()` no longer dies on a platform error: it logs and the next tick retries (Modal unavailable, throttled).
+- Tests: gateway on moto (slot served, full pool refused at once and counted, config errors), batch config + store wiring, tick with a failing platform.
+- Not verified: the cost of `usage.snapshot` per request on a real table (one batch read of window_s keys per department); response streaming through a Lambda Function URL.
+
+## Step 139 — `endpoint/`: Lambda entry points `apps/serverless` (2026-10-18)
+
+- `apps/serverless/web.py`: `gateway()` / `batch_api()` ASGI factories for the AWS Lambda Web Adapter (Function URL, response streaming). `LLMEP_CONFIG` = the packaged YAML, same files as Compose.
+- `apps/serverless/worker.py`: SQS-event handler, batch size 1 (the 15-minute limit is per task): each message goes through `BatchWorker.handle` with its own receipt (ack / retry with delay / DLQ as in the loop); a raising message is reported in `batchItemFailures` and redelivered. `sweeper_handler` for the 1-minute schedule.
+- `apps/serverless/scaler.py`: schedule handler, several `run_tick` looks per invocation (`LLMEP_TICK_WINDOW_S`, spaced by `reconcile_interval_s`) so capacity follows a ready replica within seconds. The Modal token comes from Parameter Store (`LLMEP_SSM_ENV`) via `adapters/ssm_params.py`, into the environment only. Reserved concurrency 1.
+- Tests: worker (events with real receipts, one failing message), sweeper, scaler loop with a fake sleep, SSM on moto, web factories from YAML. `moto[ssm]` added to test-adapters.
+- Not verified: the Web Adapter streaming a long SSE answer; nothing is packaged or deployed yet.
+
+## Step 140 — `endpoint/`: the serverless stack on a laptop, smoke + chaos pass, packages built (2026-10-18)
+
+- `docker-compose.serverless.yml` (own project `endpoint-sls`, ports 28xxx, image `llm-endpoint:sls`, runs next to the Redis stack): DynamoDB Local + LocalStack (SQS, S3), the gateway (`queue_timeout_s: 0`, `capacity_owner: scaler`, `batch_reserve: 1`) and Batch API under uvicorn, the batch worker loop, and the scaler as a loop over the Lambda handler (`apps.serverless.local scaler`). No Redis, Prometheus or Alertmanager. Configs in `config/serverless/`; `adapters/dynamo_tables.py` creates the two tables.
+- `scripts/serverless_smoke.py` PASS: pool at 0 refuses the first chat (503 + Retry-After), the scheduled scaler sees the refusal and starts a replica, a retry is served; embeddings; batch of 5; a burst of 30 grows capacity 4 -> 8 (8 x 200, 22 x 503, by design).
+- `scripts/serverless_chaos.py`, 5/5 PASS on the fake engine: scale to zero (4 -> 0, one step per ~60 s), gateway restart (capacity kept, next chat served), worker killed (12/12 tasks), engine down (2 tasks to the DLQ, batch ended with them failed), stuck FINALIZING batch closed by the sweeper. Two checks were re-run after fixing the script (a `0` read as "not yet", a capacity the scaler legitimately moved); the platform is the fake one, whose replicas live in the scaler process.
+- `deploy/aws/build.py` builds `app.zip` + layers `deps-web` / `deps-scaler` (wheels for manylinux, Python 3.12, boto3 left to the runtime): scaler function 41.5 MB, web 14.8 MB unzipped (limit 250). Imports checked in a linux/amd64 container (`modal 1.6.1`, the scaler, web and worker modules). Nothing uploaded, nothing created on AWS.
+- Not verified: Lambda itself (Web Adapter streaming, cold start time, SQS trigger with batch size 1), the real Modal pool behind this stack (triton-db runs cases B and D), a scaler restart with a platform that forgets its replicas (the fake one does; Modal keeps them).
+
+## Step 141 — `endpoint/`: Terraform for the serverless stack, planned not applied (2026-10-18)
+
+- `deploy/aws/terraform/`: 55 new resources, all `llmep-*`, tag `project=llmep`: 2 DynamoDB tables (admission + usage + scaler memory, batches), S3 bucket (14-day expiry), SQS queue + DLQ, 5 Lambdas with one least-privilege role each (gateway and Batch API behind streaming Function URLs through the Lambda Web Adapter layer v28 = 1.0.1, worker on an SQS event source with batch size 1 and `ReportBatchItemFailures`, sweeper and scaler every minute), config layers rendered from templates (keys and the Modal proxy secret come from variables, never from the package), DLQ alarm + SNS email, budget `llmep-zero` (1 USD, tag filter). Modal token: SecureString parameters created by hand, read-only IAM on those two names.
+- `SqsTaskQueue` gets `name_prefix` and `create_missing=False` (cloud queues are `llmep-batch-tasks` made by Terraform; the function needs no CreateQueue). Contract test on moto. `build.py` now puts the code at the zip root plus the two Web Adapter run scripts (executable bit kept, tested).
+- `terraform validate` OK; `terraform plan` against the real account: 55 to add, 0 to change, 0 to destroy, every name `llmep`. Nothing applied, no SSM parameter created.
+- Found on the way: the account allows 10 concurrent Lambda executions in total, shared with other `app-*` functions, so the scaler cannot reserve concurrency (it stays under the schedule period instead) and a demo with many streaming callers needs a quota increase first. Written in `deploy/aws/README.md`.
+- Not verified: everything that needs a real apply (Function URL streaming through the adapter, cold start, SQS trigger, the budget tag filter).
+
+## Step 142 — `endpoint/`: first apply on AWS, two Terraform fixes (2026-10-18)
+
+- Applied `deploy/aws/terraform` in `ap-southeast-1` (account of the `default` profile): 55 `llmep-*` resources. `/health` of the gateway and of the Batch API answer 200 through their Function URLs (about 2.3 s on a cold start), a chat without a key is 401, with a key it is 503 because the Modal pool is not deployed (the pool is at 0, a refusal, as designed). The Modal token went into two SecureString parameters by hand, from the active Modal profile; the proxy key/secret and the API keys are in the git-ignored `llmep.tfvars` and the local state.
+- Fix 1: a Function URL with authorization NONE adds both public-access statements to the function's policy by itself; the two `aws_lambda_permission` resources of the same id timed out and conflicted. Removed from Terraform (and from the state).
+- Fix 2: `replace(p, "/llmep/", "")` is a regex in Terraform (a string between slashes), so the scaler's environment variable names came out as `//MODAL_TOKEN_ID`; the scaler failed with `Token missing`, and `tick` logged and carried on instead of crashing, as intended. Now an explicit map name -> variable.
+- Found by running it: the Modal SDK works inside the Lambda (imports, reaches the client). Nothing else is verified yet: streaming of a long answer, a real pool behind the gateway, the SQS trigger under a batch.
+- `build/` is git-ignored.
+
+## Step 143 — `endpoint/`: batch 0 on Modal passed, the pool ran on a real L4 (PR #170, 2026-10-19)
+
+- The Modal pool deployed and `check` passed on a real L4: cold start 235 s (image start to healthy chat), chat OK, back to 0 containers.
+- It took 4 fixes first: (1) `down.py` read wrong JSON keys of `modal app list --json` and lacked `-y`; (2) the container re-imports `pool.py`, so the `LLMEP_*` knobs now go into the image env (before, the container failed on the missing `LLMEP_POOL`); (3) the venv bin dir is put on `PATH` (SGLang calls `ninja` to JIT-compile kernels), and the pool now fails fast when SGLang dies instead of waiting out the timeout; (4) `check` stops on a crash loop instead of retrying for the whole window.
+- Not verified: cases A-H of `modal_check.py` (batch 1 is next).
+
+## Step 144 — `endpoint/`: opt-in GPU memory snapshot for the pool, cold start 291 s -> 14-26 s (2026-10-21)
+
+- `LLMEP_SNAPSHOT=1` (default off) turns on Modal's GPU memory snapshot (alpha): SGLang starts with `--enable-memory-saver --enable-weights-cpu-backup`, warms up with 3 chats, releases GPU memory, and Modal snapshots the container; on a restore `wake` calls `/resume_memory_occupation`. `TORCHINDUCTOR_COMPILE_THREADS=1` because parallel inductor compiles can break snapshot creation.
+- Real L4 test: healthy after 291 s on the first start (this one creates the snapshot), then 26 s and 14 s on two restores; a chat was OK each time. Cost about 0.17 USD.
+- Caveats: alpha feature; a redeploy invalidates the snapshots (the next start is a full 291 s again); snapshot storage and restore billing are not visible in the bill yet; concurrency after a restore and 2-4 simultaneous containers are untested. Step 134 ruled snapshots out on modal-client #4132 (a segfault on one H100 case); this run did not hit it, so it stays opt-in.
+
+## Step 145 — `endpoint/`: the gateway retries a full replica on 429 as well as 503 (2026-10-21)
+
+- Modal `@app.server` with `max_concurrency` refuses an over-limit request with 429 (docs) or 503 (SDK docstring). `StreamRelay` now retries before the first byte on no status, 429, 503 and other 5xx; a 4xx such as 400 or 401 is no longer retried (it never helps). An upstream 429 that outlives the retries reaches the client as 502; a client-facing 429 is only the gateway's own fair-share limiter, answered before any upstream call.
+- Tests: 429 and 503 retried once then 502, 400 not retried, own 429 makes no upstream call. `FakeUpstream` takes `fail_status`.
+
+## Step 146 — `endpoint/`: batch 1 on real L4s, cases A B D F pass (2026-10-21)
+
+- Ran `modal_check.py --target modal --slots 8` against the deployed pool (snapshot on) from the laptop (`make modal-up`). A cold start 0->1: first 503 after 30 s, first 200 21 s later. B overload 1->2: capacity 8 -> 16, 200s 100% (153 and 1167 requests in two runs). D idle -> floor: capacity 0, no break of capacity <= ready x slots. F kill a container: the chats stay 200 (100%), no break.
+- Five script bugs found by the real run (not system bugs): B started from a pool at 0 (now warms one replica first); `ready()` used Function stats, a Server has none (ConflictError), now counts `modal container list`; that JSON uses snake_case keys (`container_id`, `app_name`), the script read the display names, so F and D saw 0 containers; A did not wait for the pool to reach 0 after the snapshot warm-up; `modal container stop` needs `-y` without a terminal.
+- Order matters: A B F D (D last, it empties the pool). A deploy gets its own snapshot only after the first start (a stopped app loses it: one `pool.py::check` after each deploy).
+- Cost of the whole batch (4 runs, 4 apps): about 0.74 USD of the 30 USD credit. Not run yet: C, G, H, E.
+
+## Step 147 — `endpoint/`: the Mac measured with llama.cpp, not worth renting (PR #180, 2026-10-21)
+
+- `scripts/local_bench.py` + `docs/notes/39-mac-llamacpp-bench.md`: M1 Pro 16 GB, llama-server, Qwen3-4B-Instruct-2507 Q4_K_M, `--parallel 8`: 29 tok/s at 1 request, 63 tok/s total at 8 (TTFT p50 5.3 s). It saturates near 60 tok/s, about 2x one stream; `--parallel 4` and 8 give the same total.
+- EC2 Mac `mac2-m2.metal` is billed per Dedicated Host, 24 h minimum (~21 USD), about 3.9 USD per 1M output tokens at full load (M1 Pro speed used as a stand-in, M2 not measured). Not measured: L4 tok/s with the same script, MLX.
+- Reading: a Mac fits a small local pool for dev or low load, not a replacement for an L4 under load. No EC2 Mac rented.
+
+## Step 148 — `endpoint/`: the gateway waits for a cold start instead of answering 503 (2026-10-21)
+
+- New gateway knob `cold_start_timeout_s` (default 0 = off). When the pool has no slot at all (capacity 0, no replica yet) and the knob is above `queue_timeout_s`, the ticket waits that long instead of T. A pool that has replicas but is full still waits T and answers 503 + Retry-After. `config/modal/gateway.tmpl.yaml` sets 90 s.
+- Real L4 run (case A, snapshot on): the first chat got 200 after 60 s, no 503 in between. Before: 503 at T = 30 s, 200 about 21 s later. Without a snapshot a cold start is ~257 s, longer than the knob: create the snapshot after every deploy (one `pool.py::check`).
+- Limits: the client and any load balancer in front must allow 90 s idle (an ALB defaults to 60 s; a Lambda Function URL is fine). The queue is still bounded.
+- Case A now asks for a 200 on the first chat in under 120 s. Tests: waits for the cold start, and ends in 503 when no replica comes.
+
+## Step 149 — `endpoint/deploy/aws`: the sweeper runs every 5 minutes, not every minute (2026-10-21)
+
+- New Terraform variable `sweeper_schedule` (default `rate(5 minutes)`); the scaler stays at `rate(1 minute)`. The sweeper only acts on a batch idle for 5 minutes or past its 24 h window, so a per-minute run was calls for nothing: 43,200 runs a month become 8,640. Both schedules are still DISABLED in the applied state; nothing changes until `terraform apply` and the schedules are enabled.
+- Cost was never the main point (a minute-rate rule is cents: Lambda free tier, a few KB of logs); the GPU the scaler can start is the real spend, so `scaler_schedule_enabled` stays false until a check needs it. The rule names keep "every-minute" because renaming would replace the rule. Not applied yet: the owner of the AWS state runs `terraform apply`.
+
+## Step 150 — `endpoint/`: batches 2 and 3 on real L4s; H found a real batch bug, fixed (2026-10-21)
+
+- Real L4 results (laptop stack, `modal_check.py --target modal --slots 8`): C burst 1->4 PASS (capacity peak 32 = ceiling, 71% 200s while scaling), G gateway restart PASS (capacity 24 before and after, it lives in Redis), I scaler dies PASS (scaler stalled 45 s then killed: 2 replicas stay, chats 100% 200, capacity kept), D idle -> 0 PASS, E warm schedule PASS (capacity 8 before any request, chat 200 in 1.7 s). With A B D F (Step 146) that is 8 of 9 cases; H was the bug below.
+- C failed twice first because of the test, not the system: 40 workers hammered the gateway in a tight loop on 429 (the fair-share limiter answered ~249,000 times) and 15 min is too short for four alert steps (one replica per ~2-3 min). Workers now sleep 2 s on 429/503 and C gets 25 min.
+- **H found a real race**: `BatchService.create` queues the tasks before it moves the batch to IN_PROGRESS; a worker already polling saw them while the batch was VALIDATING and dropped (acked) them. Real run: 20 of 200 tasks done after 30 min, the rest lost, queue empty, batch stuck IN_PROGRESS; chats stayed 100% 200. The fake runs never showed it because the in-memory queue has no send delay. Fix: the worker sends such a task back with a 2 s delay while the batch is younger than 5 min (`VALIDATING_RETRY_S`, `VALIDATING_GRACE_S`); test `test_a_task_queued_before_the_batch_is_in_progress_is_not_lost` fails without the fix. Not yet re-run on a real pool.
+- Test tooling: case I (scaler stall + kill), `LLMEP_WARM_WINDOW=<minutes>` renders a warm window into the scaler config for case E, and `modal_stack` restarts the gateway and the scaler when they die (cases G and I kill them on purpose). A probe confirmed Modal rejects calls without a proxy token (401, also for a wrong token).
+- Cost today about 4 USD of the 30 USD credit; nothing is running.
+
+## Step 151 — `endpoint/`: case H passes on a real pool, the local gate is 9 of 9 (2026-10-21)
+
+- After PR #185 (the batch worker no longer drops tasks of a VALIDATING batch), case H on a real L4: the batch of 200 completed 200 of 200 in 28 s, 0 failed, and the interactive chats stayed 200 (4 of 4). Before the fix: 20 of 200 after 30 min.
+- All nine cases of `modal_check.py` (A-I) now pass on real L4s: A B D F (Step 146), C G I D E (Step 150), H (this step). The local gate before enabling the AWS schedules is open. Not measured yet: SLO attainment (TTFT, TPOT) and concurrent users through the gateway on this pool (bf16, Triton backend, 8 slots per replica, laptop to Modal over the network), so the earlier tables (FP8 + chunk 256) do not apply as they are.
+- Cost of today's Modal runs about 4.5 USD of the 30 USD credit; nothing is running.
+
+## Step 152 — `endpoint/`: first SLO measurement through the gateway, one real L4 (2026-10-21)
+
+- New `scripts/slo_check.py` (PR #187): U simulated users (think time Z = 20 s exponential, warmup 20 s, window 120 s, prompts and outputs from the `assistant-mix` fit, filler text, input capped at 3000 tokens) send streaming chats through the gateway; it reports TTFT/TPOT and attainment per tier. `LLMEP_MAX_REPLICAS=1` makes `modal_stack` render a one-replica scaler; `LLMEP_WARM_WINDOW` keeps the replica warm so the cold start is not measured.
+- One L4 (bf16, Triton backend, 8 slots), laptop to Modal over the network, 0 failed, no 429/503 at all: U = 4 / 8 / 16 / 32: TTFT p50 0.45-0.47 s, p95 1.26-1.35 s; TPOT p50 34-37 ms; strict 0.02-0.09 (fail), standard 0.73 / 0.83 / 0.83 / 0.87 (fail), relaxed 1.00 / 1.00 / 0.96 / 1.00 (pass). Peak in-flight 7 of 8 slots at U = 16-32.
+- Reading: the pool is far from saturated at U = 32 (mean concurrency 2.4) and standard still fails even at U = 4, so it is the per-request latency, not load: TPOT p50 is already above the strict 30 ms, and TTFT p50 is about 0.3 s above the engine-only 0.13 s of note 32 (laptop to Modal network and proxy). Slots are the binding limit: with R about 1.8 s and Z = 20 s, 8 slots hold about 90 users per GPU before requests queue, well below the 225 of the FP8 edge table (other engine config, other load model, no network).
+- Samples are small (22-158 requests per level, one run): read the ranking, not the third digit. Not measured: U above 32, 4 GPUs, more slots, FP8 config.
+
+## Step 153 — Big Data: DuckDB vs Polars vs PySpark measured on the 49 M-row trace (PR #190 script, 2026-10-22)
+
+- `scripts/analysis/engine_compare.py` ran the same three trace queries (percentiles of in/out tokens per source, requests per minute with peak/mean, prefill share by hour) on 49,063,752 rows (336 MB Parquet), one Apple M1 Pro 16 GB, warm cache, three runs each: all three engines return the same numbers. Medians: Q1 Polars 3.0 s, DuckDB 4.95 s, Spark 5.25 s; Q2 DuckDB 0.28 s, Polars 0.55 s, Spark 1.22 s; Q3 DuckDB 0.33 s, Spark 1.62 s, Polars 4.0 s. Peak memory: DuckDB 0.2-2.5 GB, Polars 1.9-3.7 GB, Spark 1.3-1.6 GB.
+- Reading in `docs/notes/40-engine-compare.md` section 3: DuckDB is best for group-by and time-bucket queries, Polars for the percentile query and for pipelines, Spark local is no faster (JVM warm-up, 4-5 s start-up) and only pays with a cluster; the data fits one laptop. Kafka is not an analysis engine. Not measured: cold cache, more repeats.
+
+## Step 154 — Report: chapter 3 (workload and trace analysis) written, 15 figures, fact-checked (2026-10-23)
+
+- `report/chapters/03-workload-trace-analysis.tex` (about 19 pages): the three trace sources, the seven analysis steps with a worked number and a reading after every table, the DuckDB / Polars / PySpark comparison of note 40, attainment by prompt length of note 32, a 4V table and the limits. 15 figures `fig-ch03-*.png` from `report/figures/src/ch03_figs.py` (aggregate tables in `report/figures/data/`, the Parquet is only needed to re-extract them).
+- Fixes found on the way: note 13 said the Parquet file is 2.2 GB, it is 353 MB (336 MiB); BurstGPT timestamps are whole seconds, so 66.3 % of its inter-arrival gaps are zero and part of its CV of 17.2 is clock resolution (stated where the CV is used); the raw BurstGPT file has 5.34 M rows and Step 0 keeps 4.96 M.
+- Fact-check of every number in `report/qa/03-factcheck.md`. Four bibliography entries (DynamoLLM, BurstGPT, DuckDB, Spark RDD) were added from memory and are listed in `report/STATUS.md` for a human check.
+
+## Step 155 — Notes: how serving frameworks hold, reuse and offload KV (note 41, 2026-10-23)
+
+- `docs/notes/41-kv-frameworks.md`: desk research on vLLM, SGLang (RadixAttention, HiCache), TensorRT-LLM, Dynamo (KVBM, NIXL, KV-aware router), LMCache and Mooncake: one-page orientation, a comparison table (tiers, eviction, granularity, transfer, enable flag, published gain with its GPU / model / workload, caveats), a section per framework, and three seminar extras (multimodal KV, architectures that shrink KV with bytes per token, prefix-cache side channels).
+- Reading: every published offload gain is on H100-class or cluster hardware against a no-cache baseline; none is on an L4. It leaves note 20's verdict as it was (offload only pays when the host pool is several times the GPU pool) and its untested HiCache prediction (1 x L4, 64 GB host).
+- Not verified: the UNVERIFIED marks of the four inputs are copied in section 6 (for example the HiCache and KVBM eviction policies, KVBM status in Dynamo v1.6.0, disagg on PCIe-only boxes). Pages were read through a summarizing tool; nothing was run on a GPU.
+
+## Step 156 — KV offload on one L4: the HiCache 64 GB check is prepared, not run (plans 29a / 29b, 2026-10-23) · note 20 §5 item 3
+
+- Two plans for the check note 20 asks for: `one-l4-hicache-radix` (29a, radix cache only) and `one-l4-hicache-64` (29b, `--enable-hierarchical-cache --hicache-size 64 --hicache-write-policy write_through`), same load: U = 260 then 520 on one engine start, seeds 1-3, **20 min warm-up + 10 min window per cell** (the standard 5 min shows about half the effect, note 20 §3e). Experiments `config/experiments/hicache-{radix,64}-l4.yaml` (a test keeps them equal to what the plans build). Prediction to falsify: U 260 hit 22.9 -> 35.8 %, prefill busy -16 %.
+- New in the harness: `VALIDATE_WARMUP_S` (warm-up of every validate level; was fixed at the reused config's 30 s), a plan key `memory_gb` that sets the Modal container RAM (only 29b has it: 128 GiB for the 64 GB pinned pool; every other plan keeps 16 GiB per GPU), `modal ... check/probe --memory-gb`, `hostmem_check.py` (allocates 64 GB pinned in the container before paying), `enable-cache-report` in both plans (the old `final-l4-*` levels have `prefix_hit: null`), a `prefix hit` column in the report's repeat table, and `scripts/analysis/hicache_compare.py` (both variants side by side, prefill busy, verdict supported / inconclusive / falsified).
+- Cost (Modal: L4 0.000222 USD/s, core 0.0000131, GiB 0.00000222): 3 seeds 3.50 (radix, 16 GiB) + 6.30 (HiCache, 128 GiB) = **9.80 USD**; one seed 1.26 + 2.28 = 3.54 USD; hard caps 3.6 h = 4.02 + 7.24. Runbook with the checks before paying (image pull, visible RAM, 64 GB pinned allocation, flags in the installed SGLang) and the stop rules: `docs/ops/plans/hicache-offload.md`.
+- Open before the run: whether SGLang 0.5.20 counts tokens loaded back from the host tier in `cached_tokens`; whether gVisor on Modal lets a container pin 64 GB. Dry runs on the fake engine pass; nothing ran on a GPU.
+
+## Step 157 — Slides as Markdown: Marp pipeline, intro deck ported, outlines for the mini-project and seminar decks (2026-10-23)
+
+- `slides/`: one Markdown file per deck, a Marp theme `slides/theme/momos.css` (Poppins 400/600, 1920x1080, cream / sage / blue / red-tint cards, one red takeaway band, dotted ground only on cover and statement slides; no logo, name or mascot) and `make slides` (PDF + HTML + PPTX in `slides/build/`, git-ignored), `make slides-todo` (lists every `[TBD ...]`, exits 1 while any remains), `make slides-clean`. Marp CLI is pinned to 4.5.1.
+- `slides/intro-0811.md` is the 4-slide intro deck with the same text, figures and speaker notes; its PDF matches `docs/slides/intro-0811.pdf` in layout and colours (checked page by page). `slides/mini-project.md` (35 slides) and `slides/seminar.md` (23 slides) are outlines: headings plus `[TBD: ...]`, no invented numbers.
+- The PPTX is one picture per slide (not editable text; speaker notes kept): editable export needs LibreOffice, not installed. Edit the Markdown and rebuild instead. Student guide: `slides/README.md`.
+
+## Step 159 — Scaler: tell the platform the target again when it forgot (fix, 2026-10-23)
+
+- Case B rerun (triton-13, quota now 1000): 0 containers for 10 minutes, scaler ticks fine, never called `set_replicas`. Cause: the scaler memory in DynamoDB (`scaler#llm-short`: target 1, days old) outlived the pool app; after the app was stopped and redeployed `min_containers` was 0 again, but `reconcile()` only wrote the replica count at the very first look. The first 0/3 run fits the same cause (capacity 8 left in the item, ready 0, 502s). The snapshot hypothesis (container counted before `wake()`) was ruled out: the SDK reports a container ready only after the post-snapshot enter methods.
+- `core/scaling/service.py`: new `_reassert_target`; if ready replicas are below the target, `set_replicas(target)` is sent again at most every `reassert_s` (60 s). Test `test_reconcile_tells_the_platform_the_target_again_when_it_forgot`.
+- Still to do: rerun B and H through the Function URL (user approval for GPU) after the Lambda is redeployed with this fix.
+
+## Step 162 — Note 41: video KV example corrected (2026-10-23)
+
+- Section 5.1 said one minute of video at 2 fps is about 61k tokens, 8.4 GiB. Two frames form one temporal patch, so one minute is 60 pairs x 256 = 15,360 tokens; at 144 KiB per token that is 2.1 GiB. Found by the slide session while checking the seminar deck.
+
+## Step 161 — Seminar deck written: KV cache management, 34 slides, 11 figures (2026-10-23)
+
+- `slides/seminar.md` (cover, 30 content slides, 3 reference slides, speaker notes on every slide): why the KV cache matters, bytes per token, PagedAttention, radix and prefix caching, GQA / MQA / MLA, sliding window, hybrid and linear attention, FP8 / KIVI, StreamingLLM, H2O, SnapKV, MagicPIG, tiers and offload in six systems, prefill/decode transfer, KV-aware routing, multimodal KV (two slides), prefix-cache side channels (attacks and mitigations), a framework comparison table, then our evidence in four slides (prefix cache + FP8, HiCache 8 GB null result with the note 20 simulation, HiCache 64 GB of Step 158 with "1 seed, no error bars", negative results on L4), open problems, a summary table and 32 numbered references. Serving endpoint excluded.
+- `slides/figures/make_seminar_figures.py` (run with `.venv/bin/python`, matplotlib, 11 PNG at 200 dpi): KV growth, KV bytes per token by model and precision (computed from configs), bytes per token by architecture, paged blocks, radix tree, eviction methods, offload tiers, and four charts of our numbers (notes 07, 16, 18, 20, Step 158).
+- Sources: paper numbers were re-read at the arXiv abstract (PagedAttention, SGLang, GQA, MQA, StreamingLLM, H2O, SnapKV, MagicPIG, KIVI, DistServe, Splitwise, Jamba, Mamba, Preble, FastV, Mooncake title); framework and extras numbers come from note 41 and its research files. No number is invented; paper results are written as "paper reports".
+- Still `[TBD]`: author name and seminar date on the cover. Still UNVERIFIED and marked on the slides: Gemma 3 global-layer split (62 // 6), Qwen3-Next state dtype, HiCache / KVBM / LMCache eviction policies, KVBM status in Dynamo v1.6.0, TensorRT-LLM release tag, LLaVA-1.5 token count, VisionZip and VLCache numbers, SGLang and TensorRT-LLM multimodal keys, the vLLM CVE details. Venues not confirmed at the primary source are not claimed (SGLang, MagicPIG, Splitwise, Mooncake paper page: arXiv only).
+- Found on the way: note 41 section 5.1 (and the research file) says one minute of video at 2 fps with 256 tokens per frame pair is about 61k tokens and 8.4 GiB; 60 frame pairs x 256 is 15,360 tokens, about 2.1 GiB. The slide does not use that example; note 41 still needs the fix. The research file also gave a per-token TTFT pair for Early Bird (miss 0.45 ms, hit 0.22 us) that looks wrong; it is not used.
+- Not checked: the PPTX (one picture per slide) was built but not opened in PowerPoint.
+
+## Step 158 — KV offload on one L4: HiCache 64 GB against radix only, 1 seed, prediction supported (plans 29a / 29b, 2026-10-23) · note 20 §5 item 3
+
+- Run 20261023-1225 on one L4 (Modal, ngocle workspace), Qwen3-4B FP8, U = 260 and 520, one seed each: radix only (16 GiB RAM) against `--enable-hierarchical-cache --hicache-size 64` (128 GiB RAM, `hicache_size: 64` in the server arguments). `scripts/analysis/hicache_compare.py` reads the two run folders.
+- Result: prefix hit 23.1 % -> 34.6 % at U=260 (+11.5 points) and 16.0 % -> 29.2 % at U=520 (+13.2); prefill busy 0.210 -> 0.179 and 0.489 -> 0.414 (-15 %); standard SLO share 0.914 -> 0.927 at 260 and 0.582 -> 0.770 at 520 (relaxed 0.869 -> 0.951).
+- Reading: note 20's simulation predicted hit 23 -> 36 % and prefill busy -16 % with 64 GB; both measured values fall inside that prediction, so it is supported. One seed only: the gain at U=520 (standard +0.19) is large enough to be worth 3 seeds before it goes in the report as a headline; no error bars yet.
+- Host pool confirmed: line 28 of 29b `validate/server.log` reads "Allocating kv hierarchical KV host pool: 868056 tokens, 64.00 GB host memory" (the first check searched `session.log`, not `server.log`). Still open: whether `cached_tokens` counts tokens loaded back from the host tier.
+- Cost about 3.5 USD (estimate); both apps stopped, no container left. Raw output in `results/runs/20261023-1225_session29{a,b}_*` (not committed; HF push by the harness).
+
+## Step 160 — Mini-project deck written: 38 slides, 21 large figures, speaker notes (2026-10-23)
+
+- `slides/mini-project.md`: the 35-slide outline filled and extended to 38 (chunked prefill, paper-model gap and the HPC Lab offload test got their own slides; the HiCache 64 GB result of Step 158 is on slide 24: hit 23.1 to 34.6 % at U=260, 16.0 to 29.2 % at U=520, prefill busy -15 %, standard 0.582 to 0.770 at U=520, "1 seed, no error bars"). Every number is from `docs/notes/`, `docs/reports/` or a CHANGELOG step, named in the speaker note of its slide.
+- `slides/figures/make_mini_figures.py` draws the figures (about 11 inch wide, 17-24 pt text) from `results/traces/*.csv`, `report/figures/data/*.csv` and numbers copied by hand with their source in a comment; the arrivals figure is redrawn larger.
+- AWS cases B and H are written as open (Step 159 fix merged, rerun pending), no pass claimed. Two `[TBD]` left: the student ID on the cover and the repository / report / contact links on the last slide (the repository is private).
+- Noted, not fixed: the cost basis of USD 1.1 per L4-hour (final-capacity-summary) differs from the Modal rate of USD 0.80 per hour in note 39; the cost slides say "estimate". The 4 x L4 edge row mixes seeds (summary: 3 seeds 0.924 +- 0.006; SLO table 18m: 2 seeds 0.923 +- 0.008).
+
+## Step 163 — AWS endpoint: real-pool cases B, H, D after the scaler fix, logic works, three gates not met (2026-10-23) · note 42
+
+- Reruns through the Function URLs after #211: B 200s 71% of 193 (gate 80%), H 194 of 200 in 1800 s with chat 200s 100%, D capacity lag of 1 to 2 ticks. No pass is claimed.
+- Scaler 0 to 1 within 17 s, 1 to 2 to 3, back to 0; `set_replicas` 0.5 to 0.7 s. Lambda quota raised to 1000. PR #218 adds a grace window to the D check.
+
+## Step 164 — Mini-project deck refreshed: AWS B/H results (note 42) and 0.80 USD per L4-hour (2026-10-23)
+
+- Slides 32 and 38 and speaker notes: AWS B and H are no longer "open"; they missed their gates (B 71% of 193, H 194 of 200), A and D (before #211) passed. No pass claimed.
+- Price moved from 1.1 to 0.80 USD per L4-hour (GPU only, as in report #220): users per $/h 281, 400, 375; cost per 1,000 users 3.6, 2.5, 2.7 USD per hour; autoscale simulation 42, 19, 21 against 77 USD per day. Figures redrawn.
+
+## Step 165 — Two GPU experiments prepared, not run: TensorRT-LLM on one L40S (30a / 30b) and Dynamo on 2 x A100-80GB (31a) (2026-10-23)
+
+- **TensorRT-LLM vs SGLang vs vLLM on one L40S** (`config/plans/trtllm-l40s.yaml` 30a, `trtllm-l40s-host.yaml` 30b; runbook `docs/ops/plans/trtllm-l40s.md`): FP8 + FP8 KV, block reuse on, budget 256, U 1350 / 1518 / 1687 with seed 0 = the same request stream as the SGLang / vLLM L40S levels of 9a / 9b / 10a / 10b, which are reused, not measured again (standard 0.982 / 0.849 / 0.733 for SGLang, 0.985 / 0.959 / 0.883 for vLLM). 30b adds `kv_cache_config.host_cache_size` = 64 GiB (96 GiB container RAM), U 1518 / 1687, only after 30a. New: `SMOKE_MAX_TPOT_S` (single-stream TPOT above the standard limit of 50 ms skips the validation; note 22 saw 80 ms on L4). Cost (Modal L40S 1.95/h + CPU + RAM): ~1.89 + ~1.60 = **~3.5 USD**, caps 1.1 h + 0.8 h = 4.82 USD.
+- **Dynamo 1.6.0 (vLLM backend) on 2 x A100-80GB, Qwen3-4B bf16** (`config/plans/dynamo-a100.yaml` 31a; runbook `docs/ops/plans/dynamo-a100.md`): one container runs three variants on the same trace and levels (U 1500 / 2250 / 3000, 5-min windows): aggregated 2 workers with the KV-aware router, disaggregated 1 prefill + 1 decode (NIXL), aggregated with round-robin. With one worker per role the router has no choice, so "disagg with / without KV routing" is one measurement; routing is compared on the aggregated pair. The first step prints `nvidia-smi topo -m` and stops the run without NVLink. Per level the queue wait per worker, prefill time, NIXL transfer time and GB/s and the prefix hit are read separately from /metrics (the 2 x L4 PD failure was the prefill queue, the copy took ~0.03 s). Cost (2 x 2.50/h + CPU + RAM = 5.63 USD/h): **~7.2-7.8 USD**, cap 1.5 h = 8.45 USD.
+- Harness: engine kind `dynamo` (a launcher `scripts/vendors/dynamo/launch.sh` = frontend + 2 workers + `/metrics` scraper in one process group, ready only when a chat is answered), steps `topo` / `dynamo-matrix` / `dynamo-report`, `VALIDATE_DIR`, `window_epoch` in every level json, `scripts/analysis/dynamo_compare.py`, a gated Modal image `dynamo` (`BENCH_DYNAMO=1`, pip `ai-dynamo[vllm]==1.6.0`) whose `check` prints the NVLink verdict and one NIXL WRITE GPU1 -> GPU0. Lint, unit tests, the three dry runs and a launcher test with a stub python pass; nothing ran on a GPU.
+- Open before the runs: NIXL / UCX under Modal's gVisor (failed on L4, note 19: the disagg variant may not start), whether the Dynamo workers need etcd / NATS with file discovery, whether trtllm-serve accepts `host_cache_size` in its YAML, metric names under Dynamo, NVLink on Modal's `A100-80GB:2` (checked separately). Compute log: not yet (nothing ran).
+
+## Step 166 — KV framework claims verified against primary sources: 14 confirmed, 8 corrected, 5 still open; `cached_tokens` counts HiCache host hits (2026-10-23) · note 41 §9
+
+- Re-checked every UNVERIFIED claim of note 41 (and the same marks on `slides/seminar.md`) at the version named in each verdict: vLLM v0.32.0, SGLang v0.5.20, TensorRT-LLM v1.4.0rc1, Dynamo v1.6.0, LMCache v0.5.6, NIXL v1.5.0. Read-only, no GPU, no cloud. Table of 27 verdicts with URLs and versions in note 41 section 9.
+- Corrected: vLLM `--swap-space` is gone; TensorRT-LLM "28x on GH200" is not in the blog (GH200 is up to 2x vs x86-H100 offload); Dynamo KVBM is still shipped in v1.6.0 (config reference, launch scripts) but absent from the offload tutorial, and its eviction is priority then LRU-like (design doc); Dynamo disagg presets "require 2 GPUs"; VisionZip's 96.2 % at 64 tokens is the tuned variant (95.4 % training-free); VLCache computes 2-5 % of tokens (1.2x-16x TTFT); Mooncake README names no shared-memory transport.
+- Confirmed: vLLM block size 16 and prefix caching on by default; HiCache eviction is LRU by default (code, not docs); LMCache eviction LRU default; TensorRT-LLM docs commit 0372799 = v1.4.0rc1, Ada L40/L40S listed, no INT8 KV, no MLA page; NIXL v1.5.0; LLaVA-1.5 576 tokens; Gemma 3 has 10 global layers (5, 11, ..., 59); SGLang image hash -> pad token id in the radix key; vLLM CVE-2025-46570 numbers. Still unverified: TensorRT-LLM multimodal vs block reuse, allocator internals, CacheBlend / CacheGen defaults, Qwen3-Next state dtype, hybrid-model prefix snapshots, Mooncake single-node speed.
+- Answer to the open question of Step 158: in SGLang v0.5.20 tokens loaded back from the host tier ARE counted in `cached_tokens` (`req.prefix_indices` is extended by `init_load_back`, then `cached_tokens += pre_len - already_computed`; reported only with `--enable-cache-report`). So the 23.1 -> 34.6 % and 16.0 -> 29.2 % `prefix_hit` of Step 158 include host hits. `meta_info.cached_tokens_details` ({device, host}) gives the split; our harness does not read it yet. A load-back is skipped below 10 host tokens, and a declined load-back is not credited.
+- Slides: Gemma 3, HiCache, KVBM, LMCache, LLaVA, VisionZip, VLCache, SGLang, CVE and TensorRT-LLM tag marks replaced by the verdicts; the figure PNG is unchanged (its caption in the deck is updated).
+
+## Step 167 — TensorRT-LLM on one L40S: the 30a collapse was our token budget 256, with budget 2048 it holds 1518 users at standard (2026-10-24) · runs 30a, 30c, 30d, 30e
+
+- **30a (budget 256, same as SGLang chunk and vLLM budget):** standard 0.001 at U 1350 and 1518, 257 output tok/s, KV pool 477,952 tokens, GPU util 48 %. Not a valid engine comparison (see below).
+- **30c (budget 256, U 450 / 900):** standard 0.82 / 0.89 where SGLang and vLLM score about 1.0. Per-request TTFT grows with the prompt: median 0.14 s under 500 tokens, 1.02 s over 6000 tokens, at light load. Cause: `max_num_tokens 256` is a per-iteration budget that decode tokens share, and one TRT-LLM iteration takes about 30 ms, so a 6000-token prompt needs about 24 iterations. In SGLang and vLLM a 256 budget is cheaper per iteration, so "same number" was not "same behaviour".
+- **30d (budget 2048, U 450 / 900):** TTFT p90 under 0.6 s for every prompt length (over 6000 tokens: 0.52 s). Standard is still 0.79 / 0.96 because TPOT p90 is 66 ms against the 50 ms limit (median 29.6 ms; the single-stream 28.6 ms is high for an L40S, cause not found: CPU or per-iteration overhead is only a hypothesis).
+- **30e (budget 2048, U 1350 / 1518 / 1687, seed 0 = same request stream as 9a / 9b / 10a / 10b), standard / relaxed / strict:**
+
+| U | TRT-LLM 2048 | SGLang chunk 256 | vLLM budget 256 |
+|---|---|---|---|
+| 1350 | 0.950 / 0.995 / 0.858 | 0.982 / 1.000 / 0.886 | 0.985 / 1.000 / 0.881 |
+| 1518 | 0.933 / 0.990 / 0.804 | 0.849 / 0.964 / 0.617 | 0.959 / 0.998 / 0.801 |
+| 1687 | 0.891 / 0.984 / 0.746 | 0.733 / 0.918 / 0.473 | 0.883 / 0.982 / 0.649 |
+
+- **Reading:** TRT-LLM holds standard at 1518 (pass 0.90), like vLLM and unlike SGLang; at 1687 it is at 0.891, just under the gate, vLLM at 0.883. Below 1500 it is a little behind both (TPOT). 1 seed, noise about 0.02 to 0.05: the three engines are within noise of each other at 1518 and 1687, SGLang is clearly behind there. The conclusion "TRT-LLM is much slower" is wrong and is not in any slide or note.
+- **Lesson for the report:** equal flag values across engines are not equal settings; a token budget must be tuned per engine. Offload twin 30b not run (not needed for the main question).
+- Compute log: 30c, 30d, 30e on ngocle; with the Dynamo runs (Step 168) the ngocle balance went from 17.47 to 9.52 USD (7.95 USD measured for both steps). Raw runs on HF `runs/20261023-1822*`, `1902*`, `2241*`, `2327*`.
+
+## Step 168 — Dynamo 1.6.0 on 2 x A100-80GB NVLink: KV-aware router beats round-robin, prefill/decode split cannot start (2026-10-24) · runs 31a, 31b, 31c
+
+- **NVLink is real on Modal:** CUDA P2P 274 GB/s between the two A100-SXM4. **NIXL/UCX still fails** (no `/sys/class/net` in gVisor, same as on L4, note 19), so the prefill/decode split could not run; a negative result and a reason to ask HPC Lab for real hardware.
+- **Aggregated, 2 workers, standard attainment (1 seed):**
+
+| U | KV router | round-robin |
+|---|---|---|
+| 1500 | 0.983 | 0.898 |
+| 2250 | 0.960 | 0.871 |
+| 3000 | 0.863 | 0.652 |
+
+- **Why:** prefix hit is about the same (5 to 9 %), so the gain is not cache reuse; it is load balance (worker queue wait 1.4 s against 3.1 s at U 3000). The prediction "small gain" was too low.
+- **Script bug found and fixed:** `agg-rr` failed twice at start (31a, 31b) because the harness picked port 39295 and Dynamo reads its worker ports as signed 16-bit numbers (max 32767). `_free_port` now picks 20000 to 32700, with a test. `agg-kv` ran only by luck of the port. 31c reran `agg-rr` and passed.
+- Compute log: 31a (2 variants planned, 1 ran), 31b (failed at start), 31c on ngocle; 7.95 USD measured together with Step 167 (balance 17.47 to 9.52 USD, 9.52 left).
+
+## Step 169 — vLLM 0.30 native KV offload to host RAM works on one L4 with FP8 KV, but at U=320 it gives no SLO gain (2026-10-24) · runs 32a, 32b
+
+- **It works:** `--kv-offloading-size 64 --kv-offloading-backend native` starts `OffloadingConnector` (CPUOffloadingSpec, 64 GiB shm mmap) next to `kv-cache-dtype fp8_e4m3` and prefix caching. No error. Host hits are counted in `cached_tokens` (log: "External prefix cache hit rate 13.8 %"), so our prefix-hit metric sees them.
+- **U=320, 1 seed, budget 256, L4 (noise 0.02 to 0.05):**
+
+| | baseline (32a) | offload 64 GiB (32b) |
+|---|---|---|
+| prefix hit | 0.233 | 0.348 |
+| standard | 0.904 | 0.915 |
+| strict | 0.575 | 0.603 |
+| relaxed | 0.989 | 0.981 |
+| failed | 0 | 0 |
+
+- **Meaning:** prefix hit +11.5 points is real (the host tier keeps blocks the GPU pool dropped). Attainment differences are inside noise: no pass claim. At U=320 the GPU pool is almost empty (KV usage about 2 %), so there is little to restore; the benefit should show only near the GPU-pool limit (compare #29b HiCache at U=520).
+- **Not tested:** higher load, 2 seeds, the `lmcache` backend.
+- Compute log: 2 x L4 runs (about 0.7 h each) on ngocle, about 2 USD estimate; check the real balance.
+
+## Step 170 — vLLM host KV offload at U=520: prefix hit +12.7 points again, SLO still inside noise (2026-10-24) · runs 33a, 33b
+
+- **Setup:** same as Step 169 (one L4, FP8 KV, budget 256, 20 min warm-up, 10 min window, 1 seed) but U=520, the high-load point of #29b.
+- **Result (noise 0.02 to 0.05):**
+
+| | baseline (33a) | offload 64 GiB (33b) |
+|---|---|---|
+| prefix hit | 0.162 | 0.289 |
+| standard | 0.783 | 0.799 |
+| strict | 0.294 | 0.304 |
+| relaxed | 0.958 | 0.954 |
+| failed | 0 | 0 |
+
+- **Meaning:** the prefix-hit gain is stable across load (+11.5 points at U=320, +12.7 at U=520) and close to SGLang HiCache (#29b: 16.0 to 29.2 %). Attainment moves +0.016 standard, +0.010 strict, -0.004 relaxed: inside noise, so no pass claim. More cache hits did not turn into lower first-token latency on one L4 here; the prefill saved is small next to queueing at this load.
+- **Not tested:** 2+ seeds, other U, the `lmcache` backend, prefill-busy comparison.
+- Compute log: 2 x L4 runs on ngocle, about 2 USD estimate; check the real balance (keep at least 5 USD).
+
+## Step 171 — System architecture and sequence figures, colour and black-and-white (2026-10-24)
+
+- **New figures** in `report/figures/system/` (PNG 300 dpi + PDF, each in `-color` and `-bw`): `fig-sys-overview`, `fig-sys-api`, `fig-sys-batch`, `fig-sys-aws`, and eight sequences `fig-seq-{chat,queue,batch-a,batch-b,failure,scale-a,scale-b,embed}`. Source: `report/figures/src/{sysdiag,sysdiag_overview,seqdiag,seqdiag_figs}.py` (matplotlib; `python sysdiag_overview.py --audit`, `python seqdiag_figs.py`).
+- **Accessibility:** classes differ by shape, border style and light hatch plus text tags; arrows by line style and end marker, never by colour or thickness alone. The `-bw` set uses no colour.
+- **Drawn from the code, not note 33:** no LiteLLM and no Postgres (own gateway; batch state in Redis or DynamoDB); on AWS no ALB, Nginx, ECS or VPC (two Lambda Function URLs, T = 0); Batch API, workers, SQS and DLQ are built (check H on a real L4), only redrive and the DLQ alert are design only; the slot wake-up is a Redis list (BLPOP), not pub/sub; a pre-first-byte failure is retried once on the same pool URL; SSE statuses are `queued` and `running`.
+- **Design only (marked in the figures):** VLM start on demand and GPU borrow (the VLM pool itself was measured alone on one L4, Step 114), drain, health probe, redrive, EC2 GPU pool on AWS (scaler code exists, Terraform creates none).
+- **To do by the owners of chapter 8 and the slides:** insert the figures; chapter 8 text that still says LiteLLM, Postgres, ALB or `starting` should follow the code.
+
+## Step 172 — Report: system figures in chapter 8, chapter 8 text follows the code, vLLM offload in chapter 7 (2026-10-24)
+
+- **Chapter 8:** the 12 Step 171 figures (`-color`) inserted; `fig-ch08-architecture`, `flow-request` and `batch` dropped from the text (files kept). Text checked against `endpoint/`: two Function URLs and no load balancer, VPC or ECS on AWS; slot wake-up by a Redis list (BLPOP); SSE statuses `queued` / `running` only; one retry on the same pool URL; drain, health probe, redrive, rate guard, VLM on demand and an EC2 GPU pool marked design only. The DLQ e-mail alarm does exist in the AWS Terraform (`alarms.tf`), unlike Step 171 says; captions note three PNG details that differ from the code. QA: `report/qa/08-factcheck-system.md`.
+- **Chapter 7:** `[TBD]` marker replaced by `tab:ch07-vllm-offload` (Steps 169, 170); chapters 1 and 10 updated. Build: 215 pages, 0 errors, 0 undefined references, 0 overfull.
+
+## Step 173 — GPU optimization plan: head-of-line wait, paired runs, load shapes, VLM image tokens (proposal, nothing run, 2026-10-25) · `docs/plan/gpu-optimization-plan.md`
+
+- **Did:** read the public repos of one GPU-serving engineer (zipformer-asr-lite, vieneu-tts-lite, test-modal, and the engines he follows) and turned the method into a plan for the pool; checked each idea against Steps 20-170 so nothing already measured is repeated.
+- **Found in our own data (no new run):** the 1 x L4 standard miss is TTFT behind a pending >= 3k prefill (2 % vs 16-58 %, Step 52); decode is near its bandwidth roof (58-62 %, note 21); offload, chunk size and caching do not move it; the TRT-LLM L4 screen (Step 80) used the 256 token budget that Step 167 showed is invalid; the load generator is closed-loop with think time, so open-loop and burst arrivals are untested.
+- **Plan:** Phase 0 free (bucketed wait table, hit-by-bucket, offload answer identity, prefill roofline, GPU clock and throttle sampler, paired ABBA runner, cost per user); Phase 1 short-first scheduling, TRT-LLM L4 with budget 2048, async scheduling; Phase 2 paired offload; Phase 3 Poisson, burst, soak; Phase 4 VLM image tokens. About 19-23 USD of GPU after the credit reset, none before.
+- **Not done:** no GPU run, no code. Open decisions in section 5 of the plan.
+
+## Step 174 — GPU optimization plan: nine method rules from the reference engineer's two documents, six more measuring tasks (proposal, nothing run, 2026-10-25) · `docs/plan/gpu-optimization-plan.md`
+
+- **Did:** read PHASE1.md and OPTIMIZATION.md of zipformer-asr-lite in full and added section 0b (nine rules with where each lands in our plan), a hypothesis table with status (inferred vs measured), Phase 0 tasks 0.8-0.13 (cost fit a + b x tokens, noise gate and parity, load-generator probe, engine request-path page, ceiling arithmetic, recompute promise) and task 1.4 (pool ready after warm-up).
+- **Checked against the repo:** `slo_table.py` already recomputes the SLO table from raw files; `VALIDATE_WORKERS` exists because 4 x L4 hit client lag (Step 85); no per-run clock or throttle record, no (a, b) fit, no noise gate.
+- **Not done:** no run, no code. Limits: the reference numbers are from one RTX 3060 and other models, only the method transfers.
+
+## Step 175 — Lessons skeleton: README, TEMPLATE, STYLE, `lessons_check.py` (2026-10-25) · `docs/lessons/`
+
+- **Did:** added `docs/lessons/` for a blog-style series about this repo (kinds `series`, `concept`, `fieldnote`, `method`; status `draft`, `review`, `approved`; files flat `NN-slug.md`). `README.md` is the index and the process, `TEMPLATE.md` the fieldnote skeleton, `STYLE.md` builds on `report/STYLE.md`.
+- **Check script:** `scripts/lessons_check.py` verifies that every decimal, percentage and user count in a post appears in the results table, a note or this file; scans for keys, account names, private paths and course context; checks front matter, the Limits, Reproduce and Sources sections, the Vietnamese box and the closing line. Unit test `tests/unit/scripts/test_lessons_check.py` (8 tests, ruff clean).
+- **Not done:** no post yet. Three pilots follow (series part 3, fieldnote B4, concept KV cache). Publication is unlisted until the user approves; the hub repo takes approved posts only.
+
+## Step 176 — Plan 27f: vLLM VLM images at U=350, 3 seeds (planned 2026-10-16, merged 2026-10-25)
 
 - `config/plans/one-l4-vlm-seeds-vllm-350.yaml`: same level as SGLang 27d, to compare engines at equal load. Dry run passes; ~$0.7; not run yet.
-

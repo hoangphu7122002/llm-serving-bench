@@ -106,7 +106,7 @@ has the trace's median/p90. Z is the main lever on users: U = C × (R + Z) / R.
 
 ```
  Volume    49.1 M requests (azure-conv 27.3 M, azure-code 16.8 M, burstgpt 5.0 M); 93 G tokens (89.3 G prompt, 3.7 G output);
-           2.2 GB Parquet; 7 days (Azure) + 110 days (BurstGPT); processed lazily (Polars), never fully in memory
+           353 MB Parquet (note 40; this note said 2.2 GB, wrong); 7 days (Azure) + 110 days (BurstGPT); processed lazily (Polars), never fully in memory
  Variety   prompt p50 340 (burstgpt) · 928 (azure-conv) · 1930 (azure-code); p99 3.5k-7.7k, max 126k (burstgpt)
            output p50 8-41; p99 270-912  → classes: chat 57.4 % / code 34.3 % / rag 8.4 % of the pooled rows
  Velocity  mean 31-2709 rpm; peak hour ÷ mean 1.7 / 3.0 / 19.9; inter-arrival CV 1.7 / 2.0 / 17

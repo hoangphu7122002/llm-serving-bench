@@ -1,0 +1,131 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Mini-project introduction (08/11)</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap"><style>@page{size:1920px 1080px;margin:0}html,body{margin:0;padding:0}section{width:1920px;height:1080px;box-sizing:border-box;position:relative;overflow:hidden;break-after:page;display:flex}h1,h2,h3,p,ul,ol{margin:0}ul,ol{padding-left:40px}li{margin:0 0 8px}</style></head><body>
+<section id="topic" data-transition="fade" style="background:#FBF9F5;color:#1A1A1A;font-family:'Poppins', Arial, sans-serif;padding:96px 128px 120px;display:flex;flex-direction:column;gap:36px">
+<p style="position:absolute;right:128px;top:44px;width:400px;text-align:right;font-size:24px;font-weight:600;color:#D73E33">01</p>
+<p style="font-size:24px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:#D73E33">Big Data · LLM serving</p>
+<h1 style="font-size:64px;font-weight:600;line-height:1.2;letter-spacing:-0.03em;color:#1A1A1A">Serving an LLM to many users on cheap GPUs, without breaking latency</h1>
+<div style="display:flex;gap:48px;align-items:stretch">
+<div style="width:780px;display:flex;flex-direction:column;gap:28px">
+<p style="font-size:32px;font-weight:400;line-height:1.5;color:#595959">A company hands us <b style="color:#1A1A1A">Qwen3-4B-Instruct-2507</b> for an internal assistant. How many <b style="color:#1A1A1A">NVIDIA L4</b> GPUs does it need?</p>
+<ul style="font-size:28px;font-weight:400;line-height:1.5;color:#595959">
+<li><b style="color:#1A1A1A">Prefill</b> reads the whole prompt (compute-bound); <b style="color:#1A1A1A">decode</b> writes tokens one by one (memory-bound)</li>
+<li>Three latency targets for the first token: strict 0.5 s, standard 1 s, relaxed 2 s</li>
+</ul>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:24px;background:#FAF5E7;border:1px solid #F0E6CF;border-radius:24px;padding:40px">
+<h3 style="font-size:32px;font-weight:600;color:#886C39">One request, from user to GPU</h3>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:16px">
+<div style="background:#FFFFFF;border:1px solid #EAEAEA;border-radius:16px;padding:28px 20px;text-align:center;font-size:28px;font-weight:600">Users</div>
+<svg width="56" height="28" viewBox="0 0 56 28"><polygon points="0,8 34,8 34,0 56,14 34,28 34,20 0,20" fill="#D73E33"/></svg>
+<div style="background:#FFFFFF;border:1px solid #EAEAEA;border-radius:16px;padding:28px 20px;text-align:center;font-size:28px;font-weight:600">Gateway</div>
+<svg width="56" height="28" viewBox="0 0 56 28"><polygon points="0,8 34,8 34,0 56,14 34,28 34,20 0,20" fill="#D73E33"/></svg>
+<div style="background:#D73E33;border-radius:16px;padding:28px 20px;text-align:center;font-size:28px;font-weight:600;color:#FFFFFF">L4 GPUs</div>
+</div>
+<div style="display:flex;gap:16px">
+<p style="flex:1;background:#FFFFFF;border:1px solid #EAEAEA;border-radius:16px;padding:16px 20px;font-size:24px;font-weight:600;text-align:center">Prefill · reads</p>
+<p style="flex:1;background:#FFFFFF;border:1px solid #EAEAEA;border-radius:16px;padding:16px 20px;font-size:24px;font-weight:600;text-align:center">Decode · writes</p>
+</div>
+</div>
+</div>
+
+</section>
+
+<section id="data" data-transition="fade" style="background:#FFFFFF;color:#1A1A1A;font-family:'Poppins', Arial, sans-serif;padding:96px 128px 104px;display:flex;flex-direction:column;gap:30px">
+<p style="position:absolute;right:128px;top:44px;width:400px;text-align:right;font-size:24px;font-weight:600;color:#D73E33">02</p>
+<p style="font-size:24px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:#D73E33">Data sources</p>
+<h1 style="font-size:64px;font-weight:600;line-height:1.2;letter-spacing:-0.03em;color:#1A1A1A">49.1 M real requests, three public traces</h1>
+<div style="display:flex;gap:24px">
+<div style="flex:1;display:flex;flex-direction:column;gap:8px;background:#FAF5E7;border:1px solid #F0E6CF;border-radius:24px;padding:24px 28px">
+<h3 style="font-size:32px;font-weight:600;color:#886C39">Volume</h3>
+<p style="font-size:24px;line-height:1.5;color:#595959">49.1 M requests, 93 B tokens, 353 MB Parquet</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:8px;background:#EEF3E4;border:1px solid #CAD7C0;border-radius:24px;padding:24px 28px">
+<h3 style="font-size:32px;font-weight:600;color:#5F7535">Variety</h3>
+<p style="font-size:24px;line-height:1.5;color:#595959">Prompt median 340 to 1,930 tokens, p99 up to 7.7k, max 126k</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:8px;background:#E7EEF3;border:1px solid #BFD4E3;border-radius:24px;padding:24px 28px">
+<h3 style="font-size:32px;font-weight:600;color:#3F6F8B">Velocity</h3>
+<p style="font-size:24px;line-height:1.5;color:#595959">Peak hour 1.7 to 19.9 × the mean, bursty (CV above 1)</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:8px;background:#FFEBEB;border:1px solid #F7BABA;border-radius:24px;padding:24px 28px">
+<h3 style="font-size:32px;font-weight:600;color:#D73E33">Veracity</h3>
+<p style="font-size:24px;line-height:1.5;color:#595959">No think time, token counts only: modelled</p>
+</div>
+</div>
+<div style="display:flex;gap:48px;align-items:flex-start">
+<div style="display:flex;flex-direction:column;gap:10px">
+<img src="img/fig_lengths_cdf.png" alt="Cumulative distribution of prompt lengths for the three traces, showing a long tail" style="width:825px;height:300px;object-fit:contain;border:1px solid #EAEAEA;border-radius:16px;background:#FFFFFF">
+<p style="font-size:24px;color:#595959">Prompt length: a long tail</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:10px">
+<img src="img/fig_arrivals.png" alt="Requests per minute over the day for the three traces, showing bursts" style="width:700px;height:300px;object-fit:contain;border:1px solid #EAEAEA;border-radius:16px;background:#FFFFFF">
+<p style="font-size:24px;color:#595959">Requests per minute: bursts</p>
+</div>
+</div>
+<p style="font-size:24px;font-weight:600;color:#1A1A1A">Azure conversation 27.3 M · Azure code 16.8 M · BurstGPT 5.0 M · queries compared in DuckDB, Polars, PySpark</p>
+
+</section>
+
+<section id="problems" data-transition="fade" style="background:#FBF9F5;color:#1A1A1A;font-family:'Poppins', Arial, sans-serif;padding:96px 128px 120px;display:flex;flex-direction:column;gap:32px">
+<p style="position:absolute;right:128px;top:44px;width:400px;text-align:right;font-size:24px;font-weight:600;color:#D73E33">03</p>
+<p style="font-size:24px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:#D73E33">Problems</p>
+<h1 style="font-size:64px;font-weight:600;line-height:1.2;letter-spacing:-0.03em;color:#1A1A1A">Five questions and a first answer</h1>
+<div style="display:flex;gap:48px;align-items:stretch">
+<ol style="width:960px;font-size:28px;font-weight:400;line-height:1.45;color:#595959">
+<li>Is the workload prefill-heavy or decode-heavy, and how does that change over the day?</li>
+<li>How many users does one L4 hold at each latency target, and how close is the paper model?</li>
+<li>Which techniques and engine add the most users without hurting quality?</li>
+<li>With 2 to 4 L4: many 4B replicas or one 30B-A3B MoE? What does multi-LoRA cost?</li>
+<li>Can a gateway with serverless autoscaling keep the target at near-zero idle cost?</li>
+</ol>
+<div style="flex:1;display:flex;flex-direction:column;gap:20px">
+<div style="display:flex;flex-direction:column;gap:8px;background:#FFEBEB;border:1px solid #F7BABA;border-radius:24px;padding:32px 36px">
+<p style="font-size:24px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:#D73E33">First answer</p>
+<p style="font-size:80px;font-weight:600;line-height:1.1;color:#D73E33">~225 users</p>
+<p style="font-size:24px;line-height:1.5;color:#595959">on one L4 at the standard tier (FP8 configuration, 3 seeds, borderline)</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;background:#EEF3E4;border:1px solid #CAD7C0;border-radius:24px;padding:28px 36px">
+<p style="font-size:28px;font-weight:600;color:#5F7535">Strict is never met</p>
+<p style="font-size:24px;line-height:1.5;color:#595959">29 % of prompts exceed 3,000 tokens: their prefill alone passes 0.5 s</p>
+</div>
+</div>
+</div>
+<div style="display:flex;gap:16px;margin-top:auto">
+<p style="background:#FFFFFF;border:1px solid #EAEAEA;border-radius:999px;padding:12px 28px;font-size:24px;font-weight:600;white-space:nowrap">Trace analysis</p>
+<p style="background:#FFFFFF;border:1px solid #EAEAEA;border-radius:999px;padding:12px 28px;font-size:24px;font-weight:600;white-space:nowrap">Paper model</p>
+<p style="background:#FFFFFF;border:1px solid #EAEAEA;border-radius:999px;padding:12px 28px;font-size:24px;font-weight:600;white-space:nowrap">Simulated users</p>
+<p style="background:#E9D39C;border:1px solid #E9D39C;border-radius:999px;padding:12px 28px;font-size:24px;font-weight:600;white-space:nowrap;color:#4A3A18">Real GPU measurements</p>
+</div>
+
+</section>
+
+<section id="ask" data-transition="fade" style="background:#FFFFFF;color:#1A1A1A;font-family:'Poppins', Arial, sans-serif;padding:96px 128px 120px;display:flex;flex-direction:column;gap:32px">
+<p style="position:absolute;right:128px;top:44px;width:400px;text-align:right;font-size:24px;font-weight:600;color:#D73E33">04</p>
+<p style="font-size:24px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:#D73E33">Request</p>
+<h1 style="font-size:64px;font-weight:600;line-height:1.2;letter-spacing:-0.03em;color:#1A1A1A">Access to HPC Lab GPUs</h1>
+<div style="display:flex;gap:40px;align-items:stretch">
+<div style="width:760px;display:flex;flex-direction:column;gap:16px;background:#FAF5E7;border:1px solid #F0E6CF;border-radius:24px;padding:36px 40px">
+<h3 style="font-size:32px;font-weight:600;color:#886C39">What we ask</h3>
+<ul style="font-size:28px;font-weight:400;line-height:1.45;color:#595959">
+<li>A node with <b style="color:#1A1A1A">2 or more NVLink GPUs</b> (A100, H100 or L40S)</li>
+<li>About <b style="color:#1A1A1A">40 to 60 GPU-hours</b>, 09/11 to 29/11, in short batches</li>
+<li>SSH, Slurm or containers; internet for models; 200 GB disk</li>
+<li>In return: reproducible scripts and a results report for the lab</li>
+</ul>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:16px">
+<h3 style="font-size:32px;font-weight:600;color:#1A1A1A">What it lets us test</h3>
+<div style="display:flex;gap:16px">
+<p style="flex:1;background:#EEF3E4;border:1px solid #CAD7C0;border-radius:20px;padding:20px 24px;font-size:24px;line-height:1.45;color:#1A1A1A">KV cache offload to host memory on larger GPUs</p>
+<p style="flex:1;background:#E7EEF3;border:1px solid #BFD4E3;border-radius:20px;padding:20px 24px;font-size:24px;line-height:1.45;color:#1A1A1A">Prefill/decode split over NVLink (it failed on L4 over PCIe)</p>
+</div>
+<div style="display:flex;gap:16px">
+<p style="flex:1;background:#FFEBEB;border:1px solid #F7BABA;border-radius:20px;padding:20px 24px;font-size:24px;line-height:1.45;color:#1A1A1A">TensorRT-LLM against vLLM and SGLang</p>
+<p style="flex:1;background:#FAF5E7;border:1px solid #F0E6CF;border-radius:20px;padding:20px 24px;font-size:24px;line-height:1.45;color:#1A1A1A">Final SLO and users-per-GPU run on high-end hardware</p>
+</div>
+</div>
+</div>
+<p style="margin-top:auto;display:flex;align-items:center;justify-content:center;background:#D73E33;color:#FFFFFF;border-radius:20px;padding:28px 48px;font-size:32px;font-weight:400;text-align:center">Today we are limited to L4 GPUs and about 24 USD of cloud credit</p>
+
+</section>
+
+</body></html>

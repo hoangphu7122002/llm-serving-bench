@@ -1,0 +1,33 @@
+{
+  "probe": "s4",
+  "url": "https://hoangphu7122002ai--probe-s4a-serve.us-east.modal.run",
+  "args": {
+    "probe": "s4",
+    "url": "https://hoangphu7122002ai--probe-s4a-serve.us-east.modal.run",
+    "minutes": [
+      1,
+      5
+    ],
+    "levels": [
+      100,
+      300
+    ],
+    "duration": 30,
+    "tokens": 60,
+    "tpot_ms": 30,
+    "calls": 100,
+    "cap": 300.0,
+    "follow": false,
+    "app": "probe-s4a",
+    "account": null,
+    "target": 3
+  },
+  "result": {
+    "update_call_s": 1.97,
+    "target": 3,
+    "seconds_to_n_containers": {
+      "1": 15.4,
+      "3": 17.4
+    }
+  }
+}

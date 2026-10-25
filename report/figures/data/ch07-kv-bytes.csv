@@ -1,0 +1,7 @@
+model,attention,layers,kv_heads,head_dim,bytes_per_element,bytes_per_token
+Qwen3-4B (this study),GQA,36,8,128,2,147456
+Qwen3-4B (this study),GQA,36,8,128,1,73728
+Mistral-7B-v0.1,GQA,32,8,128,2,131072
+Qwen3-32B,GQA,64,8,128,2,262144
+DeepSeek-V3,MLA,61,0,0,2,70272
+Qwen3-Next-80B-A3B,hybrid,12,2,256,2,24576

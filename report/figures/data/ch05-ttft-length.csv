@@ -1,0 +1,17 @@
+engine,U,bucket,n,ttft_p50,ttft_p90,tpot_p50_ms,run
+SGLang,150,<1k,31,0.05,0.12,20.97,20261011-1753_session8a_validate-u-chunk256
+SGLang,150,1-2k,15,0.26,0.35,21.9,20261011-1753_session8a_validate-u-chunk256
+SGLang,150,2-4k,25,0.41,0.74,22.11,20261011-1753_session8a_validate-u-chunk256
+SGLang,150,>=4k,8,1.36,2.02,22.7,20261011-1753_session8a_validate-u-chunk256
+SGLang,225,<1k,28,0.09,0.17,21.21,20261011-1753_session8a_validate-u-chunk256
+SGLang,225,1-2k,20,0.21,0.31,21.39,20261011-1753_session8a_validate-u-chunk256
+SGLang,225,2-4k,23,0.5,0.74,21.85,20261011-1753_session8a_validate-u-chunk256
+SGLang,225,>=4k,10,0.85,1.7,21.53,20261011-1753_session8a_validate-u-chunk256
+vLLM,150,<1k,29,0.08,0.13,23.69,20261011-1753_session8b_validate-u-vllm
+vLLM,150,1-2k,13,0.27,0.35,24.21,20261011-1753_session8b_validate-u-vllm
+vLLM,150,2-4k,19,0.45,0.73,23.96,20261011-1753_session8b_validate-u-vllm
+vLLM,150,>=4k,7,1.32,2.16,24.93,20261011-1753_session8b_validate-u-vllm
+vLLM,225,<1k,30,0.08,0.17,23.93,20261011-1753_session8b_validate-u-vllm
+vLLM,225,1-2k,17,0.21,0.31,23.51,20261011-1753_session8b_validate-u-vllm
+vLLM,225,2-4k,16,0.61,0.76,24.31,20261011-1753_session8b_validate-u-vllm
+vLLM,225,>=4k,10,0.83,1.49,23.18,20261011-1753_session8b_validate-u-vllm

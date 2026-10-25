@@ -285,6 +285,7 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
         path = levels_dir / f"{stem}.parquet"
         if not level_done(levels_dir, stem):
             level_seed = exp.get("seed", 0) if seed is None else seed
+            wall0, perf0 = time.time(), time.perf_counter()  # window bounds are perf_counter s: → epoch
             with (
                 GpuSampler(interval_s=search_cfg.get("gpu_interval_s", 0.5)) as gpu,
                 _side_loads(sides, level_seed) as side_loads,
@@ -329,6 +330,11 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
                 "gpu": gpu.unavailable or "sampled",
                 **lag_summary(window.get("client_lag", [])),
             }
+            if "window_start" in window and "window_end" in window:
+                # the measured window in epoch s: lines up server-side series (Dynamo /metrics)
+                info["window_epoch"] = [
+                    round(wall0 + window[k] - perf0, 3) for k in ("window_start", "window_end")
+                ]
             if load_workers > 1:  # absent = 1 process (every run before multi-process load)
                 info["workers"] = load_workers
             if seed is not None:

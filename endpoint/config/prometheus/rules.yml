@@ -1,0 +1,21 @@
+# Alerts that drive the scaler. The `for:` is the hysteresis; the scaler has no timers for it.
+# Every gateway copy exports the same pool_* gauges (read from the shared Redis), so aggregate with max by (pool).
+groups:
+  - name: scaling
+    rules:
+      - alert: PoolOverload
+        expr: |
+          max by (pool) (pool_oldest_wait_seconds) > 5
+          or
+          max by (pool) (pool_in_flight) / (max by (pool) (pool_capacity) > 0) > 0.7
+        for: 1m
+        labels: {signal: overload}
+        annotations: {summary: "{{ $labels.pool }}: queue waits > 5 s or in-flight > 70% of capacity for 1 min"}
+      - alert: PoolIdle
+        expr: |
+          max by (pool) (pool_queue_depth) == 0
+          and
+          max by (pool) (pool_in_flight) / (max by (pool) (pool_capacity) > 0) < 0.1
+        for: 10m
+        labels: {signal: idle}
+        annotations: {summary: "{{ $labels.pool }}: empty queue and under 10% in-flight for 10 min"}

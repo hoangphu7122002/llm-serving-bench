@@ -15,6 +15,11 @@ dev = ["ruff>=0.6", "pytest>=8.0"]
 cloud = ["lightning-sdk>=2026.9"]   # laptop-side Studio control (scripts/vendors/lightning/studio.py)
 data = ["polars>=1.0", "huggingface_hub>=0.30", "matplotlib>=3.9"]   # corpus + traces; HF push/pull; figures
 bench = ["tokenizers>=0.20", "httpx>=0.27", "nvidia-ml-py>=12.0"]  # prompts, streaming client, NVML
+engines = [
+    "duckdb>=1.0",
+    "psutil>=7.2.2",
+    "pyspark>=3.5",
+]   # OPTIONAL, not a default group: scripts/analysis/engine_compare.py (Spark also needs Java)
 
 # Code runs via PYTHONPATH=src — not installed as a package.
 [tool.uv]

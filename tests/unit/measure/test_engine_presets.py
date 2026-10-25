@@ -86,3 +86,11 @@ def test_vllm_embedding_probe_variant_builds_a_pooling_server_without_prefix_cac
     assert "--runner pooling --convert embed" in flags and "--kv-cache-dtype auto" in flags
     assert "--no-enable-prefix-caching" in cmd and "--enable-prefix-caching" not in cmd
     assert "--enable-prompt-tokens-details" not in cmd and "--served-model-name default" in flags
+
+
+def test_free_port_stays_below_the_signed_16_bit_limit_dynamo_needs():
+    # Dynamo reads its worker ports (P + 1 .. P + 22) as signed 16-bit numbers; agg-rr failed on 39295 (31b)
+    from measure.adapters.engine import _free_port
+
+    for _ in range(50):
+        assert 20000 <= _free_port() <= 32700

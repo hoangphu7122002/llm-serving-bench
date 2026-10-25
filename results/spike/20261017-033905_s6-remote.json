@@ -1,0 +1,21 @@
+{
+  "probe": "s6",
+  "where": "modal us-east container",
+  "url": "https://hoangphu7122002ai--probe-ab-asgi-serve.us-east.modal.run",
+  "result": {
+    "health_rtt_s": {
+      "n": 60,
+      "mean": 0.2531,
+      "p50": 0.248,
+      "p95": 0.2606,
+      "max": 0.474
+    },
+    "ttft_s_zero_delay": {
+      "n": 60,
+      "mean": 0.4884,
+      "p50": 0.4856,
+      "p95": 0.4974,
+      "max": 0.6097
+    }
+  }
+}

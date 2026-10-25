@@ -1,0 +1,21 @@
+{
+  "probe": "s6",
+  "where": "modal us-east container",
+  "url": "https://hoangphu7122002ai--probe-n2-serve.us-east.modal.run",
+  "result": {
+    "health_rtt_s": {
+      "n": 50,
+      "mean": 0.2802,
+      "p50": 0.2838,
+      "p95": 0.6257,
+      "max": 0.7287
+    },
+    "ttft_s_zero_delay": {
+      "n": 50,
+      "mean": 0.2545,
+      "p50": 0.1609,
+      "p95": 0.7482,
+      "max": 3.1098
+    }
+  }
+}

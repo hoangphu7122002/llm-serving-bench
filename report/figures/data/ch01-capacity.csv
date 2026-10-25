@@ -1,0 +1,4 @@
+layout,gpus,holds,fails,note,usd_per_gpu_hour
+1xL4,1,225,260,"borderline: 3 seeds 0.906 +- 0.017, mean - sd 0.889",0.8
+2xL4 length-aware,2,640,800,3 seeds 0.931 +- 0.014 holds; 0.894 +- 0.009 fails,0.8
+4xL4 2 long + 2 short,4,1200,1500,3 seeds 0.924 +- 0.006 holds; 1 seed 0.838 fails,0.8

@@ -1,0 +1,9 @@
+label,lo,hi,kind
+"benchmark pool, SGLang (note 32)",220,270,no snapshot
+"benchmark pool, vLLM (note 32)",270,420,no snapshot
+"endpoint pool, batch 0 (step 143)",235,235,no snapshot
+"endpoint pool, no snapshot (step 148)",257,257,no snapshot
+"first start, creates the snapshot (step 144)",291,291,snapshot created
+restore 1 (step 144),26,26,snapshot restore
+restore 2 (step 144),14,14,snapshot restore
+"first chat answered, snapshot, case A (step 148)",60,60,snapshot restore

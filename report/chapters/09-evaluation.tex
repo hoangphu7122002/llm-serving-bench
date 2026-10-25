@@ -1,0 +1,277 @@
+\section{Evaluation}\label{sec:ch09}
+
+The question of this report is how many users one GPU and one dollar serve at each latency target, and which system serves them. The earlier chapters measured the layouts; this chapter collects the answer, asks how far it can be trusted and how it moves when an assumption changes, compares it with the paper model, and checks the service of Chapter~\ref{sec:ch08} against it. At the standard tier one L4 serves about 225 users (borderline), two L4 serve 640 and four L4 serve 1,200. At an assumed price of 0.80~USD per L4-hour (the Modal list price of the GPU alone) that is 281, 400 and 375 users per USD of GPU rent per hour. The relaxed tier holds further out on every layout, and the strict tier on none. The first measurement through the gateway, on one real L4 with a bf16 pool, reached a standard attainment of 0.73 to 0.87 at 4 to 32 users, below the pass line, and Section~\ref{sec:ch09-gateway} shows that the entry path alone can account for most of the gap.
+
+No GPU, Modal or AWS command was run for this chapter. Every attainment is a cell of \file{docs/reports/results-slo-table.md} or is recomputed from the level files of the runs named in Table~\ref{tab:ch09-evidence}; the figures are drawn by \file{report/figures/src/ch09_extract.py} and \file{ch09_figs.py}. Users $U$, the three tiers (with the doubled TTFT limit for rag and code), attainment, the pass rule and the edge are used as defined in Section~\ref{sec:ch01-slo}.
+
+\subsection{Method and evidence}\label{sec:ch09-method}
+
+Numbers are labelled measured, modelled or assumed as in Section~\ref{sec:ch01-structure}. Three inputs here are assumed: the price of a GPU-hour, the think time and the code share of the mix. Users per dollar combines a measured edge with an assumed price, so it is an estimate whose price can be replaced:
+\begin{equation}\label{eq:ch09-per-dollar}
+\mathrm{users\ per\ USD\ per\ hour} = \frac{U_{\mathrm{edge}}}{n\,p},
+\end{equation}
+where $U_{\mathrm{edge}}$ is the highest level that holds, $n$ the number of GPUs and $p$ the price of one GPU-hour. The price used throughout is $p = 0.80$~USD, the Modal list price of an L4, GPU only (0.000222~USD per second, note 39, and \file{docs/ops/runbook-gpu-session-modal.md}). Modal bills CPU and memory separately and they are not in $p$. The runs give each L4 4 cores and 16~GiB (\file{scripts/vendors/modal/app.py}), which the runbook prices at 0.32~USD per hour, so a container costs about 1.1~USD per L4-hour in all (0.80 + 0.32; about 2.2~USD per hour for two L4, note 16, section 5). We use that all-in figure only as a sensitivity (Section~\ref{sec:ch09-sens}). The price is a list price at the time of writing and is assumed; we did not read it from a bill.
+
+Table~\ref{tab:ch09-evidence} lists the runs that decide the standard-tier cells of the headline table. Each level ran for 10 minutes of steady state with a fresh request stream per seed (Section~\ref{sec:ch05-method}). The client lag p99, the delay of the load generator's own event loop, stayed below 50~ms at every level that decides an edge, so the generator did not limit the result there.
+
+\begin{table}[tbp]
+\centering\small
+\caption{The runs behind the headline edges: requests per seed, platform and client lag p99 (the largest over the seeds). The same configuration in every row: SGLang, FP8 weights and KV cache, chunked prefill of 256 tokens; two and four L4 with length-aware routing at 3,000 tokens. Sources: \file{docs/reports/results-slo-table.md}; \file{results/runs/*/validate/levels/*.json}; note 15 for the platform of 12a; Table~\ref{tab:ch05-setup}.}\label{tab:ch09-evidence}
+\begin{tabularx}{\linewidth}{@{}l l l r r r@{}}
+\toprule
+Result & Run & Platform & Seeds & Requests per seed & Lag p99 (ms) \\
+\midrule
+1~$\times$~L4, 225 users & 24a & Modal & 3 & 323 to 422 & 6.8 \\
+1~$\times$~L4, 260 users & 12a & Lightning & 3 & 413 to 527 & 15.2 \\
+2~$\times$~L4, 640 users & 15f & Modal & 3 & 1,034 to 1,100 & 12.5 \\
+2~$\times$~L4, 800 users & 15f & Modal & 3 & 1,267 to 1,348 & 16.2 \\
+4~$\times$~L4, 1,200 users & 18g, 18m & Modal & 3 & 1,900 to 2,039 & 11.5 \\
+4~$\times$~L4, 1,500 users & 18h & Modal & 1 & 2,627 & 14.3 \\
+1~$\times$~L40S, 1,434 users & 10a & Modal & 1 & 2,371 & 37.9 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Users per GPU and per dollar}\label{sec:ch09-users}
+
+Table~\ref{tab:ch09-edges} gives the edge of every layout at every tier, and the users per GPU and per USD of rent that follow from it. The first row is the first bf16 baseline of Section~\ref{sec:ch05-baseline}, which ran on a synthetic workload of 1,000 prompt and 250 output tokens with a think time of 30~s, so its users are not comparable with the rows below; it is there to show where the work started.
+
+\begin{table}[tbp]
+\centering\small
+\caption{Edge of each layout at each tier, in users $U$. ``Holds'' is the highest level that passes the rule of Section~\ref{sec:ch01-slo}, ``fails'' the lowest measured level above it. Per USD uses 0.80~USD per L4-hour (GPU only, assumed). For one and two L4 the table uses the levels with three seeds, and the single run at 1,100 users on two L4; on four L4 there are three seeds at 1,200 users and one run at every other level. The single runs of one L4 at 300 and 450 users also pass the relaxed tier (0.931 and 0.982) and are discussed in the text. The standard cell of one L4 at 225 users is borderline (text). Strict: no level passes. Sources: \file{docs/reports/final-capacity-summary.md}; \file{docs/reports/results-slo-table.md}; Section~\ref{sec:ch05-baseline} for the baseline.}\label{tab:ch09-edges}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}X r r r r r r r@{}}
+\toprule
+ & \multicolumn{3}{c}{standard} & \multicolumn{3}{c}{relaxed} & strict \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Layout & holds $\to$ fails & per GPU & per USD & holds $\to$ fails & per GPU & per USD & holds \\
+\midrule
+1~$\times$~L4, bf16 baseline & 16 $\to$ 17 & 16 & 20 & 28 $\to$ 30 & 28 & 35 & none \\
+1~$\times$~L4, final & 225 $\to$ 260 & 225 & 281 & 260 $\to$ 560 & 260 & 325 & none \\
+2~$\times$~L4 & 640 $\to$ 800 & 320 & 400 & 800 $\to$ 1,100 & 400 & 500 & none \\
+4~$\times$~L4 & 1,200 $\to$ 1,500 & 300 & 375 & 1,800 $\to$ 2,400 & 450 & 563 & none \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The standard cell of one L4 is borderline: three seeds give $0.906 \pm 0.017$ at 225 users, and the mean minus the standard deviation, 0.889, is just under the 0.90 line (Table~\ref{tab:ch01-edge}). Its failing neighbour is 260 users ($0.886 \pm 0.021$), and the level of 240 users was never measured, so the edge lies somewhere between 225 and 260. The cells of two and four L4 are firmer: $0.931 \pm 0.014$ at 640 users on two L4 ($0.931 - 0.014 = 0.917$), $0.924 \pm 0.006$ at 1,200 users on four ($0.918$). Both fail at the next level, 800 and 1,500 users, but there is no level between, so their true edges are not located either, and the 1,500-user level of four L4 is one seed. The relaxed edge of one L4 holds at 260 users ($0.973 \pm 0.020$) and fails at 560 ($0.804 \pm 0.125$); a single run at 450 users also passed (0.982, session 4e), so the true edge lies between 260 and 560. For four L4 the relaxed value of 0.930 at 1,800 users is one run. The final summary of the repository lists 1,500 users in its relaxed column (0.925, also one run, \file{docs/reports/final-capacity-summary.md}); the highest relaxed level with three seeds is 1,200 users (0.970 and $0.976 \pm 0.003$, runs 18g and 18m).
+
+The step from the baseline to the final configuration (16 to 225 users at the standard tier, 28 to at least 260 at the relaxed tier) mixes a change of workload with the optimisations, so Section~\ref{sec:ch09-ablation} separates what each technique added. The per-dollar columns follow Eq.~(\ref{eq:ch09-per-dollar}). For two L4, $640 / (2 \times 0.80) = 400$ users per USD per hour, which is $1/400 = 0.0025$~USD per user-hour. A fleet of four L4 gives $1{,}200 / 3.2 = 375$, 6\,\% fewer than two L4, and a single L4 gives 281, 30\,\% fewer than two. Per GPU the edge rises from 225 to 320 users when the second GPU is added and falls to 300 with four, and all three values are brackets (Figure~\ref{fig:ch09-edges}): 225 to 260 for one L4, 320 to 400 for two and 300 to 375 for four. The data therefore support only that a second GPU adds users per GPU and that a third and fourth do not add more; they do not show that four are worse than two. Chapter~\ref{sec:ch06} discusses how much of the factor of 2.8 of two L4 over one the length-aware routing explains.
+
+\fig{fig-ch09-tier-curves.png}{0.84\linewidth}{Attainment against users per GPU for the three layouts, one panel per tier. Filled markers pass the rule of Section~\ref{sec:ch01-slo}, open markers fail it; bars are one standard deviation over three seeds where three exist, and every other point is one run. Four L4 at 1,200 users pools seed 1 of 18g with seeds 2 and 3 of 18m. Source: \file{report/figures/data/ch09-curves.csv}, from \file{docs/reports/results-slo-table.md}.}{fig:ch09-tier-curves}
+
+Figure~\ref{fig:ch09-tier-curves} puts the three layouts on one axis. In the standard and relaxed panels the curves lie close together up to about 300 users per GPU and separate beyond it only where single runs and the day-to-day spread of about 5 points (Section~\ref{sec:ch05-method}) can account for the difference; the one clear exception is the drop of one L4 between 450 and 560 users per GPU (0.842 to 0.506), where two L4 at 550 per GPU score 0.709 and four L4 at 600 score 0.636. In the strict panel every layout falls steadily from the first level run, and the best value is 0.770 at 800 users on four L4, 200 per GPU.
+
+\fig{fig-ch09-edges.png}{0.76\linewidth}{Users per GPU (left) and per USD of GPU rent per hour at 0.80~USD per L4-hour (right) at the standard and relaxed edges. Solid: the highest level that holds; hatched: up to the lowest level that fails, where the true edge lies. The relaxed bar of one L4 rests on three seeds at both ends, that of four L4 on single runs. Source: \file{docs/reports/final-capacity-summary.md}; \file{report/figures/data/ch09-curves.csv}.}{fig:ch09-edges}
+
+\paragraph{A larger GPU.} The company supplied L4 GPUs, but one L40S (48~GB, 864~GB/s) was run in the same configuration on Modal (Table~\ref{tab:ch09-l40s}). At the standard tier it holds 1,434 users with SGLang and 1,602 with vLLM, single runs each. At the Modal list price of the GPU alone, 1.95~USD per hour (\file{docs/ops/runbook-gpu-session-modal.md}; \file{scripts/vendors/modal/accounts.py}), that is $1{,}434 / 1.95 = 735$ users per USD per hour, 2.6 times the 281 of one L4 and 2.0 times the 375 of four L4, with no router. With the 0.32~USD of CPU and RAM that the runbook adds (about 2.3~USD per hour) it is 623. The L40S is also the only layout that passes the strict tier: both engines hold it at 900 users (0.956 and 0.945) and fail at 1,350 (0.886 and 0.881). Its prefill is 3.1 times faster than that of the L4 (0.0634 against 0.197~ms per token, Chapter~\ref{sec:ch04}), which is consistent with the reading of Section~\ref{sec:ch01-slo} that the prefill of long prompts, and not the layout, keeps the strict tier out of reach of the L4. The L40S levels are single runs, stopped by hand after about an hour (note 14), so the edges are brackets, and a single GPU of this size is a different purchase from the two to four L4 of the project brief.
+
+\begin{table}[tbp]
+\centering\small
+\caption{One L40S with FP8 weights and KV cache, chunk 256 (SGLang) or token budget 256 (vLLM), single runs. Price 1.95~USD per hour (GPU only; about 2.3~USD with CPU and RAM). The relaxed edge of SGLang is the cliff of note 14: 0.918 at 1,687 users, 0.000 at 2,025. Sources: \file{docs/reports/results-slo-table.md}, sessions 9a, 9b, 10a, 10b; note 14; \file{report/figures/data/ch09-l40s.csv}.}\label{tab:ch09-l40s}
+\begin{tabular}{@{}l r r r r@{}}
+\toprule
+Engine & strict holds $\to$ fails & standard holds $\to$ fails & relaxed holds $\to$ fails & standard per USD \\
+\midrule
+SGLang & 900 $\to$ 1,350 & 1,434 $\to$ 1,518 & 1,687 $\to$ 2,025 & 735 \\
+vLLM   & 900 $\to$ 1,350 & 1,602 $\to$ 1,687 & 1,687 $\to$ 2,025 & 822 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Results by request class}\label{sec:ch09-class}
+
+The tiers apply to every request, but the three classes of the mix do not meet them equally. Figure~\ref{fig:ch09-class} shows the attainment per class at the standard edge of each layout; one L4 is shown at 260 users, the nearest level with a per-class report, which is just above its edge (the report of run 24a at 225 users has no class table).
+
+\fig{fig-ch09-class.png}{0.82\linewidth}{Attainment per class (mean and standard deviation over three seeds) at 260 users on one L4 (run 12a, SGLang, which fails the standard tier), 640 users on two L4 (15f) and 1,200 users on four L4 (18m, two seeds). Chat is 76.6\,\% of the requests, rag 13.4\,\% and code 10\,\%. Source: the per-class tables of \file{results/runs/*/report/report.md}; \file{report/figures/data/ch09-class.csv}.}{fig:ch09-class}
+
+At the standard edge the classes lie within a few points of each other and mostly within one standard deviation: on two L4 chat 0.935, rag 0.911 and code 0.937, on four L4 0.925, 0.898 and 0.949 (two seeds). On one L4 at 260 users chat is the lowest class (0.869 against 0.906 for rag and 0.914 for code), as note 15 reports for both engines. Rag is the class that leaves the pass line first on the larger layouts. At 800 users on two L4, where the pooled standard attainment is $0.894 \pm 0.009$, rag has 0.835 $\pm$ 0.042 while chat (0.909) and code (0.910) still sit at the line. We read this as the edge of two L4 being set by rag requests (one level, three seeds), whose first prompts have a median of 3,354 tokens and a p90 of 5,996 (\file{workloads/specs/assistant-mix.yaml}); at the measured prefill of 0.197~ms per token a rag prompt of 5,076 tokens or more needs over 1~s on an empty L4, so more than a tenth of the rag requests exceed even the doubled strict limit before any queue forms (modelled).
+
+The strict tier shows the same order more strongly. At the three levels of Figure~\ref{fig:ch09-class}, rag reaches 0.46 to 0.51, chat 0.64 to 0.73 and code 0.62 to 0.67. Chat alone does not pass either: its best value, $0.726 \pm 0.044$ at 1,200 users on four L4, is 17 points below the line. A strict target would therefore need limits that depend on the prompt length (Section~\ref{sec:ch01-slo}); no run tested one.
+
+\subsection{The SLO through the gateway}\label{sec:ch09-gateway}
+
+All edges above were measured inside the container of the GPU, with the load generator next to the engine. A user of the service reaches the GPU through the gateway of Chapter~\ref{sec:ch08} and the entry path of Modal. The only measurement of the SLO along that path is one run of \file{endpoint/scripts/slo_check.py} (CHANGELOG step 152).\footnote{CHANGELOG step 152; note 38 for the entry overhead; note 32 for the engine-only TTFT.} It used the pool of the nine checks: one L4 with the bf16 weights, Triton attention and the PyTorch sampler, 8 request slots, one replica, called from a laptop. Each of $U$ simulated users sent streaming chats with an exponential think time of $Z = 20$~s, with prompt and output lengths from the fit of the assistant mix (input capped at 3,000 tokens, filler text); the first 20~s were discarded and the next 120~s scored. No request failed, and none received a 429 or 503. Each level is one run of 22 to 158 requests.
+
+\begin{table}[tbp]
+\centering\small
+\caption{First SLO measurement through the gateway, one L4, bf16 pool, 8 slots, one run per level. Requests in flight $C$ follow from Eq.~(\ref{eq:ch01-little}) with $R = 1.8$~s and $Z = 20$~s; the CHANGELOG reports a measured mean of 2.4 at 32 users. Strict, TTFT and TPOT are given as the range over the four levels because the record keeps no value per level. Source: CHANGELOG step 152.}\label{tab:ch09-gateway}
+\begin{tabular}{@{}r r r r@{}}
+\toprule
+Users $U$ & $C$ (modelled) & standard & relaxed \\
+\midrule
+4  & 0.3 & 0.73 & 1.00 \\
+8  & 0.7 & 0.83 & 1.00 \\
+16 & 1.3 & 0.83 & 0.96 \\
+32 & 2.6 & 0.87 & 1.00 \\
+\midrule
+\multicolumn{4}{@{}l}{strict 0.02 to 0.09; TTFT p50 0.45 to 0.47~s, p95 1.26 to 1.35~s; TPOT p50 34 to 37~ms} \\
+\multicolumn{4}{@{}l}{peak 7 of 8 slots at 16 and 32 users; no failed request} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The relaxed tier passes at all four levels (0.96 to 1.00), and the strict and standard tiers fail at all four. The standard tier fails already at 4 users, where the pool is nearly empty, so the load is not the cause. The best like-for-like reference is the baseline run of session 3, which used the same engine configuration directly: SGLang with bf16 weights, Triton attention and the PyTorch sampler, on the same mix, with $C$ requests held in flight and no think time. Its TTFT p50 is 0.12 to 0.16~s at $C = 1$ to 4, its p95 1.30 to 1.64~s and its TPOT p50 33 to 40~ms (recomputed from \file{results/runs/20261008-2029_session3_backends/capacity-baseline/levels/}, 51 to 209 requests per level). Through the gateway the TTFT p50 is 0.3~s longer (0.45 to 0.47~s), the p95 is no higher (1.26 to 1.35~s against 1.30 to 1.64~s) and the TPOT is the same (34 to 37~ms). The pattern of a shifted median and an unchanged tail is what a fixed delay in front of every request would give, since the tail is set by long prefills that the delay barely changes.
+
+\fig{fig-ch09-gateway.png}{0.84\linewidth}{(a) Standard attainment against requests in flight: the direct bf16 run (51 to 308 requests per level), the same requests with 0.31~s added to every TTFT (modelled), and the four gateway levels placed at $C$ from Eq.~(\ref{eq:ch01-little}) (22 to 158 requests each). (b) TTFT p50 and p95 of the direct run at $C$ = 1 to 3 and the range measured through the gateway. Sources: \file{report/figures/data/ch09-direct-bf16.csv}, recomputed from the session 3 level files; CHANGELOG step 152.}{fig:ch09-gateway}
+
+A model tests whether the delay is enough. Adding 0.31~s, the difference of the medians, to the TTFT of every direct request at $C = 1$, 2 and 3 lowers the standard attainment from 0.961, 0.945 and 0.917 to 0.882, 0.891 and 0.857, by 5 to 8 points (Figure~\ref{fig:ch09-gateway}a). The gateway points at 8, 16 and 32 users lie at 0.83, 0.83 and 0.87, 0 to 6 points below the shifted curve. The point at 4 users rests on about 22 requests ($4 \times 120 / 21.8$, 16 of them passing) and is 15 points below the shifted value of 0.88; if 0.88 were the true rate, 16 or fewer passes in 22 would occur with a binomial probability of 0.04 (our computation). The shift of 0.31~s lies inside the range that note 38 measured for the entry path with a real engine: 0.13~s when the GPU and the caller share a region, 0.30 to 0.49~s when they do not, and the pool was not pinned to a region (Section~\ref{sec:ch08-gateway}). The data are therefore consistent with an entry cost of about 0.3~s that takes 5 to 8 points of standard attainment at low load. This is our reading, and we did not test it: the direct and gateway runs differ in think time, in the sample of prompts, in the distance from the laptop to Modal, and the gateway adds its own queueing and relay, which we did not measure separately.
+
+What the run does not show is capacity. The pool was bf16, not the FP8 configuration of the edges; no level above 32 users was run; the standard tier was not passed at any level, so no edge exists through the gateway; and two or four replicas behind the length-aware router were not measured under load. A capacity search through Modal costs about 1~USD per level (note 38) and was not made. The edges of Table~\ref{tab:ch09-edges} are therefore upper bounds for the deployed service, by at least the entry cost of 0.13 to 0.5~s on a TTFT limit of 1~s for chat. At the real think time the slots are not the limit: by Eq.~(\ref{eq:ch01-little}) eight slots hold $8 \times (351.5 + 2.45) / 2.45 = 1{,}156$ users (modelled, with the 2.45~s response time of an empty L4 from Section~\ref{sec:ch01-slo}), five times the 225 users of the edge. The CHANGELOG's figure of about 90 users per GPU applies to the think time of 20~s of this run. This is also why we read the scaler's slot trigger as late at the edge, a reading Chapter~\ref{sec:ch08} leaves untested (Section~\ref{sec:ch08-scaler}). The cold start, the nine checks and the Lambda limit are results of Chapter~\ref{sec:ch08}, and this chapter adds no measurement to them.
+
+\subsection{Cost}\label{sec:ch09-cost}
+
+Table~\ref{tab:ch09-cost} turns the standard and relaxed edges into dollars per hour for 100 users, at the base price and, as a sensitivity, with the CPU and RAM of the container. The cheaper layout is the same at both prices: two L4 cost 0.25~USD per hour per 100 users at 0.80~USD per GPU-hour, four L4 0.27 and one L4 0.36. Adding the 0.32~USD per L4-hour of CPU and RAM (runbook) gives 0.34, 0.37 and 0.49. One L40S costs 0.14~USD (SGLang) and 0.12~USD (vLLM) at 1.95~USD per hour, and 0.16 and 0.14 at about 2.3.
+
+\begin{table}[tbp]
+\centering\small
+\caption{Cost of 100 users for one hour, from Eq.~(\ref{eq:ch09-per-dollar}): $100\,n\,p / U_{\mathrm{edge}}$. ``GPU'' is the GPU alone, the base price (0.80~USD per L4-hour, 1.95~USD for the L40S); ``with CPU, RAM'' adds the host of the container (about 1.1 and 2.3~USD, sensitivity). The relaxed value of one L4 uses 260 users and so is an upper bound on its cost. Sources: \file{docs/reports/final-capacity-summary.md}; \file{docs/ops/runbook-gpu-session-modal.md}; Table~\ref{tab:ch09-edges}; our division.}\label{tab:ch09-cost}
+\begin{tabular}{@{}l r r r r@{}}
+\toprule
+ & \multicolumn{2}{c}{standard (USD)} & \multicolumn{2}{c}{relaxed (USD)} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Layout & GPU & with CPU, RAM & GPU & with CPU, RAM \\
+\midrule
+1~$\times$~L4 & 0.36 & 0.49 & 0.31 & 0.42 \\
+2~$\times$~L4 & 0.25 & 0.34 & 0.20 & 0.28 \\
+4~$\times$~L4 & 0.27 & 0.37 & 0.18 & 0.24 \\
+1~$\times$~L40S, SGLang & 0.14 & 0.16 & 0.12 & 0.14 \\
+1~$\times$~L40S, vLLM   & 0.12 & 0.14 & 0.12 & 0.14 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The edges come in whole layouts, so the cost of a given crowd has steps. Take 1,000 users at once at the standard tier. One L4 holds 225, so five L4 (1,125 users) cost $5 \times 0.80 = 4.0$~USD per hour, 0.40~USD per 100 users. One layout of four L4 holds 1,200 and costs 3.2~USD, 0.32 per 100 users. Two groups of two L4 would hold $2 \times 640 = 1{,}280$ users for the same 3.2~USD; that is modelled from the two-L4 edge with the groups independent, and the 4~$\times$~L4 layout of Table~\ref{tab:ch09-edges} (1,200 users) is the one that was measured. A fleet that varies with the day does not stay at its edge. Chapter~\ref{sec:ch08} computes 2.67~USD per 1,000 user-hours for a four-L4 fleet that is full, and 4.24 for the autoscaled weekday of the scaling simulation (modelled) (Table~\ref{tab:ch08-cost}, Section~\ref{sec:ch08-cost}), both with the same assumed price.
+
+\fig{fig-ch09-cost.png}{0.84\linewidth}{(a) USD per hour for 100 users at the standard edge, at the GPU-only base price (solid) and with the CPU and RAM of the container (hatched, sensitivity). (b) USD per million output tokens at the standard edge: price of the layout divided by the output tokens per second measured at that level (mean of three seeds for the L4 layouts, one run for the L40S with SGLang), and for one L4 in the best case of note 21 (1,122 tokens per second, short prompts, no think time). GPU-only prices. Sources: \file{report/figures/data/ch09-edge-rates.csv}, from the level files of runs 24a, 15f, 18g, 18m and 10a; note 21.}{fig:ch09-cost}
+
+Figure~\ref{fig:ch09-cost}b shows what a user costs in tokens. At the edge one L4 produces 57~output tokens per second, two L4 164 and four L4 321, so a million output tokens costs 3.87, 2.71 and 2.77~USD at 0.80~USD per GPU-hour, and 1.46~USD on one L40S at 1.95. The best case of one L4 (1,122 tokens per second, short prompts, no think time) costs 0.20~USD, 20 times less. At its edge one L4 produces 5\,\% of the tokens it could, because the misses there are first-token misses tied to long prompts (Section~\ref{sec:ch05-final}); latency limits the service long before throughput does, so capacity is bought in users. A rented Mac looks close per token (3.89~USD per million at the 62.7 tokens per second of the laptop test) but serves 41 users on its own load shape (Section~\ref{sec:ch08-mac}), so 100 users would cost $0.878 / 41 \times 100 = 2.14$~USD per hour, 5.9 times the 0.36~USD of one L4; this estimate mixes two load shapes.
+
+Four costs are not in these numbers: the CPU host of the gateway and the AWS services around it (a budget alarm of 1~USD watches them, but their cost under load was not measured), storage and traffic, the engineering time, and the idle fleet outside the working day, which is the subject of the scaling simulation of Chapter~\ref{sec:ch08}.
+
+\subsection{Sensitivity}\label{sec:ch09-sens}
+
+Four assumptions can move the answer: the price of a GPU-hour, the think time, the class mix and the tier or pass line. Figure~\ref{fig:ch09-sensitivity} shows three of them, and Tables~\ref{tab:ch09-edge-rate} and~\ref{tab:ch09-mix} give numbers.
+
+\fig{fig-ch09-sensitivity.png}{0.86\linewidth}{(a) Users per USD per hour at the standard edge against the price of a GPU-hour; the solid line is the base price of 0.80~USD, the dashed line 1.1~USD (with the CPU and RAM of the container). (b) Users at the standard edge against the mean think time $Z$, by Eq.~(\ref{eq:ch09-think}) with $R = 3$~s (modelled); dots mark $Z = 351.5$~s, the value of every run. (c) Users per GPU at the highest measured level whose attainment (mean of the seeds) reaches 0.80, 0.85 and 0.90. Sources: \file{docs/reports/final-capacity-summary.md}; \file{report/figures/data/ch09-curves.csv}.}{fig:ch09-sensitivity}
+
+\paragraph{Price.} Eq.~(\ref{eq:ch09-per-dollar}) is inversely proportional to the price, so the ranking of the layouts does not change and every value rises by the same factor when the price falls. The base is 0.80~USD, the GPU alone. Modal bills CPU and memory separately; with the 0.32~USD per hour that the runbook gives for the 4 cores and 16~GiB of each L4 container the price is about 1.1~USD, and the one-L4 value goes from 281 to 205 users per USD per hour, two L4 from 400 to 291 and four L4 from 375 to 273 (L40S: 735 to 623, at 2.3 against 1.95~USD). The price enters at the first power, so each value scales by the inverse of the price ratio. The prices in the runbook of the repository for other providers range from 0.32 to 0.34~USD per L4-hour on a marketplace (\file{docs/ops/runbook-gpu-session.md}); we did not run on them and the same edges need not hold on other hosts, but at 0.33~USD every value would be 2.4 times the base.
+
+\paragraph{Think time.} The number of users that a request rate corresponds to depends on how long each user thinks. Our runs fix a lognormal think time with a mean of 351.5~s, fitted to BurstGPT because no trace records it (Chapter~\ref{sec:ch03}). Table~\ref{tab:ch09-edge-rate} lists the request rate at each edge, which is measured, so one can convert it to users for another think time. If the edge is a fixed request rate, $\lambda_{\mathrm{edge}} = U_{\mathrm{edge}} / (R + Z_0)$, then a population with mean think time $Z$ holds
+\begin{equation}\label{eq:ch09-think}
+U(Z) = U_{\mathrm{edge}}\,\frac{R + Z}{R + Z_0},
+\end{equation}
+with $Z_0 = 351.5$~s and $R = 3$~s, which gives the cycle of 354.5~s used by note 12 (Section~\ref{sec:ch05-model}). For one L4 this gives 21 users at $Z = 30$~s, 67 at 103~s (the median of the trace) and 383 at 600~s; for four L4 112, 359 and 2,041. At $Z = 30$~s, the think time of the first baseline, 100 users would cost 3.8~USD per hour on one L4 instead of 0.36. Equation~(\ref{eq:ch09-think}) is a model and was not tested: no run of the final configuration used another think time, and the first baseline (16 users at $Z = 30$~s on bf16 and a synthetic workload) cannot check it. Two things may break it. A different $Z$ changes how bursty the arrivals are, and the dip at 150 users (Section~\ref{sec:ch01-slo}) shows that the edge depends on bursts; we did not test by how much. And the prefix cache, which gave 8.2 points at a hit rate of 14.9\,\%, depends on how soon users return (Section~\ref{sec:ch05-prefix}). Every user count of this report scales with the think time, which is why it is the assumption to replace first.
+
+\begin{table}[tbp]
+\centering\small
+\caption{Measured request rate and output-token rate at the standard edge (mean of three seeds, level files of the runs), and the user counts that Eq.~(\ref{eq:ch09-think}) gives for other think times (modelled). The L40S is one run. Sources: \file{report/figures/data/ch09-edge-rates.csv}; \file{docs/reports/results-slo-table.md}.}\label{tab:ch09-edge-rate}
+\begin{tabular}{@{}l r r r r r r r@{}}
+\toprule
+ & \multicolumn{2}{c}{measured} & \multicolumn{4}{c}{users at the edge for mean think time $Z$} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-7}
+Layout & requests/s & tokens/s & 30~s & 103~s & 351.5~s & 600~s \\
+\midrule
+1~$\times$~L4 (225 users)    & 0.62 & 57  & 21  & 67  & 225   & 383 \\
+2~$\times$~L4 (640 users)    & 1.77 & 164 & 60  & 191 & 640   & 1,089 \\
+4~$\times$~L4 (1,200 users)  & 3.32 & 321 & 112 & 359 & 1,200 & 2,041 \\
+1~$\times$~L40S (1,434 users) & 3.95 & 371 & 133 & 429 & 1,434 & 2,439 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Class mix.} The mix of 76.6\,\% chat, 13.4\,\% rag and 10\,\% code has an assumed code share (Chapter~\ref{sec:ch03}). The repository holds two other specifications, with 0\,\% and 30\,\% code (\file{workloads/specs/assistant-mix-code0.yaml} and \file{-code30.yaml}), and the trace shows code rising from 11\,\% to 51\,\% of the requests over the day; no capacity run used them. Table~\ref{tab:ch09-mix} gives the modelled GPU time of a mean request in each mix, from the class means of the traces and the calibrated per-token costs of Chapter~\ref{sec:ch03}. Its mean prompt counts first turns only, so it is smaller than the 2,004 tokens the load generator sends with the history (Section~\ref{sec:ch01-slo}). A request costs 449~ms with no code, 458~ms in our mix and 475~ms with 30\,\% code. If the edge scaled with the inverse of that time, one L4 would hold 229 users without code and 217 with 30\,\%, 2 to 4\,\% either way. We do not rely on that scaling: the queue simulator of Chapter~\ref{sec:ch04} moves the one-L4 edge by a factor of 2.4 for 15\,\% less prefill work (modelled), so a 4\,\% change in work could move the edge by much more than 4\,\%. The effect of the class mix is untested on the GPU. Per request, rag costs most (791~ms against 536 for code and 390 for chat), and rag is the class that leaves the pass line first (Section~\ref{sec:ch09-class}), so the share that matters for the edge is that of rag, which no specification varies on its own.
+
+\begin{table}[tbp]
+\centering\small
+\caption{Modelled GPU time of a mean request in three request mixes (FP8 on one L4, decode batch 16, prefill 0.197~ms and decode 1.48, 2.15 and 1.80~ms per token for chat, rag and code, class means of the traces: 1,126, 3,760 and 2,511 prompt tokens and 114, 23 and 23 output tokens). Sources: \file{report/figures/data/ch09-mix.csv}, from \file{ch03-pd-shares.csv} and \file{ch03-pd-costs.csv}; mixes from \file{workloads/specs/}.}\label{tab:ch09-mix}
+\begin{tabular}{@{}l r r r r r r@{}}
+\toprule
+Mix & chat & rag & code & mean prompt (tokens) & GPU time (ms) & relative \\
+\midrule
+no code            & 85.1\,\% & 14.9\,\% & 0\,\%  & 1,518 & 449 & 0.98 \\
+assistant mix      & 76.6\,\% & 13.4\,\% & 10\,\% & 1,617 & 458 & 1.00 \\
+30\,\% code        & 59.6\,\% & 10.4\,\% & 30\,\% & 1,815 & 475 & 1.04 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Tier and pass line.} Moving from the standard to the relaxed tier raises the edge by a factor of 1.2 to 2.5 on one L4 (260 to 560 users against 225), by at least 1.25 on two L4 and at least 1.5 on four (single run). The pass line of 0.90 is a choice of the project (\file{config/slo.yaml}). Figure~\ref{fig:ch09-sensitivity}c reads the highest measured level whose mean attainment reaches 0.85 instead: 300 users per GPU on one L4 (0.860 at 300 users, single run) instead of 225, 400 on two L4 (0.894 at 800 users) instead of 320, and 300 on four L4, unchanged because the next measured level of 1,500 users reaches only 0.838. At 0.80 the values are 450, 400 and 450. A line 5 points lower thus buys 25 to 33\,\% on one and two L4 on this grid of levels, and the true gain lies between the grid points.
+
+\subsection{The paper model against the measurements}\label{sec:ch09-model}
+
+Chapter~\ref{sec:ch04} predicts the users of one L4 on paper and measures the gap on one L4 and one L40S. Figure~\ref{fig:ch09-model} adds the layouts of two and four L4, under the assumption that a replica layout multiplies the users of one GPU by $n$. The paper model with datasheet speeds predicts 5,301 users per L4 at the standard tier with FP8; the measured edges per GPU are 225, 320 and 300, so the model is 24, 17 and 18 times too high. On the L40S it is 13 times too high against SGLang (19,087 against 1,434) and 12 times against vLLM (1,602), the range of 11 to 13 that Table~\ref{tab:ch04-gap} gives. The calibrated queue simulator, with the prefill speed and decode overhead measured on an idle L4, gives 159 users per GPU, 0.7 of the one-L4 edge, and 1,906 users on the L40S, 1.3 times the measured edge.
+
+\fig{fig-ch09-model.png}{0.72\linewidth}{Standard-tier users per GPU: the datasheet paper model, the calibrated queue simulator and the measurement, for the final layouts and for one L40S. The model has no router, so its value per GPU is the one-GPU value for two and four L4. Black bars span the highest level that holds to the lowest that fails; red numbers give paper over measured. Sources: Chapter~\ref{sec:ch04}, Tables~\ref{tab:ch04-users}, \ref{tab:ch04-gap} and~\ref{tab:ch04-l40s}; Table~\ref{tab:ch09-edges}.}{fig:ch09-model}
+
+The error of the simulator does not carry over unchanged to the layouts. Two independent replicas of the simulated L4 would hold $2 \times 159 = 318$ users, and the measured 640 is 2.0 times that; four hold 636, against 1,200 (1.9 times). The one-L4 ratio is 1.4 (225 against 159). The simulator serves one first-come first-served queue and has no router. One reading of the extra factor of 1.4 is that two GPUs keep long prompts from blocking short ones, by routing or by having two queues; round robin already passes at 520 users (Section~\ref{sec:ch06-replicas}), and the simulator was not run with two queues, so this reading is untested. The tensor-parallel layout is the clearest miss. The paper model of Chapter~\ref{sec:ch06} predicted 2.3 times the users of one L4 for TP=2, and the measurement is below the edge of one L4: 0.880 at 400 users (200 per GPU), failing the standard tier already. The prefill/decode split fits the model in the opposite direction: a one-prefill-GPU layout is modelled busy for 45\,\% of the time at 400 users and 124\,\% at 1,100, and the measured attainment collapses between 520 and 800 users (Section~\ref{sec:ch06-pd}).
+
+The model is useful for three things and no more. It orders the setups (strict below standard below relaxed, L40S above L4). It predicts the strict capacity of the L40S, 1,278 users against the measured bracket of 900 to 1,350 (Section~\ref{sec:ch04-oos}). And it pointed at the prefill as the bottleneck, which the strict result of the L40S is consistent with. It does not give an absolute number of users on any GPU, so no user count of this chapter comes from it.
+
+\subsection{What each optimisation added}\label{sec:ch09-ablation}
+
+The single-GPU techniques of Chapter~\ref{sec:ch05} were applied in sequence, and the layouts of Chapter~\ref{sec:ch06} came after. Table~\ref{tab:ch09-ladder} lists the steps with their evidence, and Figure~\ref{fig:ch09-ladder} puts the users per GPU of the first steps next to the final values. An end-to-end waterfall in validated users cannot be drawn: the bf16 configurations were measured only with the capacity search over requests in flight $C$, and the one validation of bf16 with real think time (214 users, 0.416) was not in a steady state (note 06, section 4). The search is an estimate, and for FP8 it was 2.2 times too high: it gave 498 users and the validated edge is about 225.
+
+\begin{table}[tbp]
+\centering\small
+\caption{The optimisation ladder at the standard tier. ``Estimate'': capacity search over $C$ and Eq.~(\ref{eq:ch01-little}); ``validated'': real think time, 10 minutes per level. Changes in points are single runs against the previous row at the same load unless stated; the day-to-day spread of single runs is about 5 points (Section~\ref{sec:ch05-method}). Sources: Tables~\ref{tab:ch05-fp8-cap}, \ref{tab:ch05-final} and~\ref{tab:ch06-summary}; \file{report/figures/data/ch09-ablation.csv}.}\label{tab:ch09-ladder}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{3.3cm}@{}}
+\toprule
+Step & Result & Evidence \\
+\midrule
+bf16, Triton attention, PyTorch sampler & 201 users & estimate, note 06 \\
++ FlashInfer, mixed chunk & 214 users & estimate, note 06 \\
++ FP8 weights and KV cache & 498 users; 0.757 at 498, 0.850 at 300 & estimate; validated runs 4, 4d (both fail) \\
++ chunk of 256 tokens & +2.5 points at 450 users (0.842 against 0.817); edge about 225 & validated; single run, then three seeds \\
++ prefix cache & +8.2 points at 498 users (0.777 against 0.695) & validated, single run \\
+2 replicas, length-aware & 640 users (320 per GPU) & validated, three seeds \\
+4 replicas, 2 long + 2 short & 1,200 users (300 per GPU) & validated, three seeds \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\fig{fig-ch09-ladder.png}{0.72\linewidth}{Users per GPU at the standard tier along the sequence of changes. Hatched: capacity search over $C$ with Little's law (estimates; the FP8 estimate was 2.2 times the validated value). Solid: validated edges with real think time and three seeds, one L4 at the borderline 225 users. Sources: notes 06 and 07; Table~\ref{tab:ch09-edges}.}{fig:ch09-ladder}
+
+FP8 is the one change that moved the estimate by more than the noise (2.3 times, 214 to 498 users); since bf16 has no validated edge, its gain on the validated edge cannot be written as a ratio. The later single-GPU steps stay inside the 5 points of spread, except the prefix cache (8.2 points at a hit rate of 14.9\,\%, Section~\ref{sec:ch05-prefix}). The second GPU adds 42\,\% per GPU (320 against 225).
+
+Figure~\ref{fig:ch09-ablation} puts the change of standard attainment of every technique and layout variant that has a reference at the same load on one scale. The grey band is the 5 points below which a single-run difference is not a finding. Five bars leave the band in panel (a): the prefix cache (green, +8.2) and four losses, \texttt{torch.compile} ($-9.6$), the \texttt{lpm} schedule ($-5.7$), the default vLLM FP8 path ($-21.8$) and the embedding sidecar at 20 calls per second ($-44.4$), the last of which is an overload and not an optimisation. Chunk size, HiCache at 8~GB (a host pool smaller than the GPU pool) and LoRA with sixteen adapters ($-3.1$) stay inside the band. HiCache with a 64~GB host pool is not in the figure: a later run on one L4, one seed per cell and no error bars, raised the standard attainment at 520 users from 0.582 to 0.770 (+18.8 points, relaxed 0.869 to 0.951) and the prefix hit rate from 16.0 to 29.2\,\%, while at 260 users the attainment moved from 0.914 to 0.927 (+1.3 points, hit rate 23.1 to 34.6\,\%) (Section~\ref{sec:ch05-prefix}). A single run at 520 users is not a finding by the rule of this figure, so the gain waits for three seeds; whether SGLang counts host-tier loads in its cached-token figure is open, and Chapter~\ref{sec:ch07} gives the KV offload study. In panel (b) only sticky routing stays inside the band; round robin ($-6.6$) and the threshold of 4,000 tokens ($-5.8$) sit just outside it, and tensor parallelism, both prefill/decode splits, TensorRT-LLM and admission control lose 8.7 to 83.8 points.
+
+\fig{fig-ch09-ablation.png}{0.84\linewidth}{Change of standard attainment in points, for each variant against its reference at the same users. Every variant is a single run; the references of TensorRT-LLM (vLLM at 320), the embedding sidecars (run 24a), round robin, TP=2 and PD 1P+1D have three seeds, the others one. Green: gain; hatched red: loss. The grey band is $\pm$5 points. Sources: \file{docs/reports/results-slo-table.md}; \file{report/figures/data/ch09-ablation.csv}; Chapters~\ref{sec:ch05} and~\ref{sec:ch06} for the setups.}{fig:ch09-ablation}
+
+\subsection{What did not work}\label{sec:ch09-failed}
+
+Table~\ref{tab:ch09-failed} collects the changes that lowered or did not raise the standard attainment, with what each result does and does not show. Most are single runs, so we claim only that none gained more than the about 5 points by which single runs vary, and that TensorRT-LLM, tensor parallelism and the prefill/decode split lost far more.
+
+\begin{table}[tbp]
+\centering\small
+\caption{Variants that did not help. The change is the standard attainment against the reference of Figure~\ref{fig:ch09-ablation}; ``untested'' names what the result leaves open. Sources: notes 16, 18, 22, 23; \file{docs/reports/results-slo-table.md}; Chapters~\ref{sec:ch05} and~\ref{sec:ch06}.}\label{tab:ch09-failed}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.6cm} r >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{3.6cm}@{}}
+\toprule
+Variant & Change & What was observed & Untested \\
+\midrule
+TensorRT-LLM, 1~$\times$~L4 & $-18.9$ & 0.667 and 0.672 at 260 and 320 users (one seed) against $0.861 \pm 0.045$ for vLLM at 320; TPOT of one stream 80~ms against about 23~ms & cause; tuning; other releases \\
+PD 1P+1D, 2~$\times$~L4 & $-68.8$ & 0.243 at 520 users, 0.000 from 800; prefill GPU queue of 0.9 to 4~s (400 and 520 users) and 85 to 315~s from 800 & more prefill GPUs, sticky prefill, NIXL on SGLang \\
+PD 2P+2D, 4~$\times$~L4 & $-83.8$ & 0.000 at 1,500 users, 2,416 of 2,629 requests failed & queue against transfer errors (no per-request analysis) \\
+TP=2, 2~$\times$~L4 & $-25.3$ & 0.641 at 800 users against $0.894 \pm 0.009$; fails already at 400 users & why (no profile of the all-reduce was taken) \\
+MoE 30B-A3B, 2~$\times$~L4 & -- & 0.669 at 160 users, the only level run & levels below 160; quality of answers \\
+Admission control, 4~$\times$~L4 & $-8.7$ & 14.9\,\% of requests refused, 0.751 at 1,500 users & other caps \\
+Sticky routing, 4~$\times$~L4 & $-0.4$ & 0.834 against 0.838 at 1,500 users; simulation predicted a hit rate of 39.4\,\% against 14.1\,\% & the hit rate of the run \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Chapters~\ref{sec:ch05} and~\ref{sec:ch06} give the runs behind the table; two rows need a remark here. TensorRT-LLM was screened with a gate fixed before the run (at least 10\,\% above vLLM, note 22, section 6), scored 18.9 points below vLLM and was stopped at an estimated cost of 1.5~USD; a later L40S run traced a large part of the failure to its token budget of 256 (Section~\ref{sec:ch07-notrun}), so the row describes this untuned build and not the engine. For the split on four L4, two prefill GPUs at 1,500 users would be busy $1{,}500 \times 5.7 \times 0.197~\mathrm{ms} / 2 = 84\,\%$ of the time each (modelled as in Section~\ref{sec:ch06-pd}, from 5.7 prompt tokens per second per user and the speed on an empty L4). That fits a prefill queue but leaves room for the transfer errors that 2,416 failed requests suggest, and the per-request log was not analysed. None of the splits says anything about hardware with a fast interconnect, which we did not run.
+
+\subsection{Threats to validity}\label{sec:ch09-threats}
+
+\paragraph{Seeds and grid.} Three seeds give a standard deviation with two degrees of freedom, and the pass rule subtracts it. Figure~\ref{fig:ch09-seeds} shows the seeds behind the multi-seed levels. At 225 users on one L4 they span 3.4 points (0.889 to 0.923), enough to decide the borderline verdict of Section~\ref{sec:ch09-users}; we keep the stricter reading because it is the repository's rule. At 520 users on two L4 the seeds span 5.4 points. Above the first failing level, every level on two and four L4 is a single run, as are all L40S levels and most comparisons of Figure~\ref{fig:ch09-ablation}. The interpolated edges of the first search, about 260 users for SGLang and 320 for vLLM (note 10), fail with three seeds ($0.886 \pm 0.021$ and $0.861 \pm 0.045$) and are not used. The edges are therefore only as precise as the grid of levels that were run.
+
+\fig{fig-ch09-seeds.png}{0.8\linewidth}{Standard attainment of each seed at the levels with three seeds (SGLang unless marked). Solid line: mean; dotted: mean minus one sample standard deviation, the quantity that the pass rule compares with 0.90. Source: \file{report/figures/data/ch09-per-seed.csv}, from the level files of runs 24a, 12a, 12b, 15d, 15f, 18g and 18m.}{fig:ch09-seeds}
+
+\paragraph{Platform and load generator.} The one-L4 results come from two platforms (Lightning for 8a and 12a, Modal for 24a). Their idle decode speed agrees within 1\,\% (TPOT p50 33.6 against 33.9~ms, Table~\ref{tab:ch05-setup}), but we did not compare them under load, so the 5-point gap between runs 8a (0.956) and 24a (0.906) at 225 users mixes platform, day and seed. On two and four L4 the load generator shares the host with the engines. Its lag p99 stayed at 16.2~ms or less at the L4 levels of Table~\ref{tab:ch09-evidence}, but reached 58.8~ms in the single run at 1,100 users on two L4 (Section~\ref{sec:ch06-replicas}), so the relaxed failure there may be pessimistic. The GPUs of a layout share one host; one GPU per host was not tested.
+
+\paragraph{Workload and price.} Every user count rests on one model, one mix with an assumed code share, prompts of at most about 8,000 tokens, a think time modelled from one trace, and an assumed price of 0.80~USD per GPU-hour, GPU only (Section~\ref{sec:ch09-sens}). The gateway run used a different think time, a bf16 pool and 22 to 158 requests per level. Per-class results of four L4 rest on two seeds, and those of one L4 on 260 users. Chapter~\ref{sec:ch10} collects these limits for the whole report.
+
+\subsection{Summary}\label{sec:ch09-summary}
+
+At the standard tier one L4 serves about 225 users (borderline), two L4 640 and four L4 1,200; per GPU that is 225, 320 and 300 users and, at an assumed 0.80~USD per L4-hour (GPU only), 281, 400 and 375 users per USD per hour, or 0.36, 0.25 and 0.27~USD per hour for 100 users. The relaxed tier holds at 260, 800 and 1,800 users (the last one run), and the strict tier on no L4 layout; one L40S passes it at 900 users and serves 735 to 822 users per USD per hour at the standard tier. Rag is the class that fails first on the larger layouts. The price changes every value by the same factor and leaves the ranking of the layouts, the think time rescales the users by the ratio of $R + Z$ (modelled, untested) and the class mix is untested. Through the gateway on one bf16 L4 the standard attainment was 0.73 to 0.87 at 4 to 32 users, and a modelled entry delay of 0.3~s accounts for 5 to 8 points of the gap (our reading, untested). The paper model is 17 to 24 times too optimistic on the L4 layouts and 11 to 13 times on the L40S, and it does not give users. Of the changes tried, FP8, the prefix cache and a second GPU with length-aware routing helped by more than the noise, chunked prefill stayed within it, and TensorRT-LLM, tensor parallelism and the prefill/decode split lost. Chapter~\ref{sec:ch10} draws the conclusions and collects the limits.

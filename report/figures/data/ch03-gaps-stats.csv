@@ -1,0 +1,4 @@
+source,n_gaps,mean_s,cv,zero_share
+azure-conv,27303998,0.022151,1.6925,2e-05
+azure-code,16803694,0.035992,1.9627,7e-06
+burstgpt,4956057,1.917628,17.2288,0.663384

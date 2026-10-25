@@ -1,0 +1,7 @@
+series,users,standard
+KV-aware router,1500,0.983
+KV-aware router,2250,0.96
+KV-aware router,3000,0.863
+round robin,1500,0.898
+round robin,2250,0.871
+round robin,3000,0.652

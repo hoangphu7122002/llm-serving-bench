@@ -13,8 +13,10 @@ Same helpers, same logic; only the names that collided got a suffix. One command
   lora-*       lora-preflight · lora-base FILE · lora-spec JSON   (FP8 + LoRA preflight, bf16 fallback)
   dry run      dry-configs --out DIR   fake-engine experiments (every plan's params) as shell exports
                dry-workload SPEC --out FILE   VALIDATE_WORKLOAD with a fixed short think time (note 28)
-  engine       engine-kind PRESET                        → sglang | vllm | trtllm (which venv to stage)
-  smoke        smoke --engine P --models a,b --out DIR · smoke-ok FILE   (plan trtllm-l4-screen, note 22)
+  engine       engine-kind PRESET                 → sglang | vllm | trtllm | dynamo (which venv to stage)
+  smoke        smoke --engine P --models a,b --out DIR [--max-tpot-s S] · smoke-ok FILE   (trtllm-*, note 22)
+  topo         topo --topo T --nvlink N [--probe P] --out FILE · topo-ok FILE   (dynamo-a100: NVLink gate)
+  matrix       matrix-variants SPEC --base-args JSON → name + engine args per variant (dynamo-matrix)
   best case    best-case-engines SPEC_JSON               → "<name> <kind>" per entry of BEST_CASE
   both         time-left --step NAME [--plan P]   exit 1 = skip; estimates + margin are per plan, P = $PLAN
   resume       resume-init --session-dir D --launch-id L --hours H --steps S   (run_plan.sh, BENCH_RESUME=1:
@@ -446,6 +448,7 @@ def build_validation(
     model: str | None = None,
     sidecar: dict | list | None = None,
     workload: str | None = None,
+    warmup_s: float | None = None,
 ) -> tuple[dict, list[int]]:
     """Runs at given user counts with the REAL think time, exactly those levels (`fixed`; a plain search would
     go on below a failing U), users starting in steady state (`stationary_start`), one engine start. Default:
@@ -481,7 +484,11 @@ def build_validation(
     own load during every level → experiment `sidecars:` (see sidecar_settings). Unset = nothing changes.
 
     `workload` = VALIDATE_WORKLOAD (a workload spec path, e.g. workloads/specs/vlm-images.yaml, note 28):
-    replaces the reused experiment's `workload:` (class `vlm` = image requests). Unset = unchanged."""
+    replaces the reused experiment's `workload:` (class `vlm` = image requests). Unset = unchanged.
+
+    `warmup_s` = VALIDATE_WARMUP_S: seconds of load before each level's measured window (search key
+    `warmup_s`; the reused capacity config has 30 s). A cache that needs minutes to fill (KV offload, note 20
+    §3e: 5 min shows half of the 20-60 min effect) sets 1200. Unset = the reused config's, nothing changes."""
     if search and users:
         raise ValueError("VALIDATE_USERS and VALIDATE_SEARCH cannot be combined")
     if repeats and (search or users):
@@ -523,6 +530,10 @@ def build_validation(
         sc.update(fixed=True, levels=levels)
     sc.update(stationary_start=True, measure_s=measure_s, max_measure_s=measure_s + 300)
     sc.pop("min_requests", None)
+    if warmup_s is not None:
+        if float(warmup_s) < 0:
+            raise ValueError(f"VALIDATE_WARMUP_S: must be >= 0, got {warmup_s}")
+        sc["warmup_s"] = float(warmup_s)
     if workers is not None and int(workers) < 1:
         raise ValueError(f"VALIDATE_WORKERS: must be >= 1, got {workers}")
     if workers and int(workers) > 1:
@@ -1341,6 +1352,7 @@ def write_dry_configs(out: Path) -> dict[str, str]:
         "QUALITY_CORPUS_DIR": str(out / "corpus"),
         "VALIDATION_MEASURE_S": "1",
         "VALIDATION_MAX_U": "4",
+        "VALIDATE_WARMUP_S": "0.2",  # real: 1200 s in plans one-l4-hicache-* (a 20-min warm-up)
         "CACHE_MEASURE_S": "1",
         "CACHE_MAX_U": "4",
         # plan quality-vllm: no earlier sessions on the fake engine: measure every label of the dry experiment
@@ -1437,18 +1449,28 @@ def single_stream_stats(t_send: float, token_times: list[float] | tuple[float, .
     }
 
 
-def smoke_verdict(tried: dict[str, dict], models: list[str]) -> dict:
+def smoke_verdict(tried: dict[str, dict], models: list[str], max_tpot_s: float | None = None) -> dict:
     """smoke.json: the first model (`models` order) whose engine answered; `overrides` = the validate step's
-    base (`_model` when it is not the first, i.e. the fallback; apply_base). ok False = nothing started."""
+    base (`_model` when it is not the first, i.e. the fallback; apply_base). ok False = nothing started.
+    `max_tpot_s` (SMOKE_MAX_TPOT_S, plan trtllm-l40s): a single-stream TPOT above it sets ok False with a
+    `gate` reason, so the validate step skips itself (one request alone is the best case: under load TPOT
+    only grows, so a tier with that TPOT limit cannot pass; note 22 saw 80 ms on L4). None = no gate."""
     ok = next((m for m in models if tried.get(m, {}).get("ok")), None)
     fallback = ok is not None and ok != models[0]
-    return {
+    out = {
         "ok": ok is not None,
         "model": ok,
         "fallback": fallback,
         "overrides": {"_model": ok} if fallback else {},
         "tried": tried,
     }
+    tpot = tried.get(ok, {}).get("tpot_s") if ok else None
+    if max_tpot_s is not None and tpot is not None and tpot > max_tpot_s:
+        out["ok"] = False
+        out["gate"] = (
+            f"single-stream TPOT {tpot:.3f} s > SMOKE_MAX_TPOT_S {max_tpot_s:.3f} s: validation skipped"
+        )
+    return out
 
 
 def run_smoke(
@@ -1458,10 +1480,11 @@ def run_smoke(
     out_dir: Path,
     ready_timeout_s: float = 1200,
     out_tokens: int = SMOKE_OUT_TOKENS,
+    max_tpot_s: float | None = None,
 ) -> dict:
     """Start the engine on each model in order until one works: health, one chat answer, then one streamed
     request of exactly `out_tokens` tokens alone (TTFT / TPOT, ignore_eos honoured, usage / cached-token
-    report).
+    report). `max_tpot_s`: the TPOT gate of smoke_verdict.
     Writes smoke.json; never raises (the record of a failure is the result)."""
     import asyncio
 
@@ -1509,10 +1532,87 @@ def run_smoke(
         tried[model] = rec
         if rec["ok"]:
             break
-    verdict = smoke_verdict(tried, models)
+    verdict = smoke_verdict(tried, models, max_tpot_s)
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "smoke.json").write_text(json.dumps(verdict, indent=2) + "\n")
     return verdict
+
+
+# ---- topo (plan dynamo-a100): is there NVLink between GPU0 and GPU1? The validate step runs only if yes ---
+NVLINK_MIN_GBPS = 80.0  # copy GB/s only NVLink reaches (PCIe 4.0 x16 ~25, 5.0 x16 ~50); A100 NVLink > 100
+
+
+def topo_link(topo_text: str, a: int = 0, b: int = 1) -> str | None:
+    """`nvidia-smi topo -m` → the link between GPU a and GPU b ("NV12", "SYS", "PHB", "PIX", …); None when the
+    matrix is missing or does not name both GPUs (gVisor printed "Failed to run topology matrix", note 19)."""
+    rows = [line.split() for line in topo_text.splitlines() if line.strip()]
+
+    def is_header(r: list[str]) -> bool:  # "\tGPU0\tGPU1\tNIC0\tCPU Affinity…": the GPU names, no row label
+        return len(r) > 1 and r[0] == "GPU0" and r[1] == "GPU1"
+
+    header = next((r for r in rows if is_header(r)), None)
+    if header is None or f"GPU{b}" not in header:
+        return None
+    col = header.index(f"GPU{b}")
+    row = next((r for r in rows if r and r[0] == f"GPU{a}" and not is_header(r)), None)
+    # the header has no row label: entry k of the header is entry k + 1 of a row
+    return row[col + 1] if row is not None and len(row) > col + 1 else None
+
+
+def nvlink_active(status_text: str) -> dict[int, int] | None:
+    """`nvidia-smi nvlink -s` → {gpu index: active links} (a link line with "GB/s"; "<inactive>" does not
+    count); None when the output names no GPU (no NVLink support, or the command failed)."""
+    out: dict[int, int] = {}
+    gpu = None
+    for line in status_text.splitlines():
+        s = line.strip()
+        if s.startswith("GPU ") and ":" in s:
+            try:
+                gpu = int(s[4 : s.index(":")])
+            except ValueError:
+                gpu = None
+                continue
+            out[gpu] = 0
+        elif gpu is not None and s.startswith("Link ") and "GB/s" in s:
+            out[gpu] += 1
+    return out or None
+
+
+def topo_verdict(topo_text: str, nvlink_text: str, probe: dict | None) -> dict:
+    """topo.json: NVLink between GPU0 and GPU1? Evidence in order: the topo matrix (NV<n> = yes, any other
+    link = no), else `nvlink -s` (active links on both GPUs = yes, none = no), else the probe's copy GB/s
+    (>= NVLINK_MIN_GBPS both ways = yes). ok = nvlink is True; unknown (None) is not ok: the plan stops."""
+    link = topo_link(topo_text)
+    if link is not None:
+        nv = link.startswith("NV")
+        return {"ok": nv, "nvlink": nv, "source": "topo -m", "link": link}
+    active = nvlink_active(nvlink_text)
+    if active is not None and {0, 1} <= set(active):
+        nv = active[0] > 0 and active[1] > 0
+        return {"ok": nv, "nvlink": nv, "source": "nvlink -s", "active_links": active}
+    gbps = (probe or {}).get("p2p_gbps") or {}
+    if gbps:
+        low = min(gbps.values())
+        nv = low >= NVLINK_MIN_GBPS
+        return {"ok": nv, "nvlink": nv, "source": f"copy GB/s (>= {NVLINK_MIN_GBPS:g})", "p2p_gbps": gbps}
+    return {"ok": False, "nvlink": None, "source": "none: no topo matrix, no nvlink status, no probe"}
+
+
+def matrix_variants(spec: list[dict], base_args: dict) -> list[tuple[str, dict]]:
+    """DYNAMO_VARIANTS (plan dynamo-a100, step dynamo-matrix) → [(name, engine args)] in run order: each
+    variant's `args` merged over VALIDATE_ENGINE_ARGS. Names must be distinct and safe as a directory name
+    (validate-<name>/), so a typo fails on the laptop, not after an engine start."""
+    out: list[tuple[str, dict]] = []
+    for v in spec:
+        name = str(v.get("name", ""))
+        if not name or not all(c.isalnum() or c in "-_" for c in name) or name in {n for n, _ in out}:
+            raise ValueError(f"DYNAMO_VARIANTS: bad or repeated name {name!r}")
+        if set(v) - {"name", "args"}:
+            raise ValueError(f"DYNAMO_VARIANTS: only name + args per variant, got {sorted(v)}")
+        out.append((name, {**base_args, **(v.get("args") or {})}))
+    if not out:
+        raise ValueError("DYNAMO_VARIANTS: no variant")
+    return out
 
 
 # ---- resume after a preemption (Modal restarts the same input; run_plan.sh with BENCH_RESUME=1) ------------
@@ -1635,6 +1735,9 @@ def main(argv: list[str] | None = None) -> None:
     v.add_argument("--tier", default="standard")
     v.add_argument("--measure-s", type=float, default=VALIDATION_MEASURE_S)
     v.add_argument("--max-users", type=int, help="clamp U (dry run only)")
+    v.add_argument(
+        "--warmup-s", type=float, help="seconds of load before each level's window (VALIDATE_WARMUP_S)"
+    )
     v.add_argument("--users", help="comma-separated user counts (default: the predicted U alone)")
     v.add_argument(
         "--engine-args", help="flags merged over the experiment's, as JSON: '{\"chunked-prefill-size\": 256}'"
@@ -1763,7 +1866,7 @@ def main(argv: list[str] | None = None) -> None:
         "plan-env", help="print config/plans/<plan>.yaml as shell (steps, params as env defaults)"
     )
     pe.add_argument("plan")
-    ek = sub.add_parser("engine-kind", help="print the kind (sglang | vllm | trtllm) of an engine preset")
+    ek = sub.add_parser("engine-kind", help="print the kind (sglang | vllm | trtllm | dynamo) of a preset")
     ek.add_argument("preset")
     sm = sub.add_parser(
         "smoke", help="one request + single-stream TPOT per model until one works → smoke.json"
@@ -1773,8 +1876,21 @@ def main(argv: list[str] | None = None) -> None:
     sm.add_argument("--models", required=True, help="comma-separated config/models.yaml keys, in order")
     sm.add_argument("--out", type=Path, required=True)
     sm.add_argument("--ready-timeout-s", type=float, default=1200)
+    sm.add_argument(
+        "--max-tpot-s", type=float, help="single-stream TPOT gate: above it smoke.json says ok false"
+    )
     so = sub.add_parser("smoke-ok", help="exit 0 when smoke.json says an engine answered, else 1")
     so.add_argument("smoke_json", type=Path)
+    tp = sub.add_parser("topo", help="NVLink GPU0-GPU1? topo -m / nvlink -s / link probe → topo.json")
+    tp.add_argument("--topo", type=Path, required=True, help="`nvidia-smi topo -m` output")
+    tp.add_argument("--nvlink", type=Path, required=True, help="`nvidia-smi nvlink -s` output")
+    tp.add_argument("--probe", type=Path, help="link_probe.py output (its LINK <json> line)")
+    tp.add_argument("--out", type=Path, required=True)
+    to = sub.add_parser("topo-ok", help="exit 0 when topo.json says NVLink, else 1")
+    to.add_argument("topo_json", type=Path)
+    mv = sub.add_parser("matrix-variants", help="DYNAMO_VARIANTS JSON → '<name>\\t<engine args JSON>' lines")
+    mv.add_argument("spec")
+    mv.add_argument("--base-args", default="", help="VALIDATE_ENGINE_ARGS (JSON), merged under each variant")
     be = sub.add_parser("best-case-engines", help="BEST_CASE JSON -> '<name> <kind>' per entry")
     be.add_argument("spec")
     ru = sub.add_parser("reuse", help="seed quality raw / probe rows from earlier runs (REUSE_FROM)")
@@ -1843,6 +1959,7 @@ def main(argv: list[str] | None = None) -> None:
             a.model,
             json.loads(a.sidecar) if a.sidecar else None,
             a.workload,
+            a.warmup_s,
         )
         if levels[-1] <= 0:
             sys.exit("predicted U is 0: nothing to validate")
@@ -1971,12 +2088,29 @@ def main(argv: list[str] | None = None) -> None:
             [m.strip() for m in a.models.split(",") if m.strip()],
             a.out,
             a.ready_timeout_s,
+            max_tpot_s=a.max_tpot_s,
         )
-        print(json.dumps({k: v[k] for k in ("ok", "model", "fallback")}))
+        print(json.dumps({k: v.get(k) for k in ("ok", "model", "fallback", "gate")}))
         for m, r in v["tried"].items():
             print(f"[smoke] {m}: " + json.dumps({k: x for k, x in r.items() if k != "chat"}))
     elif a.cmd == "smoke-ok":
         sys.exit(0 if (_read(a.smoke_json) or {}).get("ok") else 1)
+    elif a.cmd == "topo":
+
+        def text(p: Path | None) -> str:
+            return p.read_text(errors="replace") if p and p.exists() else ""
+
+        line = next((x for x in text(a.probe).splitlines() if x.startswith("LINK ")), "")
+        v = topo_verdict(text(a.topo), text(a.nvlink), json.loads(line[5:]) if line else None)
+        if line:
+            v["probe"] = json.loads(line[5:])
+        a.out.write_text(json.dumps(v, indent=2) + "\n")
+        print(json.dumps({k: v[k] for k in ("ok", "nvlink", "source")}))
+    elif a.cmd == "topo-ok":
+        sys.exit(0 if (_read(a.topo_json) or {}).get("ok") else 1)
+    elif a.cmd == "matrix-variants":
+        for name, args in matrix_variants(json.loads(a.spec), json.loads(a.base_args or "{}")):
+            print(f"{name}\t{json.dumps(args)}")
     elif a.cmd == "reuse":
         sources = [Path(x) for x in a.sources.split(",") if x.strip()]
         missing = [str(x) for x in sources if not x.is_dir()]

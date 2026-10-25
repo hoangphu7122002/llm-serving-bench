@@ -1,0 +1,11 @@
+model,gpu,weights_gb,fits,kv_tokens,idle_tpot_ms,prefill_ms_tok,ttft_4k_s,std_users
+qwen3-4b,L4,4.0,True,238410,21.4,0.197,0.81,158
+qwen3-4b,L40S,4.0,True,531379,12.5,0.065,0.27,1819
+qwen3-8b,L4,8.2,True,181874,35.3,0.401,1.64,<50
+qwen3-8b,L40S,8.2,True,474843,17.4,0.133,0.54,680
+qwen3-14b,L4,14.8,True,83394,57.3,0.724,2.96,0 (idle TPOT>50)
+qwen3-14b,L40S,14.8,True,347066,25.0,0.239,0.98,81
+qwen3-32b,L4,32.8,False,0,117.4,1.605,6.58,n/a (no fit)
+qwen3-32b,L40S,32.8,True,79634,45.9,0.53,2.17,<50
+qwen3-30b-a3b (MoE),L4,30.5,False,0,19.1,0.398,0.67,n/a (no fit)
+qwen3-30b-a3b (MoE),L40S,30.5,True,257728,11.7,0.138,0.22,620

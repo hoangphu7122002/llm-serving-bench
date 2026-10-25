@@ -1,0 +1,328 @@
+{
+  "account": "main",
+  "mixes": [
+    {
+      "in": 500,
+      "out": 150,
+      "direct": {
+        "region": "eu-south",
+        "rows": [
+          {
+            "level": 8,
+            "in_tokens": 500,
+            "out_tokens": 150,
+            "calls": 128,
+            "ok": 128,
+            "failed": 0,
+            "errors": [],
+            "ttft_s": {
+              "n": 128,
+              "mean": 0.1592,
+              "p50": 0.1209,
+              "p95": 0.4681,
+              "max": 0.7576
+            },
+            "tpot_s": {
+              "n": 128,
+              "mean": 0.0246,
+              "p50": 0.0247,
+              "p95": 0.0253,
+              "max": 0.0265
+            }
+          },
+          {
+            "level": 24,
+            "in_tokens": 500,
+            "out_tokens": 150,
+            "calls": 297,
+            "ok": 297,
+            "failed": 0,
+            "errors": [],
+            "ttft_s": {
+              "n": 297,
+              "mean": 0.2213,
+              "p50": 0.1465,
+              "p95": 0.6337,
+              "max": 1.639
+            },
+            "tpot_s": {
+              "n": 297,
+              "mean": 0.0318,
+              "p50": 0.0321,
+              "p95": 0.0327,
+              "max": 0.0337
+            }
+          },
+          {
+            "level": 48,
+            "in_tokens": 500,
+            "out_tokens": 150,
+            "calls": 413,
+            "ok": 413,
+            "failed": 0,
+            "errors": [],
+            "ttft_s": {
+              "n": 413,
+              "mean": 0.4964,
+              "p50": 0.3252,
+              "p95": 1.948,
+              "max": 3.7206
+            },
+            "tpot_s": {
+              "n": 413,
+              "mean": 0.0443,
+              "p50": 0.0452,
+              "p95": 0.0465,
+              "max": 0.0474
+            }
+          }
+        ]
+      },
+      "via_modal": {
+        "rows": [
+          {
+            "level": 8,
+            "in_tokens": 500,
+            "out_tokens": 150,
+            "calls": 116,
+            "ok": 116,
+            "failed": 0,
+            "errors": [],
+            "ttft_s": {
+              "n": 116,
+              "mean": 0.4723,
+              "p50": 0.4223,
+              "p95": 0.7303,
+              "max": 1.2671
+            },
+            "tpot_s": {
+              "n": 116,
+              "mean": 0.025,
+              "p50": 0.0251,
+              "p95": 0.0261,
+              "max": 0.0264
+            }
+          },
+          {
+            "level": 24,
+            "in_tokens": 500,
+            "out_tokens": 150,
+            "calls": 268,
+            "ok": 268,
+            "failed": 0,
+            "errors": [],
+            "ttft_s": {
+              "n": 268,
+              "mean": 0.6776,
+              "p50": 0.577,
+              "p95": 1.4178,
+              "max": 2.0919
+            },
+            "tpot_s": {
+              "n": 268,
+              "mean": 0.0313,
+              "p50": 0.0317,
+              "p95": 0.0332,
+              "max": 0.0375
+            }
+          },
+          {
+            "level": 48,
+            "in_tokens": 500,
+            "out_tokens": 150,
+            "calls": 388,
+            "ok": 387,
+            "failed": 1,
+            "errors": [
+              "ReadTimeout: "
+            ],
+            "ttft_s": {
+              "n": 387,
+              "mean": 0.9826,
+              "p50": 0.8147,
+              "p95": 2.5999,
+              "max": 4.5318
+            },
+            "tpot_s": {
+              "n": 387,
+              "mean": 0.0427,
+              "p50": 0.0434,
+              "p95": 0.0451,
+              "max": 0.046
+            }
+          }
+        ]
+      },
+      "overhead": [
+        {
+          "level": 8,
+          "in_tokens": 500,
+          "ttft_p50_direct": 0.1209,
+          "ttft_p50_modal": 0.4223,
+          "ttft_p95_direct": 0.4681,
+          "ttft_p95_modal": 0.7303,
+          "tpot_p95_direct": 0.0253,
+          "tpot_p95_modal": 0.0261,
+          "failed_direct": 0,
+          "failed_modal": 0
+        },
+        {
+          "level": 24,
+          "in_tokens": 500,
+          "ttft_p50_direct": 0.1465,
+          "ttft_p50_modal": 0.577,
+          "ttft_p95_direct": 0.6337,
+          "ttft_p95_modal": 1.4178,
+          "tpot_p95_direct": 0.0327,
+          "tpot_p95_modal": 0.0332,
+          "failed_direct": 0,
+          "failed_modal": 0
+        },
+        {
+          "level": 48,
+          "in_tokens": 500,
+          "ttft_p50_direct": 0.3252,
+          "ttft_p50_modal": 0.8147,
+          "ttft_p95_direct": 1.948,
+          "ttft_p95_modal": 2.5999,
+          "tpot_p95_direct": 0.0465,
+          "tpot_p95_modal": 0.0451,
+          "failed_direct": 0,
+          "failed_modal": 1
+        }
+      ]
+    },
+    {
+      "in": 3000,
+      "out": 150,
+      "direct": {
+        "region": "eu-south",
+        "rows": [
+          {
+            "level": 4,
+            "in_tokens": 3000,
+            "out_tokens": 150,
+            "calls": 45,
+            "ok": 45,
+            "failed": 0,
+            "errors": [],
+            "ttft_s": {
+              "n": 45,
+              "mean": 0.6083,
+              "p50": 0.4753,
+              "p95": 1.0719,
+              "max": 1.5701
+            },
+            "tpot_s": {
+              "n": 45,
+              "mean": 0.0287,
+              "p50": 0.0289,
+              "p95": 0.0301,
+              "max": 0.0316
+            }
+          },
+          {
+            "level": 12,
+            "in_tokens": 3000,
+            "out_tokens": 150,
+            "calls": 78,
+            "ok": 78,
+            "failed": 0,
+            "errors": [],
+            "ttft_s": {
+              "n": 78,
+              "mean": 1.3288,
+              "p50": 1.0604,
+              "p95": 3.5078,
+              "max": 5.503
+            },
+            "tpot_s": {
+              "n": 78,
+              "mean": 0.0489,
+              "p50": 0.0504,
+              "p95": 0.0522,
+              "max": 0.0548
+            }
+          }
+        ]
+      },
+      "via_modal": {
+        "rows": [
+          {
+            "level": 4,
+            "in_tokens": 3000,
+            "out_tokens": 150,
+            "calls": 44,
+            "ok": 44,
+            "failed": 0,
+            "errors": [],
+            "ttft_s": {
+              "n": 44,
+              "mean": 0.9282,
+              "p50": 0.7449,
+              "p95": 1.4485,
+              "max": 2.24
+            },
+            "tpot_s": {
+              "n": 44,
+              "mean": 0.0287,
+              "p50": 0.029,
+              "p95": 0.0303,
+              "max": 0.0308
+            }
+          },
+          {
+            "level": 12,
+            "in_tokens": 3000,
+            "out_tokens": 150,
+            "calls": 77,
+            "ok": 77,
+            "failed": 0,
+            "errors": [],
+            "ttft_s": {
+              "n": 77,
+              "mean": 1.5746,
+              "p50": 1.2647,
+              "p95": 3.7612,
+              "max": 5.7945
+            },
+            "tpot_s": {
+              "n": 77,
+              "mean": 0.0483,
+              "p50": 0.0493,
+              "p95": 0.052,
+              "max": 0.0553
+            }
+          }
+        ]
+      },
+      "overhead": [
+        {
+          "level": 4,
+          "in_tokens": 3000,
+          "ttft_p50_direct": 0.4753,
+          "ttft_p50_modal": 0.7449,
+          "ttft_p95_direct": 1.0719,
+          "ttft_p95_modal": 1.4485,
+          "tpot_p95_direct": 0.0301,
+          "tpot_p95_modal": 0.0303,
+          "failed_direct": 0,
+          "failed_modal": 0
+        },
+        {
+          "level": 12,
+          "in_tokens": 3000,
+          "ttft_p50_direct": 1.0604,
+          "ttft_p50_modal": 1.2647,
+          "ttft_p95_direct": 3.5078,
+          "ttft_p95_modal": 3.7612,
+          "tpot_p95_direct": 0.0522,
+          "tpot_p95_modal": 0.052,
+          "failed_direct": 0,
+          "failed_modal": 0
+        }
+      ]
+    }
+  ],
+  "ready_after_s": 113
+}

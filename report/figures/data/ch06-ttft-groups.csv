@@ -1,0 +1,13 @@
+layout,users,group,replica,requests,ttft_p50_s,ttft_p90_s
+1 long + 3 short,800,long,0,328,1.45,16.5
+1 long + 3 short,800,short,1,386,0.18,0.55
+1 long + 3 short,800,short,2,362,0.22,0.66
+1 long + 3 short,800,short,3,362,0.25,0.64
+2 long + 2 short,800,long,0,189,0.93,1.79
+2 long + 2 short,800,long,1,140,0.84,1.84
+2 long + 2 short,800,short,2,558,0.24,0.7
+2 long + 2 short,800,short,3,550,0.22,0.64
+2 long + 2 short,1200,long,0,257,1.1,2.65
+2 long + 2 short,1200,long,1,236,1.09,3.13
+2 long + 2 short,1200,short,2,821,0.25,0.69
+2 long + 2 short,1200,short,3,802,0.27,0.72

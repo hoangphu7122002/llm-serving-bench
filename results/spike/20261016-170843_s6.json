@@ -1,0 +1,40 @@
+{
+  "probe": "s6",
+  "url": "https://hoangphu7122002ai--probe-t0-serve.us-east.modal.run",
+  "args": {
+    "probe": "s6",
+    "url": "https://hoangphu7122002ai--probe-t0-serve.us-east.modal.run",
+    "minutes": [
+      1,
+      5
+    ],
+    "levels": [
+      100,
+      300
+    ],
+    "duration": 30,
+    "tokens": 60,
+    "tpot_ms": 30,
+    "calls": 30,
+    "cap": 600,
+    "app": "",
+    "account": null,
+    "target": 3
+  },
+  "result": {
+    "health_rtt_s": {
+      "n": 30,
+      "mean": 0.4159,
+      "p50": 0.3767,
+      "p95": 0.4685,
+      "max": 0.9865
+    },
+    "ttft_s_zero_delay": {
+      "n": 30,
+      "mean": 1.003,
+      "p50": 0.9902,
+      "p95": 1.2657,
+      "max": 1.3442
+    }
+  }
+}
