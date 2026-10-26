@@ -1907,3 +1907,8 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - **Did:** MoE spike, AWS deployment bugs, closed-loop load method, SLO attainment method, continuous batching and chunked prefill, prefix caching. Sonnet writers, opus reviewers re-checked every number (fixed the AWS/Modal pool wording, think-time validation story, 1.2/6.3 s TTFT mapping).
 - **Not done:** the user has not read the posts. Routing hit rates in lesson 19 are CPU-replay simulations, labelled so.
+
+## Step 184 — Lessons 20-30: series parts 0 and 4-10, two concepts, one method, reviewed and approved for the hub (2026-10-26) · `docs/lessons/`
+
+- **Did:** Start here, Three engines, Sizing the KV pool, Scaling out, Sharing a GPU, The endpoint, Serverless GPU, What we would do next, Quantization, Length-aware routing, Choosing engine knobs. Opus reviewers re-checked numbers (e.g. TRT-LLM at 450/900 users added to lesson 21; 2.8x scaling read as "more than double"; 750x vs 150x embedding headroom).
+- **Not done:** the user has not read the posts. The plan doc labels the 225-user edge as vLLM; it is SGLang (lesson 27 has it right; plan doc left unedited).
