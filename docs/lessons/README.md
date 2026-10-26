@@ -55,3 +55,14 @@ Then `status` moves `draft` to `review` to `approved`. The user approves.
 | [17-slo-attainment-and-capacity.md](17-slo-attainment-and-capacity.md) | method | SLO attainment and capacity | approved |
 | [18-continuous-batching-chunked-prefill.md](18-continuous-batching-chunked-prefill.md) | concept | Continuous batching and chunked prefill | approved |
 | [19-prefix-caching.md](19-prefix-caching.md) | concept | Prefix caching: hash blocks or a radix tree | approved |
+| [20-start-here.md](20-start-here.md) | series | Start here: serving an LLM on L4 GPUs | approved |
+| [21-three-engines.md](21-three-engines.md) | series | vLLM, SGLang and TensorRT-LLM on one workload | approved |
+| [22-sizing-the-kv-pool.md](22-sizing-the-kv-pool.md) | series | Sizing the KV pool | approved |
+| [23-scaling-out.md](23-scaling-out.md) | series | Scaling out from one L4 to four | approved |
+| [24-sharing-a-gpu.md](24-sharing-a-gpu.md) | series | Sharing one GPU between an LLM, embeddings and a VLM | approved |
+| [25-the-endpoint.md](25-the-endpoint.md) | series | The public endpoint in front of the GPUs | approved |
+| [26-serverless-gpu.md](26-serverless-gpu.md) | series | Serving on serverless GPUs: cold start, scale-to-zero and cost | approved |
+| [27-what-we-would-do-next.md](27-what-we-would-do-next.md) | series | What we would do next | approved |
+| [28-quantization.md](28-quantization.md) | concept | Quantization: bf16, FP8, INT4 and the FP8 KV cache | approved |
+| [29-length-aware-routing.md](29-length-aware-routing.md) | concept | Length-aware routing: long and short replicas | approved |
+| [30-choosing-engine-knobs.md](30-choosing-engine-knobs.md) | method | Choosing engine knobs: one at a time, against a noise band | approved |
