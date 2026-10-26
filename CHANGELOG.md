@@ -1902,3 +1902,8 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - **Did:** ten fieldnotes (paper model vs measured, pdmux, disaggregation vs length-aware, INT4 gate, admission control, VLM prefill graph, KV offload hit rate, memory fraction, serverless GPU traps, llama.cpp on a Mac), each with one PNG figure and generic Reproduce/Sources. Parallel sonnet writers, then opus reviewers re-checked every number against the sources and fixed wrong ones (e.g. 0.924 over 3 seeds, 291 s first cold start vs about 257 s plain).
 - **Not done:** the user has not read the posts. Single-seed results and unexplained causes are labelled in the posts.
+
+## Step 183 — Lessons 14-19: two field notes, two methods, two concepts, reviewed and approved for the hub (2026-10-26) · `docs/lessons/`
+
+- **Did:** MoE spike, AWS deployment bugs, closed-loop load method, SLO attainment method, continuous batching and chunked prefill, prefix caching. Sonnet writers, opus reviewers re-checked every number (fixed the AWS/Modal pool wording, think-time validation story, 1.2/6.3 s TTFT mapping).
+- **Not done:** the user has not read the posts. Routing hit rates in lesson 19 are CPU-replay simulations, labelled so.
