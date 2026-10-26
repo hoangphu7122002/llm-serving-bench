@@ -39,3 +39,13 @@ Then `status` moves `draft` to `review` to `approved`. The user approves.
 | [01-anatomy-of-one-l4.md](01-anatomy-of-one-l4.md) | series | Anatomy of one L4 | approved |
 | [02-trtllm-token-budget.md](02-trtllm-token-budget.md) | fieldnote | TRT-LLM and the 256-token budget | approved |
 | [03-kv-cache-and-paged-attention.md](03-kv-cache-and-paged-attention.md) | concept | KV cache and paged attention | approved |
+| [04-paper-model-vs-measured.md](04-paper-model-vs-measured.md) | fieldnote | Our capacity model was 17 times too optimistic | approved |
+| [05-pdmux.md](05-pdmux.md) | fieldnote | pdmux on one L4: four attempts, no measurement | approved |
+| [06-disaggregation-vs-length-aware.md](06-disaggregation-vs-length-aware.md) | fieldnote | Prefill/decode split lost to length-aware routing | approved |
+| [07-int4-quality-gate.md](07-int4-quality-gate.md) | fieldnote | INT4 needs a quality gate, and bf16 ran out of memory | approved |
+| [08-admission-control.md](08-admission-control.md) | fieldnote | Admission control did not rescue an overloaded gateway | approved |
+| [09-vlm-prefill-graph.md](09-vlm-prefill-graph.md) | fieldnote | Serving a vision-language model: the prefill graph we lost | approved |
+| [10-kv-offload-hit-rate.md](10-kv-offload-hit-rate.md) | fieldnote | Host KV offload: more cache hits, same SLO | approved |
+| [11-gpu-memory-fraction.md](11-gpu-memory-fraction.md) | fieldnote | GPU memory fraction: 0.75 or 0.60 | approved |
+| [12-serverless-gpu-traps.md](12-serverless-gpu-traps.md) | fieldnote | Serverless GPU traps for benchmarks | approved |
+| [13-llamacpp-on-a-mac.md](13-llamacpp-on-a-mac.md) | fieldnote | llama.cpp on a Mac as a serving baseline | approved |
