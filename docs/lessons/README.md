@@ -49,3 +49,9 @@ Then `status` moves `draft` to `review` to `approved`. The user approves.
 | [11-gpu-memory-fraction.md](11-gpu-memory-fraction.md) | fieldnote | GPU memory fraction: 0.75 or 0.60 | approved |
 | [12-serverless-gpu-traps.md](12-serverless-gpu-traps.md) | fieldnote | Serverless GPU traps for benchmarks | approved |
 | [13-llamacpp-on-a-mac.md](13-llamacpp-on-a-mac.md) | fieldnote | llama.cpp on a Mac as a serving baseline | approved |
+| [14-moe-spike.md](14-moe-spike.md) | fieldnote | A 30B MoE on two L4s: fast alone, out of users at 160 | approved |
+| [15-aws-deployment-bugs.md](15-aws-deployment-bugs.md) | fieldnote | Bugs from deploying a serving stack on AWS | approved |
+| [16-closed-loop-load.md](16-closed-loop-load.md) | method | Closed-loop load: users, not requests per second | approved |
+| [17-slo-attainment-and-capacity.md](17-slo-attainment-and-capacity.md) | method | SLO attainment and capacity | approved |
+| [18-continuous-batching-chunked-prefill.md](18-continuous-batching-chunked-prefill.md) | concept | Continuous batching and chunked prefill | approved |
+| [19-prefix-caching.md](19-prefix-caching.md) | concept | Prefix caching: hash blocks or a radix tree | approved |
