@@ -47,6 +47,7 @@ llm-serving-bench/
 │   │                           #     + domain/vlm.py: the VLM sidecar's synthetic image request, TTFT/TPOT stats, SLO verdict
 │   │                           #     + domain/{telemetry,noise}.py · adapters/telemetry.py: per-second nvidia-smi clocks /
 │   │                           #     throttle reasons, engine + client CPU / RSS, noise gate (VALIDATE_TELEMETRY, off by default)
+│   │                           #     + domain/paired.py: ABBA order and bootstrap interval of paired A/B differences
 │   │                           #     + embedding capacity probe alone on a GPU (PROBE_MODE embedding, note 29): domain/embed.py ladder stats
 │   ├── quality/                #   ④ guardrail: domain/{compare,gsm8k,tasks,score,load_checks}.py ·
 │   │                           #     adapters/{logprobs,gsm8k_data,pack}.py — quality pack: docs/ops/quality-pack.md
