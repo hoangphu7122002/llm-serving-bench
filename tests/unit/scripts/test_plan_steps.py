@@ -1705,3 +1705,15 @@ def test_embed_capacity_plans_probe_the_embedding_model_alone_on_sglang_and_vllm
     assert vl["engine"] == "vllm-default" and (va["runner"], va["convert"]) == ("pooling", "embed")
     assert va["enable-prefix-caching"] is False and va["no-enable-prefix-caching"] is True
     assert va["max-model-len"] == 2048 and va["max-num-batched-tokens"] >= 32 * 513
+
+
+def test_validation_telemetry_is_off_unless_asked_and_checked_on_the_laptop():
+    cap = {"tiers": [{"tier": "standard", "users_mean_z": 100.0}]}
+    assert "telemetry" not in steps.build_validation({"name": "b"}, cap)[0]
+    assert "telemetry" not in steps.build_validation({"name": "b"}, cap, telemetry="0")[0]
+    on = steps.build_validation({"name": "b"}, cap, telemetry="1")[0]["telemetry"]
+    assert on == {"interval_s": 1.0, "noise_gate": True, "idle_util_max_pct": 5.0, "idle_s": 5.0}
+    tuned = steps.build_validation({"name": "b"}, cap, telemetry='{"interval_s": 2, "noise_gate": false}')[0]
+    assert tuned["telemetry"]["interval_s"] == 2 and tuned["telemetry"]["noise_gate"] is False
+    with pytest.raises(ValueError, match="VALIDATE_TELEMETRY"):
+        steps.build_validation({"name": "b"}, cap, telemetry='{"every": 1}')
