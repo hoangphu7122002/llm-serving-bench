@@ -1,0 +1,35 @@
+# Plan one-l4-soak-200 (34b) — soak: SGLang (FP8 + FP8 KV, chunk 256) on ONE L4 for 60 minutes at U 200 (~0.9 x the edge 225),
+#   1 seed. Plan gpu-optimization-plan.md item 3.3. SECOND of the end-of-October batch (Step 189); independent of 34a.
+# Why: every level so far is a 10-minute window; drift (KV fragmentation, memory growth, clock or power throttling over time) would
+#   only show in a long window. The runner supports it by config: VALIDATION_MEASURE_S=3600 = one 60-min measured window (no code).
+# Config = one-l4-edge-seeds (24a: SGLang FP8 chunk 256, #4's trace / workload / SLOs via VALIDATE_FROM, stationary start, 30 s warm-up).
+# Read afterwards (no code in this PR): per-minute TTFT p90 and failures from validate/levels/rep1_U=200.parquet (t_send, token_times[0] - t_send, status),
+#   VRAM from validate/levels/gpu_U=200.rep1.parquet (mem_used_gb every 0.5 s), clocks / power / throttle per second from
+#   validate/levels/smi_U=200.rep1.parquet (VALIDATE_TELEMETRY=1, Step 187), the level json for the whole-hour attainment.
+# Run (ngocle Modal profile; plain shell without .env tokens exported: MODAL_TOKEN_* in the env beat the profile):
+#   ID=$(date +%Y%m%d-%H%M); env -u MODAL_TOKEN_ID -u MODAL_TOKEN_SECRET MODAL_PROFILE=ngocle-31211022553 \
+#     modal run --detach scripts/vendors/modal/app.py::session --plan one-l4-soak-200 --session-no 34b --session-id $ID \
+#     --gpu L4 --hours 1.4 --env-json '{}'
+# Cost (Modal L4 0.80 USD/h + 4 CPU + 16 GiB = ~1.12 USD/h): container ~2 min + SGLang start ~3 + warm-up 0.5 + 60 + drain ~1 +
+#   report / push ~3 = ~1.17 h = ~1.3 USD expected; hard stop --hours 1.4 = 1.57 USD at most. Deadline guard: the level starts only
+#   when 3600 + 30 + 150 s + 300 s margin (~68 min) are left; a slow start ends the run ok-partial (~10 min billed, ~0.2 USD).
+# Reduced version if the 60 min does not fit (slow start, or less credit than planned): the same plan with
+#   --env-json '{"VALIDATION_MEASURE_S": "1800"}' and --hours 0.9 (30-minute window, ~0.75 h, ~0.85 USD).
+# Stop rule: none inside the hour (one level). Read: TTFT p90 of minutes 50-60 more than 20 % above minutes 5-15, or VRAM rising
+#   after the pool is full, or failures > 0 = drift worth a note; otherwise "no drift in 60 min at U 200" (1 seed, one container).
+name: one-l4-soak-200
+session_no: 34b
+question: Does SGLang FP8 chunk 256 on one L4 hold steady for 60 minutes at U 200 (per-minute TTFT p90, VRAM, failures, clocks)?
+time_cap_h: 1.4
+steps: [validate, report, push]
+final_steps: [report, push]
+dry_skip: []
+deadline_guard: true
+margin_s: 300
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256}'
+  VALIDATE_REPEATS: '{"levels": [200], "seeds": [1]}'
+  VALIDATION_MEASURE_S: 3600
+  VALIDATE_TELEMETRY: "1"
+  ANSWERS_REFERENCE: ""
