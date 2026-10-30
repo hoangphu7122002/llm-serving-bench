@@ -1,0 +1,49 @@
+# cost_fit.py output. Rebuild: python scripts/analysis/cost_fit.py --runs results
+# light = U <= 4 (TTFT), U <= 16 (TPOT); bootstrap 2000 reps, seed 0, 95 % percentile intervals
+
+## 1. TTFT = a + b x prompt tokens, TPOT = c + d x concurrent decoding sequences
+group | levels (U) | n | mean in tok | a ms [95 %] | b ms/token [95 %] | 1/b tok/s | TPOT c ms [95 %] | d ms/seq [95 %] | n tpot
+g1-dev-qwen3-0.6b/20260927-120038 (sglang-default; qwen3-0.6b) | - | 0 | - | no light level in git | - | - | 5.7 [5.3, 6.2] | 0.67 [0.64, 0.71] | 24
+g1-dev-qwen3-0.6b/20260927-144936 (sglang-default; qwen3-0.6b) | - | 0 | - | no light level in git | - | - | 5.7 [5.6, 5.7] | 0.76 [0.74, 0.79] | 89
+g2-baseline-qwen3-4b/20260927-151950 (sglang-default; qwen3-4b) | 1 | 8 | 1000 | mean TTFT 176 (constant prompt, 1000 tok: a, b not separable) | - | - | 34.4 [33.7, 35.3] | 1.16 [1.06, 1.26] | 124
+20261008-2029_session3_backends/capacity-baseline (sglang-default; qwen3-4b) | 1,2,3,4 | 538 | 2484 | 61 [17, 109] | 0.127 [0.099, 0.154] | 7,878 | 34.1 [31.9, 36.3] | 3.24 [2.97, 3.52] | 1745
+20261008-2029_session3_backends/capacity-best (sglang-default; qwen3-4b; attention-backend flashinfer, sampling-backend flashinfer, enable-mixed-chunk True) | 1,2,3,4 | 554 | 2494 | 73 [33, 112] | 0.115 [0.090, 0.139] | 8,713 | 33.5 [31.8, 35.2] | 3.26 [3.02, 3.48] | 1754
+
+Missing: no per-request file of a vLLM run, an FP8 run or a run past U 16 is committed (they live on the Hub), so no vLLM and no FP8 fit.
+
+## 2. Ceiling arithmetic: users = (prefill tok/s / mean prompt tok) x (think + turn time)
+workload as sent (note 12): mean prompt 2004 tok, mean answer 96 tok, think 351.5 s; turn = a + b x prompt + (answer - 1) x TPOT
+prefill speed source | ms/token | tok/s | turn s | req/s cap | users cap | prefill busy at edge | cap / edge
+fit 2029_session3_backends/capacity-baseline | 0.127 | 7,878 | 3.86 | 3.93 | 1,397 | 16% | 6.2x
+fit 2029_session3_backends/capacity-best | 0.115 | 8,713 | 3.79 | 4.35 | 1,545 | 15% | 6.9x
+note 12 FP8 chunk 256, run 8a | 0.197 | 5,076 | 2.45 | 2.53 | 897 | 25% | 4.0x
+plan section 0: ~5k tok/s, Step 59 | 0.200 | 5,000 | 2.45 | 2.50 | 883 | 25% | 3.9x
+edge = 225 users (1 x L4, standard, 3 seeds, Step 98 / run 24a). Paper model, L4 FP8 standard users (note 12 section 3): paper, datasheet + Little 5301; paper + prefill 17 % + 7.8 ms/step 3918; prefill alone fills the GPU (rho = 1) 897; simulator, head-of-line + chunks 159; measured 260 (SGLang) / 320 (vLLM) for the same row of note 12.
+
+## 3. Roofline on paper (Qwen3-4B on L4; peaks are NVIDIA datasheet dense numbers as recorded in config/hardware.yaml)
+L4 datasheet: 242 TFLOPS FP8, 121 TFLOPS BF16 (dense; the headline numbers with sparsity are 2x), 300 GB/s
+params 4,022,468,096 = body 3,633,315,840 + embedding/lm_head (tied) 388,956,160 + norms
+FLOP per token: 2 x params 8.04 G | body only 7.27 G | attention at mean position of a 2004-token prompt +0.59 G
+ridge point (peak FLOP / peak bytes): FP8 807 FLOP/byte, BF16 403 FLOP/byte
+prefill | datasheet compute floor ms/token | tok/s | 256-token chunk: compute ms | weight read ms | floor ms/token
+fp8 | 0.0332 | 30,081 | 8.5 | 13.4 | 0.0524
+bf16 | 0.0665 | 15,041 | 17.0 | 26.8 | 0.1048
+achieved prefill | ms/token | tok/s | TFLOPS (2 x params) | share of FP8 peak | share of BF16 peak
+note 12, FP8 chunk 256, run 8a | 0.197 | 5,076 | 41 | 17% | 34%
+plan section 0, ~5k tok/s | 0.200 | 5,000 | 40 | 17% | 33%
+fit 2029_session3_backends/capacity-baseline (bf16, default chunk) | 0.127 | 7,878 | 63 | 26% | 52%
+fit 2029_session3_backends/capacity-best (bf16, default chunk) | 0.115 | 8,713 | 70 | 29% | 58%
+decode, batch 1, mean context 2052 tok | bytes/step | datasheet floor ms | tok/s ceiling
+fp8 weights, KV 73,728 B/token | 4.17 GB | 13.9 | 72
+bf16 weights, KV 147,456 B/token | 8.35 GB | 27.8 | 36
+FP8 idle TPOT 21.6 ms (note 12 section 2, run 8a) | 193 GB/s achieved = 64% of 300 GB/s
+bf16 idle TPOT 33.9 ms (note 12 section 2) | 246 GB/s achieved = 82% of 300 GB/s
+
+## 4. Cost per user (standard edge, GPU price only)
+layout | users at edge | USD per hour | users per USD-hour | USD per hour per 1000 users | edge source
+1 x L4 (SGLang FP8) | 225 | 0.80 | 281 | 3.56 | 24a, 3 seeds, borderline (mean - sd 0.889)
+2 x L4 length-aware | 640 | 1.60 | 400 | 2.50 | 15f, 3 seeds, holds; 800 fails
+4 x L4 2 long + 2 short | 1200 | 3.20 | 375 | 2.67 | 18m, 3 seeds, holds; 1500 fails (1 seed)
+1 x L40S (SGLang FP8) | 1434 | 1.95 | 735 | 1.36 | 10a, 1 seed, holds 0.914; 1518 fails
+1 x L40S (vLLM FP8) | 1602 | 1.95 | 822 | 1.22 | 10b, 1 seed, holds 0.934; 1687 fails
+price per GPU-hour: L4 0.80 (Step 164), L40S 1.95 (roadmap-features.md, Step 165); CPU, RAM and idle time are not included.
