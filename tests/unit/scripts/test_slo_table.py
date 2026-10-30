@@ -93,3 +93,17 @@ def test_config_label_names_other_models_and_sidecars():
     }
     label = st.config_label(side)[0]
     assert "+ embedding sidecar 0.2/s" in label and "+ vlm sidecar 0.05/s" in label
+
+
+def test_a_noisy_run_is_labelled_and_older_runs_are_unchanged(tmp_path):
+    for sess, meta in (("98a", {"gpu": "L4"}), ("99b", {"gpu": "L4", "noise": {"label": "noisy"}})):
+        g = tmp_path / f"20260101-0000_session{sess}_demo" / "validate"
+        (g / "levels").mkdir(parents=True)
+        (g / "config.resolved.yaml").write_text(yaml.safe_dump({"model": "qwen3-4b-fp8", "engine": "vllm"}))
+        (g / "metadata.json").write_text(json.dumps(meta))
+        (g / "levels" / "U=100.json").write_text(json.dumps(_lv(100, 0.5, 0.95, 1.0)))
+    rows = st.load_groups(tmp_path)
+    md = st.render(rows, extra_rows=[])
+    assert "| 99b [noisy] |" in md and "| 98a |" in md and "'[noisy]'" in md
+    clean = st.render([r for r in rows if r["session"] == "98a"], extra_rows=[])
+    assert "[noisy]" not in clean  # no noisy run: legend and table exactly as before
