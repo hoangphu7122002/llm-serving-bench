@@ -1912,3 +1912,10 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - **Did:** Start here, Three engines, Sizing the KV pool, Scaling out, Sharing a GPU, The endpoint, Serverless GPU, What we would do next, Quantization, Length-aware routing, Choosing engine knobs. Opus reviewers re-checked numbers (e.g. TRT-LLM at 450/900 users added to lesson 21; 2.8x scaling read as "more than double"; 750x vs 150x embedding headroom).
 - **Not done:** the user has not read the posts. The plan doc labels the 225-user edge as vLLM; it is SGLang (lesson 27 has it right; plan doc left unedited).
+
+## Step 185 — Plan 0.1-0.3, 0.13: length-wait script written; the request files it needs are not in git, so the tables are empty (2026-10-30) · `scripts/analysis/length_wait.py`
+
+- **Did:** `length_wait.py` computes TTFT p50/p90 and standard-tier miss rate by prompt bucket (<1k, 1-3k, >=3k) and by "a >=3k prefill was pending at arrival" (0.1), and prefix hit by bucket (0.2), per run and U, from `levels/[rep<k>_]U=<U>.parquet`. Output `results/analysis/report/length-wait.md`, each table with a one-line recompute command (0.13). 0.3 is a status table for 32a/32b/33a/33b answer files. Unit test `tests/unit/scripts/test_length_wait.py` (numpy-only core; pandas only for loading).
+- **Could not compute:** of 9a, 9b, 12a, 12b, 24a only light level JSON is in git (no per-request parquet); runs 32a/32b/33a/33b have no directory in the repo; answer files are gitignored. So no number was produced. Next: pull the parquet files from the HF runs repo (needs the HF token), rerun the command in the report.
+- **Meaning:** Step 52's "16-58 % vs 2 %" and the "+12 pt hits are on short prompts?" question stay unanswered by this PR.
+
