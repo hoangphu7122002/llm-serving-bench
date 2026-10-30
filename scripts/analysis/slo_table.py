@@ -3,7 +3,8 @@
     python scripts/analysis/slo_table.py [--runs results/runs] [--out docs/reports/results-slo-table.md]
 
 CPU only, stdlib + yaml. Reads the light files committed in git: <group>/levels/[rep<k>_]U=<U>.json (attainment, n,
-n_failed, client_lag_p99_ms), <group>/config.resolved.yaml and metadata.json (engine, layout, GPUs). No parquet needed.
+n_failed, client_lag_p99_ms), <group>/config.resolved.yaml and metadata.json (engine, layout, GPUs, and the noise-gate
+label "noise": {"label": "noisy"} of runs with VALIDATE_TELEMETRY, shown as "[noisy]" after the session). No parquet needed.
 A group = a folder holding levels/ next to its config.resolved.yaml (validate/, capacity-best/, cache-on/ ...).
 Pass rule = the repo's capacity-edge rule (see report/report.md of sessions 12a/12b): 1 seed -> mean >= 0.90;
 >= 2 seeds -> mean - sd >= 0.90 (sample sd, n - 1). The 0.90 comes from config/slo.yaml (pass_ratio).
@@ -212,6 +213,8 @@ def load_groups(runs: Path) -> list[dict]:
         for u, lvs in by_u.items():
             row = aggregate(lvs)
             row.update(session=sid, u=u, gpus=f"{n}x{gpu_type}", gpu_n=n, config=f"{eng}; {label}")
+            if (meta.get("noise") or {}).get("label"):  # noise gate (VALIDATE_TELEMETRY); older runs: none
+                row["noise"] = meta["noise"]["label"]
             rows.append(row)
     rows.sort(key=lambda r: (r["gpu_n"], r["gpus"], r["config"], r["u"], r["session"]))
     return rows
@@ -236,8 +239,9 @@ def table_rows(rows: list[dict]) -> list[str]:
         seeds = ",".join(str(s) for s in r["seeds"]) if all(s is not None for s in r["seeds"]) else "-"
         lag = "-" if r["lag_p99"] is None else f"{r['lag_p99']:.1f}"
         flags = " ".join(_yn(r[t]["pass"]) for t in TIERS)
+        sess = r["session"] + (" [noisy]" if r.get("noise") == "noisy" else "")
         out.append(
-            f"| {r['session']} | {r['gpus']} | {r['config']} | {r['u']} | {seeds} | "
+            f"| {sess} | {r['gpus']} | {r['config']} | {r['u']} | {seeds} | "
             f"{_cell(r['strict'])} | {_cell(r['standard'])} | {_cell(r['relaxed'])} | {flags} | "
             f"{r['n']} | {r['n_failed']} | {lag} |"
         )
@@ -351,13 +355,21 @@ Multi-seed cells are mean ± sd; n req = mean over seeds, n failed = sum, lag p9
 Source: levels/*.json of each run (no parquet needed); session = id of results/runs/<ts>_session<id>_<plan>; 'N/dir' = sub-run of session N."""
 
 
+NOISY_LEGEND = (
+    "'[noisy]' after a session = the run's noise gate failed (metadata.json noise.reasons: GPU busy at start, throttled, "
+    "or the machine changed); its numbers are kept but are not comparable."
+)
+
+
 def render(rows: list[dict], extra_rows: list[str] | None = None) -> str:
     body = table_rows(rows) + (MISSING_ROWS if extra_rows is None else extra_rows)
+    noisy = [NOISY_LEGEND] if any(r.get("noise") == "noisy" for r in rows) else []
     return "\n".join(
         [
             "# SLO attainment of every measured load level",
             "",
             *LEGEND.splitlines(),
+            *noisy,
             "",
             *body,
             "",

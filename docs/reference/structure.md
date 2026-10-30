@@ -45,6 +45,8 @@ llm-serving-bench/
 │   │                           #     + domain/embed.py · adapters/sidecar.py: a sidecar model on the LLM's GPU and its
 │   │                           #     open-loop embedding load (VALIDATE_SIDECAR, off by default; note 26)
 │   │                           #     + domain/vlm.py: the VLM sidecar's synthetic image request, TTFT/TPOT stats, SLO verdict
+│   │                           #     + domain/{telemetry,noise}.py · adapters/telemetry.py: per-second nvidia-smi clocks /
+│   │                           #     throttle reasons, engine + client CPU / RSS, noise gate (VALIDATE_TELEMETRY, off by default)
 │   │                           #     + embedding capacity probe alone on a GPU (PROBE_MODE embedding, note 29): domain/embed.py ladder stats
 │   ├── quality/                #   ④ guardrail: domain/{compare,gsm8k,tasks,score,load_checks}.py ·
 │   │                           #     adapters/{logprobs,gsm8k_data,pack}.py — quality pack: docs/ops/quality-pack.md
@@ -191,6 +193,9 @@ In practice:
   - `levels/U=<n>.json` — attainment per SLO tier, counts, throughput (the capacity search resumes from these)
   - `summary.parquet` — one row per load level
   - `levels/gpu_U=<n>.parquet` — one row per NVML sample at that level: t, gpu_id, util, mem_used_gb, power_w
+  - only with experiment key `telemetry` (VALIDATE_TELEMETRY): `levels/smi_U=<n>.parquet` (per second per GPU: util
+    gpu / memory, SM / memory clock, power, throttle mask), `levels/host_U=<n>.parquet` (per second: engine and client
+    CPU % / RSS, worst client lag), level json `telemetry`, `noise.jsonl` + metadata `noise` (clean | noisy | unchecked)
   - `levels/<level>.answers.parquet` (answers, prompt_sha) · `levels/<level>.canary.jsonl` (greedy canary)
     → `make answers` (`report/answers.md`)
 - **Heavy files are not in git** (from session #4, `.gitignore`): `*.answers.parquet`, `*.canary.jsonl`,

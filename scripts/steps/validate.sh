@@ -48,6 +48,11 @@
 #           replacing the reused config's; class `vlm` = the users themselves send image requests (one synthetic
 #           image + text each, SLO TTFT x2 like rag / code). A dry run fixes its think time at 0.2 s (dry-workload).
 #           VALIDATE_SEARCH "below_start": false: a failing `start` ends the search at 0 (no probe of U = 1).
+#           VALIDATE_TELEMETRY=1 (or JSON {"interval_s": 1, "noise_gate": true, "idle_util_max_pct": 5, "idle_s": 5}; plan
+#           gpu-optimization 0.5 / 0.9 / 0.10): per-second nvidia-smi (clocks, power, throttle reasons) → levels/smi_U=*.parquet,
+#           engine + client CPU / RSS + client lag per second → levels/host_U=*.parquet, level json "telemetry"; noise gate
+#           (GPU idle 5 s before the engine starts, model / UUID / throttle before and after) → noise.jsonl, metadata.json
+#           "noise" {label clean | noisy | unchecked}. Unset = nothing changes. Without nvidia-smi (dry run): "unchecked".
 #           VALIDATE_DIR=validate-agg-kv (plan dynamo-a100, step dynamo-matrix): run dir + config name of this run instead of
 #           validate/ + configs/validation.yaml (one per variant). A topo.json without NVLink (step topo) skips the validation.
 # Outputs:  configs/validation.yaml · $SESSION_DIR/validate/{summary.parquet, levels/U=<U>.json, …}
@@ -110,6 +115,7 @@ steps validate --capacity-json "$SRC/$BEST/capacity.json" \
   ${VALIDATE_REPEATS:+--repeats "$VALIDATE_REPEATS"} ${VALIDATE_REPLICAS:+--replicas "$VALIDATE_REPLICAS"} \
   ${VALIDATE_WARMUP_S:+--warmup-s "$VALIDATE_WARMUP_S"} ${VALIDATE_WORKERS:+--workers "$VALIDATE_WORKERS"} ${VALIDATE_MODEL:+--model "$VALIDATE_MODEL"} \
   ${VALIDATE_SIDECAR:+--sidecar "$VALIDATE_SIDECAR"} ${WORKLOAD:+--workload "$WORKLOAD"} \
+  ${VALIDATE_TELEMETRY:+--telemetry "$VALIDATE_TELEMETRY"} \
   ${VALIDATE_LORA:+--lora "$VALIDATE_LORA" --lora-root "$LORA_ROOT" --lora-kind "$ENGINE_KIND"} ${BASE_FILE:+--base "$BASE_FILE"}
 export BENCH_DEADLINE_MARGIN_S="${PLAN_MARGIN_S:-600}"  # VALIDATE_SEARCH starts no level later than SESSION_DEADLINE - this
 cli run "$VCFG" --run-dir "$SESSION_DIR/$VDIR"

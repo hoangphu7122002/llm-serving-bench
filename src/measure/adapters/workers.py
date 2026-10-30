@@ -84,7 +84,11 @@ def _worker_main(idx: int, uids: list[int], job: dict, load_fn: LoadFn, ctl: _Co
     try:
         stats: dict = {}
         asyncio.run(_worker(idx, uids, job, load_fn, ctl, stats))
-        part = {"all_records": stats.get("all_records", []), "client_lag": stats.get("client_lag", [])}
+        part = {
+            "all_records": stats.get("all_records", []),
+            "client_lag": stats.get("client_lag", []),
+            "client_lag_t": stats.get("client_lag_t", []),  # tick times (perf_counter): per-second lag
+        }
         ctl.out.put(("ok", idx, part))
     except BaseException:
         ctl.out.put(("error", idx, traceback.format_exc()))
@@ -113,7 +117,9 @@ async def _worker(idx: int, uids: list[int], job: dict, load_fn: LoadFn, ctl: _C
             await asyncio.sleep(POLL_S)
         return ctl.t_end.value
 
-    lag = asyncio.create_task(sample_loop_lag(stats.setdefault("client_lag", [])))
+    lag = asyncio.create_task(
+        sample_loop_lag(stats.setdefault("client_lag", []), times=stats.setdefault("client_lag_t", []))
+    )
     try:
         await load_fn(job, uids, ctl.t0.value, wait_end, stats)
     finally:

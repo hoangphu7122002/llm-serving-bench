@@ -449,6 +449,7 @@ def build_validation(
     sidecar: dict | list | None = None,
     workload: str | None = None,
     warmup_s: float | None = None,
+    telemetry: str | None = None,
 ) -> tuple[dict, list[int]]:
     """Runs at given user counts with the REAL think time, exactly those levels (`fixed`; a plain search would
     go on below a failing U), users starting in steady state (`stationary_start`), one engine start. Default:
@@ -488,7 +489,12 @@ def build_validation(
 
     `warmup_s` = VALIDATE_WARMUP_S: seconds of load before each level's measured window (search key
     `warmup_s`; the reused capacity config has 30 s). A cache that needs minutes to fill (KV offload, note 20
-    §3e: 5 min shows half of the 20-60 min effect) sets 1200. Unset = the reused config's, nothing changes."""
+    §3e: 5 min shows half of the 20-60 min effect) sets 1200. Unset = the reused config's, nothing changes.
+
+    `telemetry` = VALIDATE_TELEMETRY ("1" = the defaults, "0" = off, or a JSON object {interval_s, noise_gate,
+    idle_util_max_pct, idle_s}; plan gpu-optimization 0.5 / 0.9 / 0.10): experiment key `telemetry` (cli.run:
+    per-second nvidia-smi clocks / throttle reasons, engine and client CPU / RSS, noise gate). Checked here
+    (measure.domain.telemetry.telemetry_settings) so a bad value fails on the laptop. Unset = no change."""
     if search and users:
         raise ValueError("VALIDATE_USERS and VALIDATE_SEARCH cannot be combined")
     if repeats and (search or users):
@@ -539,6 +545,15 @@ def build_validation(
     if workers and int(workers) > 1:
         sc["workers"] = int(workers)
     exp = {**experiment, "name": f"{experiment['name']}-validate", "search": sc}
+    if telemetry is not None and str(telemetry).strip() not in ("", "0"):
+        from measure.domain.telemetry import telemetry_settings
+
+        raw = str(telemetry).strip()
+        value = True if raw == "1" else json.loads(raw)
+        try:
+            exp["telemetry"] = telemetry_settings(value)
+        except ValueError as e:
+            raise ValueError(f"VALIDATE_TELEMETRY: {e}") from e
     if engine:
         exp["engine"] = engine
         exp["engine_args"] = dict(engine_args or {})
@@ -1783,6 +1798,11 @@ def main(argv: list[str] | None = None) -> None:
     v.add_argument(
         "--workload", help="VALIDATE_WORKLOAD: a workload spec replacing the experiment's (note 28)"
     )
+    v.add_argument(
+        "--telemetry",
+        help='VALIDATE_TELEMETRY: "1" (defaults), "0" (off) or JSON {"interval_s": 1, "noise_gate": true}: '
+        "per-second nvidia-smi + process CPU / RSS + noise gate (cli.run `telemetry`)",
+    )
     dw = sub.add_parser(
         "dry-workload", help="VALIDATE_WORKLOAD for the fake engine: think time fixed (dry run)"
     )
@@ -1960,6 +1980,7 @@ def main(argv: list[str] | None = None) -> None:
             json.loads(a.sidecar) if a.sidecar else None,
             a.workload,
             a.warmup_s,
+            telemetry=a.telemetry,
         )
         if levels[-1] <= 0:
             sys.exit("predicted U is 0: nothing to validate")

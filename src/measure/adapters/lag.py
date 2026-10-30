@@ -9,15 +9,21 @@ TTFT / TPOT include client delay (the report warns).
 from __future__ import annotations
 
 import asyncio
+import time
 
 
-async def sample_loop_lag(out: list[float], interval_s: float = 0.1) -> None:
-    """Run until cancelled; append the wake-up delay (ms, ≥ 0) of every tick to `out`."""
+async def sample_loop_lag(
+    out: list[float], interval_s: float = 0.1, times: list[float] | None = None
+) -> None:
+    """Run until cancelled; append the wake-up delay (ms, ≥ 0) of every tick to `out` and, when `times` is
+    given, the tick's time.perf_counter() to `times` (same index: per-second lag, telemetry)."""
     loop = asyncio.get_running_loop()
     last = loop.time()
     while True:
         await asyncio.sleep(interval_s)
         now = loop.time()
+        if times is not None:
+            times.append(time.perf_counter())
         out.append(max(0.0, now - last - interval_s) * 1000)
         last = now
 

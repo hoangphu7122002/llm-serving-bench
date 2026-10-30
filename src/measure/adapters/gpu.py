@@ -10,6 +10,8 @@ import threading
 import time
 from collections.abc import Callable
 
+from measure.adapters.telemetry import TelemetrySampler
+
 
 def nvml_read() -> list[dict]:
     import pynvml
@@ -30,10 +32,20 @@ def nvml_read() -> list[dict]:
 
 
 class GpuSampler:
-    def __init__(self, interval_s: float = 0.5, read: Callable[[], list[dict]] = nvml_read):
+    """NVML rows every `interval_s` (rows, unavailable). Optional `telemetry` (measure/adapters/telemetry.py
+    TelemetrySampler, experiment key `telemetry`): per-second nvidia-smi clocks / throttle reasons and process
+    CPU / RSS in their own thread, entered and left with this sampler; without it nothing else runs."""
+
+    def __init__(
+        self,
+        interval_s: float = 0.5,
+        read: Callable[[], list[dict]] = nvml_read,
+        telemetry: TelemetrySampler | None = None,
+    ):
         self.interval_s, self._read = interval_s, read
         self.rows: list[dict] = []
         self.unavailable = ""
+        self.telemetry = telemetry
         self._stop = threading.Event()
 
     def _loop(self) -> None:
@@ -49,8 +61,12 @@ class GpuSampler:
     def __enter__(self) -> GpuSampler:
         self._thread = threading.Thread(target=self._loop, daemon=True)
         self._thread.start()
+        if self.telemetry is not None:
+            self.telemetry.__enter__()
         return self
 
     def __exit__(self, *exc) -> None:
         self._stop.set()
         self._thread.join(timeout=5)
+        if self.telemetry is not None:
+            self.telemetry.__exit__(*exc)

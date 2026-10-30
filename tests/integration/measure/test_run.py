@@ -60,7 +60,12 @@ def test_experiment_finds_the_fake_engines_capacity_and_records_everything(tmp_p
         "summary.parquet",
     ):
         assert (run / f).exists(), f
-    assert json.loads((run / "metadata.json").read_text())["status"] == "ok"
+    meta = json.loads((run / "metadata.json").read_text())
+    assert meta["status"] == "ok"
+    # telemetry off (no `telemetry` key): nothing of it runs, no new keys or files
+    assert "noise" not in meta and "telemetry" not in meta and not (run / "noise.jsonl").exists()
+    assert not list((run / "levels").glob("smi_U=*")) and not list((run / "levels").glob("host_U=*"))
+    assert all("telemetry" not in json.loads(p.read_text()) for p in (run / "levels").glob("U=*.json"))
     levels = pl.read_parquet(run / "summary.parquet")
     assert set(levels["users"]) == {
         int(p.stem.split("=")[1]) for p in (run / "levels").glob("U=*.parquet") if "." not in p.stem
@@ -336,3 +341,59 @@ def test_a_failing_start_with_below_start_false_ends_the_search_without_probing_
     meta = json.loads((Path(out["run_dir"]) / "metadata.json").read_text())
     assert out["measured_now"] == [2] and out["users"] == {"standard": 0}
     assert meta["bracket"] == {"standard": {"pass": None, "fail": 2}}
+
+
+FAKE_SMI = """#!{python}
+import sys
+q = " ".join(sys.argv)
+if {fail}:
+    sys.exit(9)
+assert "--format=csv,noheader,nounits" in q and "clocks_throttle_reasons.active" in q
+print("0, GPU-fake-0, NVIDIA L4, 0, 0, 1800, 6250, 2040, 30.5, 0x0000000000000000")
+"""
+
+
+def _fake_smi(tmp_path, monkeypatch, fail: bool) -> None:
+    import os
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    smi = bin_dir / "nvidia-smi"
+    smi.write_text(FAKE_SMI.format(python=sys.executable, fail=fail))
+    smi.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+
+
+def _telemetry_run(tmp_path) -> Path:
+    path = _search_experiment(tmp_path, fixed=True, levels=[2], start=2, max_users=2)
+    exp = yaml.safe_load(path.read_text())
+    exp["telemetry"] = {"interval_s": 0.2, "idle_s": 0.4}
+    path.write_text(yaml.safe_dump(exp))
+    return Path(run_experiment(path, argv=["x"])["run_dir"])
+
+
+def test_telemetry_with_a_fake_nvidia_smi_records_levels_and_a_clean_noise_label(tmp_path, monkeypatch):
+    _fake_smi(tmp_path, monkeypatch, fail=False)
+    run = _telemetry_run(tmp_path)
+    meta = json.loads((run / "metadata.json").read_text())
+    assert meta["status"] == "ok" and meta["noise"]["label"] == "clean"
+    assert meta["noise"]["gpu_models"] == ["NVIDIA L4"] and meta["noise"]["snapshots"] == 2
+    assert meta["telemetry"]["client_lag_edge_U"] is None and meta["telemetry"]["client_location"]
+    lv = json.loads((run / "levels" / "U=2.json").read_text())
+    t = lv["telemetry"]
+    assert t["smi"] == "sampled" and t["gpus"]["0"]["sm_clock_max_mhz"] == 2040.0
+    assert t["client_lag_s"] >= 1 and "client_lag_s_over_50ms" in t
+    smi = pl.read_parquet(run / "levels" / "smi_U=2.parquet")
+    assert {"t", "gpu_id", "sm_clock_mhz", "throttle", "users"} <= set(smi.columns) and smi.height >= 2
+    phases = [json.loads(x)["phase"] for x in (run / "noise.jsonl").read_text().splitlines()]
+    assert phases == ["before", "after"]
+
+
+def test_telemetry_without_a_gpu_is_unchecked_and_the_run_still_passes(tmp_path, monkeypatch):
+    _fake_smi(tmp_path, monkeypatch, fail=True)
+    run = _telemetry_run(tmp_path)
+    meta = json.loads((run / "metadata.json").read_text())
+    assert meta["status"] == "ok" and meta["noise"]["label"] == "unchecked"
+    lv = json.loads((run / "levels" / "U=2.json").read_text())
+    assert lv["telemetry"]["smi"].startswith("RuntimeError") and lv["telemetry"]["gpus"] == {}
+    assert lv["attainment"]["standard"] >= 0  # the level itself is measured as before
