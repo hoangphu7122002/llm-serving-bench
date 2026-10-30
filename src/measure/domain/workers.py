@@ -46,5 +46,7 @@ def merge_parts(
         "window_end": window_end,
         "all_records": every,
         "client_lag": [x for p in parts for x in p.get("client_lag", [])],
+        # tick times of those samples, same order (a part without them adds none: pairs may then be short)
+        "client_lag_t": [t for p in parts for t in p.get("client_lag_t", [])],
     }
     return [r for r in every if window_start <= r.t_send < window_end], stats

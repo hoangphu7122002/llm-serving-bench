@@ -38,6 +38,17 @@ Every level json also has client_lag_p99_ms / client_lag_max_ms (event-loop lag 
 Optional `search.workers` K (plan param VALIDATE_WORKERS; default 1 = one process, as every earlier run): the
 U users run in K spawned processes (user i → process i % K, measure/adapters/workers.py), same users, same
 window, merged outputs; the client lag is pooled over all processes; level json + metadata get "workers".
+Optional `telemetry` (plan param VALIDATE_TELEMETRY; true or {interval_s, noise_gate, idle_util_max_pct,
+idle_s}, measure/domain/telemetry.py; unset = nothing of this runs, every earlier run): per level, every
+interval_s one nvidia-smi read (util gpu / memory, SM and memory clocks, power, throttle reasons) →
+levels/smi_U=<n>[.tag].parquet, and engine / client process CPU % and RSS + the client's worst event-loop
+lag of that second → levels/host_U=<n>[.tag].parquet; the level json gets "telemetry" (per-GPU and process
+summaries over the measured window, client_location, seconds with lag > 50 ms over the whole level like
+client_lag_p99_ms). Noise gate (noise_gate,
+default on): before the first engine starts the GPUs are read for idle_s (idle at start?), after the last
+stops once more → <run>/noise.jsonl; metadata.json gets "noise" {label clean | noisy | unchecked, reasons,
+gpu_models, …} and "telemetry" {client_location, client_lag_edge_U}. No nvidia-smi or /proc: recorded as
+unavailable, the run goes on.
 """
 
 from __future__ import annotations
@@ -62,11 +73,27 @@ from measure.adapters.lag import lag_summary, sample_loop_lag
 from measure.adapters.record import append_run_index, write_run_files
 from measure.adapters.replicas import ReplicaSet
 from measure.adapters.sidecar import LOADS, embed_texts
+from measure.adapters.telemetry import (
+    TelemetrySampler,
+    append_noise,
+    client_location,
+    noise_snapshot,
+    read_noise,
+)
 from measure.adapters.workers import run_workers
 from measure.domain.embed import EMBED_P95_LIMIT_MS, embed_summary
 from measure.domain.metrics import prefix_hit_share, summarize
+from measure.domain.noise import noise_verdict
 from measure.domain.repeats import rep_stem, repeat_jobs, repeat_users, summary_rows
 from measure.domain.search import CapacitySearch, SearchStop, level_estimate_s, stop_before_deadline
+from measure.domain.telemetry import (
+    host_summary,
+    in_window,
+    lag_edge,
+    lag_seconds,
+    smi_summary,
+    telemetry_settings,
+)
 from measure.domain.users import in_measure_window, run_users
 from measure.domain.vlm import VLM_CLASS, ImagePrompts, vlm_summary
 from shared.config import CONFIG_DIR, load_slos, read_yaml
@@ -222,6 +249,8 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
     if load_workers < 1:
         raise ValueError(f"search.workers must be >= 1, got {load_workers}")
     python = os.environ.get("ENGINE_PYTHON", sys.executable)
+    tele = telemetry_settings(exp.get("telemetry"))  # None = off: nothing below runs (every earlier run)
+    where = client_location(os.environ) if tele else ""
 
     if exp.get("replicas"):  # G3: N engines, one per GPU, behind the replica router (client → router URL)
         engine = ReplicaSet(
@@ -286,22 +315,30 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
         if not level_done(levels_dir, stem):
             level_seed = exp.get("seed", 0) if seed is None else seed
             wall0, perf0 = time.time(), time.perf_counter()  # window bounds are perf_counter s: → epoch
+            window: dict = {}
+            sampler = TelemetrySampler(tele["interval_s"], lag=window) if tele else None
             with (
-                GpuSampler(interval_s=search_cfg.get("gpu_interval_s", 0.5)) as gpu,
+                GpuSampler(interval_s=search_cfg.get("gpu_interval_s", 0.5), telemetry=sampler) as gpu,
                 _side_loads(sides, level_seed) as side_loads,
             ):
-                window: dict = {}
                 records = asyncio.run(
                     _simulate(
                         engine.base_url, users, spec, prompts, exp, search_cfg, window, seed, load_workers
                     )
                 )
+            tag = stem.split("_U=")[0] if "_U=" in stem else ""  # "", "confirm" or "rep<seed>"
             if gpu.rows:
-                tag = stem.split("_U=")[0] if "_U=" in stem else ""  # "", "confirm" or "rep<seed>"
                 gpu_name = f"gpu_U={users}.{tag}.parquet" if tag else f"gpu_U={users}.parquet"
                 pl.DataFrame(gpu.rows).with_columns(pl.lit(users).alias("users")).write_parquet(
                     levels_dir / gpu_name
                 )
+            if sampler is not None:
+                for kind, rows in (("smi", sampler.smi_rows), ("host", sampler.host_rows)):
+                    if rows:
+                        name = f"{kind}_U={users}.{tag}.parquet" if tag else f"{kind}_U={users}.parquet"
+                        pl.DataFrame(rows, infer_schema_length=None).with_columns(
+                            pl.lit(users).alias("users")
+                        ).write_parquet(levels_dir / name)
             seen: dict[str, int] = {}  # kind → sidecars of that kind written so far (file suffix)
             for (side_spec, _, _), load in zip(sides, side_loads, strict=True):
                 # own folder: the level globs (U=*.json, rep*_U=*.json, *.json) never see these files
@@ -337,6 +374,16 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
                 ]
             if load_workers > 1:  # absent = 1 process (every run before multi-process load)
                 info["workers"] = load_workers
+            if sampler is not None:  # VALIDATE_TELEMETRY: summaries over the measured window
+                bounds = (window.get("window_start"), window.get("window_end"))
+                info["telemetry"] = {
+                    "interval_s": tele["interval_s"],
+                    **sampler.status(),
+                    "client_location": where,
+                    "gpus": smi_summary(in_window(sampler.smi_rows, *bounds)),
+                    "host": host_summary(in_window(sampler.host_rows, *bounds)),
+                    **lag_seconds(window.get("client_lag", []), window.get("client_lag_t", [])),
+                }
             if seed is not None:
                 info["seed"] = seed
             (levels_dir / f"{stem}.json").write_text(json.dumps(info))
@@ -380,6 +427,8 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
     users: dict[str, int] = {}
     rep_atts: dict[int, list[dict[str, float]]] = {}  # repeats run: U → attainment of each finished repeat
     try:
+        if tele and tele["noise_gate"]:  # before ANY engine (sidecars too) starts: is the GPU idle?
+            append_noise(run_dir, noise_snapshot("before", idle_s=tele["idle_s"]))
         with _with_sidecars(engine, [eng for _, eng, _ in sides], search_cfg.get("ready_timeout_s", 900)):
             engine.wait_ready(timeout_s=search_cfg.get("ready_timeout_s", 900))
             if fixed and repeat_seeds:  # given levels, each once per seed, ascending (final-l4-* plans)
@@ -449,6 +498,16 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
                 ]
             ).sort("users").write_parquet(run_dir / "summary.parquet")
         meta |= {"status": status, "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "users": users}
+        if tele:
+            every = [json.loads(p.read_text()) for p in sorted(levels_dir.glob("*U=*.json"))]
+            meta["telemetry"] = {
+                "interval_s": tele["interval_s"],
+                "client_location": where,
+                "client_lag_edge_U": lag_edge(every),  # smallest U with client lag p99 > 50 ms (None: none)
+            }
+            if tele["noise_gate"]:  # the engines are stopped here: one more read, then the run's label
+                append_noise(run_dir, noise_snapshot("after"))
+                meta["noise"] = noise_verdict(read_noise(run_dir), tele["idle_util_max_pct"])
         if repeat_seeds:
             meta |= {
                 "repeats": {
@@ -571,7 +630,9 @@ async def _simulate(
             if every_s
             else None
         )
-        lag = asyncio.create_task(sample_loop_lag(stats.setdefault("client_lag", [])))
+        lag = asyncio.create_task(
+            sample_loop_lag(stats.setdefault("client_lag", []), times=stats.setdefault("client_lag_t", []))
+        )
         try:
             return await run_users(users, spec, prompts, send, **_users_kwargs(exp, cfg, seed), stats=stats)
         finally:
