@@ -2021,3 +2021,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - **Did:** read only the `batch_reserve` key from the gateway configuration in the deployed Lambda layer (`llmep-config-gateway:3`, created 2026-10-22 01:51 UTC, before the AWS runs of Step 163 and still attached): `batch_reserve: 1`, `max_in_flight: 8`. Note 42 said 8 slots were kept for chat; it is 1 of 8. Ch8, note 42, STATUS and `qa/audit-final-D.md` corrected.
 - **Not done:** nothing else changed; the reading of case H (slow, not wrong) stands.
+
+## Step 200 — Cover details: student ID, lecturers, seminar date, repository link (2026-11-01)
+
+- **Did:** report cover lists the lecturers of both Big Data classes (Thoại Nam, Lê Thanh Vân; label "Lecturers:"); mini-project deck cover has the student ID 2670352 and the closing slide the repository link and e-mail; seminar cover has author, student ID and the date 11/12/2026. No `[TBD]` is left in the three decks.
+- **Checked:** report builds (0 undefined references, 0 overfull boxes); report and seminar covers read as PNG.
+- **Not done:** the repository is private; it must be made public or shared with the lecturers before submission.

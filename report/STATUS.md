@@ -30,7 +30,7 @@ Figures: 102 in the PDF (four added in step 195: `fig-ch04-fit`, `fig-ch05-trtll
 
 ## For the student to do
 
-- Cover: fill in the supervisor (`main.tex`). The date is the build date unless `\reportdate{...}` is set.
+- Cover: supervisor filled in (Thoại Nam, Lê Thanh Vân; 2026-11-01). The date is the build date unless `\reportdate{...}` is set.
 - Acknowledgements: there are none yet. Only the student can write them.
 - Bibliography: check every entry that `qa/bib-check.md` lists as "needs human check". These are 42 project-added entries plus the 11 scaffold entries. S-LoRA was merged into one entry.
 - Chapter 7: no `[TBD]` marks left (none found in the 2026-11-01 pass either).
