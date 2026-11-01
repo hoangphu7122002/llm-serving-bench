@@ -118,3 +118,22 @@ Figures checked against their CSVs and sources (Read of every PNG): roofline (ri
 - **"Plus or minus 15 %".** Only the cheaper direction was simulated (`users.txt`, section E). Both places now say that the factor 2.4 is for 15 % less prefill time and that the other direction was not simulated.
 - **17-24x scope.** It is the standard tier of one L4 (5,301 against 225-320 across both engines). The section title now says 6 to 24 (all rows of the table) and the text states the scope of 17 to 24.
 - **8B / 14B / 32B model-card numbers.** They are in the repository, but only as hard-coded values in `scripts/analysis/predict_vs_measured.py` (lines 308-314), taken from the Qwen model cards and never checked against a fetched `config.json`. The rows are kept and labelled "assumed" with this source; 4B and 30B-A3B come from the cached configs.
+
+## Step 195 update (2026-11-01): fit, ceiling, engine limits, power cap
+
+Checked against the repo on 2026-11-01. "CF" = `results/analysis/report/cost-fit.txt`; "FP" = `report/figures/data/ch04-fit-params.csv` (written by `report/figures/src/nov_figs.py` from the run 3 parquet files, recomputed in this pass); N43/N44 = notes 43/44.
+
+| # | claim (short) | value in text | source | verdict |
+|---|---|---|---|---|
+| 1 | pooled TTFT fit (Step 186) | a 61 [17, 109], b 0.127 [0.099, 0.154], n 538; a 73 [33, 112], b 0.115 [0.090, 0.139], n 554 | CF section 1; FP rows "all" (same values) | ok |
+| 2 | TPOT fit | c 34.1 / 33.5 ms; d 3.24 / 3.26 ms per sequence; synthetic d 1.16 | CF section 1 | ok ("3.2 ms", "1.2 ms") |
+| 3 | decode bandwidth | 246 GB/s = 82 % (bf16), 193 GB/s = 64 % (FP8) | N43 section 3 | ok (modelled bytes / measured time, said so) |
+| 4 | split by turn (new) | first: 0.231 [0.218, 0.250] n 250, 0.206 [0.196, 0.224] n 259; a 43 [-2, 87], 61 [26, 89]; later: a 122 [108, 138], 124 [111, 138], b 0.008, 0.009 | FP (bootstrap 2000, seed 0, cost_fit.bootstrap_ols) | ok, recomputed; 0.21751 rounds to 0.218 |
+| 5 | share of bf16 peak | 52 / 58 % pooled; 29 / 32 % first turns | 0.0665 / b (CF section 3 bf16 floor) | ok |
+| 6 | later turns flat "because the radix cache holds the history" | reading | parquet has no cached-token column; SGLang radix on by default (N44 section 1) | marked "our reading" |
+| 7 | ceilings | 897 (0.197), 1,397, 1,545 (pooled), 768, 859 (first turns); prefill share at 225 users 15 to 29 % | CF section 2; FP users_ceiling, busy_at_225 (0.293, 0.262) | ok (modelled) |
+| 8 | engine limits | max_running_requests 2048, max_prefill_tokens 16,384, chunk 4096, pools 52,311 (25 requests) and 154,342 (73), largest running 30 at U 32 (g2), queue unbounded, retraction only in 0.6B logs; vLLM not stored | N44 sections 1 to 3 | ok |
+| 9 | power cap | clock 1,503 of 2,040 MHz (74 %), cap flag 85 % of samples; 0.169 / 0.737 = 23 % | CHANGELOG step 190; our arithmetic | ok; "peak scales with clock" stated as an assumption |
+
+Conflict found: note 43 section 2 reads the pooled bf16 fit (52-58 % of the bf16 peak) as "part of the gap is the 256-token chunk". The same files split by turn show the pooled slope mixes cached later turns (flat at about 122 ms); first turns run at 29-32 % of the bf16 peak. The report gives both and does not use the note's reading. Note 43 is not edited here.
+Not checked: whether the 167 idle requests of run 8a behind 0.197 ms/token mix first and later turns (no per-request file of 8a in git).

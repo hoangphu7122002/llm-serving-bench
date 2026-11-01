@@ -96,6 +96,8 @@ A request of the mean size, 2,004 prompt and 96 answer tokens, holds $2{,}100 \t
 
 The pool did not limit one L4 in the final configuration. In run 24a at 225 users the server never ran more than 9 requests at once, with up to 12 waiting, and used 11\,\% of the pool at its peak (measured, note 32, section 4); the misses at that load are first-token misses (Section~\ref{sec:ch04-sim}). The pool binds on paper for the relaxed tier, where $C$ is the number of requests that fill it (Table~\ref{tab:ch04-users}), and in practice when the GPU is shared: in run 25c, with an embedding model and a vision model on the same L4, the language model's pool was 28,800 tokens, 98\,\% used, with up to 11 requests waiting (note 26).
 
+The engine has limits of its own, and note 44 reads them from the stored SGLang start-up logs (CHANGELOG step 186). SGLang computes a limit of 2,048 running requests, with at most 16,384 prompt tokens per prefill batch and a default chunk of 4,096 tokens on this L4. The pool binds long before the request limit: 52,311 tokens in bf16 hold $52{,}311 / 2{,}100 = 25$ requests of the mean size, 154,342 tokens with FP8 weights and cache 73, and the largest number of running requests in any stored log of the 4B model is 30 (at 32 users of the bf16 baseline). The queue has no bound (\texttt{max\_queued\_requests} is unset), so the engine refuses nothing; when the pool is full it preempts running requests and queues them again, which the logs show only for the 0.6B model of the first tests. For vLLM no start-up log is in git, so its default number of sequences and its pool size for our final runs are not known (note 44, section 3).
+
 \subsection{From requests in flight to users}\label{sec:ch04-little}
 
 Equation~(\ref{eq:ch01-little}), $U = C\,(R+Z)/R$, is Little's law applied to the closed loop of Section~\ref{sec:ch01-slo}. It says that one request in flight stands for $1 + Z/R$ users. With $Z = 351.5$~s and the paper response time of the standard tier, $R = 4.84$~s (below), one request in flight stands for 74 users, so any error in $C$ reaches $U$ multiplied by 74.
@@ -186,7 +188,7 @@ L40S & prefill (ms per token)    & 0.011 & 0.063         & 5.8 times \\
 \end{tabular}
 \end{table}
 
-The decode step of a lone request is the closest number. The prefill speed is the worst, and its ratio is nearly the same on both GPUs (5.8 and 5.9). The measured 0.197~ms per token means $8.04 \cdot 10^{9}$~FLOP per token at 40.8~TFLOPS, 16.9\,\% of the FP8 peak (the red star of Figure~\ref{fig:ch04-roofline}). Against the paper time of a 256-token chunk (0.0524~ms per token) the gap is smaller but still 3.8 times. We did not isolate why the GPU reaches only this fraction; kernel efficiency, attention, the scheduler and launch overheads are candidates, and none was tested.
+The decode step of a lone request is the closest number. The prefill speed is the worst, and its ratio is nearly the same on both GPUs (5.8 and 5.9). The measured 0.197~ms per token means $8.04 \cdot 10^{9}$~FLOP per token at 40.8~TFLOPS, 16.9\,\% of the FP8 peak (the red star of Figure~\ref{fig:ch04-roofline}). Against the paper time of a 256-token chunk (0.0524~ms per token) the gap is smaller but still 3.8 times. We did not isolate why the GPU reaches only this fraction; kernel efficiency, attention, the scheduler and launch overheads are candidates, and none was tested. One more candidate was measured later: the L4 does not hold its maximum clock under load. In a 60-minute run at 200 users the SM clock averaged 1,503~MHz against a maximum of 2,040~MHz, and the power-cap flag was set in 85\,\% of the samples (CHANGELOG step 190; Section~\ref{sec:ch09-soak}). If the peak scales with the clock, the throttled chip offers about 74\,\% of the datasheet peak, and 16.9\,\% of the datasheet is about 23\,\% of what it can reach (our arithmetic). The datasheet share is therefore a lower bound; clocks were not recorded in run 8a itself.
 
 \subsubsection{Two calibration numbers}\label{sec:ch04-calib}
 
@@ -198,6 +200,41 @@ The two measured speeds become the only two numbers the paper model takes from a
 A second measurement on the same L4 checks the decode number in the other format: for bf16 and one request the calibrated model predicts a TPOT of 35.2~ms, and 33.9~ms was measured (note 12, section 4). With both numbers the strict tier on the L4 falls from 3,907 to 1,854 users and the standard tier from 5,301 to 3,918, with $C = 57$ in place of 72 (\file{make-predict.txt}). The bf16 strict tier fails altogether, because the calibrated prefill of the mean prompt takes 788~ms against a limit of 500~ms.
 
 Still, 3,918 users are 15 to 17 times the measured SGLang edge, so the slow steps explain only a small part of the gap. What Little's law never charges is the prefill. Each request of the mix needs $2{,}004 \times 0.197 = 395$~ms of GPU time for its prompt, whatever the batch. A user sends a request every $Z$ plus a few seconds of waiting; with 3~s, the value the simulator assumes, every 354.5~s. The prefills alone would then occupy the GPU completely at $354.5 / 0.395 = 897$ users (modelled). At 260 users they occupy $260 \times 0.395/354.5 = 29\,\%$ of it, and the standard tier already fails there.
+
+\subsubsection{A fit of fixed and per-token cost, and the prefill ceiling}\label{sec:ch04-fit}
+
+Two calibration numbers fold every cost of a request into a slope and an offset. A fit of the form
+\begin{equation}\label{eq:ch04-fit}
+  \mathrm{TTFT} = a + b \cdot P_{\mathrm{in}}, \qquad \mathrm{TPOT} = c + d \cdot n_{\mathrm{dec}},
+\end{equation}
+with $P_{\mathrm{in}}$ the prompt tokens and $n_{\mathrm{dec}}$ the sequences decoding at the same time, separates a fixed cost per request ($a$, $c$) from a cost per unit ($b$, $d$). CHANGELOG step 186 fitted it on a laptop (note 43, section 4; \file{scripts/analysis/cost\_fit.py}) to the only per-request files of light load in git: the two bf16 configurations of run 3 on SGLang with the default chunk of 4,096 tokens, levels of 1 to 4 users for TTFT and up to 16 for TPOT. Table~\ref{tab:ch04-fit} gives the result in its first rows. The decode terms are plain: one stream costs 34.1 and 33.5~ms per token, the 33.9~ms measured on an idle server, and each further sequence adds 3.2~ms on the mix, against 1.2~ms on the synthetic workload of 1,000 prompt tokens, where no long prompt stretches the steps. For one stream that is 246~GB/s of the 300~GB/s datasheet bandwidth in bf16 (82\,\%) and, with the FP8 step of 21.6~ms, 193~GB/s (64\,\%) in FP8 (note 43, section 3; modelled bytes over a measured time).
+
+\begin{table}[!tbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Fit of Eq.~(\ref{eq:ch04-fit}) to the TTFT of run 3 at 1 to 4 users (bf16, SGLang default chunk; ``Triton'': Triton attention and PyTorch sampler; ``FlashInfer'': FlashInfer and mixed chunk), with 95\,\% bootstrap intervals (2,000 resamples over requests, seed 0; requests of one user are correlated, so the intervals are a little narrow). ``All'' is the fit of CHANGELOG step 186; the split by turn is ours, on the same files. Share of peak: the bf16 compute floor of 0.0665~ms per token over $b$. Ceiling: users at which prefill alone fills the L4, $(1{,}000/b)/2{,}004$ requests per second times $351.5~\mathrm{s}$ plus the turn time $a + 2{,}004\,b + 95\,c$ (modelled, as \file{cost\_fit.py}). The last row is the calibration of Section~\ref{sec:ch04-calib}. Sources: \file{results/analysis/report/cost-fit.txt}; \file{report/figures/data/ch04-fit-params.csv}, written by \file{report/figures/src/nov\_figs.py} from \file{results/runs/20261008-2029\_session3\_backends/capacity-{baseline,best}/levels/U=1..4.parquet}.}\label{tab:ch04-fit}
+\begin{tabular}{@{}l l r r r r r@{}}
+\toprule
+Configuration & Requests & $n$ & $a$ (ms) & $b$ (ms/token) & Share of peak & Ceiling (users) \\
+\midrule
+Triton & all         & 538 & 61 [17, 109]  & 0.127 [0.099, 0.154] & 52\,\% & 1,397 \\
+FlashInfer & all         & 554 & 73 [33, 112]  & 0.115 [0.090, 0.139] & 58\,\% & 1,545 \\
+\midrule
+Triton & first turn  & 250 & 43 [$-2$, 87] & 0.231 [0.218, 0.250] & 29\,\% & 768 \\
+Triton & later turns & 288 & 122 [108, 138] & 0.008 [0.003, 0.016] & -- & -- \\
+FlashInfer & first turn  & 259 & 61 [26, 89]   & 0.206 [0.196, 0.224] & 32\,\% & 859 \\
+FlashInfer & later turns & 295 & 124 [111, 138] & 0.009 [0.003, 0.017] & -- & -- \\
+\midrule
+FP8, chunk 256 (run 8a) & idle server & 167 & -- & 0.197 & 17\,\% of FP8 & 897 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The prefill terms need care. Figure~\ref{fig:ch04-fit}a plots the requests behind the fit: they fall into two groups. First turns of a conversation rise with the prompt at 0.21 to 0.23~ms per token. Later turns take about 122~ms whatever their length, because their prompt is mostly the earlier conversation, which SGLang's radix cache, on by default, already holds (our reading; these files do not record cached tokens). The pooled fit of step 186 draws one line through both groups, so its $b$ of 0.115 to 0.127~ms per token, 52 to 58\,\% of the bf16 peak, is not a prefill speed. Fitted on first turns only, prefill with the default chunk runs at 0.206 to 0.231~ms per token, 29 to 32\,\% of the bf16 peak. Note 43 read the pooled share as a sign that the 256-token chunk explains part of the gap to the datasheet; the split by turn does not support that reading, since the first turns in bf16 with large chunks (0.206 to 0.231~ms per token) are no faster than FP8 with chunks of 256 in run 8a (0.197~ms). Whether the 167 idle requests of run 8a behind the 0.197 also mixed first and later turns was not checked: their per-request file is not in git.
+
+\figch{fig-ch04-fit.png}{0.98\linewidth}{(a) TTFT against prompt tokens at 1 to 4 users, bf16, SGLang default chunk (run 3, Triton and PyTorch sampler, 538 requests), with the fits of Table~\ref{tab:ch04-fit}: all requests (black), first turns (orange), later turns (blue); dashed: the FP8 calibration of 0.197~ms per token, a line through the origin. (b) Users at which prefill alone would keep one L4 busy, for each prefill speed (log scale), against the measured edge of 225 users and the simulator's 159. Sources: \file{report/figures/data/ch04-fit.csv}, \file{ch04-fit-params.csv}, \file{ch04-ceiling.csv} (from \file{results/analysis/report/cost-fit.txt}); script \file{report/figures/src/nov\_figs.py}.}{fig:ch04-fit}
+
+The fit also tests one explanation of the edge (note 43, section 5): that prefill throughput is saturated at 225 users. If it were, the users at which prefill alone fills the GPU would equal the edge. With 0.197~ms per token that ceiling is 897 users, 4.0 times the edge, and the GPU would spend 25\,\% of its time on prefill at 225 users; every other speed of Table~\ref{tab:ch04-fit} gives a ceiling between 768 and 1,545 users and a prefill share between 15 and 29\,\% (Figure~\ref{fig:ch04-fit}b). The arithmetic does not support saturated prefill. It does fit waiting behind long prefills, which the simulator below models and which the per-request records of Section~\ref{sec:ch09-wait} show directly. All values in this subsection are modelled from measured times, the fits are bf16 and not the final FP8 configuration, and the edge of 225 users is borderline.
 
 \subsubsection{The queue simulator}\label{sec:ch04-sim}
 

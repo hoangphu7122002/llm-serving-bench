@@ -1,0 +1,5 @@
+source_row,ms_per_tok,users_cap,busy_at_edge_pct,source
+fit 2029_session3_backends/capacity-baseline,0.127,1397,16,results/analysis/report/cost-fit.txt
+fit 2029_session3_backends/capacity-best,0.115,1545,15,results/analysis/report/cost-fit.txt
+"note 12 FP8 chunk 256, run 8a",0.197,897,25,results/analysis/report/cost-fit.txt
+"plan section 0: ~5k tok/s, Step 59",0.2,883,25,results/analysis/report/cost-fit.txt

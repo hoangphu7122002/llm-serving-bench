@@ -242,3 +242,21 @@ Removed from the chapter (not results of this chapter, or duplicated):
 Figures redrawn (`report/figures/src/ch05_figs.py`): method (load generator, 1 × L4, tiers by reference), baseline (users U, 1,000), ladder (single seed open, three seeds filled with error bars, legend and label moved), probe (legends below, plain log ticks), chunk (axis from 0, 3 decimals, 4,096 / 1,024), split ("% before 1st token"), engines (invalid U = 2,700 dropped, label and legend moved, plain ticks). All PNGs opened after redraw; values unchanged (same CSVs).
 
 > Reprice (2026-10-23): every price-dependent number in this file (1.1 USD/h, users per USD/h, USD per 100 users, scaling-simulation costs, "27 % lower") is superseded by `reprice.md`; the base is now 0.80 USD per L4-hour, GPU only.
+
+## Step 195 update (2026-11-01): TensorRT-LLM budget 2,048 on one L4, TPOT tail
+
+Checked on 2026-11-01. "34a/34c/34b" = `results/runs/20261030-{1130,1420,1231}_session34{a,c,b}_*/report/report.md`; "C192" = CHANGELOG step 192.
+
+| # | claim (short) | value in text | source | verdict |
+|---|---|---|---|---|
+| 1 | setup | Modal, one L4, FP8 + FP8 KV, block reuse, chunked prefill, max_num_tokens 2,048, U 150/225/300, seed 1; 34c same plan and seed, new container; noise label clean | `config/plans/trtllm-l4-b2048.yaml` header; CHANGELOG steps 190, 191 | ok |
+| 2 | Table trtllm-l4 | strict 0.583/0.557, 0.511/0.528, 0.432/0.420; standard 0.767/0.768, 0.772/0.789, 0.788/0.776; relaxed 0.927/0.917, 0.935/0.933, 0.949/0.948; requests 288/289, 417/417, 553/553; no failure or reject | 34a, 34c "Every repeat" and tier tables (reject rate 0.000) | ok |
+| 3 | SGLang column | 0.898 (8a U150), 0.906 +- 0.017 (24a), 0.860 (4e U300) | `docs/reports/results-slo-table.md` rows 8a, 24a, 4e | ok |
+| 4 | half busy at 150 | util 50 % (34c) and 88 % (34a) at U150, 99 % at U300 in both | CHANGELOG steps 191 and 190 | ok; the two runs differ at U150 and the text gives both |
+| 5 | TPOT tail | TTFT p50 0.36-0.37 vs 0.30 s; TPOT p50 27 vs 23 ms; >50 ms 19.5 / 18.5 vs 1.0 %; 21.6 % at U150; p90 55/71/129 vs 30/31/40 ms | C192 | ok (hand-copied; parquet not in git) |
+| 6 | "about a fifth close to the 21-23 % that miss" | 1 - 0.767..0.789 = 0.211..0.233 | 34a/34c | ok, "overlap not counted" stated |
+| 7 | 2,048-token chunk takes about 0.4 s | 2,048 x 0.197 ms = 0.403 s | note 12 calibration | ok (modelled) |
+| 8 | limits | about 400 vs 2,053 requests; U 225 vs 200; one seed; TTFT shares not reported | C192 "Not done / limits" | ok |
+| 9 | length-wait pointer | 39-73 % vs 2-8 % | `results/analysis/report/length-wait.md` pending vs no pending, runs 12a/12b/32a/32b/33a/33b: 0.388-0.730 vs 0.018-0.080 | ok |
+| 10 | power cap pointer | cap flag 85 %, clock 1,503 of 2,040 MHz | CHANGELOG step 190 | ok |
+| 11 | baseline footnote | note 04 correction gives 28 relaxed users | `results/g2-baseline-qwen3-4b/20260927-151950/levels/U=28.json` 0.948, `U=30.json` 0.897 | ok |

@@ -33,6 +33,10 @@ Workload: `synthetic-1000x250` (1000 prompt → 250 output tokens, one turn, Z =
 | **measured users** | **0** | **16** | **30** |
 | `make predict` | 25 | 140 | 203 |
 
+> **Correction (2026-11-01, CHANGELOG step 195):** the relaxed value at U=30 is 0.897 in `levels/U=30.json`, below the 0.90 pass
+> line (the table above rounds it to 90 %); U=28 gives 0.948. The relaxed baseline is therefore **28 users** (holds at 28, fails at
+> 30), as the report uses. U=28 is missing from the table above: strict 0 %, standard 35 %, relaxed 95 %.
+
 - **Strict is impossible in bf16** even for one user: batch-1 TPOT is ~31 ms > 30 ms (paper: 26.8 ms at 100 % bandwidth).
   FP8 weights (20.8 ms in the spike) is the only way in.
 - **Standard is ~9× below the paper model.** From the U=16 level: 116 requests / 300 s → a user cycle of ~41 s →
