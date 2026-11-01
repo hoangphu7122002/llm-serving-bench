@@ -19,6 +19,7 @@ Recompute: `python scripts/analysis/cost_fit.py` (section 4 of `results/analysis
 - 2 x L4 is the cheapest L4 layout per user (400 vs 281 and 375): routing by prompt length gives more than twice the edge for twice the price; 4 x L4 gives back some of that (375).
 - One L40S gives 2.6-2.9x the users per USD-hour of one L4 (735-822 vs 281) at the edges above. It is the cheapest row of the table.
 - Strict tier is not in the table: it never passes on any layout (`final-capacity-summary.md`).
+  > **Correction (2026-11-01, Step 197):** it never passes on any L4 layout; one L40S holds strict at 900 users (1 seed).
 
 ## Limits
 

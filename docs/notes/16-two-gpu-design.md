@@ -54,6 +54,7 @@ not known). Against that: a 256-token chunk costs ~50 ms on one L4 at the measur
 should cut the long-prompt TTFT that sets the standard edge on one L4 (note 11), by somewhat less than 2x. Paper model (`make predict ARGS="--model qwen3-4b-fp8 --kv-dtype fp8 --tp 2 --in-tok 2004 --out-tok 96
 --think-s 351.5 --prefill-eff 0.169 --decode-overhead-ms 7.8"`): users TP 2 / one L4 = 3.3x strict, 2.3x standard, 2.2x relaxed.
 That model is ~15x optimistic in absolute terms (no queueing, note 12); only the ratio is a hint. Hypothesis: E3 >= E2 on standard and
+> **Correction (2026-11-01, Step 197):** "~15x" was against the single-run edge of 260. Against the three-seed edge of 225 the calibrated model (3,918 users) is 15 to 17 times too optimistic; the datasheet model is 17 to 24 times (report Ch4).
 strict (shorter TTFT tail), E2 >= E3 on relaxed only if the all-reduce latency is much larger than assumed. Risk: without PCIe P2P in the
 container, NCCL goes through host memory (slower, still correct); `--enable-p2p-check` makes SGLang test P2P instead of assuming it.
 
