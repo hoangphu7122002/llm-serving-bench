@@ -84,3 +84,7 @@ Items verified and not applied as written:
 - "Q5, Q6" naming: chapter 10 (not written) must answer RQ1 to RQ4 plus Q5 and Q6 with the same labels.
 - Course framing of the 4V ("the course frames big data by four properties") is a course statement, not in the repo sources.
 - `make -C report pdf` also copies the PDF to the main checkout's report/report-draft.pdf (Makefile behaviour, git-ignored).
+
+## Step 195 update (2026-11-01)
+
+RQ3 short answer and contribution 3 now add TensorRT-LLM with a token budget of 2,048 on one L4: 0.767 to 0.789 standard at 150 to 300 users (runs 34a and 34c, one seed, run twice) and about a fifth of its requests over the 50 ms TPOT limit (CHANGELOG steps 190 to 192). Checked against the light reports and CHANGELOG step 192: ok.

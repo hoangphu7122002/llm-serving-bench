@@ -70,3 +70,23 @@ Sources: `docs/reports/final-capacity-summary.md` (FCS), `results-slo-table.md` 
 - Note 38 summary says cross-region +0.2 to +0.5 s; its data (and Ch8b, Ch9) are 0.30-0.49 s.
 
 > Reprice (2026-10-23): every price-dependent number in this file (1.1 USD/h, users per USD/h, USD per 100 users, scaling-simulation costs, "27 % lower") is superseded by `reprice.md`; the base is now 0.80 USD per L4-hour, GPU only.
+
+## Step 195 update (2026-11-01): length-wait, soak, power cap, TensorRT-LLM row
+
+"LW" = `results/analysis/report/length-wait.md` (CHANGELOG step 188); "C190/C191" = CHANGELOG steps 190 and 191.
+
+| # | claim (short) | value in text | source | verdict |
+|---|---|---|---|---|
+| 1 | Table wait, counts and rates | all cells (12a 260/560, 12b 320/615, 32a/32b 320, 33a/33b 520) | LW rows "pending >=3k" and "no >=3k pending" | ok |
+| 2 | share of TTFT misses behind a pending prompt | 80, 91, 87, 92, 78, 82, 85, 85 % | n x rate per group (our arithmetic) | ok; CONFLICT: step 188 says "about 50-70 %"; the counts give 78-92 %, text says so and uses the counts |
+| 3 | ratio pending / not pending | 9 to 22 times | 0.730/0.080 = 9.1 ... 0.398/0.018 = 22.1 | ok |
+| 4 | short prompts | 7.9 % (<1k) vs 18.4 % (>=3k) at 12a U=260 | LW | ok |
+| 5 | L40S | 0.051 vs 0.001, 9a U=1350 | LW (engine column "?"; 9a = SGLang L40S per results-slo-table) | ok |
+| 6 | offload hit by bucket and miss behind pending | 0.314->0.454, 0.324->0.489, 0.127->0.191; 0.388->0.398, 0.490->0.462 | LW | ok |
+| 7 | engines of the runs | 12a SGLang, 12b/32/33 vLLM, 32b/33b with 64 GiB host tier | PLAN.txt of runs 32/33; Ch5, Ch7 | ok |
+| 8 | 24a missing | never pushed to HF | LW "Runs that could not be computed"; step 188 | ok |
+| 9 | soak 34b | standard 0.923, strict 0.695, relaxed 0.983; 2,053 requests ok; TTFT p90 1.77/1.17/0.91/1.10/1.36/1.19 s; VRAM 23.42 -> 23.52 GB; clock 1,503 vs 2,040 MHz; cap 3,061 of 3,608 (85 %); power 64.9 W mean, 76.4 W max | 34b light report; C190 | ok |
+| 10 | stored power of earlier runs | 66-72 W mean, p90 73 W (12a, 12b, 32a/b, 33a/b) | C190 "Power across stored runs" | ok; clocks not recorded before step 187, said so |
+| 11 | 34c telemetry | 50/96/99 % busy; cap 25/89/94 %; clock 1,822/1,639/1,541 MHz | C191 | ok |
+| 12 | failed table, TensorRT-LLM 2,048 row | -13.4 (0.772 - 0.906), -11.7 (0.789 - 0.906); 18.5-19.5 % | 34a/34c; 24a; CHANGELOG step 192 | ok; row not in the ablation figure, text says so |
+| 13 | summary additions | 78-92 %; no drift at 200 users, one seed | rows 2 and 9 | ok |

@@ -124,3 +124,13 @@ New subsection `sec:ch07-vllm-offload` with `tab:ch07-vllm-offload`; the `[TBD f
 | Still not run | TensorRT-LLM host offload, Dynamo KVBM, LMCache, HiCache on an L40S with an overflowing working set | `docs/plan/deliverables.md`; Steps 167, 168 (no offload) | ok, stated as "not run", no marker |
 | Ch10 limits, future work, Q6; Ch1 contributions item | vLLM connector moved from "not run" to "run, hit up, attainment in noise" | this table | fixed |
 | Ch1 Q6 row of `tab:ch01-rq` | not extended: the added clause made the table 28 pt too tall | build log | left as before |
+
+## Step 195 update (2026-11-01)
+
+| # | claim (short) | value in text | source | verdict |
+|---|---|---|---|---|
+| 1 | TensorRT-LLM on one L4 at 2,048 | 0.767 to 0.789 at 150-300 users; 18.5-19.5 % of requests at 225 users with TPOT > 50 ms vs 1.0 % SGLang; tail grows with prompt length | light reports 34a/34c; CHANGELOG steps 190-192 | ok |
+| 2 | L40S TPOT p90 66 ms "points the same way" | reading | CHANGELOG step 167 (run 30d) | marked "our reading ... untested" |
+| 3 | `[TBD]` marks | none in the chapter source at the start of this pass (`grep -n TBD report/chapters/*.tex` empty); the last one was replaced in Step 172 | git history of the chapter | nothing to resolve |
+| 4 | float 16 pt too tall | `tab:ch07-frameworks` (input line 52); fixed with `\tabcolsep` 3 pt inside the float, no text cut | build log: no "Float too large" after the change | fixed |
+| 5 | HiCache 64 GB one-seed caveat | kept in the result, "what this supports" and summary paragraphs | chapter text | ok, unchanged |

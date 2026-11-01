@@ -92,3 +92,16 @@ Open for the student (not fixed here, outside Ch10):
 - Ch5 section engines and Ch9 section failed still do not mention step 167.
 
 Build: `make -C report pdf` 0 errors, 0 undefined references, 0 Overfull.
+
+## Step 195 update (2026-11-01)
+
+| # | claim (short) | value in text | source | verdict |
+|---|---|---|---|---|
+| 1 | TensorRT-LLM on one L4 at 2,048 | flat 0.767-0.789 at 150/225/300; 18.5-19.5 % vs 1.0 % TPOT > 50 ms; TPOT p50 27 ms | light reports 34a/34c; CHANGELOG steps 190-192 | ok |
+| 2 | cost of 34a-34c | 0.79 + 1.26 + 0.78 = 2.83 USD | `docs/ops/compute-log.md` (billing deltas) | ok |
+| 3 | power-cap limitation | 85 % of samples, 1,503 of 2,040 MHz | CHANGELOG step 190 | ok |
+| 4 | why the edge falls there | 78-92 % of TTFT misses; ceilings 768 to 1,545 | Ch9 Table wait; Ch4 Table fit | ok (correlation and arithmetic, said so) |
+| 5 | RQ3 answer | "about a fifth of its requests decode slower than 50 ms" | 18.5-21.6 % (CHANGELOG step 192) | ok |
+| 6 | Ch1 RQ3 and contribution 3 | same values as rows 1 and 5 | as above | ok |
+| 7 | Appendix | notes 43, 44 added to the notes table; `nov_figs.py` named | `docs/notes/43-*.md`, `44-*.md` headings | ok |
+| 8 | abstract | unchanged: it makes no TensorRT-LLM claim; its headline numbers still hold | STATUS headline list | ok |

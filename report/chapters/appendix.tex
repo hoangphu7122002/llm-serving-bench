@@ -58,7 +58,7 @@ Command & What it does \\
 \end{tabularx}
 \end{table}
 
-The scripts in \file{report/figures/src/} rebuild the figures of each chapter. The script \texttt{chNN\_extract.py}, where it exists, reads the run folders and writes the tables of \file{report/figures/data/}. The script \texttt{chNN\_figs.py} then draws \file{report/figures/fig-chNN-*.png}. The file \file{report/figures/data/SOURCES.txt} names the source of every table, and each caption names its data file and script.
+The scripts in \file{report/figures/src/} rebuild the figures of each chapter. The script \texttt{chNN\_extract.py}, where it exists, reads the run folders and writes the tables of \file{report/figures/data/}. The script \texttt{chNN\_figs.py} then draws \file{report/figures/fig-chNN-*.png}. The file \file{report/figures/data/SOURCES.txt} names the source of every table, and each caption names its data file and script. The figures added in November (\file{fig-ch04-fit}, \file{fig-ch05-trtllm-l4}, \file{fig-ch09-length-wait}, \file{fig-ch09-soak}) are drawn by \file{report/figures/src/nov\_figs.py}, which also writes their tables.
 
 \subsection{From run folders to chapters}\label{sec:appA-runs}
 
@@ -267,7 +267,7 @@ The chapters cite the numbered notes of \file{docs/notes/} as ``note NN''. Each 
 \begin{table}[htbp]
 \centering\footnotesize
 \caption[Notes of the repository by number]{Notes of \file{docs/notes/}, by number. Source: the first heading of each file.}\label{tab:appD-notes}
-\renewcommand{\arraystretch}{1.05}
+\renewcommand{\arraystretch}{1.0}
 \begin{tabularx}{\linewidth}{@{}r >{\raggedright\arraybackslash}X r >{\raggedright\arraybackslash}X@{}}
 \toprule
 Note & Subject & Note & Subject \\
@@ -293,6 +293,7 @@ Note & Subject & Note & Subject \\
 19 & Prefill/decode split with vLLM on 2~$\times$~L4 & 40 & DuckDB, Polars and PySpark on the trace queries \\
 20 & CPU simulation of KV offload, a shared pool and the split & 41 & How serving frameworks hold, reuse and offload KV \\
 21 & Best-case throughput on one L4 & 42 & AWS serverless endpoint: results of the real-pool cases \\
+43 & Prefill roofline, cost fit and ceiling check & 44 & Built-in limits of SGLang and vLLM as launched \\
 \bottomrule
 \end{tabularx}
 \end{table}

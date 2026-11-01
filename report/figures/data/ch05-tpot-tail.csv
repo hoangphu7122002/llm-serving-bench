@@ -1,0 +1,5 @@
+label,U,share_tpot_over_50ms,tpot_p50_ms,ttft_p50_s,tpot_p90_lt1k_ms,tpot_p90_1to3k_ms,tpot_p90_ge3k_ms,source
+TensorRT-LLM 34a,225,0.195,27.0,0.36,,,,CHANGELOG step 192
+TensorRT-LLM 34c,225,0.185,27.0,0.37,,,,CHANGELOG step 192
+TensorRT-LLM,225,,,,55.0,71.0,129.0,CHANGELOG step 192
+SGLang 34b,200,0.01,23.0,0.3,30.0,31.0,40.0,CHANGELOG step 192

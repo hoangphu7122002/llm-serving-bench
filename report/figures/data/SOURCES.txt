@@ -56,3 +56,12 @@ ch07-hicache.csv             = report/figures/src/ch07_extract.py on results/run
 ch07-kv-bytes.csv, ch07-pools.csv, ch07-sim-offload.csv, ch07-prediction.csv, ch07-pd-budget.csv = report/figures/src/ch07_extract.py: formulas from model configs (docs/notes/41-kv-frameworks.md section 5.2, config/kv_reuse.yaml), pool sizes from server.log of plans 29a / 29b, hand-copied tables of docs/notes/20-kv-reuse-offload.md sections 2, 3a, 3e, and of docs/notes/18-pd-debug.md section 7.2 and docs/notes/19-pd-vllm.md section 10.1 (each row names its source in the script)
 
 ch10-capacity.csv, ch10-evidence.csv, ch10-engines-l40s.csv, ch10-dynamo-a100.csv = report/figures/src/ch10_figs.py: capacity edges and seeds copied from docs/reports/final-capacity-summary.md and results-slo-table.md (L40S: sessions 9a, 9b, 10a, 10b), per GPU and per USD computed at 0.80 USD per L4-hour and 1.95 USD per L40S-hour; evidence map rows each name their source in the script; engine and Dynamo numbers hand-copied from CHANGELOG steps 167 and 168 (branch feat/trtllm-dynamo-results, PR 227)
+
+November update (CHANGELOG step 195), all written by report/figures/src/nov_figs.py:
+ch04-fit.csv                 = per-request TTFT (status ok, >= 2 tokens) of results/runs/20261008-2029_session3_backends/capacity-{baseline,best}/levels/U=1..4.parquet, with the turn number
+ch04-fit-params.csv          = TTFT = a + b x prompt tokens fitted on ch04-fit.csv with scripts/analysis/cost_fit.py (ols, bootstrap_ols 2000 reps seed 0, ceiling): all requests (= CHANGELOG step 186), first turns, later turns
+ch04-ceiling.csv             = results/analysis/report/cost-fit.txt section 2 (parsed; CHANGELOG step 186)
+ch05-trtllm-l4.csv           = "Every repeat" tables of results/runs/2026103*_session34{a,b,c}_*/report/report.md, plus the SGLang rows 8a U150, 24a U225, 12a U260, 4e U300 of ch05-slo-rows.csv
+ch05-tpot-tail.csv           = CHANGELOG step 192 (scripts/analysis/tpot_tail.py on the level parquet of runs 34a, 34c, 34b in the HF run store; hand-copied)
+ch09-length-wait.csv         = results/analysis/report/length-wait.md (CHANGELOG step 188; parsed)
+ch09-soak.csv, ch09-telemetry.csv = CHANGELOG step 190 (run 34b, TTFT p90 per 10-minute window) and step 191 (run 34c, smi sampler per level), hand-copied
