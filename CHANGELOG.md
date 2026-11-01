@@ -1970,6 +1970,19 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **Telemetry (smi sampler, 34c):** at U=150 the GPU is only half busy (util 50 %, power 49.6 W, power cap in 25 % of samples, mean SM clock 1822 MHz) and standard is still 0.768. At U=225 and 300 it is busy (96 and 99 %), power-capped (cap in 89 and 94 % of samples, 70-71 W, clock 1639 and 1541 MHz) and standard is 0.789 and 0.776. Attainment does not change while load and power change, so the miss looks like a latency floor per request, not a capacity limit.
 - **Not done:** the floor is not explained; the next measurement is per-request TTFT and TPOT of these runs against SGLang at the same U (the stored request files can answer it without a GPU). One seed.
 
+## Step 192 — Why TRT-LLM misses standard on one L4: the TPOT tail, not TTFT or median TPOT (2026-10-30)
+
+- **Did:** compared per-request TTFT and TPOT of the stored request files, no GPU: TRT-LLM budget 2048 (34a and 34c, U=225) against SGLang (34b soak, U=200). Script `scripts/analysis/tpot_tail.py` (status ok only, TPOT = mean token gap).
+- **Result:** medians are close (TTFT p50 0.36-0.37 s vs 0.30 s; TPOT p50 27 ms vs 23 ms). The tail is not: share of requests with TPOT over the standard limit of 50 ms is 19.5 % (34a) and 18.5 % (34c) for TRT-LLM, 1.0 % for SGLang. TPOT p90 by prompt length (<1k / 1-3k / >=3k): TRT-LLM 55 / 71 / 129 ms, SGLang 30 / 31 / 40 ms. At U=150 TRT-LLM is 21.6 %, so the tail does not depend on load.
+- **Reading:** the miss is decode stalls, worst when the prompt is long, which fits a large prefill chunk (budget 2048) holding the step while running requests wait. The earlier guess "single-stream decode is slow (about 80 ms)" is wrong: TPOT p50 is 27 ms.
+- **Not done / limits:** the cause is inferred, not tested (no run with a smaller budget or chunked prefill off); TRT-LLM n about 400 requests vs 2053 for SGLang; SGLang U=200 vs TRT-LLM U=225, not the same U; the 1 s TTFT cut used in the draft analysis ignores the 2 s limit of rag/code/vlm, so TTFT shares are not reported.
+
+## Step 193 — Slides: system overview figure in the intro deck; mini-project deck gets TRT-LLM, Dynamo and vLLM offload (2026-11-01)
+
+- **Did:** slide 1 of `slides/intro-0811.md` now shows the system overview figure (`report/figures/system/fig-sys-overview-color.png`) in place of the three-box flow. `slides/mini-project.md` gains two slides: TensorRT-LLM on one L40S and Dynamo on 2 × A100 (Steps 167, 168), and vLLM host offload at U=320 and 520 (Steps 169, 170); the endpoint slide uses the same overview figure, and the "next" list says what is done and what is still open.
+- **Checked:** both decks build (`make -C slides DECKS="intro-0811 mini-project"`); the intro deck was read slide by slide as PNG.
+- **Not done:** the mini-project deck still has 2 `[TBD]` (student ID, closing links); the TRT-LLM on one L4 results (Steps 190-192) are not in the deck yet.
+
 ## Step 194 — Light reports of runs 29a/b, 32a/b and 33a/b added to git (2026-11-01)
 
 - **Did:** the plan and the light report (`PLAN.txt`, `report/report.md`, `report/answers.md`) of the HiCache runs 29a/29b (Step 158) and the vLLM host offload runs 32a/32b and 33a/33b (Steps 169, 170) are now in `results/runs/`, as for the other runs. Raw files stay in the HF runs repo.

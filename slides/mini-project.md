@@ -642,6 +642,45 @@ With two or four GPUs the best layout we measured is two independent replicas, w
 
 ###### Several GPUs
 
+# Bigger GPUs: TensorRT-LLM and Dynamo
+
+<div class="cols">
+<div class="col">
+
+### TensorRT-LLM on one L40S (standard share)
+
+| U | TRT-LLM | SGLang | vLLM |
+|---|---|---|---|
+| 1,350 | 0.950 | 0.982 | 0.985 |
+| 1,518 | 0.933 | 0.849 | 0.959 |
+| 1,687 | 0.891 | 0.733 | 0.883 |
+
+</div>
+<div class="col">
+
+### Dynamo, 2 × A100, 2 workers
+
+| U | KV router | Round robin |
+|---|---|---|
+| 1,500 | 0.983 | 0.898 |
+| 2,250 | 0.960 | 0.871 |
+| 3,000 | 0.863 | 0.652 |
+
+</div>
+</div>
+
+<p class="small">1 seed, noise 0.02 to 0.05. TRT-LLM at token budget 256 collapsed (0.001 at 1,350); with 2,048 it holds. Prefill/decode split could not start: NIXL fails on Modal, as on L4.</p>
+
+> Engines are within noise at 1,518 and 1,687; the KV router wins by balancing load, not by cache reuse
+
+<!--
+Two new runs on bigger GPUs, one seed each, noise 0.02 to 0.05. First, TensorRT-LLM on one L40S. Our first run collapsed to 0.001 because we gave it the same token budget of 256 as the other engines; in TensorRT-LLM that budget is shared with decode tokens and each iteration takes about 30 milliseconds, so a long prompt needs many iterations. Equal flag values are not equal settings. With a budget of 2,048 it holds the standard tier at 1,518 users with 0.933, like vLLM at 0.959 and unlike SGLang at 0.849; at 1,687 it is at 0.891, just under the 0.90 gate, and vLLM at 0.883. Below 1,500 it is a little behind because of per-token time. So the three engines are within noise of each other at 1,518 and 1,687, and SGLang is clearly behind there. The statement that TensorRT-LLM is much slower is wrong. Second, Dynamo 1.6.0 on two A100 with NVLink, aggregated mode with two workers: the KV-aware router beats round robin, 0.983 against 0.898 at 1,500 users and 0.863 against 0.652 at 3,000. The prefix hit is about the same, 5 to 9 percent, so the gain is load balance: worker queue wait 1.4 seconds against 3.1 at 3,000. The prefill/decode split could not start: the NIXL transfer library fails in the Modal sandbox, the same as on L4. Sources: CHANGELOG steps 167 and 168.
+-->
+
+---
+
+###### Several GPUs
+
 # What did not work on L4
 
 <div class="cols fixed" style="--left:1060px">
@@ -776,6 +815,27 @@ We then ran the check the simulation asked for: one L4, SGLang with a 64 GB host
 
 ###### KV cache offload
 
+# vLLM host offload: more cache hits, no SLO gain
+
+| One L4, FP8 KV, 64 GiB host pool | Prefix hit | Standard | Strict | Relaxed |
+|---|---|---|---|---|
+| U = 320, baseline | 0.233 | 0.904 | 0.575 | 0.989 |
+| U = 320, offload | 0.348 | 0.915 | 0.603 | 0.981 |
+| U = 520, baseline | 0.162 | 0.783 | 0.294 | 0.958 |
+| U = 520, offload | 0.289 | 0.799 | 0.304 | 0.954 |
+
+<p class="small">1 seed, noise 0.02 to 0.05, 0 failed requests. Host hits are counted in cached tokens. Not tested: more seeds, the LMCache backend.</p>
+
+> The prefix hit rises 11.5 to 12.7 points at both loads; attainment stays inside noise, so no pass claim
+
+<!--
+We repeated the host-offload check with vLLM 0.30 native offload, on one L4, FP8 KV cache, a 64 GiB host pool. It works with no error, and the host hits show up in cached tokens, so our prefix-hit metric sees them. At 320 users the prefix hit goes from 0.233 to 0.348, and at 520 users from 0.162 to 0.289, so a stable gain of 11.5 and 12.7 points, close to SGLang HiCache on the previous slide. But the attainment moves are inside the noise: standard 0.904 to 0.915 and 0.783 to 0.799, strict and relaxed the same. More cache hits did not become a lower first-token latency here, because the prefill saved is small next to queueing at this load. One seed each; we did not test the LMCache backend or more seeds, so we claim no pass. Sources: CHANGELOG steps 169 and 170.
+-->
+
+---
+
+###### KV cache offload
+
 # Simulation, and what the HPC Lab would test
 
 <div class="cols">
@@ -793,8 +853,8 @@ We then ran the check the simulation asked for: one L4, SGLang with a 64 GB host
 ### What a bigger node would test
 
 - GPUs where the KV really overflows (L40S, H100), 3 seeds, longer warm-up
-- SGLang HiCache, vLLM with LMCache, TensorRT-LLM reuse, Dynamo
-- A KV pool shared over NVLink, and prefill/decode split with fast links
+- Done since: vLLM host offload on L4, TensorRT-LLM on L40S, Dynamo on 2 × A100
+- Still open: LMCache, a KV pool shared over NVLink, prefill/decode split (NIXL fails on Modal), 3 seeds
 
 </div>
 </div>
@@ -812,13 +872,45 @@ Beyond the single-GPU check, the simulation predicts the following. On one L4 in
 # The serverless endpoint
 
 <figure>
-<img src="figures/mini-architecture.png" alt="Architecture: users call a gateway Lambda, which keeps slots in DynamoDB and streams from a Modal L4 pool; a scaler Lambda sets replicas; a Batch API with SQS and S3 feeds a worker that calls the gateway" width="1500">
+<img src="../report/figures/system/fig-sys-overview-color.png" alt="System overview in three groups: clients, a gateway with slots and a batch API, and GPU pools on Modal, with a scaler and metrics below" width="1330">
 </figure>
 
-> One base URL; vendor code only in adapters, so moving a pool is a new adapter
+> One base URL; vendor code only in adapters. The VLM pool was measured alone; starting it on demand is design only
 
 <!--
-This is the endpoint that turns the capacity results into a service. Users call one OpenAI-style base URL. The gateway runs as an AWS Lambda behind a streaming function URL: it authenticates the department key, applies fair-share rate limits, takes a slot from a ledger in DynamoDB, and relays the token stream from the GPU pool. The pool is SGLang on one L4 per replica on Modal, from zero to four replicas, with a GPU memory snapshot to start fast. A scaler Lambda runs every minute, reads the slot ledger and tells Modal how many replicas to run. The Batch API stores files in S3 and tasks in SQS; a worker calls the gateway with batch priority so batch work only uses spare capacity. The code follows ports and adapters: vendor SDKs live only in adapters, enforced by a test. Source: endpoint/README.md and docs/notes/33.
+This is the endpoint that turns the capacity results into a service; the figure has three groups: clients, the gateway with its shared state, and the GPU pools. The legend marks what is built and what is design only, and the VLM pool was measured alone on one L4 while its start on demand is design only. Users call one OpenAI-style base URL. The gateway runs as an AWS Lambda behind a streaming function URL: it authenticates the department key, applies fair-share rate limits, takes a slot from a ledger (Redis in the laptop version, DynamoDB on AWS), and relays the token stream from the GPU pool. The pool is SGLang on one L4 per replica on Modal, from zero to four replicas, with a GPU memory snapshot to start fast. A scaler Lambda runs every minute, reads the slot ledger and tells Modal how many replicas to run. The Batch API stores files in S3 and tasks in SQS; a worker calls the gateway with batch priority so batch work only uses spare capacity. The code follows ports and adapters: vendor SDKs live only in adapters, enforced by a test. There is no LiteLLM and no Postgres: the gateway is our own code. Source: endpoint/README.md, CHANGELOG step 171.
+-->
+
+---
+
+###### Endpoint
+
+# Queue and overload
+
+<figure>
+<img src="../report/figures/system/fig-seq-queue-color.png" alt="Sequence of a chat request: over the department share gets 429; no free slot but freed within 30 seconds waits in Redis; no free slot after 30 seconds gets 503 with Retry-After" width="1400">
+</figure>
+
+> Over the share: 429. No slot: wait up to 30 s, then 503 with Retry-After
+
+<!--
+Three outcomes for one chat request. Over the department share, the answer is 429 with Retry-After at once. If the pool has no free slot, a ticket waits in Redis, chat before batch, until a slot frees or 30 seconds pass; if it frees, the tokens stream; if not, 503 with Retry-After. The wake-up uses a Redis list, not pub/sub. On the AWS version the gateway has no queue and refuses at once, which is why case B missed its gate. Source: CHANGELOG step 171 and note 42.
+-->
+
+---
+
+###### Endpoint
+
+# Replica or gateway failure
+
+<figure>
+<img src="../report/figures/system/fig-seq-failure-color.png" alt="Sequence of failures: a replica dies before the first token and the gateway retries once on another replica; a replica breaks mid-stream and the client gets an error frame; a dead gateway loses its slot when the lease expires after 120 seconds" width="1400">
+</figure>
+
+> Before the first token: one silent retry. After it: an error frame. Dead gateway: the lease frees the slot
+
+<!--
+What the user sees when something breaks. If a replica dies before the first token, the gateway retries once on the same pool URL, and the user notices only a delay. If a replica breaks mid-stream, the gateway cannot take back tokens already sent, so it sends an error frame and the client can regenerate. If the gateway itself dies, its slot is freed when the lease expires after 120 seconds, and the client retries. The health check before the call is design only and is marked so in the figure. Source: CHANGELOG step 171.
 -->
 
 ---
@@ -953,6 +1045,54 @@ A cold start of the pool, from container start to a healthy chat, took 235 secon
 
 <!--
 During a start the user must not see a broken service. We chose one rule with three cases. If the pool has no replica at all, the gateway holds the request up to 90 seconds, the cold-start timeout, instead of answering 503. On a real L4 with the snapshot on, the first chat was answered with a 200 after 60 seconds; before the rule the client got a 503 at 30 seconds and a 200 about 21 seconds later. If the pool has replicas but is full, the gateway answers 503 with Retry-After at once, and that refusal is the signal that makes the scaler add a replica. A 429 only ever comes from the gateway's own fair-share limiter. The limits: the client and any load balancer in front must tolerate 90 seconds of idle connection, and the queued status event is only sent to keys that opt in. Source: CHANGELOG steps 145 and 148, endpoint gateway settings.
+-->
+
+---
+
+###### Endpoint
+
+# Batch API and workers
+
+<figure>
+<img src="../report/figures/system/fig-sys-batch-color.png" alt="Batch flow: the client uploads a file, the Batch API stores it in files and state, splits it into tasks, workers pull tasks and call the gateway with batch priority; after four tries a task goes to the dead letters; redrive is design only" width="1400">
+</figure>
+
+> Batch API, workers and dead letters are built; redrive and the dead-letter alert are design only
+
+<!--
+The Batch API takes a JSONL file, keeps the input in object storage and the state in a table, and splits the batch into one task per line on a queue. Workers pull tasks and call the gateway with batch priority, so batch work uses only spare slots. After four tries with backoff a task goes to the dead letters and the batch marks it failed. Redrive of dead letters, and the alert on them, are design only, and the figure marks them so. Real-GPU check H ran this path on Modal. Source: CHANGELOG step 171 and steps 150 and 151.
+-->
+
+---
+
+###### Endpoint
+
+# The same system on AWS
+
+<figure>
+<img src="../report/figures/system/fig-sys-aws-color.png" alt="AWS layout in one region without a VPC: users call two Lambda function URLs, the gateway Lambda, a worker, a scaler and a batch API Lambda use DynamoDB, SQS, S3 and EventBridge, and the GPU pools stay on Modal; an EC2 GPU pool is not deployed" width="1400">
+</figure>
+
+> Two Lambda function URLs, no load balancer, no containers; the GPU stays on Modal
+
+<!--
+On AWS the system is two Lambda function URLs, one for the gateway and one for the Batch API, plus a worker Lambda, a scaler Lambda that EventBridge starts every minute, two DynamoDB tables for slots and counts, SQS with a dead-letter queue, and S3. There is no load balancer, no Nginx, no ECS and no VPC; Terraform built 55 resources in one region. The GPU pools stay on Modal. An EC2 GPU pool is drawn as not deployed: the scaler code exists but Terraform creates none. Source: CHANGELOG step 171, deploy/aws/terraform.
+-->
+
+---
+
+###### Endpoint
+
+# Embeddings: query path and bulk path
+
+<figure>
+<img src="../report/figures/system/fig-seq-embed-color.png" alt="Embedding paths: a query shares an LLM GPU through the gateway and returns a vector; bulk indexing is a batch that would borrow a GPU off-peak, embed chunks with a checkpoint each and return the GPU" width="1400">
+</figure>
+
+> Query path measured; borrowing a GPU for bulk indexing is design only
+
+<!--
+Two ways to embed. A query, about one call per second, shares an LLM GPU and returns a vector; this path was measured. Indexing a large corpus is a batch that would borrow a GPU off-peak, embed chunks with one checkpoint each, and give the GPU back. That borrow is design only, and the figure marks it. Source: CHANGELOG step 171.
 -->
 
 ---
@@ -1205,7 +1345,7 @@ Three lessons. One: measure, do not trust the datasheet. The paper model was 17 
 ### With more GPU time (HPC Lab)
 
 - KV offload where the KV overflows: 3 seeds, longer warm-up
-- Prefill/decode split with fast links, and TensorRT-LLM against vLLM and SGLang
+- Prefill/decode split with real fast links (NIXL fails on Modal), LMCache, 3 seeds on every engine run
 - AWS cases B and H again with a warm snapshot, and a final run through the gateway
 
 </div>
