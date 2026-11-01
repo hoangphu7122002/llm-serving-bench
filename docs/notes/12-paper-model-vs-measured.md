@@ -70,6 +70,7 @@ Measured users = highest U with >= 0.90 of requests inside the tier, real think 
 Calibration = two numbers from requests that met an empty L4 (run 8a, 167 requests): prefill 0.197 ms/token -> efficiency 0.169; TPOT p50 21.6 ms vs
 roofline 13.8 -> +7.8 ms per step. Extra check on the same L4: bf16 batch-1 TPOT predicted 35.2 vs measured 33.9 ms (+4 %).
 > **Note (2026-11-01, Step 197):** the 0.197 ms/token is a slope over all 167 idle requests of 8a; `predict_vs_measured.py` does not filter by turn while the radix cache was on, so it may mix first and later turns like the run 3 fit (note 43 correction). Not checked: the per-request file is on HF only.
+> **Checked (2026-11-01, Step 198):** of the 167 idle requests, 124 are first turns (0.216 ms/token) and 43 later turns (0.052). The 0.197 is kept (within 10 %). At 0.216: calibrated Little 3 890 (not 3 918), simulator L4 standard 130 (not 159), L40S 1 694 (not 1 906), L40S prefill predicted 0.0713 (+13 %, not +3 %). `scripts/analysis/calib_first_turn.py`, `results/analysis/predict/calibration-first-turn.txt`.
 
 ```
  L40S, same two numbers          measured         predicted    error

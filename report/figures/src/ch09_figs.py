@@ -22,9 +22,9 @@ TIERS = ("strict", "standard", "relaxed")
 # Base price of the report: Modal list price, GPU only (CPU and memory are billed separately by Modal and are NOT in the base).
 PRICE_L4_GPU = 0.80      # GPU only: 0.000222 USD/s x 3600 (note 39; docs/ops/runbook-gpu-session-modal.md; scripts/vendors/modal/accounts.py)
 PRICE_L40S_GPU = 1.95    # GPU only (runbook-gpu-session-modal.md; accounts.py)
-# Sensitivity only: the runbook adds 0.32 USD/h for the 4 CPU cores and 16 GiB of each container (0.80 + 0.32 = 1.12, written as about 1.1;
-# L40S about 2.3). The 1.1 of docs/reports/final-capacity-summary.md is the same number, there without a stated basis.
-PRICE_L4_ALLIN = 1.1
+# Sensitivity only: the runbook adds 0.32 USD/h for the 4 CPU cores and 16 GiB of each container (0.80 + 0.32 = 1.12, exact since
+# CHANGELOG step 198; L40S about 2.3). The 1.1 of docs/reports/final-capacity-summary.md is the same number rounded, there without a basis.
+PRICE_L4_ALLIN = 1.12
 PRICE_L40S_ALLIN = 2.3
 BEST_CASE_TPS = 1122     # SGLang, 1 x L4, 32 streams, 100-200 token prompts, no think time (note 21, session 20a)
 CYCLE_S = 354.5          # 351.5 s mean think time + 3 s wait (note 12)
@@ -127,7 +127,7 @@ def fig_cost():
     lab = [r"1 $\times$ L4", r"2 $\times$ L4", r"4 $\times$ L4", "L40S\nSGLang", "L40S\nvLLM"]
     x = np.arange(len(names))
     a.bar(x - 0.19, [c[n]["per100_gpu"] for n in names], 0.36, color=[LAY_COLOR.get(n, PINK) for n in names], edgecolor="k", lw=0.5, label="GPU only (0.80 / 1.95 USD per hour), base")
-    a.bar(x + 0.19, [c[n]["per100_allin"] for n in names], 0.36, color="white", edgecolor=[LAY_COLOR.get(n, PINK) for n in names], hatch="////", lw=0.6, label="with CPU and RAM (about 1.1 / 2.3 USD per hour)")
+    a.bar(x + 0.19, [c[n]["per100_allin"] for n in names], 0.36, color="white", edgecolor=[LAY_COLOR.get(n, PINK) for n in names], hatch="////", lw=0.6, label="with CPU and RAM (1.12 / about 2.3 USD per hour)")
     for xi, n in zip(x, names):
         a.text(xi - 0.19, c[n]["per100_gpu"] + 0.01, f"{c[n]['per100_gpu']:.2f}", ha="center", va="bottom", fontsize=6.8)
         a.text(xi + 0.19, c[n]["per100_allin"] + 0.01, f"{c[n]['per100_allin']:.2f}", ha="center", va="bottom", fontsize=6.8)
@@ -328,10 +328,10 @@ def fig_sensitivity():
     p = np.linspace(0.3, 1.6, 100)
     for lay, u in (("1xL4", 225), ("2xL4", 640), ("4xL4", 1200)):
         a.plot(p, u / (GPUS[lay] * p), color=LAY_COLOR[lay], lw=1.2, label=LAY_LABEL[lay])
-    for pv, ls in ((0.80, "-"), (1.10, "--")):
+    for pv, ls in ((0.80, "-"), (PRICE_L4_ALLIN, "--")):
         a.axvline(pv, color=GREY, ls=ls, lw=0.9)
     a.text(0.79, 1140, "0.80\nbase", fontsize=7, color=GREY, va="top", ha="right")
-    a.text(1.12, 1140, "1.1 with\nCPU, RAM", fontsize=7, color=GREY, va="top")
+    a.text(1.14, 1140, "1.12 with\nCPU, RAM", fontsize=7, color=GREY, va="top")
     a.set_xlabel("USD per GPU-hour")
     a.set_ylabel("users per USD per hour")
     a.set_ylim(0, 1150)

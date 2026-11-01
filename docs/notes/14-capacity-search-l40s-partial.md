@@ -55,6 +55,7 @@ Attainment = share of ALL requests inside the SLO. Same one L40S (46 GB), FP8 mo
 ```
 
 - Bracket = last level inside + first level outside; "~" values are straight-line interpolation between two noisy points (+-60 users).
+- **Note (2026-11-01, Step 198):** the report uses the levels that held, 1602 / 1434 = 1.12, "about 12 %"; the "~10-14 %" above compares interpolated values.
 - One 1xL40S replaces ~5 L4 for the standard SLO; the price per user is better, but not 5x better.
 
 ## 3. The SGLang cliff: 0.918 relaxed at U 1687 -> 0.000 at U 2025

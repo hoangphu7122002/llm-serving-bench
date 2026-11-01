@@ -21,6 +21,8 @@ Config of every row: SGLang, FP8 weights + FP8 KV, chunked prefill 256, flashinf
 | 2 x L4 | 640-800 (holds 640) | ~320 | ~290 |
 | 4 x L4 | 1200-1500 (holds 1200) | ~300 | ~270 |
 
+> **Update (2026-11-01, Step 198):** at the exact all-in price 0.80 + 0.32 = 1.12 USD per L4-hour the three values are 201 / 286 / 268 users per USD-hour (report Ch9 sensitivity).
+
 ## Reading it
 
 - **Scaling is close to linear.** 2 x L4 gives 2.5-2.8x the 1 x L4 edge (routing by prompt length is what makes it more than 2x: long prompts no longer block short ones); 4 x L4 gives 1.9x the 2 x L4 edge. More GPUs do not make a user cheaper after 2.
