@@ -11,6 +11,8 @@ Config of every row: SGLang, FP8 weights + FP8 KV, chunked prefill 256, flashinf
 | 2 x L4, length-aware (2 replicas, threshold 3000) | **640** (3 seeds, 15f: 0.931 ± 0.014) | 800 (3 seeds: 0.894 ± 0.009) | 800 (3 seeds: 0.981 ± 0.006) | never (0.55-0.63) |
 | 4 x L4, 2 long + 2 short, threshold 3000, least-loaded | **1200** (3 seeds: 0.924 ± 0.006) | 1500 (1 seed, 0.838) | 1500 (1 seed, 0.925) | never (0.67 at 1200, ceiling ~0.71) |
 
+> **Correction (2026-11-01, Step 197):** 4 x L4 relaxed holds at 1800 (18h, 1 seed, 0.930), the last level run; 1500 (0.925) is not the highest pass. The users-per-$ table below uses ~1.1 USD per L4-hour (GPU + CPU/RAM); the report's base is 0.80 USD per L4-hour, GPU only (assumed, Step 164): 281 / 400 / 375 users per USD-hour (`cost-per-user.md`).
+
 ## Users per GPU and per $ (cost = estimate: L4 ~ $1.1 per GPU-hour on Modal)
 
 | Layout | users at the standard edge | per GPU | users per $/h |

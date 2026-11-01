@@ -30,7 +30,7 @@ Folder & What it holds \\
 \end{tabularx}
 \end{table}
 
-A session folder keeps everything needed to read a run again. The file \file{validate/metadata.json} records the git commit, the platform and the GPU, \file{validate/config.resolved.yaml} the full configuration, \file{validate/engine\_cmd.txt} the engine command line, and \file{validate/levels/*.json} one record per load level and seed with the attainment of each tier, the request count, the measurement window and the client lag. The report of the session is \file{report/report.md}, which also holds the per-class tables of Section~\ref{sec:ch09-class}.
+A session folder keeps everything needed to read a run again. The file \file{validate/metadata.json} records the git commit, the platform and the GPU, \file{validate/config.resolved.yaml} the full configuration, \file{validate/engine\_cmd.txt} the engine command line, and \file{validate/levels/*.json} one record per load level and seed with the attainment of each tier, the request count, the measurement window and the client lag. The report of the session, where one was written, is \file{report/report.md}, which also holds the per-class tables of Section~\ref{sec:ch09-class}.
 
 \subsection{Commands}\label{sec:appA-commands}
 
@@ -85,7 +85,7 @@ Result & Session folder & Commit & Platform & Chapters \\
 \end{tabular}
 \end{table}
 
-The figure tables follow the chapters: \file{chNN-*.csv} in \file{report/figures/data/} belongs to Chapter NN. Chapter~\ref{sec:ch03} reads the trace Parquet file through \file{ch03\_extract.py}, Chapters~\ref{sec:ch05}, \ref{sec:ch06} and~\ref{sec:ch09} read the level files of the run folders, Chapter~\ref{sec:ch07} reads the KV-reuse simulation and the HiCache runs of sessions 29a and 29b, and Chapter~\ref{sec:ch08} reads the Modal spike files of \file{results/spike/} and the scaling simulation \file{scripts/analysis/autoscale\_sim.py}.
+The figure tables follow the chapters: \file{chNN-*.csv} in \file{report/figures/data/} belongs to Chapter NN. Chapter~\ref{sec:ch03} reads the trace Parquet file through \file{ch03\_extract.py}, Chapters~\ref{sec:ch05}, \ref{sec:ch06} and~\ref{sec:ch09} read the level files of the run folders, Chapter~\ref{sec:ch07} reads the KV-reuse simulation and the HiCache runs of sessions 29a and 29b (their level files are not in git), and Chapter~\ref{sec:ch08} reads the Modal spike files of \file{results/spike/} and the scaling simulation \file{scripts/analysis/autoscale\_sim.py}.
 
 \section{Full result tables}\label{sec:appB}
 
@@ -97,7 +97,7 @@ Table~\ref{tab:appB-edges} gives the edge of every layout at every tier with the
 
 \begin{table}[htbp]
 \centering\small
-\caption[Capacity edges per layout and tier]{Capacity edges in users $U$, with the attainment at the level that holds and at the lowest level that fails. Users per USD per hour at 0.80~USD per L4-hour, GPU only (assumed). Sources: \file{docs/reports/final-capacity-summary.md}; \file{docs/reports/results-slo-table.md}; Table~\ref{tab:ch09-edges}.}\label{tab:appB-edges}
+\caption[Capacity edges per layout and tier]{Capacity edges in users $U$, with the attainment at the level that holds and at the lowest level that fails. Users per USD per hour at 0.80~USD per L4-hour, GPU only (assumed). One L4 uses the levels with three seeds; its single runs at 300 and 450 users also pass the relaxed tier (Table~\ref{tab:ch09-edges}). Sources: \file{docs/reports/final-capacity-summary.md}; \file{docs/reports/results-slo-table.md}; Table~\ref{tab:ch09-edges}.}\label{tab:appB-edges}
 \renewcommand{\arraystretch}{1.1}
 \begin{tabularx}{\linewidth}{@{}l l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X r@{}}
 \toprule
@@ -199,7 +199,7 @@ The pooled strict and relaxed values at 1,200 users are the means of the three s
 
 \begin{table}[htbp]
 \centering\small
-\caption[Every level of one L40S]{One L40S, FP8 weights and KV cache, single runs, stopped by hand after about an hour (note 14). SGLang uses chunk 256, vLLM a token budget of 256. The level of 2,700 users is flagged as untrustworthy because the client's event loop lagged by 12 to 15~s. Sources: \file{docs/reports/results-slo-table.md}; \file{report/figures/data/ch09-l40s.csv}.}\label{tab:appB-l40s}
+\caption[Every level of one L40S]{One L40S, FP8 weights and KV cache, single runs, stopped by hand after about an hour (note 14). SGLang uses chunk 256, vLLM a token budget of 256. The level of 2,700 users (0.000 on every tier, both engines) is left out because the client's event loop lagged by 12 to 15~s. Sources: \file{docs/reports/results-slo-table.md}; \file{report/figures/data/ch09-l40s.csv}.}\label{tab:appB-l40s}
 \begin{tabular}{@{}r l l l l l l r@{}}
 \toprule
 $U$ & Engine & Run & strict & standard & relaxed & P & Requests \\

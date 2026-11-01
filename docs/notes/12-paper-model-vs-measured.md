@@ -33,6 +33,7 @@ Measured users = highest U with >= 0.90 of requests inside the tier, real think 
  L4 bf16, mix, C search (note 06)  paper C 3 / 22 / 43 vs measured C 0 / 3 / 12   7x / 4x      (no validated U exists for bf16 mix)
  L4 FP8, mix, C search (note 07)   paper C 32 / 72 / 113 vs measured C 2 / 5 / 26  16x / 14x / 4x
 ```
+> **Correction (2026-11-01, Step 197):** the measured relaxed baseline is 28 users, not 30 (U=30 is 0.897 < 0.90, note 04 correction); relaxed ratio 203/28 = 7.3x, still about 7x.
 
 ```
  per token / step            paper       measured          paper is
@@ -68,6 +69,7 @@ Measured users = highest U with >= 0.90 of requests inside the tier, real think 
 
 Calibration = two numbers from requests that met an empty L4 (run 8a, 167 requests): prefill 0.197 ms/token -> efficiency 0.169; TPOT p50 21.6 ms vs
 roofline 13.8 -> +7.8 ms per step. Extra check on the same L4: bf16 batch-1 TPOT predicted 35.2 vs measured 33.9 ms (+4 %).
+> **Note (2026-11-01, Step 197):** the 0.197 ms/token is a slope over all 167 idle requests of 8a; `predict_vs_measured.py` does not filter by turn while the radix cache was on, so it may mix first and later turns like the run 3 fit (note 43 correction). Not checked: the per-request file is on HF only.
 
 ```
  L40S, same two numbers          measured         predicted    error
