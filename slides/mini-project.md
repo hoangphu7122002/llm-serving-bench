@@ -15,7 +15,7 @@ size: 16:9
 
 ## Capacity, cost and a serverless endpoint for Qwen3-4B-Instruct-2507 on NVIDIA L4
 
-Nguyễn Đắc Hoàng Phú · [TBD: student ID] · Big Data, HCMUT · December 2026
+Nguyễn Đắc Hoàng Phú · 2670352 · Big Data, HCMUT · December 2026
 
 <!--
 Good morning. This is the mini-project: serving a small language model to many users on cheap GPUs without breaking latency. A company hands us the model Qwen3-4B-Instruct-2507 and two to four NVIDIA L4 GPUs for an internal assistant, and asks how many users each GPU can hold. We answer with real traces, a paper model, and measurements on real GPUs, and then we build the endpoint that serves the users. The talk follows that order: the workload, the paper model, one GPU, several GPUs, KV cache offload, the serverless endpoint, and the evaluation.
@@ -1400,7 +1400,7 @@ So, how many users can one L4 serve? About 225 at the standard latency tier, FP8
 
 # Questions
 
-[TBD: repository link, report link and contact for the final submission]
+github.com/hoangphu7122002/llm-serving-bench · report in `report/` · phu.nguyen7122002@hcmut.edu.vn
 
 <!--
 Thank you. The code, the scripts and the report are in the repository. Questions are welcome.

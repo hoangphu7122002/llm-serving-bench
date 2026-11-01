@@ -19,7 +19,7 @@ size: 16:9
 
 ## How engines store, shrink, reuse, move and protect the KV cache, with measurements on one NVIDIA L4
 
-Big Data course, HCMUT · [TBD: author name and seminar date]
+Nguyễn Đắc Hoàng Phú · 2670352 · Big Data course, HCMUT · 11/12/2026
 
 <!--
 Welcome. This seminar is about one data structure, the KV cache, and the many techniques that exist to manage it. Every user of a language model keeps a KV cache on the GPU, and it is the main thing that limits how many users one GPU can serve. I will go through the techniques in four groups: make the cache smaller per token, keep fewer tokens, reuse and tier it, and move or route it. For each technique I say what it is, show the key mechanism in one picture or table, give what the papers report, and name the trade-off. Near the end I show three kinds of evidence: theory from papers, our own measurements on L4 GPUs, and negative results where a technique did not work for us. The serving endpoint of our mini-project is not part of this talk.
