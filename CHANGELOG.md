@@ -1982,3 +1982,7 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **Did:** slide 1 of `slides/intro-0811.md` now shows the system overview figure (`report/figures/system/fig-sys-overview-color.png`) in place of the three-box flow. `slides/mini-project.md` gains two slides: TensorRT-LLM on one L40S and Dynamo on 2 × A100 (Steps 167, 168), and vLLM host offload at U=320 and 520 (Steps 169, 170); the endpoint slide uses the same overview figure, and the "next" list says what is done and what is still open.
 - **Checked:** both decks build (`make -C slides DECKS="intro-0811 mini-project"`); the intro deck was read slide by slide as PNG.
 - **Not done:** the mini-project deck still has 2 `[TBD]` (student ID, closing links); the TRT-LLM on one L4 results (Steps 190-192) are not in the deck yet.
+
+## Step 194 — Light reports of runs 29a/b, 32a/b and 33a/b added to git (2026-11-01)
+
+- **Did:** the plan and the light report (`PLAN.txt`, `report/report.md`, `report/answers.md`) of the HiCache runs 29a/29b (Step 158) and the vLLM host offload runs 32a/32b and 33a/33b (Steps 169, 170) are now in `results/runs/`, as for the other runs. Raw files stay in the HF runs repo.
