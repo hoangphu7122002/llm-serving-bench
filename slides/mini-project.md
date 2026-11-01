@@ -565,12 +565,30 @@ The prefix cache, SGLang's radix tree, keeps the KV of prompts already processed
 |---|---|---|
 | SGLang 0.5.20 | 225: 0.906 ± 0.017, borderline · 260: 0.886 ± 0.021, fails (3 seeds) | Our main engine; every capacity result |
 | vLLM 0.30.0 | 300: 0.912, passes (1 seed) · 320: 0.861 ± 0.045, fails (3 seeds) | Needs the Triton linear backend: the default Marlin FP8 scored 0.607 at 450, Triton 0.825 |
-| TensorRT-LLM | 260: 0.667 · 320: 0.672 (1 seed): stopped at the gate | A release candidate and a container; FP8 block scaling on this chip was uncertain |
+| TensorRT-LLM | Budget 256: 260: 0.667 · 320: 0.672, stopped. Budget 2,048: 0.767 to 0.789 at 150 to 300, fails (1 seed) | A release candidate and a container; the budget must be raised by hand |
 
-> SGLang and vLLM are the same within noise; TensorRT-LLM did not beat them on an L4
+> SGLang and vLLM are the same within noise; TensorRT-LLM misses the standard tier on an L4 even with budget 2,048
 
 <!--
-We compared the three engines with the same FP8 configuration and the same load. SGLang is our main engine: with three seeds the standard tier is borderline at 225 users, 0.906 plus or minus 0.017, and fails at 260. vLLM looks better in single seeds, 0.912 at 300, but three seeds at 320 give 0.861 plus or minus 0.045, so the two are the same within noise. vLLM needed one non-default setting, the Triton linear backend: its default Marlin FP8 path scored 0.607 at 450 users against 0.825. TensorRT-LLM gave 0.667 and 0.672, far below, so we stopped at the decision gate and ran no capacity search; it needed a release-candidate container and its FP8 block scaling on this chip was uncertain in the documentation. Sources: docs/notes/22-trtllm.md, docs/reports/results-slo-table.md, docs/notes/15.
+We compared the three engines with the same FP8 configuration and the same load. SGLang is our main engine: with three seeds the standard tier is borderline at 225 users, 0.906 plus or minus 0.017, and fails at 260. vLLM looks better in single seeds, 0.912 at 300, but three seeds at 320 give 0.861 plus or minus 0.045, so the two are the same within noise. vLLM needed one non-default setting, the Triton linear backend: its default Marlin FP8 path scored 0.607 at 450 users against 0.825. TensorRT-LLM with the shared budget of 256 gave 0.667 and 0.672, far below, so we stopped at the decision gate; it needed a release-candidate container. Later we found that budget 256 is a mis-setting for this engine (next slide) and reran it with 2,048: it still fails, 0.767 to 0.789. Sources: docs/notes/22-trtllm.md, docs/reports/results-slo-table.md, docs/notes/15, CHANGELOG steps 190 and 191.
+-->
+
+---
+
+###### Engines
+
+# TensorRT-LLM on one L4: budget 2,048 still misses
+
+<figure>
+<img src="../report/figures/fig-ch05-trtllm-l4.png" alt="Three panels: standard attainment of TensorRT-LLM runs 34a and 34c at 150, 225 and 300 users stays near 0.77 to 0.79 while SGLang is near 0.90; share of requests with TPOT above 50 ms is 19.5 and 18.5 percent for TensorRT-LLM and 1.0 percent for SGLang; TPOT p90 by prompt length is 55, 71 and 129 ms for TensorRT-LLM and 30, 31 and 40 ms for SGLang" width="1180">
+</figure>
+
+<p class="small">Token budget 2,048, FP8, 1 seed. 34c repeats 34a in a new container: the two agree within 0.02. TRT-LLM at U = 225, SGLang at U = 200; about 400 against 2,053 requests.</p>
+
+> The miss is a decode-stall tail on long prompts, not queueing; the cause is inferred, not tested
+
+<!--
+We reran TensorRT-LLM on one L4 with the larger token budget of 2,048, FP8 weights and KV, one seed, at 150, 225 and 300 users. Standard attainment was 0.767, 0.772 and 0.788 in run 34a, and 0.768, 0.789 and 0.776 in run 34c, which repeats the same plan and seed in a new container, so the two agree within 0.02. It fails already at 150 users and does not fall as load grows, while SGLang holds 0.906 at 225. At 150 users the GPU was only half busy, 50 percent, and the miss was the same, so this is not a capacity limit. Panel b: the share of requests with a time per output token above the 50 millisecond standard limit is 19.5 and 18.5 percent for TensorRT-LLM against 1.0 percent for SGLang, and 21.6 percent at 150 users. The medians are close: TPOT 27 against 23 milliseconds, so our earlier guess that single-stream decode is slow, 80 milliseconds, was wrong. Panel c: the TPOT p90 by prompt length is 55, 71 and 129 milliseconds for TensorRT-LLM against 30, 31 and 40 for SGLang. It is worst for long prompts, which fits a large prefill chunk holding the step while running requests wait. That cause is our reading; we did not run a smaller budget or chunked prefill off. Limits: one seed, about 400 requests for TensorRT-LLM against 2,053 for SGLang, and SGLang at 200 users, not 225. Sources: CHANGELOG steps 190, 191, 192; report chapter 5, figure fig-ch05-trtllm-l4.
 -->
 
 ---
@@ -600,6 +618,24 @@ We compared the three engines with the same FP8 configuration and the same load.
 
 <!--
 The result of the one-GPU work. The figure shows the share of requests inside each tier against the number of users. Thin lines are single-seed levels; the dots with error bars are three seeds. The dashed line is the 0.90 pass line. Standard sits just around it at 225 users: mean 0.906, but mean minus one standard deviation is 0.889, just under our pass rule, so we call it borderline. At 260 it fails. Relaxed holds at 260 and fails by 560. Strict never passes, whatever the number of users, because about 29 percent of prompts have at least 3,000 tokens and their prefill alone takes more than half a second. All values are FP8 weights and KV, SGLang, chunk 256. The edge between 225 and 260 was not pinned because the 240 level was cut by a cancelled run. Source: docs/reports/final-capacity-summary.md.
+-->
+
+---
+
+###### One GPU
+
+# A 60-minute soak, and the L4 power cap
+
+<figure>
+<img src="../report/figures/fig-ch09-soak.png" alt="Left: TTFT p90 in each 10-minute part of a 60-minute SGLang run at 200 users, between 0.91 and 1.77 seconds with no upward drift. Right: TensorRT-LLM telemetry at 150, 225 and 300 users: GPU busy 50, 96 and 99 percent, power cap set in 25, 89 and 94 percent of samples, mean SM clock 89, 80 and 75 percent of 2,040 MHz, standard attainment flat near 0.77 to 0.79" width="1180">
+</figure>
+
+<p class="small">1 seed, one window, clean noise label. 34b: standard 0.923, 2,053 requests, none failed; VRAM 23.42 to 23.52 GB. Power cap set in 85 % of samples, clock 1,503 of 2,040 MHz, 64.9 W mean.</p>
+
+> No drift in one hour at 200 users; every one-L4 edge was measured on a chip at its power cap
+
+<!--
+A soak: the final one-L4 configuration, SGLang with FP8 weights and KV, at 200 users, about 0.9 times the edge, for 60 minutes, one seed, run 34b. Standard attainment 0.923, strict 0.695, relaxed 0.983, over 2,053 requests, all ok. Panel a: TTFT p90 per 10-minute window was 1.77, 1.17, 0.91, 1.10, 1.36 and 1.19 seconds; the first window is the highest and nothing rises after it; VRAM went from 23.42 to 23.52 gigabytes. So no large drift in one hour at this load; one window, not repeated. The new GPU sampler also showed that the L4 runs power-capped under load: the throttle reason for the software power cap was set in 85 percent of the samples, 3,061 of 3,608; the SM clock averaged 1,503 megahertz against a 2,040 maximum, about 74 percent; power averaged 64.9 watts, maximum 76.4. Earlier one-L4 runs, with no clock record, show the same power band, 66 to 72 watts on average, so their edges include this cap. Panel b, TensorRT-LLM run 34c: as load grows from 150 to 300 users the GPU goes from 50 to 99 percent busy, the cap from 25 to 94 percent of samples, and the clock falls from 89 to 75 percent of maximum, while standard attainment stays flat at 0.77 to 0.79. Another host with another cap or cooling could move our edges; we did not test that. Sources: CHANGELOG steps 190 and 191; report chapter 9, figure fig-ch09-soak.
 -->
 
 ---
@@ -853,7 +889,7 @@ We repeated the host-offload check with vLLM 0.30 native offload, on one L4, FP8
 ### What a bigger node would test
 
 - GPUs where the KV really overflows (L40S, H100), 3 seeds, longer warm-up
-- Done since: vLLM host offload on L4, TensorRT-LLM on L40S, Dynamo on 2 × A100
+- Done since: vLLM host offload on L4, TensorRT-LLM on L40S and L4, Dynamo on 2 × A100
 - Still open: LMCache, a KV pool shared over NVLink, prefill/decode split (NIXL fails on Modal), 3 seeds
 
 </div>
@@ -1319,6 +1355,7 @@ Prefix cache +9 points, offload only with a big host pool; split, TP and MoE fai
 - BurstGPT timestamps are whole seconds
 - Synthetic prompt structure: no shared system prompt
 - Many results are one seed
+- The L4 runs at its power cap (85 % of samples in one hour); other hosts may differ
 - AWS cases B and H missed their gates
 
 </div>
