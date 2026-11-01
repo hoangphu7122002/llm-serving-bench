@@ -20,28 +20,15 @@ A company hands us **Qwen3-4B-Instruct-2507** for an internal assistant. How man
 - Three latency targets for the first token: strict 0.5 s, standard 1 s, relaxed 2 s
 
 </div>
-<div class="card cream big">
-
-### One request, from user to GPU
-
-<div class="flow">
-<div class="node">Users</div>
-<div class="arrow"></div>
-<div class="node">Gateway</div>
-<div class="arrow"></div>
-<div class="node hot">L4 GPUs</div>
-</div>
-
-<div class="cols gap-sm">
-<p class="tile center">Prefill · reads</p>
-<p class="tile center">Decode · writes</p>
-</div>
-
+<figure>
+<img src="../report/figures/system/fig-sys-overview-color.png" alt="System overview in three groups: clients, a gateway with slots and a batch API, and GPU pools on Modal, with a scaler and metrics below" width="1000">
+<figcaption>The system we built, in three groups</figcaption>
+</figure>
 </div>
 </div>
 
 <!--
-A company gives us a 4-billion-parameter model for an internal assistant and asks how many L4 GPUs it needs. LLM serving is expensive because every active user keeps a KV cache on the GPU, and each request has two phases: prefill reads the whole prompt and is compute-bound, decode writes the answer token by token and is memory-bound. We judge quality with three latency targets for the first token: strict 0.5 s, standard 1 s, relaxed 2 s. The question for the whole project is practical: for a real assistant workload, how many users fit on one L4 at each target, and what system serves them in practice.
+A company gives us a 4-billion-parameter model for an internal assistant and asks how many L4 GPUs it needs. LLM serving is expensive because every active user keeps a KV cache on the GPU, and each request has two phases: prefill reads the whole prompt and is compute-bound, decode writes the answer token by token and is memory-bound. We judge quality with three latency targets for the first token: strict 0.5 s, standard 1 s, relaxed 2 s. The figure shows the system we built in three groups: clients, a gateway with its shared state, and the GPU pools on Modal; the scaler and metrics sit below. The question for the whole project is practical: for a real assistant workload, how many users fit on one L4 at each target, and what system serves them in practice.
 -->
 
 ---
