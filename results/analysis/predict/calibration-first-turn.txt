@@ -1,0 +1,15 @@
+# calib_first_turn.py: TTFT-per-token slope (through the origin) of run 8a requests that met an idle server
+# levels U = 150, 225, 600, 750, 900; selection as predict_vs_measured.py section A; split by turn
+subset                       |    n | ms/token | mean in_tok | ceiling users | prefill busy at 225
+all idle (note 12, 0.197)    |  167 | 0.1971 |        2013 |           896 | 25%
+first turns (turn == 0)      |  124 | 0.2161 |        2192 |           817 | 28%
+later turns (turn > 0)       |   43 | 0.0521 |        1496 |         3,389 | 7%
+ceiling = cost_fit.ceiling (note 43 section 5): mean prompt 2004 tok, 95 x 21.6 ms decode, think 351.5 s.
+later turns reuse the conversation history from the radix cache, so their slope is not a prefill speed.
+
+# sensitivity: predict_vs_measured.py section D (standard tier) at the pooled and the first-turn slope
+# workload pool 8a + 8b: mean prompt 2004, mean answer 96; decode overhead 7.8 ms both rows
+prefill slope | eff | L4 calibrated Little | L4 simulator | L40S calibrated Little | L40S simulator | L40S prefill ms/tok predicted (measured 9a 0.0634)
+pooled 0.197 | 0.169 | 3,918 | 159 | 15,496 | 1906 | 0.0651 (+3 %)
+first turns 0.216 | 0.154 | 3,890 | 130 | 15,457 | 1694 | 0.0713 (+13 %)
+the L40S measured slope (9a) is itself a pooled idle-request slope; its turn mix was not split here.

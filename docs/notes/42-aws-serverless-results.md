@@ -18,6 +18,7 @@ The AWS stack (Lambda Function URLs, SQS, DynamoDB, EventBridge scaler) in front
 
 - **B:** the Lambda gateway has `queue_timeout_s 0` (no queue). While capacity was still 8, extra callers got 503 at once. The scale-up itself worked.
 - **H:** slow, not wrong. Worker concurrency is 2 and 8 slots are reserved for chat. The batch did not hurt chat (100% 200s).
+  > **Note (2026-11-01, Step 198):** the deployed `batch_reserve` is not recorded in git (the run's tfvars are git-ignored, no log prints it); the "8" above cannot be checked. The example configuration (`endpoint/config/serverless/gateway.yaml`, `example.tfvars`) uses 1. Report Ch8 says the same.
 - **D:** capacity follows the last replica leaving by 1 to 2 scaler ticks. PR #218 gives the check a 2-sample grace and prints the lag as a number.
 - **First capacity ~5 min after a fresh pool deploy:** the deploy invalidated the memory snapshot, so the full cold start took about 291 s. The gateway waits `cold_start_timeout_s` 90 s, then answers 503.
 

@@ -89,7 +89,7 @@ The figure tables follow the chapters: \file{chNN-*.csv} in \file{report/figures
 
 \section{Full result tables}\label{sec:appB}
 
-The tables of this appendix copy \file{docs/reports/final-capacity-summary.md} and the rows of \file{docs/reports/results-slo-table.md} for the final configuration: SGLang with FP8 weights and FP8 KV cache, chunked prefill of 256 tokens, FlashInfer attention and mixed chunks, on the assistant mix with a mean think time of 351.5~s. Attainment is the share of all requests that meet both limits of the tier, failures included; rag and code requests get twice the TTFT limit. A level passes when the mean is at least 0.90 for one seed, or the mean minus the sample standard deviation is at least 0.90 for three seeds (Section~\ref{sec:ch01-slo}).
+The tables of this appendix copy \file{docs/reports/final-capacity-summary.md} and the rows of \file{docs/reports/results-slo-table.md} for the final configuration: SGLang with FP8 weights and FP8 KV cache, chunked prefill of 256 tokens, FlashInfer attention and mixed chunks, on the assistant mix with a mean think time of 351.5~s. Attainment is the share of all requests that meet both limits of the tier, failures included; rag and code requests get twice the TTFT limit. A level passes when the mean is at least 0.90 for one seed, or the mean minus the sample standard deviation is at least 0.90 for two or more seeds (Section~\ref{sec:ch01-slo}; \file{scripts/analysis/slo\_table.py}). The multi-seed levels have three seeds, except run 18m, which has two.
 
 \subsection{Edges per layout and tier}\label{sec:appB-edges}
 
@@ -245,7 +245,7 @@ TTFT & Time to first token: queue wait plus prefill. \\
 TPOT & Time per output token after the first: the time from the first to the last token divided by the number of output tokens minus one. \\
 SLO tiers & Strict: TTFT 0.5~s and TPOT 30~ms. Standard: 1~s and 50~ms. Relaxed: 2~s and 100~ms. Rag and code requests get twice the TTFT limit (Table~\ref{tab:ch01-tiers}). \\
 Attainment & The share of all requests at a load level that meet both limits of a tier; failed requests count as misses. \\
-Pass rule & A level passes a tier when the attainment is at least 0.90 with one seed, or when the mean minus the sample standard deviation is at least 0.90 with three seeds. \\
+Pass rule & A level passes a tier when the attainment is at least 0.90 with one seed, or when the mean minus the sample standard deviation is at least 0.90 with two or more seeds. \\
 Edge & The highest measured level of a layout that passes a tier. It is given with the lowest level above it that fails, because the true edge lies between them. \\
 Borderline & The one-L4 standard cell at 225 users: the mean passes (0.906) but the mean minus the standard deviation (0.889) is just under 0.90. \\
 Load generator & The program that runs the closed-loop users against an engine or the gateway and scores every request. \\
