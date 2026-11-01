@@ -1969,3 +1969,7 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **Result:** standard attainment 0.768 / 0.789 / 0.776 at U=150 / 225 / 300 (34a: 0.767 / 0.772 / 0.788); strict 0.557 / 0.528 / 0.420, relaxed 0.917 / 0.933 / 0.948. The two runs agree within 0.02 on every standard cell, so the flat standard curve near 0.77-0.79 and the miss from U=150 are reproducible, not machine noise. Same seed, so this is machine repeatability, not a new request stream.
 - **Telemetry (smi sampler, 34c):** at U=150 the GPU is only half busy (util 50 %, power 49.6 W, power cap in 25 % of samples, mean SM clock 1822 MHz) and standard is still 0.768. At U=225 and 300 it is busy (96 and 99 %), power-capped (cap in 89 and 94 % of samples, 70-71 W, clock 1639 and 1541 MHz) and standard is 0.789 and 0.776. Attainment does not change while load and power change, so the miss looks like a latency floor per request, not a capacity limit.
 - **Not done:** the floor is not explained; the next measurement is per-request TTFT and TPOT of these runs against SGLang at the same U (the stored request files can answer it without a GPU). One seed.
+
+## Step 194 — Light reports of runs 29a/b, 32a/b and 33a/b added to git (2026-11-01)
+
+- **Did:** the plan and the light report (`PLAN.txt`, `report/report.md`, `report/answers.md`) of the HiCache runs 29a/29b (Step 158) and the vLLM host offload runs 32a/32b and 33a/33b (Steps 169, 170) are now in `results/runs/`, as for the other runs. Raw files stay in the HF runs repo.
