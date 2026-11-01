@@ -117,3 +117,8 @@ Unverifiable items: 17 (the run 8a turn mix and the Ch1 share are now checked).
 ## Build
 
 `latexmk -xelatex` in the worktree: 227 pages, 0 errors, 0 undefined references or citations, 0 overfull boxes, no float warning. After step 198: 229 pages, same counts.
+
+
+## Addendum (2026-11-01, Step 199)
+
+- Item 4 resolved: the deployed gateway configuration (`/opt/config/gateway.yaml` in Lambda layer `llmep-config-gateway:3`, created 2026-10-22 01:51 UTC, attached to `llmep-gateway`) has `batch_reserve: 1`. Only that key was read. Ch8 and note 42 now state 1 of 8 slots kept for chat.
