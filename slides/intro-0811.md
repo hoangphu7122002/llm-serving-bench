@@ -19,6 +19,8 @@ A company hands us **Qwen3-4B-Instruct-2507** for an internal assistant. How man
 - **Prefill** reads the whole prompt (compute-bound); **decode** writes tokens one by one (memory-bound)
 - Three latency targets for the first token: strict 0.5 s, standard 1 s, relaxed 2 s
 
+<p class="small"><strong>Group Rename</strong> (1 member)<br>Nguyễn Đắc Hoàng Phú · 2670352</p>
+
 </div>
 <figure>
 <img src="../report/figures/system/fig-sys-overview-color.png" alt="System overview in three groups: clients, a gateway with slots and a batch API, and GPU pools on Modal, with a scaler and metrics below" width="1000">

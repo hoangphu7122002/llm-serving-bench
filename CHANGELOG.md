@@ -2027,3 +2027,7 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **Did:** report cover lists the lecturers of both Big Data classes (Thoại Nam, Lê Thanh Vân; label "Lecturers:"); mini-project deck cover has the student ID 2670352 and the closing slide the repository link and e-mail; seminar cover has author, student ID and the date 11/12/2026. No `[TBD]` is left in the three decks.
 - **Checked:** report builds (0 undefined references, 0 overfull boxes); report and seminar covers read as PNG.
 - **Not done:** the repository is private; it must be made public or shared with the lecturers before submission.
+
+## Step 201 — Intro deck: group line on slide 1 (2026-11-01)
+
+- **Did:** slide 1 of `slides/intro-0811.md` names the group: Rename, 1 member, Nguyễn Đắc Hoàng Phú, 2670352. Built PDF and PPTX for submission.
