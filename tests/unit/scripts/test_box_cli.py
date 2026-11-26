@@ -136,3 +136,32 @@ def test_uv_of_the_box_user_is_on_the_path_in_setup_and_session(box, cfg):
     assert box.setup_cmd(cfg, "sglang")[2].startswith("export PATH=/home/app/.local/bin:$PATH && ")
     s = box.session_script(cfg, "p", "1", "x", [0], hours=1, commit="c", dirty=False)
     assert s.index("export PATH=/home/app/.local/bin:$PATH") < s.index("box_guard wait")
+
+
+# ---- shared-box resource rule (law-rag, 2026-11-18: the box hung once on RAM; no swap) ----
+
+
+def test_backend_names_the_resource_floor_and_the_memory_cap(cfg):
+    r = cfg["resources"]
+    assert r["min_ram_gb"] >= 24 and r["min_disk_gb"] >= 25 and r["memory_max"] == "32G"
+
+
+def test_resource_check_stops_below_the_floor(box, cfg):
+    sh = box.resource_check(cfg)
+    assert "free -g" in sh and "df -BG" in sh and cfg["root"].rsplit("/", 1)[0] in sh
+    assert "-ge 24" in sh and "-ge 25" in sh and "exit 4" in sh
+
+
+def test_setup_checks_resources_and_runs_under_a_memory_cap(box, cfg):
+    remote = box.setup_cmd(cfg, "vllm")[2]
+    assert box.resource_check(cfg) in remote
+    assert "systemd-run --user --scope -p MemoryMax=32G bash src/ops/lightning/setup_studio.sh" in remote
+    assert remote.index("exit 4") < remote.index("setup_studio.sh")
+
+
+def test_session_checks_resources_before_the_gate_and_runs_under_a_memory_cap(box, cfg):
+    s = box.session_script(cfg, "p", "1", "x", [0], hours=1, commit="c", dirty=False)
+    assert s.index("exit 4") < s.index("box_guard wait")
+    assert "LOW_RESOURCES" in s
+    remote = box.launch_cmd(cfg, "p", "x")[2]
+    assert "systemd-run --user --scope -p MemoryMax=32G bash" in remote

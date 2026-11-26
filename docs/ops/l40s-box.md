@@ -12,6 +12,10 @@ Settings: [configs/backends/l40s-box.yaml](../../configs/backends/l40s-box.yaml)
 - Engine venvs, uv python and caches live in `root/home` (HOME is overridden in every session); models go to the
   shared HF cache (`HF_HOME`, same as law-rag).
 - Every GPU session needs the owner's word first (AGENTS.md) and a row in `docs/ops/compute-log.md`.
+- **Resources first** (law-rag rule 2026-11-18: the box hung once on RAM; no swap, no earlyoom): `setup` and every
+  session stop with exit 4 (`RUN/LOW_RESOURCES`) when available RAM < 24 GB or free disk < 25 GB, and run under
+  `systemd-run --user --scope -p MemoryMax=32G` so an overrun kills our run, not the box. One heavy job at a time:
+  one `setup` at a time, never next to another heavy law-rag job.
 - A session never starts on a busy GPU: it waits up to `wait_timeout_s` for 30 s of idle on **the run's GPUs**
   (`--gpus`; each ≤ 5 %, ≤ 1 GiB, no compute app, no hidden memory) and host load < 50 % of cores, else exits 3 and
   leaves `RUN/NOT_IDLE`. The other GPU may hold a light neighbour (law-rag keeps embed + rerank on GPU 1, always).

@@ -104,6 +104,24 @@ def _env_lines(cfg: dict) -> list[str]:
     return [*_path_line(cfg), *(f"export {k}={shlex.quote(v)}" for k, v in env.items())]
 
 
+def resource_check(cfg: dict) -> str:
+    """Shell block: exit 4 (LOW_RESOURCES) when available RAM or free disk is under the backend's floor."""
+    r, disk_path = cfg["resources"], cfg["root"].rsplit("/", 1)[0]
+    return (
+        "{ avail=$(free -g | awk '/^Mem:/{print $7}'); "
+        f"disk=$(df -BG --output=avail {disk_path} | tail -1 | tr -dc 0-9); "
+        f'if [ "$avail" -ge {r["min_ram_gb"]} ] && [ "$disk" -ge {r["min_disk_gb"]} ]; '
+        'then echo "resources ok: ram ${avail}G disk ${disk}G"; '
+        f'else echo "LOW_RESOURCES: ram ${{avail}}G disk ${{disk}}G '
+        f'(need {r["min_ram_gb"]} / {r["min_disk_gb"]})"; '
+        "exit 4; fi; }"
+    )
+
+
+def _capped(cfg: dict) -> str:
+    return f"systemd-run --user --scope -p MemoryMax={cfg['resources']['memory_max']}"
+
+
 def _path_line(cfg: dict) -> list[str]:
     """`export PATH=<cfg path>:$PATH` (uv of the box user), or nothing."""
     dirs = cfg.get("path") or []
@@ -137,6 +155,8 @@ def session_script(
         f"export SESSION_DEADLINE=$(( $(date +%s) + {int(hours * 3600)} ))",
         'mkdir -p "$SESSION_DIR"',
     ]
+    if not dry:
+        lines.append(resource_check(cfg).replace("exit 4", 'touch "$SESSION_DIR/LOW_RESOURCES"; exit 4'))
     if dry:
         lines += ["export DRY=1", f"bash scripts/ops/run_plan.sh {plan}; rc=$?"]
     else:
@@ -169,7 +189,8 @@ def launch_cmd(cfg: dict, plan: str, run_id: str) -> list[str]:
     name = f"{cfg['tmux_prefix']}{plan}-{run_id}"
     script = script_path(cfg, run_id)
     log = f"{cfg['root']}/.box/session-{run_id}.log"
-    return ssh(cfg, f"tmux new-session -d -s {name} {shlex.quote(f'bash {script} > {log} 2>&1')}")
+    run = f"{_capped(cfg)} bash {script} > {log} 2>&1"  # an overrun kills our run, not the box
+    return ssh(cfg, f"tmux new-session -d -s {name} {shlex.quote(run)}")
 
 
 def stop_cmd(cfg: dict, name: str) -> list[str]:
@@ -212,10 +233,11 @@ def setup_cmd(cfg: dict, engine: str) -> list[str]:
     return ssh(cfg, " && ".join([
         *_path_line(cfg),
         f"cd {root}",
+        resource_check(cfg),
         "mkdir -p home .cache/uv .cache/tmp",
         f"UV_CACHE_DIR={root}/.cache/uv UV_PYTHON_INSTALL_DIR={root}/home/.uv/python uv sync --frozen",
         f"HOME={root}/home UV_CACHE_DIR={root}/.cache/uv HF_HOME={hf} ENGINE={engine} "
-        f"MODELS={BOX_MODEL} NO_SUDO=1 NO_ARCHIVE=1 bash src/ops/lightning/setup_studio.sh",
+        f"MODELS={BOX_MODEL} NO_SUDO=1 NO_ARCHIVE=1 {_capped(cfg)} bash src/ops/lightning/setup_studio.sh",
     ]))  # fmt: skip
 
 
