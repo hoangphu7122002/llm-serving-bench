@@ -34,6 +34,10 @@ src = ["src", "scripts"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
 
+[tool.ruff.lint.per-file-ignores]
+"src/serve/adapters/redis_admission.py" = ["E501"]  # the Lua scripts keep one statement per line
+"scripts/serve/*" = ["E501"]  # a script prints and asserts in long lines
+
 [tool.pytest.ini_options]
 pythonpath = ["src", "tests/fakes"]  # tests/fakes: fake_llm, fake_engine
 testpaths = ["tests"]

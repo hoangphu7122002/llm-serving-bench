@@ -1,0 +1,7 @@
+# BuildKit reads <Dockerfile>.dockerignore next to the Dockerfile. Context = the repo root: send only what
+# docker/Dockerfile.serve copies.
+*
+!src/serve
+!configs/serve
+**/__pycache__
+**/*.pyc

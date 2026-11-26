@@ -2,7 +2,7 @@
 
 Date: 2026-11-01. Worktree `Triton-wt-factcheck`, branch `docs/report-factcheck-final` (from `origin/main` at `e3dcdfe`). No GPU, Modal, AWS or HF call. Four checkers (abstract + Ch1-3, Ch4-5, Ch6-7, Ch8-10 + appendix) traced each number to the repo; the lead merged the results, applied the source corrections and built the PDF.
 
-Sources: CHANGELOG steps (up to 195), `docs/notes/` 04-44, `docs/reports/` (final-capacity-summary, results-slo-table, cost-per-user, autoscale-sim), `results/runs/*/` light reports, level and metadata JSON, `results/analysis/report/` (cost-fit, length-wait, calibration, replay, users, strict), `docs/report/figures/data/*.csv` with `SOURCES.txt` and `figures/src/*.py`, `config/` (slo, models, hardware, plans), `endpoint/` config, the Makefile, and the trace parquet (read-only from the main checkout).
+Sources: CHANGELOG steps (up to 195), `docs/notes/` 04-44, `docs/reports/` (final-capacity-summary, results-slo-table, cost-per-user, autoscale-sim), `results/runs/*/` light reports, level and metadata JSON, `results/analysis/report/` (cost-fit, length-wait, calibration, replay, users, strict), `docs/report/figures/data/*.csv` with `SOURCES.txt` and `figures/src/*.py`, `config/` (slo, models, hardware, plans), `configs/serve/`, the Makefile, and the trace parquet (read-only from the main checkout).
 
 ## Totals
 
@@ -62,7 +62,7 @@ Sources: CHANGELOG steps (up to 195), `docs/notes/` 04-44, `docs/reports/` (fina
 
 ### Ch8 Serving system
 - Checked: about 190 (re-verification of `08-factcheck.md` and `08-factcheck-system.md`); unchanged since step 171; no 0.197, no 52-58 %.
-- Fix: "8 slots are kept for chat" now says note 42 and that the example configuration keeps one (`endpoint/config/serverless/gateway.yaml`, `example.tfvars`).
+- Fix: "8 slots are kept for chat" now says note 42 and that the example configuration keeps one (`configs/serve/serverless/gateway.yaml`, `example.tfvars`).
 - Unverifiable: the deployed `batch_reserve` (tfvars git-ignored); the "55 resources" count (needs `terraform plan`).
 
 ### Ch9 Evaluation

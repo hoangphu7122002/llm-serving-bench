@@ -1,6 +1,6 @@
 # Fact-check: docs/report/chapters/08-serving-system.tex
 
-Checked against the repo, not copied from the draft. "Nxx" = docs/notes/xx, "CL n" = CHANGELOG step n, "SIM" = docs/reports/autoscale-sim.md and a rerun of `scripts/analysis/autoscale_sim.py` (offline, stdlib), "CAP" = docs/reports/final-capacity-summary.md, "EP" = `endpoint/` code and configs (read only), "CH1/CH6" = chapters 1 and 6.
+Checked against the repo, not copied from the draft. "Nxx" = docs/notes/xx, "CL n" = CHANGELOG step n, "SIM" = docs/reports/autoscale-sim.md and a rerun of `scripts/analysis/autoscale_sim.py` (offline, stdlib), "CAP" = docs/reports/final-capacity-summary.md, "EP" = `src/serve/` code and `configs/serve/` (read only), "CH1/CH6" = chapters 1 and 6.
 
 ## Numbers and claims
 
@@ -27,7 +27,7 @@ Checked against the repo, not copied from the draft. "Nxx" = docs/notes/xx, "CL 
 | 19 | entry overhead: run A +0.13 s at 8 streams; run B +0.30 / 0.43 / 0.49 s; TPOT p95 25.3 vs 26.1, 46.5 vs 45.1 ms | | N38; `docs/report/figures/data/ch08-s7.csv` (0.8147 - 0.3252 = 0.4895) | ok |
 | 20 | fig 2 caption "run A measured only the Modal path" | | N38 (run A also kept direct level 8 = 0.12 s, used in the text) | **fixed** caption |
 | 21 | 13-49 % of 1 s budget; ~1 USD per level | | N38 §2-3 | ok |
-| 22 | endpoint ADR-0003 requires pinned region; check pool not pinned | | `endpoint/docs/adr/0003-*.md` Consequences ("every pool definition pins a region"); pool.py has no `region=`; CL 132 (no pin, latency not under test) | ok (writer's inference confirmed). ADR text also says "region is not pinned unless asked" = Modal's default, not a contradiction. Text now says "the endpoint's ADR-0003" (project ADR-0003 in docs/adr is a different decision, cited by CH1) |
+| 22 | endpoint ADR-0003 requires pinned region; check pool not pinned | | `docs/serve/adr/0003-*.md` Consequences ("every pool definition pins a region"); pool.py has no `region=`; CL 132 (no pin, latency not under test) | ok (writer's inference confirmed). ADR text also says "region is not pinned unless asked" = Modal's default, not a contradiction. Text now says "the endpoint's ADR-0003" (project ADR-0003 in docs/adr is a different decision, cited by CH1) |
 | 23 | relay retries once on no status/429/503/5xx; 400/401 not; then 502; SSE error after first byte; 300 s window | | EP `relay.py`, `settings.py`, `adapters/memory/telemetry.py`; CL 145 | ok |
 | 24 | 429 vs 503 docs/SDK disagree | | CL 134, 145 | ok |
 | 25 | HTTP client follows redirects, long read timeout | | EP `adapters/http_upstream.py` (600 s) | ok |
@@ -73,7 +73,7 @@ Checked against the repo, not copied from the draft. "Nxx" = docs/notes/xx, "CL 
 | 65 | Terraform 55 resources, llmep-*; Lambda timeouts 900 / 60 s; SQS batch 1; sweeper 5 min; scaler 1 min, 55 s; 2 tables; S3 14 days; DLQ alarm; budget 1 USD | | CL 141, 142, 149; EP terraform | ok |
 | 66 | "Modal token in two encrypted parameters" (implied part of Terraform) | | README: created by hand, read via data source | **fixed** wording |
 | 67 | AWS checks: /health 200 ~2.3 s cold, 401, 503 pool at 0; two fixes | | CL 142 | ok |
-| 68 | account limit 10 concurrent Lambda executions; scaler 45 s of each minute, timeout 55 s, no reserved concurrency | | `endpoint/deploy/aws/README.md`; CL 141 | ok (logic of the paragraph rewritten: reserved concurrency is not a consequence of streaming) |
+| 68 | account limit 10 concurrent Lambda executions; scaler 45 s of each minute, timeout 55 s, no reserved concurrency | | `src/ops/serve/aws/README.md`; CL 141 | ok (logic of the paragraph rewritten: reserved concurrency is not a consequence of streaming) |
 | 69 | Little: C = 8.3 at 1,200 (R 2.45, Z 351.5); 9.1-11.7 scaled; 640: 4.4 and "4.9 to 6.3" | | CH1 Eq. 1, R and Z; N32 §3 | **fixed** 4.9 -> 4.8 (1.7 x 640/225 = 4.84) |
 | 70 | quota request 10 -> 1,000 open; ~85x 11.7 | | docs/plan/deliverables.md | ok |
 | 71 | nine cases, sampler invariant, case A < 120 s, H 200 tasks, I stall 45 s | | EP `scripts/modal_check.py`; CL 133, 148, 150 | ok |
@@ -114,7 +114,7 @@ Cold start shown as 235 / 257 / 291 s; simulation 4 min; 1.1 USD/h with the 27 %
 
 ## Items for a human check
 
-- `endpoint/src/apps/serverless/scaler.py` line 7 still says "Keep reserved concurrency at 1" (CL 139), but the README and CL 141 say the scaler cannot reserve concurrency. Code comment stale.
+- `src/serve/apps/serverless/scaler.py` line 7 still says "Keep reserved concurrency at 1" (CL 139), but the README and CL 141 say the scaler cannot reserve concurrency. Code comment stale.
 - The AWS template's `cold_start_timeout_s: 90` (commit 32f61ae) postdates the apply of CL 142; whether it is applied is unknown (CL 149 says nothing applied since).
 - 257 s cold start without a snapshot: CL 148 gives no run id; confirm which run it came from.
 - `pool.py` docstring points to `config/engines/sglang-default.yaml` but hard-codes the flags.
@@ -147,7 +147,7 @@ Float parameters (`topfraction` etc.) were added to `common/macros.tex` and `\fi
 
 - CH1 §1.1 (line 17) points to Chapter 9 for the 1.1 USD per L4-hour price; the price and its alternative (0.80 USD/h, note 39) are discussed in §8.10 (`sec:ch08-cost`).
 - CH1 contributions (line 100): "The model pool runs on Modal and the other parts are Terraform for AWS" reads as if the nine checks ran on AWS. They ran on the laptop stack with the pool on Modal; on AWS only /health, 401 and a 503 were checked (§8.7).
-- CH1 cites ADR-0003 (project `docs/adr/0003-capacity-planning-first...`); CH8 cites the endpoint's ADR-0003 (`endpoint/docs/adr/0003-pools-by-url...`). CH8 now names it "the endpoint's ADR-0003"; CH1 could say "project ADR-0003".
+- CH1 cites ADR-0003 (project `docs/adr/0003-capacity-planning-first...`); CH8 cites the endpoint's ADR-0003 (`docs/serve/adr/0003-pools-by-url...`). CH8 now names it "the endpoint's ADR-0003"; CH1 could say "project ADR-0003".
 - CH1 Q5 / contributions (cases A-I, 291 -> 14-26 s, race 20 of 200, 28 s) match CH8.
 - CH1 and CH6 numbers used in CH8 (225, 640, 1,200, R = 2.45 s, Z = 351.5 s, 205 / 291 / 273 users per USD/h) match. CH8 does not use 147,456 B/token.
 

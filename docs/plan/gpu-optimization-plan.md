@@ -173,7 +173,7 @@ One GPU start per batch of plans (rule "batch GPU sessions"); all plans are PRs 
 - **Why:** rule 9. After a GPU-snapshot restore (Step 144, 14-26 s) the first requests may hit lazy initialisation or graph capture;
   the scaler marks a pool ready when it answers, not when it is warm.
 - **Tasks:** measure TTFT of the first 20 requests after cold start vs after the longest prompt has run once; if different, add a
-  warm-up request to the pool start path (`endpoint/` pool app) and a readiness flag. **Expected gain:** removes a cold-start
+  warm-up request to the pool start path (`src/ops/serve/modal/pool.py`) and a readiness flag. **Expected gain:** removes a cold-start
   latency spike in scale-up tests [est]. **Risk:** low. **Stop rule:** no difference: report and drop.
   **Effort:** 0.5 day, ~$0.5. **Decision:** none.
 

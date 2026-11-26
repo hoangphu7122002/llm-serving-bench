@@ -20,7 +20,9 @@ llm-serving-bench/
 ├── Makefile                    # named commands — `make` lists them
 ├── pyproject.toml              # deps (uv groups) + ruff / pytest config
 │
-├── endpoint/                   # the serving endpoint (note 33): its own project, layers core · adapters · apps; start at endpoint/README.md
+├── docker/                     # the serving endpoint's containers (law-rag style): Dockerfile.serve (+ Dockerfile.serve.dockerignore;
+│                               #   context = repo root) · compose.serve.yml (Redis + LocalStack; profile stack = whole endpoint) ·
+│                               #   compose.serve-serverless.yml (DynamoDB Local + LocalStack) · serve.mk (make serve-*, included by Makefile)
 ├── src/                        # ── ALL FIRST-PARTY CODE (PYTHONPATH=src) — map: src/README.md ──
 │   ├── cli/                    #   START HERE: one entrypoint per make command (predict · traces · corpus ·
 │   │                           #   analysis · run · probe · winner · answers · quality · route · pd_debug · pd_vllm_matrix · kv_reuse · best_case); the only place that
@@ -51,6 +53,10 @@ llm-serving-bench/
 │   │                           #     {logprobs,gsm8k_data,pack}.py (I/O) — quality pack: docs/ops/quality-pack.md
 │   ├── report/                 #   ⑤ one page per GPU session: tables.py (tables, verdicts; pure) · page.py (figure, md)
 │   ├── shared/                 #   types.py (PURE: RequestRecord · SLO · …) · config.py · hf.py
+│   ├── serve/                  #   the serving endpoint (note 33; was endpoint/): core/ (rules, ports; stdlib only) · adapters/ (vendors) ·
+│   │                           #     apps/ (gateway, scaler, Batch API, worker, serverless); imports `serve.core…`; own venv .venv-serve
+│   │                           #     (make serve-setup / serve-test); layers: tests/serve/test_architecture.py; map: src/serve/README.md;
+│   │                           #     the benchmark never imports serve, serve never imports cli / ops; rules + layout: docs/serve/
 │   ├── gateway/                #   replica router (G3, note 16): policies.py (policies round_robin · least_loaded ·
 │   │                           #     length_aware · prefix_hash · pd = prefill/decode disaggregation, note 17) ·
 │   │                           #     proxy.py (asyncio HTTP proxy, streams SSE; pd: SGLang bootstrap protocol);
@@ -71,6 +77,8 @@ llm-serving-bench/
 │       │   └── smoke_test.sh   #       on a GPU machine: preflight + docker GPU + server + bench_serving
 │       ├── dynamo/             #     NVIDIA Dynamo, any vendor (plan dynamo-a100): launch.sh (frontend + 2 vLLM workers =
 │       │                       #       one engine, kind dynamo) · scrape.py (/metrics → jsonl) · link_probe.py (GPU0↔GPU1, NIXL)
+│       ├── serve/              #     deploy of the serving endpoint: modal/ (pool.py: one SGLang L4 pool · down.py) ·
+│       │                       #       aws/ (build.py: Lambda zips → build/aws · lambda/ run scripts · terraform/)
 │       └── modal/              #     Modal (serverless containers, per-second billing, $30/month credit)
 │           ├── README.md · cli.py   # the six verbs (`make session|score VENDOR=modal`)
 │           ├── app.py          #       image (pinned SGLang + vLLM venvs; gated trtllm / dynamo images) · volumes · setup / check / session
@@ -84,6 +92,8 @@ llm-serving-bench/
 │   ├── fakes/                  # fake_llm.py (in-process OpenAI stream) · fake_engine.py (a real process) ·
 │   │                           #   fake_corpus.py (synthetic data/corpus) · fake_load.py (load functions for spawned
 │   │                           #   load workers: no server)
+│   ├── serve/                  # the endpoint's tests (unit/ · contract/ · fakes/ · own test_architecture.py): `make serve-test`;
+│   │                           #   the root pytest skips it unless SERVE_TESTS=1 (tests/conftest.py)
 │   └── test_architecture.py    # enforces §2 and proves the checker still rejects violations
 │
 ├── configs/                    # WHAT TO RUN (law-rag style)
@@ -93,6 +103,8 @@ llm-serving-bench/
 │   ├── models.yaml             #   qwen3-0.6b · qwen3-4b · qwen3-4b-fp8 (+ extension models as comments)
 │   ├── slo.yaml                #   strict · standard · relaxed + pass_ratio 0.90
 │   ├── kv_reuse.yaml           #   KV-reuse simulation: pool sizes (from server logs), costs, users, topologies (note 20)
+│   ├── serve/                  #   the endpoint's operator configs: example · scaler.example · batch.example · compose/ · modal/ ·
+│   │                           #     serverless/ · prometheus/ (alert rules + tests)
 │   ├── engines/                #   sglang-default.yaml · vllm-default.yaml · trtllm-default.yaml (TensorRT-LLM trial, note 22)
 │   ├── experiments/            #   diff-only on base.yaml: g1-dev-qwen3-0.6b · g2-baseline-qwen3-4b · g3-probe-backends (probe)
 │   └── plans/                  #   one folder per family, a plan is found by name (shared.config.plan_path):
@@ -120,6 +132,7 @@ llm-serving-bench/
 │   │   │                       #     cache configs, LoRA flags + FP8/bf16 LoRA preflight, time guards, dry-run configs,
 │   │   │                       #     resume-init after a preemption)
 │   │   └── spike.py · spike/   #     GPU session 1 spike · Modal probes (notes 34–38)
+│   ├── serve/                  #   the endpoint's checks: smoke · chaos · serverless_smoke / _chaos · modal_stack · modal_check · slo_check · local_bench
 │   └── lessons_check.py        #   checks blog drafts in docs/lessons/
 │
 ├── results/
@@ -143,6 +156,7 @@ llm-serving-bench/
     ├── plan/roadmap.md         # the plan: scenario, decisions, techniques, trace analysis, schedule, extensions
     ├── plan/roadmap-features.md # the same plan as features F0–F22 + dependency graph + waves
     ├── ADR/                    # decisions: 0001 project key · 0002 work mode · 0003 capacity planning first · 0004 optimization order
+    ├── serve/                  # the serving endpoint: AGENTS.md (rules) · GLOSSARY.md · structure.md · adr/ (0001–0005)
     ├── reference/              # structure.md (this) · architecture.md (diagrams) · project-brief.md (course context)
     ├── reports/                # generated result tables: results-slo-table.md (scripts/analysis/slo_table.py) · session3-overview.md
     ├── ops/                    # runbook-gpu-session.md · plans/<plan>.md · compute-log.md
@@ -164,6 +178,8 @@ shared/types  ◄──  pure (PURE)  ◄──  I/O (IO)  ◄──  cli/
 | domain | stdlib, `shared.types`, other features' domain, `yaml` (parsing only) | adapters, `shared.config` / `shared.hf`, `cli`, I/O libraries (httpx, subprocess, socket, urllib, polars, duckdb, matplotlib, tokenizers, huggingface_hub, dotenv, pynvml, sglang, vllm) | unit — milliseconds, no GPU |
 | adapters | domain, `shared`, any library | `cli` | unit with fakes, or integration |
 | `cli/` | everything | — | integration |
+| `serve/` (the endpoint) | itself (own layers: `tests/serve/test_architecture.py`), any library | `cli`, `ops`; and no science package or `cli` imports `serve` | `make serve-test` |
+| `ops/` | anything (incl. `serve`) | — (nothing imports `ops`) | unit via `load_ops` |
 
 In practice:
 - Changing **logic** (a metric, the search, the paper model, a workload rule) → `domain`, `make test` in seconds.
@@ -231,3 +247,4 @@ In practice:
 | `data` | polars, huggingface_hub, matplotlib (+ planned duckdb, scipy, scikit-learn) | laptop / Studio CPU |
 | `bench` | tokenizers, httpx, nvidia-ml-py | laptop / GPU machine |
 | GPU engines | SGLang / vLLM / TRT-LLM — installed on the GPU machine by setup scripts or a Docker image | Lightning / Vast.ai / RunPod |
+| *(apart)* `.venv-serve` | the serving endpoint: fastapi, uvicorn, httpx, pyyaml, redis, boto3, prometheus-client, modal 1.6.1, fakeredis, moto — not in `pyproject.toml` / `uv.lock` | laptop (`make serve-setup`), the Docker image (`docker/Dockerfile.serve`) |

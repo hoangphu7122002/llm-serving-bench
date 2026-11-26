@@ -6,8 +6,10 @@
                                    no I/O libraries, no cli
     I/O    (IO below)              may import pure modules + shared, any library — not cli
     cli/                               the entrypoints (one per make command) wire everything
-    ops/                               GPU-vendor scripts (lightning, modal, dynamo): may import anything;
-                                       nothing else may import ops (science never depends on a vendor)
+    ops/                               GPU-vendor scripts (lightning, modal, dynamo, serve deploy): may import
+                                       anything; nothing else imports ops (science never depends on a vendor)
+    serve/                             the serving endpoint (own layers: tests/serve/test_architecture.py);
+                                       science packages and cli never import serve; serve never imports cli
 
 The second test proves the checker still REJECTS violations, so a broken rule can't pass silently.
 """
@@ -16,7 +18,11 @@ import ast
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[1] / "src"
-FIRST_PARTY = {"shared", "cli", "workload", "predict", "measure", "quality", "report", "gateway", "ops"}
+FIRST_PARTY = {
+    "shared", "cli", "workload", "predict", "measure", "quality", "report", "gateway", "ops", "serve"
+}  # fmt: skip
+# the benchmark: never depends on the serving endpoint (serve may only be imported by itself and ops)
+SCIENCE = {"workload", "predict", "measure", "quality", "report", "gateway", "shared", "cli"}
 SHARED_IO = {"shared.config", "shared.hf"}
 # Flat packages (law-rag style): one concept per module; these tables say which side each module is on.
 PURE = {
@@ -134,6 +140,8 @@ def violations(source: str, rel_path: str) -> list[str]:
             out.append(f"{rel_path}: shared types must not import {mod}")
         if top == "ops" and parts[0] != "ops":
             out.append(f"{rel_path}: science must not import the vendor layer {mod}")
+        if top == "serve" and parts[0] in SCIENCE:
+            out.append(f"{rel_path}: the benchmark must not import the serving endpoint {mod}")
         if top == "cli" and parts[0] != "cli":
             out.append(f"{rel_path}: only cli/ may import the entrypoint {mod}")
         if is_domain:
@@ -161,14 +169,19 @@ def test_the_checker_rejects_violations():
     assert violations("from predict.capacity import prefill_s\n", "shared/types.py")
     assert violations("from cli.run import ROOT\n", "measure/client.py")
     assert violations("from ops.modal import accounts\n", "measure/client.py")
-    assert not violations(
-        "import asyncio\nfrom shared.types import SLO\nimport yaml\n", "measure/metrics.py"
-    )
+    assert violations("from serve.core.slo.tier import TIERS\n", "measure/metrics.py")
+    assert violations("from serve.apps.gateway.app import GatewayHttp\n", "gateway/adapters.py")
+    assert violations("import serve.core.errors\n", "cli/run.py")
+    assert violations("from cli.run import ROOT\n", "serve/apps/gateway/entrypoint.py")
+    assert violations("from ops.modal import accounts\n", "serve/adapters/modal_scaler.py")
+    assert not violations("import asyncio\nfrom shared.types import SLO\nimport yaml\n", "measure/metrics.py")
     assert not violations("import httpx\nfrom measure.metrics import ttft\n", "measure/client.py")
     assert not violations(
         "import polars\nfrom workload.traces.schema import COLUMNS\n", "workload/traces/download.py"
     )
     assert not violations("from cli.run import ROOT\n", "cli/probe.py")
+    assert not violations("from serve.core.errors import UpstreamError\n", "serve/adapters/http_upstream.py")
+    assert not violations("from serve.core.slo.tier import TIERS\n", "ops/serve/aws/build.py")
 
 
 def test_every_module_is_on_one_side():
