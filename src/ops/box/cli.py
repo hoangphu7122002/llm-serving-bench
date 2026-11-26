@@ -64,12 +64,14 @@ def push_files(tracked: list[str]) -> str:
 def tracked_files() -> list[str]:
     """Tracked files plus new not-ignored code (not yet committed); untracked run outputs and data stay
     home."""
+
     def ls(*flags: str) -> list[str]:
         cmd = ["git", "-C", str(ROOT), "ls-files", *flags]
         return subprocess.run(cmd, capture_output=True, text=True, check=True).stdout.splitlines()
 
-    new = [f for f in ls("--others", "--exclude-standard")
-           if not f.startswith(("results/", "data/", ".venv"))]
+    new = [
+        f for f in ls("--others", "--exclude-standard") if not f.startswith(("results/", "data/", ".venv"))
+    ]
     return [f for f in ls() + new if (ROOT / f).exists()]  # a file deleted but not yet committed is skipped
 
 
@@ -179,7 +181,7 @@ def session_script(
         f"cd {shlex.quote(cfg['root'])}",
         *_env_lines(cfg),
         *(_mpi_lines(cfg) if mpi else []),
-        f"mkdir -p \"$HOME\" \"$TMPDIR\" 2>/dev/null; export SESSION_ID={run_id} SESSION_NO={session_no}",
+        f'mkdir -p "$HOME" "$TMPDIR" 2>/dev/null; export SESSION_ID={run_id} SESSION_NO={session_no}',
         f"export SESSION_DIR=results/runs/{run} SESSION_LOG=results/runs/{run}/session.log",
         f"export CUDA_VISIBLE_DEVICES={g} BENCH_GIT_COMMIT={commit} BENCH_GIT_DIRTY={int(dirty)}",
         f"export SESSION_DEADLINE=$(( $(date +%s) + {int(hours * 3600)} ))",
@@ -194,12 +196,12 @@ def session_script(
             f"{py} -m cli.box_guard wait --backend {backend} --gpus {g} 2>&1"
             ' | tee "$SESSION_DIR/box_wait.log"',  # the gate looks only at the run's GPUs
             'if [ "${PIPESTATUS[0]}" != 0 ]; then echo "box not idle in time" > "$SESSION_DIR/NOT_IDLE"; '
-            'exit 3; fi',
-            f"{py} -m cli.box_guard watch --root-pid $$ --out \"$SESSION_DIR/box_guard.jsonl\" & WATCH=$!",
+            "exit 3; fi",
+            f'{py} -m cli.box_guard watch --root-pid $$ --out "$SESSION_DIR/box_guard.jsonl" & WATCH=$!',
             f"bash scripts/ops/run_plan.sh {plan}; rc=$?",
             'kill "$WATCH" 2>/dev/null; wait "$WATCH" 2>/dev/null',
-            f"{py} -m cli.box_guard verdict --backend {backend} --samples \"$SESSION_DIR/box_guard.jsonl\""
-            f" --out \"$SESSION_DIR/box_guard.json\" --gpus {g}",
+            f'{py} -m cli.box_guard verdict --backend {backend} --samples "$SESSION_DIR/box_guard.jsonl"'
+            f' --out "$SESSION_DIR/box_guard.json" --gpus {g}',
         ]
     lines.append("exit $rc")
     return "\n".join(lines) + "\n"
@@ -265,6 +267,9 @@ def sysroot(cfg: dict) -> str:
 def setup_cmd(cfg: dict, engine: str) -> list[str]:
     root = cfg["root"]
     mpi = [f"bash src/ops/box/mpi_sysroot.sh {sysroot(cfg)}"] if engine == "trtllm" else []
+    # FlashInfer JIT needs nvcc + a linkable libcudart: an overlay of the SGLang venv's pip CUDA
+    cuda_sh = f"bash src/ops/box/cuda_home.sh {root}/home/venvs/sglang {root}/home/cuda"
+    cuda = [cuda_sh] if engine == "sglang" else []
     extra = "".join(f"{k}={v} " for k, v in ((cfg.get("setup_env") or {}).get(engine) or {}).items())
     hf = (cfg.get("env") or {}).get("HF_HOME", f"{root}/hf")
     return ssh(cfg, " && ".join([
@@ -277,12 +282,14 @@ def setup_cmd(cfg: dict, engine: str) -> list[str]:
         f"HOME={root}/home UV_CACHE_DIR={root}/.cache/uv HF_HOME={hf} ENGINE={engine} "
         f"MODELS={BOX_MODEL} NO_SUDO=1 NO_ARCHIVE=1 MPI_SYSROOT={sysroot(cfg)} {extra}"
         f"{_capped(cfg)} bash src/ops/lightning/setup_studio.sh",
+        *cuda,
     ]))  # fmt: skip
 
 
 def git_state() -> tuple[str, bool]:
-    commit = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"],
-                            capture_output=True, text=True).stdout
+    commit = subprocess.run(
+        ["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True
+    ).stdout
     dirty = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"],
                            capture_output=True, text=True).stdout  # fmt: skip
     return commit.strip(), bool(dirty.strip())
@@ -291,8 +298,9 @@ def git_state() -> tuple[str, bool]:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--backend", default="l40s-box")
-    ap.add_argument("-n", "--print", dest="dry_print", action="store_true",
-                    help="print the commands, run nothing")
+    ap.add_argument(
+        "-n", "--print", dest="dry_print", action="store_true", help="print the commands, run nothing"
+    )
     sub = ap.add_subparsers(dest="verb", required=True)
     s = sub.add_parser("setup")
     s.add_argument("--engine", default="sglang", choices=["sglang", "vllm", "trtllm"])
