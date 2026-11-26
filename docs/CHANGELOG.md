@@ -2134,3 +2134,8 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **Seen:** the first level after engine start is cold on the box: TTFT p90 10 s (40a, SGLang) and 9 s (40e, vLLM) in minute 0, ~1 s afterwards. Modal 9a / 9b reached U 1350 after 450 and 900 (minute-0 p90 0.54 / 0.61 s).
 - **40e (vLLM, run 0404, seed 1):** standard 0.919 at U 1350 (Modal 0.985, cold first level) and 0.957 at U 1518 (Modal 0.959, −0.002, within ±0.02). box_guard: `interference` (1 × sibling_busy, law-rag SFT on GPU1).
 - **Did:** `l40s-box-parity` and `l40s-box-parity-vllm` measure U 450 first (Modal standard 1.00 there), then their parity levels. TRT-LLM plan unchanged (30e also started cold at 1350).
+
+## Step 220 — 40g TRT-LLM numbers; box_guard counts our reparented workers as ours (2026-11-27)
+
+- **40g (TRT-LLM 1.3.0rc29, run 0427, seed 0, budget 2048):** smoke ok; standard 0.929 at U 1350 (Modal 30e 0.950, −0.021) and 0.931 at U 1518 (Modal 0.933, −0.002). U 1350 ran first and cold (minute-0 TTFT p90 5.3 s, then 0.42 s); whether Modal 30e was cold too is not checked yet (its levels are on HF, not local).
+- **box_guard:** 40g's verdict was `interference` from 2 `foreign_pid` samples on GPU0 (722 MiB) exactly at engine start and stop: TRT-LLM's MPI worker, re-parented to init, so outside our process tree. `BoxReader` now also counts any process whose environ carries the session's `SESSION_ID` (`box_guard watch` passes it). Test with a fake /proc.

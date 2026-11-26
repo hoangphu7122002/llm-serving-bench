@@ -43,6 +43,16 @@ def test_box_reader_marks_our_tree_and_reads_load(tmp_path):
     assert s["apps"] == [{"uuid": "GPU-a", "pid": 12, "mem_mib": 29000.0}]
 
 
+def test_box_reader_counts_a_reparented_worker_of_our_session_as_ours(tmp_path):
+    # 40g: TRT-LLM's MPI worker is re-parented to init (orted), left the tree, and was flagged foreign_pid
+    proc = _proc(tmp_path, {10: 1, 11: 10, 50: 1, 60: 1})
+    (proc / "50" / "environ").write_bytes(b"HOME=/x\0SESSION_ID=run-ours\0")
+    (proc / "60" / "environ").write_bytes(b"SESSION_ID=run-other\0")
+    read = BoxReader(root_pid=10, session_id="run-ours", run=_fake_smi("0, GPU-a, 0, 10\n"), proc=proc,
+                     clock=lambda: 0.0, cores=8)  # fmt: skip
+    assert set(read()["ours"]) == {10, 11, 50}
+
+
 def test_box_reader_without_root_has_no_ours(tmp_path):
     proc = _proc(tmp_path, {})
     s = BoxReader(run=_fake_smi("0, GPU-a, 0, 10\n"), proc=proc, clock=lambda: 0.0, cores=8)()
