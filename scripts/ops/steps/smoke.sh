@@ -2,7 +2,7 @@
 # smoke — does the engine start and answer at all, and how fast is ONE request alone? (plan trtllm-l4-screen, note 22)
 # Run alone:  PLAN=trtllm-l4-screen SESSION_DIR=results/runs/x_session<N>_<plan> bash scripts/ops/steps/smoke.sh   (GPU: ~5–20 min)
 # Inputs:   VALIDATE_ENGINE (preset, e.g. trtllm-default) + VALIDATE_ENGINE_ARGS (JSON flags), SMOKE_MODELS (comma-separated
-#           config/models.yaml keys, tried in order: qwen3-4b-fp8,qwen3-4b = FP8 first, bf16 fallback), SMOKE_READY_S,
+#           configs/models.yaml keys, tried in order: qwen3-4b-fp8,qwen3-4b = FP8 first, bf16 fallback), SMOKE_READY_S,
 #           SMOKE_MAX_TPOT_S (optional gate, plan trtllm-l40s: single-stream TPOT above it = ok false, `gate` says why).
 # Outputs:  $SESSION_DIR/smoke.json {ok, model, fallback, overrides, tried: {<model>: {ready_s, chat, ttft_s, tpot_s,
 #           out_tokens, cached_tok, status | error}}} · smoke/<model>.server.log (+ .trtllm-options.yaml)

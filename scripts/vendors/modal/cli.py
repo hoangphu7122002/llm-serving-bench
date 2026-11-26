@@ -23,7 +23,7 @@ TensorRT-LLM (note 22) has its own NGC image: `check --engine trtllm`
 and `session --image trtllm` run `modal` with BENCH_TRTLLM=1, the only way app.py defines that image.
 NVIDIA Dynamo (plan dynamo-a100): the same with `--engine dynamo` / `--image dynamo` and BENCH_DYNAMO=1.
 --gpu takes any Modal GPU name (L4, L40S, A10G, …; ":N" = N of them).
-Container RAM: 16 GiB per GPU unless the plan has a top-level `memory_gb: N` key (config/plans/<plan>.yaml,
+Container RAM: 16 GiB per GPU unless the plan has a top-level `memory_gb: N` key (configs/plans/<plan>.yaml,
 e.g. one-l4-hicache-64: a 64 GB host KV pool) or `--memory-gb N` (beats the plan's): N GiB is then the RAM.
 GPU runs cost money: ask the human first (docs/ops/runbook-gpu-session-modal.md).
 """
@@ -70,7 +70,7 @@ IMAGE_ENV = {"trtllm": TRTLLM_ENV, "dynamo": DYNAMO_ENV}
 def plan_memory_gb(plan: str) -> float:
     """The plan's top-level `memory_gb:` (container RAM in GiB), 0.0 = none / no such plan (the default RAM).
     Read with a regex: this CLI runs outside the project venv (no PyYAML guaranteed)."""
-    path = ROOT / "config" / "plans" / f"{plan}.yaml"
+    path = ROOT / "configs" / "plans" / f"{plan}.yaml"
     if not path.is_file():
         return 0.0
     m = re.search(r"^memory_gb:\s*([0-9]+(?:\.[0-9]+)?)", path.read_text(), re.MULTILINE)
@@ -142,7 +142,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="container RAM in GiB (default: 16 per GPU); prints what it sees",
     )
     r = sub.add_parser("session", help="run a plan in a container, billing stops at the timeout")
-    r.add_argument("--plan", required=True, help="config/plans/<plan>.yaml")
+    r.add_argument("--plan", required=True, help="configs/plans/<plan>.yaml")
     r.add_argument("--session", required=True, help="GPU-session number N → session<N>/<id>")
     r.add_argument("--id", default=time.strftime("%Y%m%d-%H%M"), help="run id (default: now)")
     r.add_argument("--gpu", default="L4", help="e.g. L4, L4:2, L40S (default: %(default)s)")

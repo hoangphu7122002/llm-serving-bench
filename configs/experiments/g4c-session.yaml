@@ -4,8 +4,6 @@
 # NVFP4 KV: listed by SGLang 0.5.20's --kv-cache-dtype; FP4 tensor cores are Blackwell-only, so it may not
 # start on an L4 (Ada, sm_89) — the preflight records why.
 name: g4c-session
-model: qwen3-4b
-engine: sglang-default
 engine_args: {attention-backend: flashinfer, sampling-backend: flashinfer, enable-mixed-chunk: true}
 preflight:
   ready_timeout_s: 900

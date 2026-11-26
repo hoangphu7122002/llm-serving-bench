@@ -246,8 +246,8 @@ def test_plans_and_session_numbers_must_pair_up(capsys):
 
 
 def test_plan_cap_comes_from_the_plan_yaml(tmp_path):
-    (tmp_path / "config/plans").mkdir(parents=True)
-    (tmp_path / "config/plans/p.yaml").write_text("name: p\ntime_cap_h: 1.5\n")
+    (tmp_path / "configs/plans").mkdir(parents=True)
+    (tmp_path / "configs/plans/p.yaml").write_text("name: p\ntime_cap_h: 1.5\n")
     assert watch.plan_cap_s("p", tmp_path) == 5400
     assert watch.plan_cap_s("missing", tmp_path) == 5.5 * 3600
 

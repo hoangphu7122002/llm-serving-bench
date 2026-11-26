@@ -1,7 +1,7 @@
 # Plan one-l4-embed-capacity-sglang — DRAFT, NOT RUN. DO NOT run before the owner says so: do not start, schedule or `make dry` it for a session until then.
 # Embedding pool or sidecar? (note 29) The MAXIMUM load of Qwen3-Embedding-0.6B ALONE on one L4 (SGLang --is-embedding), to compare with
 #   the co-host ceiling of ~1 call/s per GPU measured next to the LLM (25a / 25e / 25g, note 26: LLM -0.02 at ~1 call/s, collapse at 20).
-# Two uses, two request modes (config/experiments/embed-capacity-sglang.yaml), closed loop, C clients back to back:
+# Two uses, two request modes (configs/experiments/embed-capacity-sglang.yaml), closed loop, C clients back to back:
 #   single = 1 x 512 tokens per call (RAG query, latency-sensitive, owner limit p95 <= 100 ms), C = 1 ... 256;
 #   batch  = 32 x 512 tokens per call (indexing: chunked files, background, throughput), C = 1 ... 64.
 #   Each level: 10 s warm-up + 45-60 s window (>= 200 calls) -> 16 levels ~ 16 min + engine start ~2 min.
@@ -31,5 +31,5 @@ deadline_guard: true
 margin_s: 300
 params:
   PROBE_MODE: embedding
-  PROBE_EXP: config/experiments/embed-capacity-sglang.yaml
+  PROBE_EXP: configs/experiments/embed-capacity-sglang.yaml
   ANSWERS_REFERENCE: ""

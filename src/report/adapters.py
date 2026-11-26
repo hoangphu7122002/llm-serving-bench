@@ -124,7 +124,7 @@ def _records(parquet: Path) -> list[RequestRecord]:
 
 
 def _run_slos(vdir: Path) -> list[SLO]:
-    """The SLO tiers the run was judged by: its own `slo_tiers` (tests, dry run) else config/slo.yaml."""
+    """The SLO tiers the run was judged by: its own `slo_tiers` (tests, dry run) else configs/slo.yaml."""
     cfg = vdir / "config.resolved.yaml"
     own = (read_yaml(cfg) or {}).get("slo_tiers") if cfg.exists() else None
     if own:

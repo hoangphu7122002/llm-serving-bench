@@ -17,7 +17,7 @@
 #   bracket {pass, fail} per tier in metadata.json and still writes summary.parquet + the report. time_cap_h is only a ceiling: the Modal container ends with the plan.
 # Reused (not measured again, listed as `reused_levels` in metadata.json and the report): the L40S levels 450 / 900 / 1350 of Modal 2026-10-11, same
 #   plan config (`known` below). They are from an EARLIER run: only valid for this exact engine config on the L40S. #4's winner config + env: VALIDATE_FROM.
-# vLLM: engine preset config/engines/vllm-default.yaml; --linear-backend triton = real FP8 GEMMs (note 09: Marlin was #7a's loss); the cold start is ~9 min
+# vLLM: engine preset configs/engines/vllm-default.yaml; --linear-backend triton = real FP8 GEMMs (note 09: Marlin was #7a's loss); the cold start is ~9 min
 #   (compile + graphs; the Modal cache volume may shorten it), so the 3 h ceiling leaves ~2.5 h for levels.
 # Risks: noise near the boundary (+-2 pt: the confirm row says whether the second sample agrees); the Python client may become the bottleneck at U in the
 #   thousands (every level records client_lag_p99_ms / client_lag_max_ms; the report warns above 50 ms: then TTFT / TPOT include client delay and the

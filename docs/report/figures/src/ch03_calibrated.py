@@ -4,7 +4,7 @@
 
 Inputs : results/traces/prefill_decode.csv (requests, prompt and output tokens per class x hour of day, Step 3),
          results/traces/class_lengths.csv (class median prompt / output, as Step 3 uses them),
-         config/hardware.yaml, config/models.yaml (+ cached HF config.json), src/predict (the paper model).
+         configs/hardware.yaml, configs/models.yaml (+ cached HF config.json), src/predict (the paper model).
 Output : docs/report/figures/data/ch03-pd-costs.csv   per-token cost per variant and class (ms)
          docs/report/figures/data/ch03-pd-shares.csv  prefill share by tokens and by GPU time, per variant and class
          docs/report/figures/data/ch03-pd-hourly.csv  the same per hour of day (pooled and per class)

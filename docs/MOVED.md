@@ -19,6 +19,7 @@ and `scripts/` is grouped by purpose. The first commit is a pure `git mv` (histo
 | `scripts/spike.py`, `scripts/spike/` | `scripts/ops/spike.py`, `scripts/ops/spike/` |
 | `scripts/data_hub.py` | `scripts/data/data_hub.py` |
 | `scripts/make_random_lora.py` | `scripts/data/make_random_lora.py` |
+| `config/` | `configs/` (+ `configs/base.yaml`; experiments now diff-only) |
 
 Not moved: `report/` **inside a run** (`results/runs/<session>/report/`) is the session report, unchanged.
 Sessions already in the HF runs repo keep their old `command.txt` paths; re-running one uses the new paths.

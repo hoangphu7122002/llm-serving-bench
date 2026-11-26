@@ -5,11 +5,9 @@
 #   bf16-noise  noise floor   results/runs/20261009-1254_session4_quant-cache (bf16 + the other attention kernel; #4c did not run it)
 # n / seed / concurrency below = the meta line of those raw files (n 50, seed 0 → 450 tasks); `steps reuse` and `steps quality-check`
 # refuse a raw file with another n / seed, so a mixed comparison cannot happen. Metrics and thresholds: docs/ops/quality-pack.md.
-# `engine` / `engine_args` are the SGLang session's (as config/experiments/g4-session.yaml): used by the reused labels only (flags check
+# `engine` / `engine_args` are the SGLang session's (as configs/experiments/g4-session.yaml): used by the reused labels only (flags check
 # when the earlier run saved configs/session.yaml); `_engine` gives vllm-fp8 its own preset and takes NO session flag.
 name: quality-vllm
-model: qwen3-4b
-engine: sglang-default
 engine_args: {attention-backend: flashinfer, sampling-backend: flashinfer, enable-mixed-chunk: true}
 quality:
   n: 50                            # tasks per kind
@@ -23,7 +21,7 @@ quality:
     fp8: {_model: qwen3-4b-fp8, kv-cache-dtype: fp8_e4m3}
     bf16-noise: {attention-backend: triton}
     vllm-fp8:                      # = capacity-l40s-vllm / validate-vllm-triton engine, minus the load-test-only flags
-      _engine: vllm-default        # config/engines/vllm-default.yaml: kind vllm → the quality pack uses /v1/completions (--api vllm)
+      _engine: vllm-default        # configs/engines/vllm-default.yaml: kind vllm → the quality pack uses /v1/completions (--api vllm)
       _model: qwen3-4b-fp8
       kv-cache-dtype: fp8_e4m3     # log will warn "Using KV cache scaling factor 1.0 for fp8_e4m3 (checkpoint has no q/k/v scale)"
       max-num-batched-tokens: 256

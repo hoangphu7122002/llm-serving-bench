@@ -3,7 +3,7 @@
     make kv-reuse                         (= PYTHONPATH=src uv run python -m cli.kv_reuse all)
     make kv-reuse ARGS="check"            only the comparison with the measured runs (note 07 §4, note 16 §8)
 
-CPU only, deterministic (seeds in config/kv_reuse.yaml). Replays the benchmark's own request stream
+CPU only, deterministic (seeds in configs/kv_reuse.yaml). Replays the benchmark's own request stream
 (predict.domain.kv_stream: the load generator's sessions, lengths, think times and prompt structure) through
 GPU / host prefix pools for 1, 2, 4 GPUs, the router policies and PD layouts (predict.domain.kv_reuse).
 

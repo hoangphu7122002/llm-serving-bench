@@ -15,11 +15,11 @@ A paper model costs minutes on a laptop, and a GPU hour costs money, so we use i
 \toprule
 Input & Value & Kind and source \\
 \midrule
-GPU & memory, bandwidth, peak speed in bf16 and FP8 (Table~\ref{tab:ch04-gpu}) & datasheet, \file{config/hardware.yaml} \\
-Model & 4,022,468,096 parameters; 36 layers, 32 query heads, 8 KV heads, head dimension 128 & parameter count from the safetensors metadata (\file{config/models.yaml}); layers and heads from the cached \texttt{config.json} \\
+GPU & memory, bandwidth, peak speed in bf16 and FP8 (Table~\ref{tab:ch04-gpu}) & datasheet, \file{configs/hardware.yaml} \\
+Model & 4,022,468,096 parameters; 36 layers, 32 query heads, 8 KV heads, head dimension 128 & parameter count from the safetensors metadata (\file{configs/models.yaml}); layers and heads from the cached \texttt{config.json} \\
 Workload & 2,004 prompt and 96 answer tokens per request & measured: means of the requests the load generator sent in the validation runs (note 12) \\
 Think time & $Z = 351.5$~s & assumed: mean of the workload specification (Chapter~\ref{sec:ch03}) \\
-SLO tier & TTFT and TPOT limits, doubled TTFT for rag and code (Table~\ref{tab:ch01-tiers}) & assumed, \file{config/slo.yaml} \\
+SLO tier & TTFT and TPOT limits, doubled TTFT for rag and code (Table~\ref{tab:ch01-tiers}) & assumed, \file{configs/slo.yaml} \\
 Memory share & 90\,\% of the GPU memory for weights and KV cache & assumed, option of \texttt{make predict} \\
 \bottomrule
 \end{tabular}
@@ -37,7 +37,7 @@ Table~\ref{tab:ch04-gpu} gives the datasheet values of the L4, the GPU of the st
 
 \begin{table}[!tbp]
 \centering\small
-\caption{Datasheet values of the two GPUs (dense tensor-core peaks, no sparsity). The ridge point is the peak divided by the bandwidth, in FLOP per byte. Source: \file{config/hardware.yaml}.}\label{tab:ch04-gpu}
+\caption{Datasheet values of the two GPUs (dense tensor-core peaks, no sparsity). The ridge point is the peak divided by the bandwidth, in FLOP per byte. Source: \file{configs/hardware.yaml}.}\label{tab:ch04-gpu}
 \begin{tabular}{@{}l r r r r r r@{}}
 \toprule
 GPU & GB & GB/s & bf16 TFLOPS & FP8 TFLOPS & Ridge bf16 & Ridge FP8 \\
@@ -54,7 +54,7 @@ L40S & 48 & 864 & 362 & 733 & 419 & 848 \\
 \end{equation}
 where $\delta$ is a fixed cost per step, zero on paper and 7.8~ms after calibration. Take FP8 weights and cache and $c = 2{,}052$ tokens, the mean prompt plus half the mean answer. One request's cache is $2{,}052 \times 73{,}728 = 151$~MB, which takes 0.50~ms to read at 300~GB/s, so the paper step is $13.4 + 0.50\,B$~ms (Figure~\ref{fig:ch04-decode-prefill}a): 29.5~ms at $B = 32$ and 49.7~ms at $B = 72$. The intensity of a batch, $2PB/(W + Bck)$, rises with $B$ but never above $2P/(ck) = 53$~FLOP per byte at this context, a fifteenth of the FP8 ridge. Decode on the L4 is memory-bound at every batch size. The 2~FLOP per parameter leave out attention, which costs $4 \cdot 36 \cdot 32 \cdot 128 \cdot c = 1.2 \cdot 10^{9}$~FLOP per token at $c = 2{,}052$, 15\,\% on top; attention reads one KV byte for every 8~FLOP, so it is memory-bound too and the conclusion stands.
 
-\figch{fig-ch04-roofline.png}{0.74\linewidth}{Roofline of the L4 (datasheet, \file{config/hardware.yaml}): the slanted line is the 300~GB/s of memory, the flat lines the bf16 and FP8 peaks. Black dots: work of Qwen3-4B with FP8 weights and KV cache at its intensity (modelled). Red stars, measured on an idle L4 (SGLang, run 8a): a decode step of one request takes 21.6~ms against 13.8~ms on the roofline, and prefill in chunks of 256 tokens reaches 40.8~TFLOPS, 16.9\,\% of the FP8 peak. Script: \file{docs/report/figures/src/ch04_figs.py}.}{fig:ch04-roofline}
+\figch{fig-ch04-roofline.png}{0.74\linewidth}{Roofline of the L4 (datasheet, \file{configs/hardware.yaml}): the slanted line is the 300~GB/s of memory, the flat lines the bf16 and FP8 peaks. Black dots: work of Qwen3-4B with FP8 weights and KV cache at its intensity (modelled). Red stars, measured on an idle L4 (SGLang, run 8a): a decode step of one request takes 21.6~ms against 13.8~ms on the roofline, and prefill in chunks of 256 tokens reaches 40.8~TFLOPS, 16.9\,\% of the FP8 peak. Script: \file{docs/report/figures/src/ch04_figs.py}.}{fig:ch04-roofline}
 
 \paragraph{Prefill.} Prefill processes $T$ prompt tokens in one pass. The weights are read once for the pass, and the arithmetic grows with $T$, so the intensity is $2PT/W$: $T$ for bf16 weights and $2T$ for FP8. In both formats the pass becomes compute-bound at $T = 403$ tokens, because FP8 halves the bytes and doubles the peak. A 2,004-token prompt in one pass is well to the right of the ridge (Figure~\ref{fig:ch04-roofline}). Its paper time is $2{,}004 \times 0.0332 = 67$~ms in FP8, with $8.04 \cdot 10^{9} / 242 \cdot 10^{12} = 0.0332$~ms per token (0.0665 in bf16).
 
@@ -72,7 +72,7 @@ The KV cache (Chapter~\ref{sec:ch02}) keeps one key and one value vector per lay
 \begin{equation}\label{eq:ch04-kv}
   k = 2 \cdot L \cdot h \cdot d \cdot b
 \end{equation}
-bytes, the factor 2 counting keys and values. For Qwen3-4B in bf16 ($b = 2$) this is $2 \times 36 \times 8 \times 128 \times 2 = 147{,}456$ bytes (144~KiB), and with an FP8 cache ($b = 1$) 73,728 bytes (72~KiB). \texttt{make predict} prints the same values; \file{config/models.yaml} does not store them, because the cache precision is an engine option. Table~\ref{tab:ch04-kv} lists the models of Section~\ref{sec:ch04-scale}.
+bytes, the factor 2 counting keys and values. For Qwen3-4B in bf16 ($b = 2$) this is $2 \times 36 \times 8 \times 128 \times 2 = 147{,}456$ bytes (144~KiB), and with an FP8 cache ($b = 1$) 73,728 bytes (72~KiB). \texttt{make predict} prints the same values; \file{configs/models.yaml} does not store them, because the cache precision is an engine option. Table~\ref{tab:ch04-kv} lists the models of Section~\ref{sec:ch04-scale}.
 
 \begin{table}[!tbp]
 \centering\small

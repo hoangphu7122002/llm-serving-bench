@@ -76,6 +76,6 @@ def test_both_hard_caps_together_stay_inside_the_budget():
     caps = TRT["time_cap_h"] + SOAK["time_cap_h"]
     assert caps * L4_CONTAINER_USD_PER_H <= BUDGET_USD
     for plan in (TRT, SOAK):  # the header states the cap that the launch command uses
-        text = (ROOT / f"config/plans/{plan['name']}.yaml").read_text()
+        text = (ROOT / f"configs/plans/{plan['name']}.yaml").read_text()
         assert f"--hours {plan['time_cap_h']}" in text and "MODAL_PROFILE=" in text
         assert "VALIDATE_TELEMETRY" in text

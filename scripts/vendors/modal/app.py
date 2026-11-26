@@ -3,7 +3,7 @@
 Internals behind `python scripts/vendors/modal/cli.py <verb>` (README.md); direct use:
     modal run scripts/vendors/modal/app.py::setup --models qwen3-4b,qwen3-4b-fp8        # CPU: models → Volume
     modal run scripts/vendors/modal/app.py::check [--gpu L40S|L4:2] [--engine vllm|all]  # ~1 min
-    modal run scripts/vendors/modal/app.py::bench --args "probe config/experiments/modal-parity.yaml"
+    modal run scripts/vendors/modal/app.py::bench --args "probe configs/experiments/modal-parity.yaml"
     modal run scripts/vendors/modal/app.py::session --plan quant-cache --session-no 4 \\
         --session-id 20261010-0900 [--gpu L4:2] [--hours 3]
     modal volume get bench-results runs/<name> results/runs/                       # results → laptop
@@ -58,7 +58,7 @@ ROOT = HERE.parents[2] if modal.is_local() else Path(REPO)
 SGLANG_PY = "/opt/sglang/bin/python"
 VLLM_PY = "/opt/vllm/bin/python"
 BENCH_PY = "/opt/bench/bin/python"
-# one python per engine kind (config/engines/*.yaml `kind`):
+# one python per engine kind (configs/engines/*.yaml `kind`):
 # scripts/ops/steps/_lib.sh engine_python <kind> reads
 # ENGINE_PYTHON_<KIND>, so the same plan step picks the venv here as it stages one on the Studio
 ENGINE_PYTHONS = {"sglang": SGLANG_PY, "vllm": VLLM_PY}
@@ -140,7 +140,7 @@ image = (
     .apt_install("git", "curl", "procps")
     .apt_install("libnuma1", "libibverbs1", "ibverbs-providers", "libcurl4")  # Mooncake (PD)
     .run_commands("git config --global --add safe.directory '*'")  # mounted checkout is owned by another uid
-    .pip_install("uv", "pyyaml")  # pyyaml: setup_models reads config/models.yaml in the runtime python
+    .pip_install("uv", "pyyaml")  # pyyaml: setup_models reads configs/models.yaml in the runtime python
     .add_local_file(HERE / "sglang-requirements.txt", "/tmp/sglang-requirements.txt", copy=True)
     .run_commands(
         "uv venv -q -p /usr/local/bin/python /opt/sglang",
@@ -312,10 +312,10 @@ def _gpu_count(gpu: str) -> int:
 
 @app.function(volumes=VOLUMES, secrets=[hf_secret], cpu=2.0, memory=4096, timeout=3600)
 def setup_models(keys: list[str]) -> None:
-    """Download the models (config/models.yaml keys) into the models Volume; idempotent. CPU only."""
+    """Download the models (configs/models.yaml keys) into the models Volume; idempotent. CPU only."""
     import yaml
 
-    entries = yaml.safe_load(Path(f"{REPO}/config/models.yaml").read_text())
+    entries = yaml.safe_load(Path(f"{REPO}/configs/models.yaml").read_text())
     for key in keys:
         hf_id = entries[key]["hf_id"]
         dest = Path("/models") / hf_id.split("/")[1].lower()
@@ -497,7 +497,7 @@ TRTLLM_FLAGS = (
 
 def _trtllm_check_cmd() -> str:
     """TensorRT-LLM image: GPU, python path + versions, the import (MPI / CUDA vs driver), /dev/shm (MPI under
-    gVisor) and the trtllm-serve flags config/engines/trtllm-default.yaml uses. Says MISSING instead of
+    gVisor) and the trtllm-serve flags configs/engines/trtllm-default.yaml uses. Says MISSING instead of
     stopping."""
     py = (
         "import importlib.metadata as m, sys, torch; print('python', sys.executable, sys.version.split()[0]);"
@@ -614,7 +614,8 @@ def _check_cmd(engine: str) -> str:
 def bench(args: str, gpu: str = "L4", hours: float = 1.0, run_id: str = "") -> None:
     """One CLI (cli.<name> …) on the GPU; output under /results/<experiment name or 'bench'>/<run_id>.
 
-    `--args "probe config/experiments/x.yaml"` → PYTHONPATH=src python -m cli.probe config/experiments/x.yaml
+    `--args "probe configs/experiments/x.yaml"`
+    → PYTHONPATH=src python -m cli.probe configs/experiments/x.yaml
     --run-dir /results/runs/<run_id>."""
     name, *rest = args.split()
     run_id = run_id or time.strftime("%Y%m%d-%H%M%S")

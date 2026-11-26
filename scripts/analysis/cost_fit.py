@@ -10,7 +10,7 @@ committed in git (columns t_send, token_times, in_tok, out_tok, status). Section
    TPOT = c + d x concurrent decoding sequences, from levels with U <= --tpot-users. 95 % intervals = percentile bootstrap
    over requests (seed 0). Requests of one user are correlated, so the intervals are a little too narrow.
 2. Ceiling arithmetic: requests/s = prefill tokens/s / mean prompt tokens; users = requests/s x (think + turn time).
-3. Roofline on paper: FLOP and bytes per token of Qwen3-4B against the L4 datasheet peaks (config/hardware.yaml).
+3. Roofline on paper: FLOP and bytes per token of Qwen3-4B against the L4 datasheet peaks (configs/hardware.yaml).
 4. Cost per user: users per USD-hour from the standard edges and the price per GPU-hour.
 
 Per-request files of runs that were not committed (everything on the Hub) are NOT read: the fit covers what git holds.
@@ -44,7 +44,7 @@ NOTE12_USERS = (("paper, datasheet + Little", 5301), ("paper + prefill 17 % + 7.
                 ("prefill alone fills the GPU (rho = 1)", 897), ("simulator, head-of-line + chunks", 159))
 
 # Qwen3-4B-Instruct-2507 architecture: HF config.json (cached at ~/.cache/llm-serving-bench/hf/Qwen__Qwen3-4B-Instruct-2507,
-# not in git); params 4 022 468 096 is config/models.yaml.
+# not in git); params 4 022 468 096 is configs/models.yaml.
 ARCH = {"layers": 36, "hidden": 2560, "heads": 32, "kv_heads": 8, "head_dim": 128, "inter": 9728, "vocab": 151936,
         "params": 4_022_468_096}
 
@@ -135,7 +135,7 @@ def ceiling(prefill_ms_per_tok: float, turn_s: float, mean_in: float = MEAN_IN_T
 
 
 def roofline(hw: dict, arch: dict = ARCH, mean_in: int = MEAN_IN_TOK, chunk: int = 256) -> dict:
-    """FLOP per token and bytes per decode step of the dense Qwen3-4B against datasheet peaks hw (config/hardware.yaml row)."""
+    """FLOP per token and bytes per decode step of the dense Qwen3-4B against datasheet peaks hw (configs/hardware.yaml row)."""
     h, kvh, hd, nh, ly = arch["hidden"], arch["kv_heads"], arch["head_dim"], arch["heads"], arch["layers"]
     attn_params = h * nh * hd + 2 * h * kvh * hd + nh * hd * h
     mlp_params = 3 * h * arch["inter"]
@@ -247,7 +247,7 @@ def fit_group(levels: list[tuple[int, int, Path]], light: int, tpot_users: int, 
 def render(root: Path, light: int, tpot_users: int, reps: int, edge: float) -> str:
     out: list[str] = []
     w = out.append
-    hw = yaml.safe_load((ROOT / "config" / "hardware.yaml").read_text())["L4"]
+    hw = yaml.safe_load((ROOT / "configs" / "hardware.yaml").read_text())["L4"]
     w(f"# cost_fit.py output. Rebuild: python scripts/analysis/cost_fit.py --runs {root.relative_to(ROOT) if root.is_relative_to(ROOT) else root}")
     w(f"# light = U <= {light} (TTFT), U <= {tpot_users} (TPOT); bootstrap {reps} reps, seed 0, 95 % percentile intervals\n")
 
@@ -293,7 +293,7 @@ def render(root: Path, light: int, tpot_users: int, reps: int, edge: float) -> s
       + "; ".join(f"{n} {u}" for n, u in NOTE12_USERS) + "; measured 260 (SGLang) / 320 (vLLM) for the same row of note 12.")
 
     r = roofline(hw)
-    w("\n## 3. Roofline on paper (Qwen3-4B on L4; peaks are NVIDIA datasheet dense numbers as recorded in config/hardware.yaml)")
+    w("\n## 3. Roofline on paper (Qwen3-4B on L4; peaks are NVIDIA datasheet dense numbers as recorded in configs/hardware.yaml)")
     w(f"L4 datasheet: {hw['tflops_fp8']} TFLOPS FP8, {hw['tflops_bf16']} TFLOPS BF16 (dense; the headline numbers with sparsity are 2x), {hw['bw_gb_s']} GB/s")
     w(f"params {ARCH['params']:,} = body {r['body_params']:,} + embedding/lm_head (tied) {r['embed_params']:,} + norms")
     w(f"FLOP per token: 2 x params {r['flop_2p'] / 1e9:.2f} G | body only {r['flop_body'] / 1e9:.2f} G | attention at mean position of a {MEAN_IN_TOK}-token prompt +{r['flop_attn'] / 1e9:.2f} G")

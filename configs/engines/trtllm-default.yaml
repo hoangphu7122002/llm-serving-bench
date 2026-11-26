@@ -2,7 +2,7 @@
 # Version: 1.3.0rc29 (Lightning pip venv, setup_studio.sh ENGINE=trtllm) / NGC nvcr.io/nvidia/tensorrt-llm/release:1.3.0rc29
 # (Modal, BENCH_TRTLLM=1). Not run yet: every flag below comes from the docs / main-branch source (2026-10-13), NOT from
 # `--help` of the installed version → the plan's record step greps `serve --help` and fails in seconds if one is missing.
-# Mirrors config/engines/vllm-default.yaml + final-l4-vllm (FP8 weights, FP8 KV, prefix cache, token budget 256).
+# Mirrors configs/engines/vllm-default.yaml + final-l4-vllm (FP8 weights, FP8 KV, prefix cache, token budget 256).
 # `args`: flag → value (underscores, as trtllm-serve spells them); true → bare flag; false/null → omitted.
 # `llm_api_options`: nested LLM-API settings → YAML file → --extra_llm_api_options (measure/adapters/engine.py).
 # Experiments override `args` with `engine_args`; an `llm_api_options` dict there is deep-merged over this one.

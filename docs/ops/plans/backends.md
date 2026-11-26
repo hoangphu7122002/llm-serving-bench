@@ -1,6 +1,6 @@
 # Plan `backends` — which engine variant holds the most users, and is FP8 safe?
 
-`config/plans/backends.yaml` · steps `record · probe · winner · quality · capacity · validate` · run:
+`configs/plans/backends.yaml` · steps `record · probe · winner · quality · capacity · validate` · run:
 `bash scripts/ops/run_plan.sh backends` (dry: `DRY=1 bash scripts/ops/run_plan.sh backends`).
 History: **this plan was run as GPU session #3 on 2026-10-08** (`results/runs/…_session3_backends`, [note 06](../../notes/06-gpu-session-3-assistant-mix.md),
 [overview](../../reports/session3-overview.md)). The generic loop (vendors, start → copy back → stop) is in
@@ -22,7 +22,7 @@ History: **this plan was run as GPU session #3 on 2026-10-08** (`results/runs/�
 | capacity | C and users U per tier, baseline vs best | 20–30 min each | `capacity-*/capacity.json`, `best.txt` | `users_mean_z = C·(R+Z̄)/R` |
 | validate | does U hold with real think time? | ~15 min | `validate/levels/U=<U>.json` | standard `attainment` ≥ 0.90 |
 
-Plan params (`config/plans/backends.yaml`): `PROBE_EXP` g3-probe-v2 · `BASE_EXP` g3-capacity-baseline · `BEST_TEMPLATE` g3-capacity-best;
+Plan params (`configs/plans/backends.yaml`): `PROBE_EXP` g3-probe-v2 · `BASE_EXP` g3-capacity-baseline · `BEST_TEMPLATE` g3-capacity-best;
 modes `PROBE_MODE=plain · WINNER_MODE=plain · QUALITY_MODE=f7 · CAPACITY_MODE=baseline-fp8 · VALIDATE_FROM=best-txt`.
 Time cap 2 h 15 (the vendor's watcher). A failed step is logged in `steps.txt` and the next one runs; capacity / validate
 skip themselves when `SESSION_DEADLINE` leaves too little time (not marked done: a resume runs them).

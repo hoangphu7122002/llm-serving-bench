@@ -6,14 +6,10 @@
 # file and sets the level; the HiCache run = this file + enable-hierarchical-cache.
 # Compare with g4-prefix-cache-off.yaml: attainment, TTFT p50 / p90, and levels/U=*.json "prefix_hit".
 name: g4-prefix-cache-on
-model: qwen3-4b
-engine: sglang-default
 engine_args:
   enable-cache-report: true      # usage.prompt_tokens_details.cached_tokens → RequestRecord.cached_tok
 workload: workloads/specs/assistant-mix.yaml
-prompts: corpus
 sampling: {temperature: 0}
 canary: {every_s: 30}
 # warm-up 5 min so sessions reach turns ≥ 2; one 10-min window (the step sets fixed / start / measure_s)
 search: {warmup_s: 300, measure_s: 600}
-seed: 0

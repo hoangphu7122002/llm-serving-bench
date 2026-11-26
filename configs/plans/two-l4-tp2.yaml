@@ -3,7 +3,7 @@
 #   python scripts/vendors/modal/cli.py session --plan two-l4-tp2 --session 15b --gpu L4:2 --hours 3.6
 #   cheaper first pass (1 seed, ~1.2 h): add  --env 'VALIDATE_REPEATS={"levels": [400, 520, 640, 800, 1100], "seeds": [1]}'
 # Why: roadmap G3 technique 11 (TP vs replicas). Design + hypotheses: docs/notes/16. TP halves the weights and KV each GPU reads per decode step
-#   (2 x 300 GB/s) and doubles the KV pool of one scheduler, but adds 2 all-reduces per layer over PCIe 4.0 (~25 GB/s, config/hardware.yaml) — for a
+#   (2 x 300 GB/s) and doubles the KV pool of one scheduler, but adds 2 all-reduces per layer over PCIe 4.0 (~25 GB/s, configs/hardware.yaml) — for a
 #   4B model at small batches that cost may eat the gain (hypothesis, measured here). Same engine config as the best 1xL4 config otherwise.
 # Layout: `sglang.launch_server --tp-size 2 --enable-p2p-check` (one scheduler, both GPUs visible). --enable-p2p-check (in sglang 0.5.20 --help,
 #   results/runs/20261009-1254_session4_quant-cache/sglang-help.txt): test GPU peer access instead of assuming it, so a host without PCIe P2P

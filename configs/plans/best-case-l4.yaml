@@ -8,9 +8,9 @@
 #   Prompts 100-200 tokens (uniform per request, real text, chat class), max_tokens 256 with ignore_eos + min_tokens (cli.run's stream_chat,
 #   both engines support it; the `short` column of the report counts requests that stopped early anyway). 15 s warm-up + 60 s measured per level.
 # Engines (BEST_CASE.engines; one engine start each, one after the other, venv staged per entry):
-#   vllm   preset config/engines/vllm-default.yaml, FP8, --linear-backend triton, --max-num-batched-tokens 256 (as final-l4-vllm)
-#   sglang preset config/engines/sglang-default.yaml, FP8 (from the validated config), --chunked-prefill-size 256 (as final-l4-sglang)
-#   TensorRT-LLM later: add an engine entry {name, engine: <its preset in config/engines/>, engine_args} (+ the preset, kind in engine.py, venv staging).
+#   vllm   preset configs/engines/vllm-default.yaml, FP8, --linear-backend triton, --max-num-batched-tokens 256 (as final-l4-vllm)
+#   sglang preset configs/engines/sglang-default.yaml, FP8 (from the validated config), --chunked-prefill-size 256 (as final-l4-sglang)
+#   TensorRT-LLM later: add an engine entry {name, engine: <its preset in configs/engines/>, engine_args} (+ the preset, kind in engine.py, venv staging).
 #   This mode only speaks the OpenAI streaming API and does not change.
 # The sglang entry runs the reused config's flags (VALIDATE_FROM = the quant-cache winner: flashinfer, FP8 KV, + its best.env) plus the entry's own, exactly like
 #   final-l4-sglang; the vllm entry takes only its preset + its own flags (as final-l4-vllm).

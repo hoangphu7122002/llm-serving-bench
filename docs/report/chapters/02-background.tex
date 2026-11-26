@@ -15,7 +15,7 @@ Figure~\ref{fig:ch02-stack} maps the layers that appear in the text and the chap
 
 \subsection{How a language model answers}\label{sec:ch02-model}
 
-A language model reads and writes \emph{tokens}, pieces of words. Qwen3-4B-Instruct-2507~\cite{qwen2025qwen3} is a decoder-only transformer~\cite{vaswani2017attention}: 36 layers, each made of an attention block and a feed-forward block, and 4,022,468,096 parameters (the \emph{weights}).\footnote{\file{config/models.yaml} for the parameter count; layers and heads from the cached \texttt{config.json}, as listed in Table~\ref{tab:ch04-inputs}.} The model produces text one token at a time. From the tokens so far it computes a probability for every possible next token, one token is chosen from it, appended, and the loop repeats until an end token or a length limit. A request therefore has a known part, the \emph{prompt}, and a part that grows, the \emph{answer}. The average request of the assistant mix has 2,004 prompt tokens and 96 answer tokens (measured means of the requests the load generator sent, note 12).
+A language model reads and writes \emph{tokens}, pieces of words. Qwen3-4B-Instruct-2507~\cite{qwen2025qwen3} is a decoder-only transformer~\cite{vaswani2017attention}: 36 layers, each made of an attention block and a feed-forward block, and 4,022,468,096 parameters (the \emph{weights}).\footnote{\file{configs/models.yaml} for the parameter count; layers and heads from the cached \texttt{config.json}, as listed in Table~\ref{tab:ch04-inputs}.} The model produces text one token at a time. From the tokens so far it computes a probability for every possible next token, one token is chosen from it, appended, and the loop repeats until an end token or a length limit. A request therefore has a known part, the \emph{prompt}, and a part that grows, the \emph{answer}. The average request of the assistant mix has 2,004 prompt tokens and 96 answer tokens (measured means of the requests the load generator sent, note 12).
 
 Attention is the one place where tokens look at each other. In every layer each token is turned into three vectors per head: a \emph{query} $q$, a \emph{key} $k$ and a \emph{value} $v$. Token $i$ compares its query with the keys of all tokens up to and including itself, turns the scores into weights that sum to one, and takes the weighted sum of their values:
 \begin{equation}\label{eq:ch02-attn}
@@ -107,7 +107,7 @@ The price is the transfer. A prompt of 2,004 tokens carries $2{,}004 \times 73{,
 
 \begin{table}[tbp]
 \centering\small
-\caption{Number formats for the 4,022,468,096 weights of Qwen3-4B and for the KV cache. Weight sizes: parameters $\times$ bytes (modelled); the INT4 checkpoint is larger because its embeddings and output layer stay in bf16. Sources: \file{config/models.yaml}, Chapter~\ref{sec:ch04}.}\label{tab:ch02-quant}
+\caption{Number formats for the 4,022,468,096 weights of Qwen3-4B and for the KV cache. Weight sizes: parameters $\times$ bytes (modelled); the INT4 checkpoint is larger because its embeddings and output layer stay in bf16. Sources: \file{configs/models.yaml}, Chapter~\ref{sec:ch04}.}\label{tab:ch02-quant}
 \begin{tabular}{@{}l r r r l@{}}
 \toprule
 Format & Bytes per weight & Weights (GB) & KV per token (B) & Note \\

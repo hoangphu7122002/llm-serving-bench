@@ -4,7 +4,7 @@
 # Why: the L4 screen 19b (plan trtllm-l4-screen, Step 80: standard 0.667 / 0.672 at U 260 / 320, "TRT-LLM on L4 stops") ran with
 #   budget 256, the setting that starved prefill and collapsed TRT-LLM on the L40S; budget 2048 fixed the L40S (30e, Step 167: holds
 #   1518 at 0.933). This rerun says whether the L4 verdict was the budget or the engine. Same config as 19b otherwise (#4's trace /
-#   workload / SLOs via VALIDATE_FROM, FP8 KV, block reuse, chunked prefill, config/engines/trtllm-default.yaml).
+#   workload / SLOs via VALIDATE_FROM, FP8 KV, block reuse, chunked prefill, configs/engines/trtllm-default.yaml).
 # Levels: U 150 / 225 / 300, seed 1 (VALIDATE_REPEATS, one engine start, ascending). 225 = SGLang edge (24a: 0.906 +- 0.017, 3 seeds;
 #   seed 1 is the same request stream); 150 = below it; 300 = between the edge and vLLM's 320 (0.861 +- 0.045, 12b). Not repeated:
 #   19b's 260 / 320 at budget 256 (reused for the 256 vs 2048 table).

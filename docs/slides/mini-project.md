@@ -93,7 +93,7 @@ TTFT is the time to first token; TPOT is the time per output token. RAG and code
 > A tier passes when at least 90 % of all requests meet both of its limits
 
 <!--
-We judge a service with two numbers per request. TTFT, the time to first token, is how long the user waits before the answer starts. TPOT, the time per output token, is how smooth the stream is once it started. Three tiers combine them. Strict is half a second and 30 milliseconds. Standard is one second and 50 milliseconds, and it is the tier we promise, because one second is the classic limit where a user's flow of thought is not broken. Relaxed is two seconds and 100 milliseconds and is the fallback. For RAG and code requests the first-token limit is doubled. A tier passes when at least 90 percent of all requests meet both limits; failed requests count as misses. Source: config/slo.yaml.
+We judge a service with two numbers per request. TTFT, the time to first token, is how long the user waits before the answer starts. TPOT, the time per output token, is how smooth the stream is once it started. Three tiers combine them. Strict is half a second and 30 milliseconds. Standard is one second and 50 milliseconds, and it is the tier we promise, because one second is the classic limit where a user's flow of thought is not broken. Relaxed is two seconds and 100 milliseconds and is the fallback. For RAG and code requests the first-token limit is doubled. A tier passes when at least 90 percent of all requests meet both limits; failed requests count as misses. Source: configs/slo.yaml.
 -->
 
 ---
@@ -332,7 +332,7 @@ Thousands of tokens at once: the tensor cores set the speed
 > The L4 has little bandwidth, so a token is limited by reading the weights
 
 <!--
-The roofline shows what limits a step. The horizontal axis is how many tokens are processed per pass over the weights. At low values the speed is set by the 300 GB per second of memory bandwidth; at high values by the tensor cores, 121 teraflops in bf16 and 242 in FP8. Decode, with a batch of one to sixteen requests, sits far on the memory side: every step reads all the weights for a few tokens. Prefill of a 2,000-token prompt sits on the compute side. This is why the L4 is cheap but slow to decode: only 300 GB per second. The datasheet peaks are upper bounds; real kernels reach 60 to 80 percent, and our measured prefill reaches only 17 percent of the FP8 peak. Source: config/hardware.yaml and report figure fig-ch01-roofline.
+The roofline shows what limits a step. The horizontal axis is how many tokens are processed per pass over the weights. At low values the speed is set by the 300 GB per second of memory bandwidth; at high values by the tensor cores, 121 teraflops in bf16 and 242 in FP8. Decode, with a batch of one to sixteen requests, sits far on the memory side: every step reads all the weights for a few tokens. Prefill of a 2,000-token prompt sits on the compute side. This is why the L4 is cheap but slow to decode: only 300 GB per second. The datasheet peaks are upper bounds; real kernels reach 60 to 80 percent, and our measured prefill reaches only 17 percent of the FP8 peak. Source: configs/hardware.yaml and report figure fig-ch01-roofline.
 -->
 
 ---

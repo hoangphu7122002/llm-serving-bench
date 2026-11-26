@@ -20,5 +20,5 @@ deadline_guard: false
 margin_s: 600
 params:
   PROBE_MODE: plain
-  PROBE_EXP: config/experiments/moe-probe.yaml
+  PROBE_EXP: configs/experiments/moe-probe.yaml
   ANSWERS_REFERENCE: ""

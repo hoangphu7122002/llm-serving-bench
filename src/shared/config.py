@@ -1,4 +1,4 @@
-"""Load shared config/*.yaml files. Paths default to the repo's config/ directory."""
+"""Load shared configs/*.yaml files. Paths default to the repo's config/ directory."""
 
 from __future__ import annotations
 
@@ -8,11 +8,28 @@ import yaml
 
 from shared.types import SLO
 
-CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
+CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs"
+
+
+BASE = CONFIG_DIR / "base.yaml"
 
 
 def read_yaml(path: Path) -> dict:
     return yaml.safe_load(Path(path).read_text())
+
+
+def _merge(base: dict, over: dict) -> dict:
+    out = dict(base)
+    for key, value in over.items():
+        both = isinstance(value, dict) and isinstance(out.get(key), dict)
+        out[key] = _merge(out[key], value) if both else value
+    return out
+
+
+def load_experiment(path: Path, base: Path = BASE) -> dict:
+    """An experiment yaml on top of configs/base.yaml: the file states only what it changes
+    (nested keys merge). A full config (e.g. one written into a run folder) reads unchanged."""
+    return _merge(read_yaml(base) or {}, read_yaml(path) or {})
 
 
 def load_slos(path: Path = CONFIG_DIR / "slo.yaml") -> tuple[list[SLO], float]:

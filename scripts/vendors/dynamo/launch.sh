@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # launch.sh — NVIDIA Dynamo (vLLM backend) on ONE node with 2 GPUs, as ONE "engine" for the harness (plan dynamo-a100,
-# runbook docs/ops/plans/dynamo-a100.md). Started by measure/adapters/engine.py (preset config/engines/dynamo-vllm.yaml, kind dynamo)
+# runbook docs/ops/plans/dynamo-a100.md). Started by measure/adapters/engine.py (preset configs/engines/dynamo-vllm.yaml, kind dynamo)
 # in its own process group: stopping the engine kills this script AND every child below (SIGTERM to the group).
 #
 #   bash scripts/vendors/dynamo/launch.sh --python PY --port P --model PATH [--layout agg|disagg] [--router kv|round-robin]

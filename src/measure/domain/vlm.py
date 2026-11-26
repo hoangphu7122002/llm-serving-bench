@@ -31,7 +31,7 @@ VLM_PASS_SHARE = 0.90
 PIXELS_PER_TOKEN = 32
 TILE = 32
 VLM_CLASS = (
-    "vlm"  # the workload class whose requests carry an image (config/slo.yaml: TTFT x2 like rag / code)
+    "vlm"  # the workload class whose requests carry an image (configs/slo.yaml: TTFT x2 like rag / code)
 )
 IMAGE_PX = 1024  # 1024 x 1024 → 1024 image tokens
 TEXT_KIND = "chat"  # the text part of an image request: chat corpus text (the sidecar's choice too)

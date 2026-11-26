@@ -33,7 +33,7 @@ TRT, HOST, DYN = (
     steps.load_plan("trtllm-l40s-host"),
     steps.load_plan("dynamo-a100"),
 )
-SLO = yaml.safe_load((ROOT / "config/slo.yaml").read_text())
+SLO = yaml.safe_load((ROOT / "configs/slo.yaml").read_text())
 
 
 def args(plan):
@@ -99,7 +99,7 @@ def test_host_twin_differs_only_in_the_host_tier_ram_and_levels():
 )
 def test_trtllm_experiment_files_are_what_the_plans_build(plan, exp_file, name):
     out, levels = built(plan)
-    written = yaml.safe_load((ROOT / f"config/experiments/{exp_file}.yaml").read_text())
+    written = yaml.safe_load((ROOT / f"configs/experiments/{exp_file}.yaml").read_text())
     assert written == {**out, "name": name} and levels == users(plan)
 
 
@@ -246,7 +246,7 @@ def test_matrix_variants_rejects_bad_specs():
 def test_dynamo_experiment_file_is_what_the_plan_builds_for_the_first_variant():
     first = steps.matrix_variants(json.loads(DYN["params"]["DYNAMO_VARIANTS"]), args(DYN))[0][1]
     out, levels = built(DYN, first)
-    written = yaml.safe_load((ROOT / "config/experiments/dynamo-a100.yaml").read_text())
+    written = yaml.safe_load((ROOT / "configs/experiments/dynamo-a100.yaml").read_text())
     assert written == {**out, "name": "a100-dynamo-agg-kv"} and levels == [1500, 2250, 3000]
     assert out["search"]["workers"] == 3 and out["model"] == "qwen3-4b" and out["seed"] == 0
 
@@ -260,7 +260,7 @@ def test_dynamo_costs_and_cap_match_the_runbook():
 
 
 def test_dynamo_preset_is_a_launcher_formatted_with_python_port_and_model():
-    preset = yaml.safe_load((ROOT / "config/engines/dynamo-vllm.yaml").read_text())
+    preset = yaml.safe_load((ROOT / "configs/engines/dynamo-vllm.yaml").read_text())
     assert preset["kind"] == "dynamo" and preset["ready_chat"] is True
     cmd = build_command(preset, "/opt/dynamo/bin/python", "/models/m", 8000, {"layout": "disagg"})
     assert cmd[:8] == [

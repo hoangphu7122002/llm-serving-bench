@@ -1,4 +1,4 @@
-"""Python helpers of the plan steps (scripts/ops/steps/*.sh), for every plan in config/plans/.
+"""Python helpers of the plan steps (scripts/ops/steps/*.sh), for every plan in configs/plans/.
 
 Merge of the former scripts/session_steps.py (plan backends) and scripts/session4_steps.py (plan quant-cache).
 Same helpers, same logic; only the names that collided got a suffix. One command line:
@@ -374,7 +374,7 @@ def sidecar_settings(spec: dict | list, experiment: dict, llm_fraction: float | 
         if kind not in SIDECAR_KINDS:
             raise ValueError(f"VALIDATE_SIDECAR: kind {kind!r} not implemented (have {SIDECAR_KINDS})")
         if one.get("model") not in models:
-            raise ValueError(f"VALIDATE_SIDECAR: unknown model {one.get('model')!r} (config/models.yaml)")
+            raise ValueError(f"VALIDATE_SIDECAR: unknown model {one.get('model')!r} (configs/models.yaml)")
         frac, rate = float(one.get("mem_fraction", 0)), float(one.get("rate_per_s", 0))
         n_tok = int(one.get("input_tokens", 0))
         if not (0 < frac <= 0.5 and rate > 0 and 1 <= n_tok <= 2048):
@@ -479,7 +479,7 @@ def build_validation(
     `workers`, cli.run; note 16 §9.4); 1 / None = one process (nothing written: the config of every earlier
     run). Combines with everything above.
 
-    `model` = VALIDATE_MODEL (a config/models.yaml key, e.g. qwen3-30b-a3b-fp8): the reused experiment's
+    `model` = VALIDATE_MODEL (a configs/models.yaml key, e.g. qwen3-30b-a3b-fp8): the reused experiment's
     weights are swapped for it (note 23, MoE); the engine flags stay (merge `engine_args` for tp / ep).
 
     `sidecar` = VALIDATE_SIDECAR (one object or a list; note 26): other models on the same GPU, each with its
@@ -505,7 +505,7 @@ def build_validation(
         from shared.config import CONFIG_DIR, read_yaml
 
         if model not in read_yaml(CONFIG_DIR / "models.yaml"):
-            raise ValueError(f"VALIDATE_MODEL: unknown model {model!r} (config/models.yaml)")
+            raise ValueError(f"VALIDATE_MODEL: unknown model {model!r} (configs/models.yaml)")
         if "model_path" not in experiment:  # a literal model_path (dry run, tests) stays, as in apply_base
             experiment = {**experiment, "model": model}
     if workload:
@@ -859,8 +859,8 @@ def deadline_for(session_deadline: float | None, reserve_min: float) -> float | 
 
 
 def label_preset(session_exp: dict, entry: dict | None) -> dict:
-    """Engine preset of a quality label / variant entry: its own `_engine` (a config/engines name or an inline
-    preset dict) or the session's `engine`."""
+    """Engine preset of a quality label / variant entry: its own `_engine` (a configs/engines name
+    or an inline preset dict) or the session's `engine`."""
     from shared.config import CONFIG_DIR, read_yaml
 
     eng = (entry or {}).get("_engine") or session_exp["engine"]
@@ -1396,12 +1396,12 @@ def write_dry_configs(out: Path) -> dict[str, str]:
 
 # ---- plans ----------------------------------------------------------------------------------------------
 
-PLANS_DIR = Path(__file__).resolve().parents[2] / "config" / "plans"
-ENGINES_DIR = Path(__file__).resolve().parents[2] / "config" / "engines"
+PLANS_DIR = Path(__file__).resolve().parents[2] / "configs" / "plans"
+ENGINES_DIR = Path(__file__).resolve().parents[2] / "configs" / "engines"
 
 
 def engine_kind(preset: str) -> str:
-    """`kind` (sglang | vllm | …) of config/engines/<preset>.yaml: picks the venv a step stages (_lib.sh)."""
+    """`kind` (sglang | vllm | …) of configs/engines/<preset>.yaml: picks the venv a step stages (_lib.sh)."""
     path = ENGINES_DIR / f"{preset}.yaml"
     if not path.exists():
         known = ", ".join(sorted(p.stem for p in ENGINES_DIR.glob("*.yaml")))
@@ -1439,6 +1439,15 @@ def plan_env(plan: dict) -> str:
 # ---- command line -------------------------------------------------------------------------------------
 
 
+def _exp(path: Path | None) -> dict | None:
+    """An experiment yaml on top of configs/base.yaml (shared.config.load_experiment); None when missing."""
+    if path is None or not path.exists():
+        return None
+    from shared.config import load_experiment
+
+    return load_experiment(path)
+
+
 def _read(path: Path | None) -> dict | None:
     if path is None or not path.exists():
         return None
@@ -1453,7 +1462,7 @@ SMOKE_OUT_TOKENS = 256  # long enough for a stable TPOT, short enough to cost se
 
 def single_stream_stats(t_send: float, token_times: list[float] | tuple[float, ...]) -> dict:
     """TTFT and TPOT (mean gap between output tokens, first token excluded) of ONE request alone on the
-    engine: the engine's best-case decode speed, comparable to the SLO tiers' TPOT (config/slo.yaml)."""
+    engine: the engine's best-case decode speed, comparable to the SLO tiers' TPOT (configs/slo.yaml)."""
     n = len(token_times)
     if n == 0:
         return {"out_tokens": 0, "ttft_s": None, "tpot_s": None}
@@ -1760,7 +1769,7 @@ def main(argv: list[str] | None = None) -> None:
     )
     v.add_argument(
         "--engine",
-        help="engine preset (config/engines/<name>.yaml) replacing the experiment's; --engine-args are then "
+        help="engine preset (configs/engines/<name>.yaml) replacing the experiment's; --engine-args are then "
         "its only flags beyond the preset's (not merged over the old engine's)",
     )
     v.add_argument(
@@ -1789,7 +1798,7 @@ def main(argv: list[str] | None = None) -> None:
         help="VALIDATE_WORKERS: load-generator processes (default 1 = one process, as every earlier run)",
     )
     v.add_argument(
-        "--model", help="VALIDATE_MODEL: a config/models.yaml key replacing the experiment's model"
+        "--model", help="VALIDATE_MODEL: a configs/models.yaml key replacing the experiment's model"
     )
     v.add_argument(
         "--sidecar",
@@ -1884,7 +1893,7 @@ def main(argv: list[str] | None = None) -> None:
     )
     t.add_argument("--reserve-min", type=float, default=0, help="minutes to keep for the later steps")
     pe = sub.add_parser(
-        "plan-env", help="print config/plans/<plan>.yaml as shell (steps, params as env defaults)"
+        "plan-env", help="print configs/plans/<plan>.yaml as shell (steps, params as env defaults)"
     )
     pe.add_argument("plan")
     ek = sub.add_parser("engine-kind", help="print the kind (sglang | vllm | trtllm | dynamo) of a preset")
@@ -1892,9 +1901,9 @@ def main(argv: list[str] | None = None) -> None:
     sm = sub.add_parser(
         "smoke", help="one request + single-stream TPOT per model until one works → smoke.json"
     )
-    sm.add_argument("--engine", required=True, help="engine preset (config/engines/<name>.yaml)")
+    sm.add_argument("--engine", required=True, help="engine preset (configs/engines/<name>.yaml)")
     sm.add_argument("--engine-args", help="flags merged over the preset (JSON)")
-    sm.add_argument("--models", required=True, help="comma-separated config/models.yaml keys, in order")
+    sm.add_argument("--models", required=True, help="comma-separated configs/models.yaml keys, in order")
     sm.add_argument("--out", type=Path, required=True)
     sm.add_argument("--ready-timeout-s", type=float, default=1200)
     sm.add_argument(
@@ -1938,8 +1947,8 @@ def main(argv: list[str] | None = None) -> None:
     if a.cmd == "configs":
         cfgs = build_configs(
             json.loads(a.winner.read_text()),
-            yaml.safe_load(a.probe_exp.read_text()),
-            yaml.safe_load(a.template.read_text()),
+            _exp(a.probe_exp),
+            _exp(a.template),
         )
         a.out.mkdir(parents=True, exist_ok=True)
         for name in ("capacity-best", "capacity-best-fp8"):
@@ -1961,7 +1970,7 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(0 if ok else 1)
     elif a.cmd == "validate":
         exp, levels = build_validation(
-            yaml.safe_load(a.experiment.read_text()),
+            _exp(a.experiment),
             json.loads(a.capacity_json.read_text()),
             a.tier,
             a.measure_s,
@@ -1997,7 +2006,7 @@ def main(argv: list[str] | None = None) -> None:
         for e in parse_spec(json.loads(a.spec)).engines:
             print(e["name"], engine_kind(e["engine"]))
     elif a.cmd == "lora-preflight":
-        exp = _read(a.experiment)
+        exp = _exp(a.experiment)
         kind = a.lora_kind or lora_engine_kind(exp, a.engine)
         if a.engine:  # another engine: its own flags only (the experiment's are the old engine's)
             exp = {**exp, "engine": a.engine, "engine_args": json.loads(a.engine_args or "{}")}
@@ -2018,28 +2027,28 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd == "preflight":
         a.out.mkdir(parents=True, exist_ok=True)
         help_text = a.help_file.read_text() if a.help_file and a.help_file.exists() else None
-        r = run_preflight(_read(a.session_exp), a.out, help_text)
+        r = run_preflight(_exp(a.session_exp), a.out, help_text)
         print(json.dumps({k: r[k] for k in ("int4_ok", "hicache_ok", "generate_ok", "errors")}, indent=2))
     elif a.cmd == "quality":
         dl = deadline_for(_session_deadline(), a.reserve_min + QUANT_MARGIN_MIN)
         only = [x for x in a.only.split(",") if x] if a.only else None
-        r = run_quality_pack(_read(a.session_exp), _read(a.preflight), a.out, a.corpus_dir, dl, only)
+        r = run_quality_pack(_exp(a.session_exp), _read(a.preflight), a.out, a.corpus_dir, dl, only)
         print(json.dumps(r, indent=2))
         sys.exit(1 if any(v["status"] == "error" for v in r.values()) else 0)
     elif a.cmd == "quality-check":
         problems = check_quality_inputs(
-            _read(a.session_exp), a.raw_dir, [x for x in a.measure.split(",") if x]
+            _exp(a.session_exp), a.raw_dir, [x for x in a.measure.split(",") if x]
         )
         for p in problems:
             print(f"[quality-check] PROBLEM: {p}", file=sys.stderr)
         print("[quality-check] ok" if not problems else f"[quality-check] {len(problems)} problem(s): stop")
         sys.exit(1 if problems else 0)
     elif a.cmd == "label-kind":
-        print(measured_kind(_read(a.session_exp), [x for x in a.labels.split(",") if x]))
+        print(measured_kind(_exp(a.session_exp), [x for x in a.labels.split(",") if x]))
     elif a.cmd == "gate":
         from quality.domain.score import gate_all
 
-        cfg = _read(a.session_exp)["quality"]
+        cfg = _exp(a.session_exp)["quality"]
         scores = _read(a.scores)["labels"]
         ref, noise = cfg.get("reference", "bf16"), cfg.get("noise")
         gate = gate_all(scores, ref, noise if noise in scores else None)
@@ -2047,7 +2056,7 @@ def main(argv: list[str] | None = None) -> None:
         for label, v in gate.items():
             print(f"{label}: {'PASS' if v['pass'] else 'FAIL'} {'; '.join(v['reasons'])}")
     elif a.cmd == "probe-config":
-        probe, session = _read(a.probe_exp), _read(a.session_exp)
+        probe, session = _exp(a.probe_exp), _exp(a.session_exp)
         pre = _read(a.preflight) or {}
         bad = failed_keys(pre, (session.get("preflight") or {}).get("engines") or {})
         probe["variants"], dropped = drop_failed(probe["variants"], bad)
@@ -2055,7 +2064,7 @@ def main(argv: list[str] | None = None) -> None:
         a.out.write_text(yaml.safe_dump(probe, sort_keys=False))
         print(f"dropped (weights / KV failed the preflight): {dropped}" if dropped else "all variants kept")
     elif a.cmd == "allowed":
-        probe, cfg = _read(a.probe_exp), _read(a.session_exp)["quality"]
+        probe, cfg = _exp(a.probe_exp), _exp(a.session_exp)["quality"]
         gate = _read(a.gate)
         if gate is None:
             print("no quality gate: only reference-weight variants may win", file=sys.stderr)
@@ -2065,13 +2074,13 @@ def main(argv: list[str] | None = None) -> None:
         print(",".join(ok))
     elif a.cmd == "best-config":
         winner = _read(a.winner)["variant"]
-        exp, env = best_config(winner, _read(a.probe_exp), _read(a.template))
+        exp, env = best_config(winner, _exp(a.probe_exp), _exp(a.template))
         a.out.mkdir(parents=True, exist_ok=True)
         (a.out / "capacity-best.yaml").write_text(yaml.safe_dump(exp, sort_keys=False))
         (a.out / "best.env").write_text(env_lines(env))
         print(f"capacity-best.yaml: winner {winner}")
     elif a.cmd == "cache-configs":
-        best = _read(a.best_exp)
+        best = _exp(a.best_exp)
         users = standard_users(_read(a.capacity_json))
         source = str(a.capacity_json)
         if users is None:
@@ -2080,7 +2089,7 @@ def main(argv: list[str] | None = None) -> None:
             users = min(users, a.max_users)
         pre = _read(a.preflight) or {}
         cfgs = cache_configs(
-            best, {"on": _read(a.on), "off": _read(a.off)}, users, pre.get("hicache_ok", False), a.measure_s
+            best, {"on": _exp(a.on), "off": _exp(a.off)}, users, pre.get("hicache_ok", False), a.measure_s
         )
         a.out.mkdir(parents=True, exist_ok=True)
         for name, exp in cfgs.items():
@@ -2139,7 +2148,7 @@ def main(argv: list[str] | None = None) -> None:
         if missing:
             print(f"[reuse] not found (ignored): {missing}", file=sys.stderr)
         sources = [x for x in sources if x.is_dir()]
-        exp = _read(a.exp)
+        exp = _exp(a.exp)
         if a.what == "quality":
             rec = reuse_quality(exp, sources, a.session_dir / "quality", [x for x in a.skip.split(",") if x])
         else:

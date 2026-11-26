@@ -14,8 +14,8 @@
 #                sm89 — conflicting release notes, so it is tried, not assumed; smoke.json says which one ran)
 #        validate (U = 260 and 320, seed 1 = the SAME request stream as seed 1 of #12a / #12b; real think time, 10 min each, one engine start)
 #        report, push.
-# Same as the baselines: trace / workload / SLOs (config/slo.yaml) from VALIDATE_FROM (#4's config, as final-l4-*), FP8 KV, prefix cache on,
-#   token budget 256 (max_num_tokens), chunked prefill, max_seq_len 32768, served name "default" (config/engines/trtllm-default.yaml).
+# Same as the baselines: trace / workload / SLOs (configs/slo.yaml) from VALIDATE_FROM (#4's config, as final-l4-*), FP8 KV, prefix cache on,
+#   token budget 256 (max_num_tokens), chunked prefill, max_seq_len 32768, served name "default" (configs/engines/trtllm-default.yaml).
 # Not the same (known): KV pool sizing (free_gpu_memory_fraction 0.85 of FREE memory vs vLLM 0.90 of the GPU); the client's prefix-hit column
 #   may read 0 (cached_tokens defaults to 0 in trtllm's usage, unverified whether it is filled); bf16 weights if the FP8 fallback fires.
 # Decision gate (note 22): continue (capacity search, 3 seeds) ONLY if standard attainment >= +10 % over vLLM seed 1 at the same U, or

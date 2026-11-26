@@ -74,6 +74,6 @@ Our runs, October 2026: SGLang 0.5.20, one L4 24 GB, Qwen3-4B-Instruct-2507 FP8 
 - Qwen3-VL-4B-Instruct model card: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct.
 - Our runs, October 2026: server logs and per-request records behind every measured number.
 <!-- src: docs/CHANGELOG.md, docs/notes/26-embedding-colocation.md -->
-<!-- runs (stripped on sync): CHANGELOG Steps 101, 103 and 108; note 26 sections "Memory split, three processes", "First 25c attempts" and "Results (2026-10-16)" (10.5 GiB free, weights 4.3 GB, pool 3.56 GB / 52k, 2.1 GiB overhead, 15 s per VLM request, costs); runs 25a, 25c; LLM flags results/runs/20261015-2235_session25c_one-l4-embed-vlm-sidecar/validate/engine_cmd.txt; 72 KiB/token config/kv_reuse.yaml. Free memory at the 0.60 start is not in the notes (server log on HF only). -->
+<!-- runs (stripped on sync): CHANGELOG Steps 101, 103 and 108; note 26 sections "Memory split, three processes", "First 25c attempts" and "Results (2026-10-16)" (10.5 GiB free, weights 4.3 GB, pool 3.56 GB / 52k, 2.1 GiB overhead, 15 s per VLM request, costs); runs 25a, 25c; LLM flags results/runs/20261015-2235_session25c_one-l4-embed-vlm-sidecar/validate/engine_cmd.txt; 72 KiB/token configs/kv_reuse.yaml. Free memory at the 0.60 start is not in the notes (server log on HF only). -->
 
 Written with Claude Code. Numbers checked against the runs under Sources.

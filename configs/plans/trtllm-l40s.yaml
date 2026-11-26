@@ -7,7 +7,7 @@
 #   cause not found, note 22 section 8). The L40S is the same architecture (Ada, sm89) with 2x the bandwidth and 1.9x the memory:
 #   a third engine on the GPU class with the best users per dollar (note 14) is the question the report still lacks.
 # Same as the baselines (configs of 9a / 9b): VALIDATE_FROM = #4's config (trace, workload assistant-mix, corpus prompts, SLOs
-#   config/slo.yaml, 30 s warm-up, 10-min windows, stationary start, seed 0), FP8 weights + FP8 KV, prefix reuse on (TRT-LLM:
+#   configs/slo.yaml, 30 s warm-up, 10-min windows, stationary start, seed 0), FP8 weights + FP8 KV, prefix reuse on (TRT-LLM:
 #   kv_cache_config.enable_block_reuse, the preset's default), token budget 256 (max_num_tokens = vLLM max-num-batched-tokens 256).
 # Levels: VALIDATE_USERS (base levels levels/U=<n>, seed 0 = the SAME request stream as the reused levels below), one engine start:
 #   U    SGLang chunk 256 (std / relaxed / strict)    vLLM triton 256 (std / relaxed / strict)     source (docs/reports/results-slo-table.md)

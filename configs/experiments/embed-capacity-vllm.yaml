@@ -12,7 +12,6 @@
 name: embed-capacity-vllm
 model: qwen3-embedding-0.6b
 engine: vllm-default
-prompts: corpus
 probe: {concurrency: [1, 2, 4, 8, 16, 32, 64, 128, 256], warmup_s: 10, measure_s: 45, max_measure_s: 60, min_requests: 200, start_spread_s: 0.5, ready_timeout_s: 900}
 embed:
   limit_p95_ms: 100
@@ -22,4 +21,3 @@ embed:
     batch: {inputs: 32, tokens: 512, concurrency: [1, 2, 4, 8, 16, 32, 64]}
 variants:
   vllm: {runner: pooling, convert: embed, enable-prefix-caching: false, no-enable-prefix-caching: true, kv-cache-dtype: auto, enable-prompt-tokens-details: false, max-model-len: 2048, max-num-seqs: 512, max-num-batched-tokens: 32768}
-seed: 0

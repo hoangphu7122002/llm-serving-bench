@@ -1,6 +1,6 @@
 """Fixed-concurrency probe: compare engine variants cheaply before running full capacity searches.
 
-    PYTHONPATH=src python -m cli.probe config/experiments/<probe>.yaml [--run-dir …]   (make probe EXP=…)
+    PYTHONPATH=src python -m cli.probe configs/experiments/<probe>.yaml [--run-dir …]   (make probe EXP=…)
 
 For each variant (engine_args merged over the preset; optional `_env` sets its environment, `_model` its
 weights, e.g. `_model: qwen3-4b-fp8`, `_sampling` a dict merged over the experiment's `sampling`, e.g.
@@ -41,7 +41,7 @@ from measure.adapters.record import write_run_files
 from measure.adapters.sidecar import embed_closed_loop, embed_texts
 from measure.domain.embed import EMBED_P95_LIMIT_MS, embed_capacity, ladder_stats, request_modes
 from measure.domain.metrics import itl_summary, summarize
-from shared.config import CONFIG_DIR, read_yaml
+from shared.config import CONFIG_DIR, load_experiment, read_yaml
 from workload.spec.domain.spec import ThinkTime, WorkloadSpec
 
 EMBED_LADDER = [1, 2, 4, 8, 16, 32, 64, 128, 256]  # clients of the embedding probe (closed loop)
@@ -61,7 +61,7 @@ def run_probe(
     deadline: float | None = None,
     variant_min: float = 10.0,
 ) -> dict:
-    exp = read_yaml(exp_path)
+    exp = load_experiment(exp_path)
     model_path, model_entry = _model(exp)
     preset = (
         exp["engine"]
@@ -197,7 +197,7 @@ def run_embed_probe(
     exp_path: Path, argv: list[str], run_dir: Path | None = None, deadline: float | None = None
 ) -> dict:
     """The embedding capacity ladder (--embedding, see the module docstring)."""
-    exp = read_yaml(exp_path)
+    exp = load_experiment(exp_path)
     model_path, model_entry = _model(exp)
     preset = (
         exp["engine"]

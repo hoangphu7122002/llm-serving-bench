@@ -23,7 +23,7 @@ Accepted (2026-09-26). Merges the former "develop on Studio CPU" and "explore wi
 3. **Two layers of runs:**
    - **Explore** — quick, no repetition rules; `results/explore/<date>_<tag>_<gpu>/` + a line in `docs/notes/`.
    - **Report** — fairness rules of [project-brief](../reference/project-brief.md) §4 (warm-up, ≥ 3 repeats, `metadata.json`
-     with git commit), driven by `config/experiments/E*.yaml`. Only promoted findings get report runs.
+     with git commit), driven by `configs/experiments/E*.yaml`. Only promoted findings get report runs.
 4. **Model staging:** lightest model for environment bring-up and smoke tests → small model for exploration →
    larger model for report runs and memory pressure. Credits are billed per machine-hour, not per model size.
 

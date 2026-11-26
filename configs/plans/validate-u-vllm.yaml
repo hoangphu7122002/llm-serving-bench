@@ -7,7 +7,7 @@
 #   up    U = 600 / 750 / 900 → the largest U with relaxed >= 0.90 = the capacity users / $ is built on (also B3, Modal L40S).
 # Levels run in ascending order; a deadline cut would drop the highest.
 # Reused (not measured again): #4's winner config and env (VALIDATE_FROM); #7b at U = 450 (std 0.825).
-# vLLM: engine preset config/engines/vllm-default.yaml; --linear-backend triton = real FP8 GEMMs on the L4 (note 09: Marlin was #7a's loss). Cold start ~7 min.
+# vLLM: engine preset configs/engines/vllm-default.yaml; --linear-backend triton = real FP8 GEMMs on the L4 (note 09: Marlin was #7a's loss). Cold start ~7 min.
 # U = 300 is measured here (SGLang's 300 is #4e) so the two engines meet at 150 / 225 / 300 / 450 / 600 / 750 / 900.
 name: validate-u-vllm
 session_no: 8b

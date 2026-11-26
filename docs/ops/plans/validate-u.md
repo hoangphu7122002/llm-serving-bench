@@ -1,6 +1,6 @@
 # Plan `validate-u` — how many users does FP8 really hold in the standard tier?
 
-`config/plans/validate-u.yaml` · steps `validate · report · push` · run: `make session VENDOR=lightning PLAN=validate-u
+`configs/plans/validate-u.yaml` · steps `validate · report · push` · run: `make session VENDOR=lightning PLAN=validate-u
 SESSION_NO=4d ID=<id>` (dry: `make dry PLAN=validate-u SESSION_NO=4d`). GPU session **#4d** (`results/runs/…_session4d_validate-u`).
 
 Why: session #4's capacity search gave standard C = 5 → Little's U = 498, but the validation at U = 498 (real think
@@ -26,7 +26,7 @@ short answers, not capacity. Follow-up: plan `validate-chunk` (#4e) — same lev
 '{"chunked-prefill-size": 256}'` (flags merged over the reused config).
 
 Follow-up #7a: plan `validate-vllm` — the same config and load on **vLLM 0.30.0** instead of SGLang. `VALIDATE_ENGINE=vllm-default`
-(`config/engines/vllm-default.yaml`) *replaces* the reused config's engine and flags (SGLang's would stop vLLM), then
+(`configs/engines/vllm-default.yaml`) *replaces* the reused config's engine and flags (SGLang's would stop vLLM), then
 `VALIDATE_ENGINE_ARGS='{"max-num-batched-tokens": 256}'` (vLLM's per-step token budget ~ SGLang's chunk 256) is its only extra
 flag. The step stages `/tmp/venvs/vllm` (archive from `ENGINE=vllm SLIM=1 bash scripts/vendors/lightning/setup_studio.sh`, see
 the runbook §5) and stops with that command in its log when the archive is missing. Compare with #4e (0.84, FCFS: vLLM has no lpm).

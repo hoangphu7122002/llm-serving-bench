@@ -9,12 +9,12 @@
 #        record (versions, `--help` flags of dynamo.frontend / dynamo.vllm)
 #        dynamo-matrix (the validate step once per variant below, in this order; validate-<name>/ each; one variant failing does not stop the next)
 #        dynamo-report (report/dynamo-compare.md: attainment + queue wait / prefill / NIXL transfer per worker per level), report, push.
-# Variants (DYNAMO_VARIANTS, launcher flags of config/engines/dynamo-vllm.yaml; everything else identical):
+# Variants (DYNAMO_VARIANTS, launcher flags of configs/engines/dynamo-vllm.yaml; everything else identical):
 #   agg-kv   2 workers (GPU0, GPU1), frontend --router-mode kv            the Dynamo default for 2+ workers
 #   disagg   decode GPU0 + prefill GPU1 (NixlConnector), --router-mode kv  with ONE worker per role the router has no choice: kv and
 #            round-robin route the same, so "disagg with / without KV routing" is one measurement (runbook section 2)
 #   agg-rr   2 workers, --router-mode round-robin                          the KV-routing ablation; LAST = the first cut if time runs short
-# Same for all: VALIDATE_FROM = #4's config (trace assistant-mix, corpus prompts, SLOs config/slo.yaml, 30 s warm-up, stationary start,
+# Same for all: VALIDATE_FROM = #4's config (trace assistant-mix, corpus prompts, SLOs configs/slo.yaml, 30 s warm-up, stationary start,
 #   seed 0 = the same request stream for every variant), VALIDATE_MODEL qwen3-4b (bf16 weights, bf16 KV, prefix caching on), token budget
 #   256 on agg / decode workers (prefill worker 2048), levels U 1500 / 2250 / 3000 with 5-min windows, load generator in 3 processes.
 # Levels (no A100 data exists; reasoning in the runbook): one L40S FP8 holds standard to ~1450-1650 users (note 14); one A100-80GB bf16 is

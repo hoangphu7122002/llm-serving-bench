@@ -2,13 +2,11 @@
 # - only variants that can still change the ranking: ② flashinfer, ⑨ attention/sampling split and ④ chunk 512
 #   alone were indistinguishable from the baseline (TPOT p50 at C = 16: 67–76 ms for all)
 # - mem-fraction 0.85 OOMed on the L4 (22 GiB usable) → 0.80
-# - ≥ 100 requests per level (the first run had 5–90 → p90 was noise); attainment uses config/slo.yaml
+# - ≥ 100 requests per level (the first run had 5–90 → p90 was noise); attainment uses configs/slo.yaml
 #   (RAG gets 2× the tier's TTFT)
 name: g3-probe-v2
-model: qwen3-4b
 engine: sglang-default             # preset: Triton attention + PyTorch sampling (the G2 baseline)
 workload: workloads/specs/assistant-mix.yaml   # probe forces Z = 0
-prompts: corpus
 sampling: {temperature: 0.7, top_p: 0.8, top_k: 20}
 probe: {concurrency: [1, 4, 8, 16], warmup_s: 20, measure_s: 60, min_requests: 100, max_measure_s: 180, start_spread_s: 2.0}
 variants:
@@ -26,4 +24,3 @@ variants:
     speculative-eagle-topk: 1
     speculative-num-draft-tokens: 4
     _env: {SGLANG_ALLOW_OVERWRITE_LONGER_CONTEXT_LEN: "1"}             # draft trained at 2048 context
-seed: 0

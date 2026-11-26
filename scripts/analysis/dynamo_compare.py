@@ -130,7 +130,7 @@ def render(rows: list[dict]) -> str:
     lines = [
         "# Dynamo on 2 x A100-80GB: aggregated vs disaggregated, KV-aware vs round-robin (plan dynamo-a100)",
         "",
-        "Same trace (seed 0), same levels, same SLOs (config/slo.yaml) for every variant. 1 seed: noise ~ +-0.02-0.05 attainment.",
+        "Same trace (seed 0), same levels, same SLOs (configs/slo.yaml) for every variant. 1 seed: noise ~ +-0.02-0.05 attainment.",
         "",
         "| variant | layout | router | U | strict | standard | relaxed | n | failed | lag p99 ms |",
         "|---|---|---|---|---|---|---|---|---|---|",

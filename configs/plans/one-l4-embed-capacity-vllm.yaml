@@ -1,6 +1,6 @@
 # Plan one-l4-embed-capacity-vllm — DRAFT, NOT RUN. DO NOT run before the owner says so: do not start, schedule or `make dry` it for a session until then.
 # Embedding pool or sidecar? (note 29) The twin of one-l4-embed-capacity-sglang (28a) on vLLM 0.30.0: same model (Qwen3-Embedding-0.6B
-#   ALONE on one L4), same request modes, texts and ladder (config/experiments/embed-capacity-vllm.yaml):
+#   ALONE on one L4), same request modes, texts and ladder (configs/experiments/embed-capacity-vllm.yaml):
 #   single = 1 x 512 tokens per call (RAG query, p95 <= 100 ms), C = 1 ... 256; batch = 32 x 512 per call (indexing), C = 1 ... 64.
 # BEFORE the run: the weights are already in the backup account's models Volume (25a downloaded them); nothing to download.
 # Run (Modal, 1 x L4, backup account, spawned):
@@ -28,5 +28,5 @@ margin_s: 300
 params:
   PROBE_MODE: embedding
   PROBE_ENGINE: vllm
-  PROBE_EXP: config/experiments/embed-capacity-vllm.yaml
+  PROBE_EXP: configs/experiments/embed-capacity-vllm.yaml
   ANSWERS_REFERENCE: ""

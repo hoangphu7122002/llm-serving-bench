@@ -2,16 +2,14 @@
 # dynamo-matrix step builds one experiment per variant from session 4's capacity-best.yaml + its params (configs/validate-<name>.yaml in
 # the run); the other two differ ONLY in engine_args: disagg = {layout: disagg, router: kv}, agg-rr = {layout: agg, router: round-robin}.
 # tests/unit/scripts/test_trtllm_l40s_dynamo.py keeps this file equal to what the plan builds for agg-kv.
-# Engine preset config/engines/dynamo-vllm.yaml (a launcher: frontend + 2 vLLM workers + metrics scraper); model qwen3-4b = bf16 weights.
+# Engine preset configs/engines/dynamo-vllm.yaml (a launcher: frontend + 2 vLLM workers + metrics scraper); model qwen3-4b = bf16 weights.
 # `winner: fp8` is inherited from session 4's config (a label of that session), not the weights used here.
 name: a100-dynamo-agg-kv
-model: qwen3-4b
 engine: dynamo-vllm
 engine_args:
   layout: agg
   router: kv
 workload: workloads/specs/assistant-mix.yaml
-prompts: corpus
 sampling:
   temperature: 0
 canary:
@@ -30,5 +28,4 @@ search:
   - 3000
   stationary_start: true
   workers: 3
-seed: 0
 winner: fp8

@@ -16,11 +16,11 @@ params:
   QUALITY_MODE: pack
   CAPACITY_MODE: best-only
   VALIDATE_FROM: capacity-best
-  SESSION_EXP: config/experiments/g4-session.yaml
-  PROBE_EXP: config/experiments/g4-probe.yaml
-  BEST_TEMPLATE: config/experiments/g4-capacity-best.yaml
-  CACHE_ON_TEMPLATE: config/experiments/g4-prefix-cache-on.yaml
-  CACHE_OFF_TEMPLATE: config/experiments/g4-prefix-cache-off.yaml
+  SESSION_EXP: configs/experiments/g4-session.yaml
+  PROBE_EXP: configs/experiments/g4-probe.yaml
+  BEST_TEMPLATE: configs/experiments/g4-capacity-best.yaml
+  CACHE_ON_TEMPLATE: configs/experiments/g4-prefix-cache-on.yaml
+  CACHE_OFF_TEMPLATE: configs/experiments/g4-prefix-cache-off.yaml
   QUALITY_REFERENCE: bf16     # quality label the others are scored against
   ANSWERS_REFERENCE: bf16     # probe variant the load-test answers are paired with
   FALLBACK_VARIANT: bf16      # "winner" when the probe produced nothing

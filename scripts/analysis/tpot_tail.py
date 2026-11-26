@@ -2,7 +2,7 @@
 
 usage: tpot_tail.py LABEL=path/to/rep1_U=225.parquet [LABEL=path ...]
 Reads only status=ok rows with >=2 tokens. TPOT = mean gap between tokens.
-Prints p50/p90 per bucket and the share of requests above the standard TPOT limit (config/slo.yaml).
+Prints p50/p90 per bucket and the share of requests above the standard TPOT limit (configs/slo.yaml).
 """
 import sys
 

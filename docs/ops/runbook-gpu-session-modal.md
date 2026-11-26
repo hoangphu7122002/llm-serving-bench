@@ -34,7 +34,7 @@ $30 credit is used; the card is never charged (Volumes ≤ 1 TiB are free).
 ```bash
 python scripts/vendors/modal/cli.py session --plan quant-cache --session 4 --id $(date +%Y%m%d-%H%M) --gpu L4 --hours 3
 python scripts/vendors/modal/cli.py status                # running apps · `stop` ends them
-modal run scripts/vendors/modal/app.py::bench --args "probe config/experiments/modal-parity.yaml"
+modal run scripts/vendors/modal/app.py::bench --args "probe configs/experiments/modal-parity.yaml"
 modal volume get bench-results runs/<name> results/runs/
 ```
 
@@ -87,7 +87,7 @@ SAME input with the SAME arguments. The session entry sets `BENCH_RESUME=1`, `BE
 The image holds both engines in separate venvs (`/opt/sglang`: SGLang 0.5.20 · `/opt/vllm`: vLLM 0.30.0, torch 2.13.0,
 [`vllm-requirements.txt`](../../scripts/vendors/modal/vllm-requirements.txt)). A plan step picks its venv the same way as
 on the Studio — `engine_python <kind>` in `scripts/ops/steps/_lib.sh`, kind from the plan's `VALIDATE_ENGINE` preset
-(`config/engines/vllm-default.yaml` → `vllm`). On Modal the venvs are ready, so `ENGINE_PYTHON_SGLANG` / `ENGINE_PYTHON_VLLM`
+(`configs/engines/vllm-default.yaml` → `vllm`). On Modal the venvs are ready, so `ENGINE_PYTHON_SGLANG` / `ENGINE_PYTHON_VLLM`
 (set in the image) replace the Studio's `stage_env.sh` archive. No `setup_studio.sh` step, no archive.
 
 ```bash

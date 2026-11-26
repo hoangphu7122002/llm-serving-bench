@@ -6,7 +6,7 @@
 #           configs/capacity-best.yaml. Plan param VALIDATE_FROM: best-txt | capacity-best | <earlier run dir>
 #           (validate-u: that run's capacity-best + best.env). VALIDATE_USERS=300,375,450: those levels instead of U.
 #           VALIDATE_ENGINE_ARGS='{"chunked-prefill-size": 256}': flags merged over that config (JSON).
-#           VALIDATE_ENGINE=vllm-default: another engine preset (config/engines/): replaces the config's engine AND its
+#           VALIDATE_ENGINE=vllm-default: another engine preset (configs/engines/): replaces the config's engine AND its
 #           flags (VALIDATE_ENGINE_ARGS are then that engine's own), stages that engine's venv (stage_env.sh
 #           ENGINE=<kind>; setup: ENGINE=vllm SLIM=1 bash scripts/vendors/lightning/setup_studio.sh); a dry run keeps
 #           the fake engine.
@@ -34,7 +34,7 @@
 #           For a busy container (4 x L4: 4 engines + router + client), note 16 §9.4. The dry run uses it too.
 #           VALIDATE_WARMUP_S=1200: seconds of load before EACH level's measured window (default: the reused config's
 #           30 s). For caches that fill slowly (plans one-l4-hicache-*, note 20 §3e); the dry run sets it to 0.2.
-#           VALIDATE_MODEL=qwen3-30b-a3b-fp8 (plans moe-l4-*, note 23): a config/models.yaml key replacing the reused
+#           VALIDATE_MODEL=qwen3-30b-a3b-fp8 (plans moe-l4-*, note 23): a configs/models.yaml key replacing the reused
 #           config's model; the flags stay (add "tp-size": 2 via VALIDATE_ENGINE_ARGS). Download it first (modal setup).
 #           VALIDATE_SIDECAR='{"model": "qwen3-embedding-0.6b", "mem_fraction": 0.12, "rate_per_s": 0.2, "input_tokens": 512}'
 #           (plans one-l4-embed-sidecar*, note 26; one object or a list): another model on the SAME GPU (SGLang

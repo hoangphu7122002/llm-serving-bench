@@ -1,10 +1,8 @@
 # plan quant-cache (GPU session #4): the engines of the preflight (step 01) and of the quality pack (step 02).
 # Question of the session: how many users do quantization (FP8, INT4) and KV reuse (prefix cache, HiCache) add
 # on one L4? Base flags = the session-3 winner (flashinfer-mixed); each entry below is merged over them.
-# `_model` = other weights (config/models.yaml); every other key is an SGLang flag (true → bare flag).
+# `_model` = other weights (configs/models.yaml); every other key is an SGLang flag (true → bare flag).
 name: g4-session
-model: qwen3-4b
-engine: sglang-default
 engine_args: {attention-backend: flashinfer, sampling-backend: flashinfer, enable-mixed-chunk: true}
 preflight:
   ready_timeout_s: 900

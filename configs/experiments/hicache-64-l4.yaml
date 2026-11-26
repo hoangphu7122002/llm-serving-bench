@@ -5,7 +5,6 @@
 # Flags checked against SGLang 0.5.20 --help (session 4 sglang-help.txt): --enable-hierarchical-cache, --hicache-size (GB), --hicache-write-policy.
 name: l4-hicache-64
 model: qwen3-4b-fp8
-engine: sglang-default
 engine_args:
   attention-backend: flashinfer
   sampling-backend: flashinfer
@@ -17,7 +16,6 @@ engine_args:
   hicache-size: 64
   hicache-write-policy: write_through
 workload: workloads/specs/assistant-mix.yaml
-prompts: corpus
 sampling:
   temperature: 0
 canary:
@@ -39,5 +37,4 @@ search:
   - 3
   deadline_stop: true
   stationary_start: true
-seed: 0
 winner: fp8

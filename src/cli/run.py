@@ -1,13 +1,13 @@
 """Run one capacity experiment from a YAML file and record everything needed to reproduce it.
 
-    PYTHONPATH=src python -m cli.run config/experiments/<name>.yaml [--run-dir results/<exp>/<run_id>]
+    PYTHONPATH=src python -m cli.run configs/experiments/<name>.yaml [--run-dir results/<exp>/<run_id>]
 
 Steps: write command / config / metadata / env → start the engine → capacity search (each load level U:
 simulate U users, summarize, save levels/U=<n>.parquet) → summary.parquet + one row in results/runs.csv.
 Re-running with --run-dir reuses every FINISHED level on disk (its json written; Studio restarts, interrupted
 runs, Modal preemptions); a level cut mid-way is measured again.
 Experiment keys: name, model | model_path, engine (preset name or inline), engine_args, workload,
-prompts (corpus | words), slo_tiers | config/slo.yaml, pass_ratio, sampling, search, seed, results_dir,
+prompts (corpus | words), slo_tiers | configs/slo.yaml, pass_ratio, sampling, search, seed, results_dir,
 replicas (optional, G3: {n, gpus, policy, long_threshold_tokens, long_replicas, chars_per_token}: n copies of
 the engine, one per GPU, behind the replica router — measure/adapters/replicas.py; logs replica<i>.server.log,
 router.server.log, requests.router.jsonl).
@@ -96,7 +96,7 @@ from measure.domain.telemetry import (
 )
 from measure.domain.users import in_measure_window, run_users
 from measure.domain.vlm import VLM_CLASS, ImagePrompts, vlm_summary
-from shared.config import CONFIG_DIR, load_slos, read_yaml
+from shared.config import CONFIG_DIR, load_experiment, load_slos, read_yaml
 from shared.types import SLO
 from workload.spec.domain.spec import WorkloadSpec
 
@@ -235,7 +235,7 @@ def resume_meta(env) -> dict:
 
 
 def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None) -> dict:
-    exp = read_yaml(exp_path)
+    exp = load_experiment(exp_path)
     model_path, model_entry = _model(exp)
     preset = _preset(exp["engine"])
     spec = WorkloadSpec.from_yaml(Path(exp["workload"]).read_text())

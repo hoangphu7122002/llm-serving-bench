@@ -86,7 +86,7 @@ Our runs, October 2026: SGLang 0.5.20 on one L4, Qwen3-4B-Instruct-2507 in bf16 
 - SGLang quantisation docs: https://docs.sglang.io/advanced_features/quantization.html.
 - Qwen3-4B-Instruct-2507 model card: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507.
 - Our runs, October 2026: per-task records for each label, the latency probe and the repeat-run noise floor.
-<!-- src: docs/CHANGELOG.md, docs/notes/07-gpu-session-4-quant-cache.md, config/models.yaml, config/experiments/g4-session.yaml -->
+<!-- src: docs/CHANGELOG.md, docs/notes/07-gpu-session-4-quant-cache.md, configs/models.yaml, configs/experiments/g4-session.yaml -->
 <!-- runs (stripped on sync): sessions 4 and 4c; CHANGELOG Steps 18, 19, 20, 22, 24, 26, 27; session 4c clock 15:55-16:28 (note 07 header); note 07 sections 1 and 2. -->
 
 Written with Claude Code. Numbers checked against the runs under Sources.

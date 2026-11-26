@@ -15,7 +15,7 @@
 ## Decision
 
 - **Probe before searching**
-  - GPU session #3 = `make probe EXP=config/experiments/g3-probe-backends.yaml`, 7 variants × C = 1/4/8/16:
+  - GPU session #3 = `make probe EXP=configs/experiments/g3-probe-backends.yaml`, 7 variants × C = 1/4/8/16:
     triton-pytorch · flashinfer · +mixed chunk · +chunked prefill 512 · +mem-fraction 0.85 ·
     +max-running-requests 8 · EAGLE3 (2507 draft)
   - Estimate ~45 min L4 ≈ 0.6 credits; run only after an explicit "go"

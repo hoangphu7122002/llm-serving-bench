@@ -1,13 +1,13 @@
 # Plans `trtllm-l40s` (30a) and `trtllm-l40s-host` (30b) — TensorRT-LLM against SGLang and vLLM on ONE L40S
 
-`config/plans/trtllm-l40s.yaml` · `config/plans/trtllm-l40s-host.yaml` · experiments `config/experiments/trtllm-l40s.yaml`, `trtllm-l40s-host.yaml` ·
+`configs/plans/trtllm-l40s.yaml` · `configs/plans/trtllm-l40s-host.yaml` · experiments `configs/experiments/trtllm-l40s.yaml`, `trtllm-l40s-host.yaml` ·
 prepared 2026-10-23, **not run** (CPU checks only). Modal, 1 x L40S, the TensorRT-LLM NGC image (`--image trtllm`, note 22).
 Rules: [runbook-gpu-session.md](../runbook-gpu-session.md) (cost, ask first, log) · [runbook-gpu-session-modal.md](../runbook-gpu-session-modal.md) (commands, preemption).
 Background: [note 22](../../notes/22-trtllm.md) (TRT-LLM on L4: lost, TPOT 80 ms single stream) · [note 14](../../notes/14-capacity-search-l40s-partial.md) (L40S edges) ·
 [note 41](../../notes/41-kv-frameworks.md) section 3.3 (block reuse, `host_cache_size`).
 
 ```
- same trace (#4's config, seed 0), same SLOs (config/slo.yaml), same 10-min windows, 30 s warm-up, stationary start, one engine start per plan
+ same trace (#4's config, seed 0), same SLOs (configs/slo.yaml), same 10-min windows, 30 s warm-up, stationary start, one engine start per plan
  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  30a  trtllm-serve (PyTorch backend) FP8 weights + FP8 KV, block reuse ON, max_num_tokens 256, chunked prefill     U = 1350, 1518, 1687
       record → smoke (FP8, else bf16; single-stream TPOT > 50 ms = the standard limit → validation skipped) → validate → report → push

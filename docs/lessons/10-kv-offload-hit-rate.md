@@ -95,6 +95,6 @@ Our runs, October 2026: vLLM 0.30.0, Qwen3-4B-Instruct-2507 FP8 weights, FP8 KV 
 - PagedAttention (Kwon et al., 2023); RadixAttention/SGLang (Zheng et al., 2023).
 - Our runs, October 2026: per-request records behind every measured number above.
 <!-- src: docs/CHANGELOG.md -->
-<!-- runs (stripped on sync): runs 32a, 32b (320 users), 33a, 33b (520 users); CHANGELOG Steps 169 and 170; HiCache test 29a/29b = Step 158; plans config/plans/one-l4-vllm-offload-*.yaml (vLLM 0.30.0, memory_gb 96); engine flags from results/runs/20261012-0003_session12b_final-l4-vllm/validate/engine_cmd.txt; think time workloads/specs/assistant-mix.yaml; pass_ratio config/slo.yaml. -->
+<!-- runs (stripped on sync): runs 32a, 32b (320 users), 33a, 33b (520 users); CHANGELOG Steps 169 and 170; HiCache test 29a/29b = Step 158; plans configs/plans/one-l4-vllm-offload-*.yaml (vLLM 0.30.0, memory_gb 96); engine flags from results/runs/20261012-0003_session12b_final-l4-vllm/validate/engine_cmd.txt; think time workloads/specs/assistant-mix.yaml; pass_ratio configs/slo.yaml. -->
 
 Written with Claude Code. Numbers checked against the runs under Sources.

@@ -15,6 +15,6 @@ params:                       # env defaults; an env var of the same name wins
   QUALITY_MODE: f7
   CAPACITY_MODE: baseline-fp8
   VALIDATE_FROM: best-txt
-  PROBE_EXP: config/experiments/g3-probe-v2.yaml
-  BASE_EXP: config/experiments/g3-capacity-baseline.yaml
-  BEST_TEMPLATE: config/experiments/g3-capacity-best.yaml
+  PROBE_EXP: configs/experiments/g3-probe-v2.yaml
+  BASE_EXP: configs/experiments/g3-capacity-baseline.yaml
+  BEST_TEMPLATE: configs/experiments/g3-capacity-best.yaml

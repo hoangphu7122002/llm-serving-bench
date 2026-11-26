@@ -4,13 +4,13 @@ This chapter asks how many users one NVIDIA L4 serves at each SLO tier, and whic
 
 \subsection{Setup and method}\label{sec:ch05-method}
 
-\paragraph{Terms.} Users $U$, the three SLO tiers (with twice the TTFT limit for rag and code requests), attainment, the pass rule and the edge (the largest $U$ that passes) are used exactly as defined in Section~\ref{sec:ch01-slo} of Chapter~\ref{sec:ch01}; the limits are in \file{config/slo.yaml}. Two additions belong to this chapter. The \emph{inter-token gap} is the time between two streamed tokens of one request; its p99 shows stalls. A level run with three seeds (three different request streams against the same server) passes only when the mean minus the sample standard deviation of its attainment is at least 0.90, so that a level above the line by luck does not pass.
+\paragraph{Terms.} Users $U$, the three SLO tiers (with twice the TTFT limit for rag and code requests), attainment, the pass rule and the edge (the largest $U$ that passes) are used exactly as defined in Section~\ref{sec:ch01-slo} of Chapter~\ref{sec:ch01}; the limits are in \file{configs/slo.yaml}. Two additions belong to this chapter. The \emph{inter-token gap} is the time between two streamed tokens of one request; its p99 shows stalls. A level run with three seeds (three different request streams against the same server) passes only when the mean minus the sample standard deviation of its attainment is at least 0.90, so that a level above the line by luck does not pass.
 
 \paragraph{Hardware, engines and model.} Table~\ref{tab:ch05-setup} lists what was measured. The L4 has 24~GB of memory and 300~GB/s of bandwidth, and no NVLink. Reading the weights once takes at least 26.8~ms in bf16 (8.04~GB) and 13.4~ms in FP8 (4.02~GB); Chapter~\ref{sec:ch04} derives this decode floor and the compute bound of prefill. The baseline server log shows 7.71~GB of bf16 weights and a KV pool of 52,311 tokens (K and V 3.59~GB each). In the feasibility spike the pool grew to 77,171 tokens with FP8 weights (4.30~GB) and to 154,343 tokens, 2.95 times the bf16 pool, with an FP8 KV cache as well.\footnote{Server logs of \file{results/explore/20260927-1142_spike_NVIDIA-L4/} (\texttt{base-4b}, \texttt{weights-fp8-4b}, \texttt{fp8-full-4b}) and \file{results/runs/20261008-2029_session3_backends/probe/triton-pytorch.server.log}.}
 
 \begin{table}[tbp]
 \centering\small
-\caption{What was measured. Sources: \file{config/hardware.yaml}, \file{config/engines/*.yaml}, \file{results/runs/*/validate/env.txt}; notes 06 (section 5), 09 and 22.}\label{tab:ch05-setup}
+\caption{What was measured. Sources: \file{configs/hardware.yaml}, \file{configs/engines/*.yaml}, \file{results/runs/*/validate/env.txt}; notes 06 (section 5), 09 and 22.}\label{tab:ch05-setup}
 \begin{tabularx}{\linewidth}{@{}lX@{}}
 \toprule
 GPU & NVIDIA L4, 24~GB, 300~GB/s, 121 (bf16) and 242 (FP8) TFLOPS; one GPU per run. One L40S (48~GB, 864~GB/s) as a reference in Section~\ref{sec:ch05-engines}. \\
@@ -173,7 +173,7 @@ Does the choice of engine matter as much as the techniques? We ran the same mode
 
 \begin{table}[tbp]
 \centering\small
-\caption{Engine facts on one L4 with FP8 weights and KV; the TensorRT-LLM column is the L4 screen, run with a token budget of 256. With a budget of 2,048 its TPOT p50 under load was 27~ms (Table~\ref{tab:ch05-tpot-tail}). Sources: notes 09 to 12, 14, 15, 22; \file{config/engines/*.yaml}; CHANGELOG steps 167 and 192.}\label{tab:ch05-engine-facts}
+\caption{Engine facts on one L4 with FP8 weights and KV; the TensorRT-LLM column is the L4 screen, run with a token budget of 256. With a budget of 2,048 its TPOT p50 under load was 27~ms (Table~\ref{tab:ch05-tpot-tail}). Sources: notes 09 to 12, 14, 15, 22; \file{configs/engines/*.yaml}; CHANGELOG steps 167 and 192.}\label{tab:ch05-engine-facts}
 \begin{tabularx}{\linewidth}{@{}lXXX@{}}
 \toprule
  & SGLang 0.5.20 & vLLM 0.30.0 & TensorRT-LLM 1.3.0rc29 \\
@@ -197,7 +197,7 @@ Start-up to ready & 1 to 2~min & about 7~min & 225~s \\
 
 \paragraph{TensorRT-LLM.} We screened NVIDIA's engine with one rule: continue only if, at the same $U$, its standard attainment is at least 10\,\% above vLLM's. On Modal, on one L4 with the FP8 checkpoint and one seed, it reached 0.667 at $U = 260$ and 0.672 at 320 (523 and 615 requests, none failed), 19 to 22 points below the three-seed SGLang and vLLM values at those levels, and one stream had a TPOT of 80~ms against about 23~ms for vLLM. The gate failed and we stopped the trial on the L4.\footnote{\file{results/runs/20261014-0200_session19b_trtllm-l4-screen}; note 22, sections 7 and 8.} A later run on one L40S found the main cause (Section~\ref{sec:ch07-trtllm}). In TensorRT-LLM a token budget of 256, copied from the other engines, is a budget per iteration that decode tokens share, and one iteration takes about 30~ms, so a long prompt waits many iterations for its first token. With a budget of 2,048 the engine held the standard tier at 1,518 users on the L40S (0.933, one seed), as vLLM did (0.959) and SGLang did not (0.849). The L4 screen therefore measured a mis-set engine, so we repeated it on the L4 with the larger budget.
 
-\paragraph{TensorRT-LLM with a budget of 2,048 on one L4.} On 2026-10-30 we ran the engine on one L4 on Modal with FP8 weights and KV cache, block reuse and chunked prefill as in the screen, but with \texttt{max\_num\_tokens} 2,048, at 150, 225 and 300 users, one seed (run 34a, \file{config/plans/trtllm-l4-b2048.yaml}). A second run (34c) repeated the same plan and the same seed in a new container, so it tests the machine and not a new request stream. Both runs carry the noise label \texttt{clean} of the new GPU sampler (CHANGELOG steps 187, 190 and 191). Table~\ref{tab:ch05-trtllm-l4} gives the attainment and Figure~\ref{fig:ch05-trtllm-l4}a sets it beside SGLang.
+\paragraph{TensorRT-LLM with a budget of 2,048 on one L4.} On 2026-10-30 we ran the engine on one L4 on Modal with FP8 weights and KV cache, block reuse and chunked prefill as in the screen, but with \texttt{max\_num\_tokens} 2,048, at 150, 225 and 300 users, one seed (run 34a, \file{configs/plans/trtllm-l4-b2048.yaml}). A second run (34c) repeated the same plan and the same seed in a new container, so it tests the machine and not a new request stream. Both runs carry the noise label \texttt{clean} of the new GPU sampler (CHANGELOG steps 187, 190 and 191). Table~\ref{tab:ch05-trtllm-l4} gives the attainment and Figure~\ref{fig:ch05-trtllm-l4}a sets it beside SGLang.
 
 \begin{table}[tbp]
 \centering\small

@@ -250,7 +250,7 @@ def fig_engines():
 
 # ------------------------------------------------------------------ paper model (slides 10 to 12)
 def fig_roofline():
-    """Slide 10: roofline of one L4 (config/hardware.yaml: 300 GB/s, 121 TFLOPS bf16, 242 TFLOPS FP8)."""
+    """Slide 10: roofline of one L4 (configs/hardware.yaml: 300 GB/s, 121 TFLOPS bf16, 242 TFLOPS FP8)."""
     import numpy as np
 
     bw, peak16, peak8 = 300e9, 121e12, 242e12

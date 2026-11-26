@@ -53,7 +53,7 @@ def parse_spec(raw: dict, quick: bool = False) -> BestCaseSpec:
         raise ValueError("engines: a non-empty list of entries with distinct names")
     for e in engines:
         if "engine" not in e:
-            raise ValueError(f"engine entry {e['name']!r} needs `engine` (a config/engines preset)")
+            raise ValueError(f"engine entry {e['name']!r} needs `engine` (a configs/engines preset)")
     if quick:
         levels = tuple(c for c in levels if c <= 4) or (levels[0],)
     return BestCaseSpec(

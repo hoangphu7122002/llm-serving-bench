@@ -31,13 +31,13 @@ ci: lint test-all  ## the gate before pushing: lint + every test
 predict:  ## paper-model users per SLO tier, e.g. ARGS="--model qwen3-4b-fp8 --kv-dtype fp8"
 	PYTHONPATH=src uv run python -m cli.predict $(ARGS)
 
-run:  ## one capacity experiment: EXP=config/experiments/<x>.yaml (ARGS="--run-dir …" resumes)
+run:  ## one capacity experiment: EXP=configs/experiments/<x>.yaml (ARGS="--run-dir …" resumes)
 	PYTHONPATH=src uv run python -m cli.run $(EXP) $(ARGS)
 
-capacity:  ## capacity in concurrent requests C (Z=0) + users by Little's law: EXP=config/experiments/<x>.yaml
+capacity:  ## capacity in concurrent requests C (Z=0) + users by Little's law: EXP=configs/experiments/<x>.yaml
 	PYTHONPATH=src uv run python -m cli.capacity $(EXP) $(ARGS)
 
-probe:  ## compare engine variants at fixed concurrency: EXP=config/experiments/<probe>.yaml
+probe:  ## compare engine variants at fixed concurrency: EXP=configs/experiments/<probe>.yaml
 	PYTHONPATH=src uv run python -m cli.probe $(EXP) $(ARGS)
 
 winner:  ## pick the winning variant of a probe run: RUN=results/<probe run>

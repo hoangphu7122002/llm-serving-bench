@@ -8,7 +8,7 @@
 # Compare with #4e (SGLang chunk 256, standard 0.84, FCFS): vLLM has no lpm policy, so #4i is not the reference. vLLM's CUDA graphs and
 # torch.compile are on by default (SGLang's #4h torch.compile did not help: decode steps are small at 3 running).
 # Reused (not measured again): #4's capacity search, winner config and env; #4e as the comparison. The SGLang winner's flags are NOT carried
-# over (VALIDATE_ENGINE replaces them): flags are config/engines/vllm-default.yaml + the one in VALIDATE_ENGINE_ARGS.
+# over (VALIDATE_ENGINE replaces them): flags are configs/engines/vllm-default.yaml + the one in VALIDATE_ENGINE_ARGS.
 # Risks: FlashInfer JIT-compiles on the first vLLM start (nvcc on the L4 machine, a few minutes) + torch.compile + graph capture: the engine may need
 # ~8 min to be ready (ready_timeout 15 min); answers cannot be paired with another engine's (ANSWERS_REFERENCE empty); SGLang-only
 # server-log stats do not exist (the analysis reads the client's records only).

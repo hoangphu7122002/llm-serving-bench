@@ -66,7 +66,7 @@ traces (Azure, BurstGPT, ShareGPT)
 workload spec (classes, lengths, turns, think time, peak factor)
       |
       v
-config/experiments/*.yaml ──> run: start engine → warm-up → capacity search → stop
+configs/experiments/*.yaml ──> run: start engine → warm-up → capacity search → stop
       |                                      |
       |                                      v
       |                       results/<exp>/<run>/  (metadata.json, requests.parquet,

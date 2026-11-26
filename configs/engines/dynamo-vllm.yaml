@@ -18,7 +18,7 @@ args:
   block-size: 64                    # the KV router hashes blocks of this size (v1.6.0 examples use 64; vLLM's default is 16)
   max-num-batched-tokens: 256       # agg workers + the decode worker: the token budget of our vLLM configs (note 09 / 15)
   prefill-max-num-batched-tokens: 2048  # disagg prefill worker: no decode to protect, bigger chunks = more prefill throughput
-  gpu-memory-utilization: 0.90      # = config/engines/vllm-default.yaml
+  gpu-memory-utilization: 0.90      # = configs/engines/vllm-default.yaml
   max-model-len: 32768              # = vLLM / TRT-LLM presets (longest prompt ~8k + 20 turns)
   kv-connector: NixlConnector       # disagg only: vLLM KV connector (kv_producer on prefill, kv_consumer on decode)
   metrics-every-s: 5                # scraper interval (frontend + both workers' /metrics → $SESSION_DIR/<run dir>/dynamo-metrics.jsonl)

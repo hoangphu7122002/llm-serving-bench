@@ -7,7 +7,7 @@ n_failed, client_lag_p99_ms), <group>/config.resolved.yaml and metadata.json (en
 label "noise": {"label": "noisy"} of runs with VALIDATE_TELEMETRY, shown as "[noisy]" after the session). No parquet needed.
 A group = a folder holding levels/ next to its config.resolved.yaml (validate/, capacity-best/, cache-on/ ...).
 Pass rule = the repo's capacity-edge rule (see report/report.md of sessions 12a/12b): 1 seed -> mean >= 0.90;
->= 2 seeds -> mean - sd >= 0.90 (sample sd, n - 1). The 0.90 comes from config/slo.yaml (pass_ratio).
+>= 2 seeds -> mean - sd >= 0.90 (sample sd, n - 1). The 0.90 comes from configs/slo.yaml (pass_ratio).
 Pure helpers (no I/O): config_label, aggregate, passes, render, cross_check; tests: tests/unit/scripts/test_slo_table.py.
 """
 
@@ -96,7 +96,7 @@ QUOTED_SD = {
 
 
 def pass_ratio() -> float:
-    return float(yaml.safe_load((ROOT / "config" / "slo.yaml").read_text())["pass_ratio"])
+    return float(yaml.safe_load((ROOT / "configs" / "slo.yaml").read_text())["pass_ratio"])
 
 
 def session_id(run_name: str, group: str) -> str:
@@ -348,7 +348,7 @@ def notable(rows: list[dict]) -> list[str]:
 
 
 LEGEND = """\
-Legend. Tiers (config/slo.yaml): strict TTFT 0.5 s / TPOT 30 ms, standard 1 s / 50 ms, relaxed 2 s / 100 ms (rag, code: TTFT x2).
+Legend. Tiers (configs/slo.yaml): strict TTFT 0.5 s / TPOT 30 ms, standard 1 s / 50 ms, relaxed 2 s / 100 ms (rag, code: TTFT x2).
 Attainment = share of ALL requests (failures count as misses) meeting both limits of the tier; every cell shows its real score.
 Pass rule (repo capacity-edge rule): pass_ratio 0.90; 1 seed -> mean >= 0.90; 3 seeds -> mean - sd >= 0.90 (sample sd, n - 1).
 Multi-seed cells are mean ± sd; n req = mean over seeds, n failed = sum, lag p99 = max over seeds; '-' = not recorded by that harness version (or seed id unknown).
