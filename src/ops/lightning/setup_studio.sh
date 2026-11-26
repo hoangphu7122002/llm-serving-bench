@@ -16,7 +16,8 @@
 #                                    # installed with sudo apt if missing). NON-failing for the others: a failed install
 #                                    # prints "trtllm install FAILED" and exits 3 before packing; sglang / vllm untouched.
 #   NO_ARCHIVE=1 NO_SUDO=1 …          # shared lab box (src/ops/box/cli.py): no venv archive (disk), never sudo apt
-#                                    # (a missing libmpi stops the trtllm install with exit 3 and says so)
+#                                    # (a missing libmpi stops the trtllm install with exit 3 and says so;
+#                                    #  MPI_SYSROOT=<dir with usr/lib/x86_64-linux-gnu/libmpi.so*> is used instead)
 #
 # Outputs:
 #   ~/venvs/<engine>   engine runtime venv, engine = sglang (default) | vllm | trtllm (separate from the repo's laptop-side .venv)
@@ -83,7 +84,11 @@ elif [ "$ENGINE" = trtllm ]; then
     log "tensorrt_llm $TRTLLM_VERSION already installed"
   else
     # the wheel links OpenMPI even on one GPU (install docs: apt libopenmpi-dev)
-    if ! ldconfig -p 2>/dev/null | grep -q libmpi.so && [ "${NO_SUDO:-0}" = 1 ]; then
+    MPI_LIB="${MPI_SYSROOT:-/nonexistent}/usr/lib/x86_64-linux-gnu"
+    if ls "$MPI_LIB"/libmpi.so* >/dev/null 2>&1; then
+      log "OpenMPI from MPI_SYSROOT ($MPI_LIB)"
+      export LD_LIBRARY_PATH="$MPI_LIB:${LD_LIBRARY_PATH:-}" OPAL_PREFIX="$MPI_LIB/openmpi"
+    elif ! ldconfig -p 2>/dev/null | grep -q libmpi.so && [ "${NO_SUDO:-0}" = 1 ]; then
       log "trtllm install FAILED: libmpi missing and NO_SUDO=1 (ask the box owner to apt install libopenmpi-dev)"
       exit 3
     elif ! ldconfig -p 2>/dev/null | grep -q libmpi.so; then

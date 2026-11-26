@@ -165,3 +165,36 @@ def test_session_checks_resources_before_the_gate_and_runs_under_a_memory_cap(bo
     assert "LOW_RESOURCES" in s
     remote = box.launch_cmd(cfg, "p", "x")[2]
     assert "systemd-run --user --scope -p MemoryMax=32G bash" in remote
+
+
+# ---- TRT-LLM's OpenMPI without sudo: extracted from Ubuntu debs in a throwaway docker container ----
+
+
+def test_trtllm_setup_first_extracts_openmpi_into_our_root_with_docker(box, cfg):
+    remote = box.setup_cmd(cfg, "trtllm")[2]
+    sysroot = f"{cfg['root']}/home/sysroot"
+    assert f"bash src/ops/box/mpi_sysroot.sh {sysroot}" in remote
+    assert remote.index("mpi_sysroot.sh") < remote.index("setup_studio.sh")
+    assert f"MPI_SYSROOT={sysroot}" in remote
+    assert "mpi_sysroot" not in box.setup_cmd(cfg, "vllm")[2]
+
+
+def test_mpi_sysroot_script_uses_the_box_ubuntu_and_never_installs_on_the_host():
+    sh = (CLI.parent / "mpi_sysroot.sh").read_text()
+    assert "docker run --rm" in sh and "ubuntu:24.04" in sh and "libopenmpi-dev" in sh
+    assert "--download-only" in sh and "dpkg -x" in sh and "sudo" not in sh
+
+
+def test_trtllm_sessions_find_the_extracted_openmpi_and_the_others_do_not_see_it(box, cfg):
+    lib = f"{cfg['root']}/home/sysroot/usr/lib/x86_64-linux-gnu"
+    s = box.session_script(cfg, "p", "1", "x", [0], hours=1, commit="c", dirty=False, mpi=True)
+    assert f'export LD_LIBRARY_PATH="{lib}:${{LD_LIBRARY_PATH:-}}"' in s
+    assert f"export OPAL_PREFIX={lib}/openmpi" in s
+    other = box.session_script(cfg, "p", "1", "x", [0], hours=1, commit="c", dirty=False)
+    assert "sysroot" not in other  # Debian UCX / hwloc must not shadow the SGLang / vLLM wheels
+
+
+@pytest.mark.parametrize(("plan", "want"), [("l40s-box-parity-trtllm", True), ("l40s-box-parity-vllm", False),
+                                            ("l40s-box-parity", False)])  # fmt: skip
+def test_a_plan_needs_mpi_when_its_engine_is_trtllm(box, plan, want):
+    assert box.plan_needs_mpi(plan) is want

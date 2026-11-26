@@ -31,7 +31,8 @@ Settings: [configs/backends/l40s-box.yaml](../../configs/backends/l40s-box.yaml)
 ```bash
 make box ARGS="setup"                     # once, CPU only: rsync code, uv sync, SGLang venv + models in root
 make box ARGS="setup --engine vllm"       # vLLM venv (CPU, ~10 min)
-make box ARGS="setup --engine trtllm"     # TRT-LLM pip wheel; needs libmpi on the box (no sudo: exits 3 if missing)
+make box ARGS="setup --engine trtllm"     # TRT-LLM pip wheel; OpenMPI unpacked from Ubuntu debs by a throwaway
+                                          # docker container into root/home/sysroot (src/ops/box/mpi_sysroot.sh; no sudo)
 make box ARGS="check"                     # E0: driver, PCIe link, topology, P2P (topo -p2p r), one guard sample, versions
 make box ARGS="session --plan l40s-box-parity --session 40a --gpus 0 --hours 1.2"   # E1 gate vs Modal run 10a
 make box ARGS="pull --run <id>_session40a_l40s-box-parity"                          # back to results/runs/
