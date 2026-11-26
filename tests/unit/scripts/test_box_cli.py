@@ -116,6 +116,7 @@ def test_setup_on_the_shared_box_never_sudos_never_archives_and_fetches_one_mode
     assert f"ENGINE={engine}" in remote and "NO_SUDO=1" in remote and "NO_ARCHIVE=1" in remote
     assert "MODELS=Qwen/Qwen3-4B-Instruct-2507-FP8" in remote  # ~5 GB, not the Studio's 20 GB list
     assert "sudo" not in remote.replace("NO_SUDO", "")
+    assert f"UV_PYTHON_INSTALL_DIR={cfg['root']}/home/.uv/python uv sync" in remote  # no python outside our root
 
 
 def test_session_names_the_trtllm_venv_too(box, cfg):
@@ -127,3 +128,11 @@ def test_check_reports_what_trtllm_and_the_disk_need(box, cfg):
     remote = box.check_cmd(cfg, "l40s-box")[2]
     for probe in ("docker --version", "libmpi", "df -h", "free -g", "for e in sglang vllm trtllm"):
         assert probe in remote
+
+
+def test_uv_of_the_box_user_is_on_the_path_in_setup_and_session(box, cfg):
+    # uv lives in /home/app/.local/bin, which a non-interactive ssh does not put on PATH
+    assert cfg["path"] == ["/home/app/.local/bin"]
+    assert box.setup_cmd(cfg, "sglang")[2].startswith("export PATH=/home/app/.local/bin:$PATH && ")
+    s = box.session_script(cfg, "p", "1", "x", [0], hours=1, commit="c", dirty=False)
+    assert s.index("export PATH=/home/app/.local/bin:$PATH") < s.index("box_guard wait")

@@ -101,7 +101,13 @@ def _env_lines(cfg: dict) -> list[str]:
         "PUSH_EVERY_STEP": "0",  # results come back with `pull`; the box has no HF token
         **{k: str(v) for k, v in (cfg.get("env") or {}).items()},
     }
-    return [f"export {k}={shlex.quote(v)}" for k, v in env.items()]
+    return [*_path_line(cfg), *(f"export {k}={shlex.quote(v)}" for k, v in env.items())]
+
+
+def _path_line(cfg: dict) -> list[str]:
+    """`export PATH=<cfg path>:$PATH` (uv of the box user), or nothing."""
+    dirs = cfg.get("path") or []
+    return [f"export PATH={':'.join(dirs)}:$PATH"] if dirs else []
 
 
 def session_script(
@@ -204,9 +210,10 @@ def setup_cmd(cfg: dict, engine: str) -> list[str]:
     root = cfg["root"]
     hf = (cfg.get("env") or {}).get("HF_HOME", f"{root}/hf")
     return ssh(cfg, " && ".join([
+        *_path_line(cfg),
         f"cd {root}",
         "mkdir -p home .cache/uv .cache/tmp",
-        f"UV_CACHE_DIR={root}/.cache/uv uv sync --frozen",
+        f"UV_CACHE_DIR={root}/.cache/uv UV_PYTHON_INSTALL_DIR={root}/home/.uv/python uv sync --frozen",
         f"HOME={root}/home UV_CACHE_DIR={root}/.cache/uv HF_HOME={hf} ENGINE={engine} "
         f"MODELS={BOX_MODEL} NO_SUDO=1 NO_ARCHIVE=1 bash src/ops/lightning/setup_studio.sh",
     ]))  # fmt: skip

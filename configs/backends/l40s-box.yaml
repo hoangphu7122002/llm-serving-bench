@@ -7,6 +7,7 @@ ssh: l40s                                  # ~/.ssh/config alias (Tailscale)
 root: /home/app/phunguyen/triton           # our folder on the box; nothing outside it is written
 python: /home/app/phunguyen/triton/.venv/bin/python   # made by `make box ARGS=setup` (uv sync in root)
 gpus: [0, 1]
+path: [/home/app/.local/bin]   # uv of the box user (not on a non-interactive ssh PATH)
 tmux_prefix: triton-
 platform: l40s-box                         # BENCH_PLATFORM in metadata.json (parity against Modal L40S)
 env:                                       # exported before the plan driver
