@@ -244,3 +244,12 @@ def test_cuda_home_pins_the_compiler_to_the_cuda_torch_was_built_for():
     assert '"nvidia-cuda-runtime==$VER.*"' in sh
     assert "uv pip install" in sh and "--target" in sh
 
+
+def test_push_also_sends_the_prompt_corpus_the_load_tests_read(box, cfg):
+    # data/ is git-ignored, so the tracked-file push skipped it (2026-11-27, 40a: KeyError 'rag' in prompts)
+    cmd = box.corpus_cmd(cfg)
+    assert cmd[:2] == ["rsync", "-az"] and "--delete" not in cmd
+    assert cmd[-2].endswith("/data/corpus/") and cmd[-1] == f"l40s:{cfg['root']}/data/corpus/"
+    assert (Path(cmd[-2]) / "rag.jsonl").exists() or not Path(cmd[-2]).parent.exists()
+    assert [c[0] for c in box.push_steps(cfg)] == [box.push_cmd(cfg), cmd]
+
