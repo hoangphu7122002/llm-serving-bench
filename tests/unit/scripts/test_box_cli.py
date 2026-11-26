@@ -235,3 +235,12 @@ def test_cuda_home_script_only_links_inside_its_output_and_names_what_the_linker
     sh = (CLI.parent / "cuda_home.sh").read_text()
     assert "libcudart.so" in sh and "lib64/stubs/libcuda.so" in sh and "ninja" in sh
     assert "sudo" not in sh and "/usr/local/cuda" not in sh.replace("no /usr/local/cuda", "")
+
+
+def test_cuda_home_pins_the_compiler_to_the_cuda_torch_was_built_for():
+    # venvs: nvcc 13.5 next to runtime headers 13.0; cccl: "compiler and toolkit headers are incompatible"
+    sh = (CLI.parent / "cuda_home.sh").read_text()
+    assert "VER=${3:-13.0}" in sh and '"nvidia-cuda-nvcc==$VER.*"' in sh
+    assert '"nvidia-cuda-runtime==$VER.*"' in sh
+    assert "uv pip install" in sh and "--target" in sh
+
