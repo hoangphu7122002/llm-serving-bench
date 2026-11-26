@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -62,8 +63,8 @@ def main(argv: list[str] | None = None) -> int:
         ok, _ = wait_idle(BoxReader(), rule, timeout_s=timeout, gpus=gpus)
         return 0 if ok else NOT_IDLE
     if a.cmd == "watch":
-        n = watch(BoxReader(root_pid=a.root_pid), a.out, running=lambda: pid_alive(a.root_pid),
-                  interval_s=a.interval_s)  # fmt: skip
+        read = BoxReader(root_pid=a.root_pid, session_id=os.environ.get("SESSION_ID"))  # + reparented
+        n = watch(read, a.out, running=lambda: pid_alive(a.root_pid), interval_s=a.interval_s)
         print(f"box_guard watch: {n} samples → {a.out}")
         return 0
     if a.cmd == "verdict":

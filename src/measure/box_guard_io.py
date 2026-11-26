@@ -35,7 +35,8 @@ Read = Callable[[], dict]
 
 
 class BoxReader:
-    """One call = one sample of the box (measure/box_guard.py). `ours` = root_pid and every descendant."""
+    """One call = one sample of the box (measure/box_guard.py). `ours` = root_pid and every descendant, plus
+    any process whose environment carries our session_id (MPI worker reparented to init, 40g 2026-11-27)."""
 
     def __init__(
         self,
@@ -46,7 +47,9 @@ class BoxReader:
         clock: Callable[[], float] = time.time,
         cores: int | None = None,
         timeout_s: float = 5.0,
+        session_id: str | None = None,
     ):
+        self.session_id = session_id
         self.root_pid, self.cmd, self._run, self.proc = root_pid, cmd, run, Path(proc)
         self._clock, self.cores, self.timeout_s = clock, cores or os.cpu_count() or 1, timeout_s
 
@@ -69,7 +72,21 @@ class BoxReader:
                     continue
                 procs[s["pid"]] = s
         client, server = split_tree(procs, self.root_pid)
-        return sorted(client | server)
+        return sorted(client | server | self._same_session(procs))
+
+    def _same_session(self, pids) -> set[int]:
+        if not self.session_id:
+            return set()
+        tag = f"SESSION_ID={self.session_id}".encode()
+        found = set()
+        for pid in pids:
+            try:
+                env = (self.proc / str(pid) / "environ").read_bytes()
+            except OSError:  # another user's process, or ended
+                continue
+            if tag in env.split(b"\0"):
+                found.add(pid)
+        return found
 
     def _load1(self) -> float | None:
         try:
