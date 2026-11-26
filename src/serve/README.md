@@ -10,6 +10,19 @@ replicas. Design and numbers: [`docs/notes/33-system-design-v2-proxy.md`](../../
 client ──► serve/apps/gateway (HTTP, SSE) ──► core/gateway (the use case) ──ports──► adapters ──► Modal / AWS / Redis / ...
 ```
 
+Pictures (AWS diagram style, colour; each has a `-bw` twin; `make serve-figs` redraws them):
+
+| Figure | What it shows |
+|---|---|
+| [overall, AWS](../../docs/serve/figures/serve-aws-color.png) | the serverless stack as applied: Function URLs, 5 Lambdas, DynamoDB, SQS + DLQ, S3, EventBridge, the Modal pool |
+| [containers](../../docs/serve/figures/serve-stack-color.png) | `make serve-stack` / `serve-modal-up`: Redis, LocalStack, Prometheus, Alertmanager, scaler, fake engine or Modal |
+| [one chat request](../../docs/serve/figures/serve-chat-color.png) | the gateway code path with 401 / 404 / 429 / 503, streaming and the `finally` |
+| [batch](../../docs/serve/figures/serve-batch-color.png) | files, tasks, worker, retries, DLQ alarm, sweeper, batch status |
+| [scaling](../../docs/serve/figures/serve-scaling-color.png) | alert-driven loop (containers) and scheduled tick (AWS) setting Modal replicas |
+| [deploy](../../docs/serve/figures/serve-deploy-color.png) | where each piece runs in the four ways to start the endpoint |
+| [trust](../../docs/serve/figures/serve-trust-color.png) | public URLs + API keys, proxy token, SSM token, IAM roles, private bucket, where secrets live |
+| [ports and adapters](../../docs/serve/figures/serve-ports-color.png) | each core port and its memory / containers / AWS adapter; AwsScaler is code only |
+
 | Folder | What | May import |
 |---|---|---|
 | [`src/serve/core/`](core) | the rules: routing, fair share, slot ledger, SLO, scaling, batch policy, the gateway use case, and the **ports** | standard library only |
