@@ -377,3 +377,14 @@ def test_cli_dry_shrinks_the_stages_and_keeps_the_fake_engine(tmp_path, monkeypa
         "enforce-eager": True
     }  # the engine's own flags only
     assert kw["stages"] == dom.DEFAULT_STAGES
+
+
+def test_cleanup_kills_only_this_sessions_vllm_never_pkill(monkeypatch):
+    import measure.pd_debug_io as pdio
+
+    calls, seen = [], []
+    monkeypatch.setattr(pdio, "kill_leftovers", lambda pattern=None, **k: seen.append(pattern) or {})
+    ok = type("R", (), {"stdout": "0\n", "returncode": 0})()
+    adp.cleanup(False, run=lambda cmd, **k: calls.append(cmd) or ok)
+    assert seen == ["vllm.entrypoints|VLLM::|cli.route"]
+    assert not any("pkill" in c for c in calls)

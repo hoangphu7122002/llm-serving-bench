@@ -8,8 +8,9 @@ Per variant (out_dir/<variant>/): replica0-prefill.server.log, replica1-decode.s
 requests.router.jsonl, requests.<stage>.jsonl (one line per client request), metrics<i>.txt (the engines'
 vllm:nixl_* series), result.json. Top level: probe.json (+ p2p_probe.py), verdict.json, verdict.md.
 Isolation: each variant runs in its own try (an exception = that variant's error), its engines are stopped as
-process groups by ReplicaSet, then leftovers are killed (`pkill`, not in a dry run) and the GPUs must show
-< 1 GiB used before the next start. Ports move by +10 per variant (no TIME_WAIT / stale-listener clash).
+process groups by ReplicaSet, then this session's leftovers are killed (by pid, not in a dry run) and the
+GPUs must show < 1 GiB used before the next start. Ports move by +10 per variant
+(no TIME_WAIT / stale-listener clash).
 """
 
 from __future__ import annotations
@@ -350,11 +351,13 @@ def wait_gpus_free(run: Callable = subprocess.run, timeout_s: float = 90, below_
 
 
 def cleanup(dry: bool, run: Callable = subprocess.run) -> None:
-    """Kill what a crashed variant may have left (vLLM API servers, EngineCore workers, the router)."""
+    """Kill what a crashed variant of this session left (vLLM API servers, EngineCore workers, the router),
+    by pid and SESSION_ID, never `pkill -f` box-wide (shared box incident 2026-11-27)."""
     if dry:
         return
-    for pattern in ("vllm.entrypoints", "VLLM::", "cli.route"):
-        _run(["pkill", "-f", pattern], 10, run)
+    from measure import pd_debug_io
+
+    pd_debug_io.kill_leftovers(pattern="vllm.entrypoints|VLLM::|cli.route")
     wait_gpus_free(run)
 
 
