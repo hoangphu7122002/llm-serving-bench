@@ -7,7 +7,7 @@ ssh: l40s                                  # ~/.ssh/config alias (Tailscale)
 root: /home/app/phunguyen/triton           # our folder on the box; nothing outside it is written
 python: /home/app/phunguyen/triton/.venv/bin/python   # made by `make box ARGS=setup` (uv sync in root)
 gpus: [0, 1]
-path: [/home/app/.local/bin]
+path: [/home/app/.local/bin, /home/app/phunguyen/triton/home/tools]   # uv; ninja for FlashInfer JIT
 # law-rag rule (2026-11-18, the box hung once on RAM; no swap, no earlyoom): check before every launch, cap our memory
 resources: {min_ram_gb: 24, min_disk_gb: 25, memory_max: 32G}
 # extra env for `setup --engine E` (setup_studio.sh); tensorrt-llm 1.3.0rc29 requires torch 2.14.0 (uv, 2026-11-27)
@@ -19,6 +19,7 @@ env:                                       # exported before the plan driver
   HF_HOME: /home/app/phunguyen/hf          # shared Hugging Face cache (law-rag uses the same)
   TMPDIR: /home/app/phunguyen/triton/.cache/tmp
   BENCH_PLATFORM: l40s-box
+  CUDA_HOME: /home/app/phunguyen/triton/home/cuda   # pip-CUDA overlay (src/ops/box/cuda_home.sh): FlashInfer JIT
 guard:                                     # measure/box_guard.py GuardRule; research_report.md rules 1-3
   idle_s: 30                               # idle this long before a run starts
   util_max_pct: 5

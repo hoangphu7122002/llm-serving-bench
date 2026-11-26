@@ -2090,3 +2090,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - **Did:** `setup --engine trtllm` on the box: tensorrt_llm 1.3.0rc29 + torch 2.14.0+cu130 (venvs 28 GB in total, Triton folder 34 GB, box 88 GB free). `OPAL_PREFIX=<lib>/openmpi` did not relocate Debian's OpenMPI (MPI_Init_thread aborted); TRT-LLM sessions now export `OPAL_PREFIX=<sysroot>/usr` plus `OPAL_SYSCONFDIR`, `OPAL_PKGDATADIR`, `OPAL_PKGLIBDIR`, the sysroot `bin` on PATH (orted) and `OMPI_MCA_mtl=^psm`.
 - **Checked:** on the box, CPU only, with the generated lines: `mpi4py` `COMM_WORLD.Get_size()` = 1 (two harmless warnings: pmix help file, no InfiniPath lib). Unit + architecture 996 passed, 1 skipped; ruff clean except the 2 old E501.
+
+## Step 213 — L40S box: FlashInfer JIT gets a CUDA_HOME without a system toolkit (2026-11-27)
+
+- **Why:** session 40a (SGLang parity, GPU0) died at server start: FlashInfer compiles attention kernels at first use and found no `nvcc` (`/usr/local/cuda` missing on the box; no root).
+- **Did:** `src/ops/box/cuda_home.sh` builds `root/home/cuda`, a symlink overlay of the `nvidia-cuda-*` pip wheels already in the SGLang venv (bin, include, nvvm, cccl, lib64), plus `libcudart.so` and `lib64/stubs/libcuda.so` → the driver's `libcuda.so.1`, and links `ninja` into `root/home/tools`. `setup --engine sglang` runs it; the backend exports `CUDA_HOME` and puts `home/tools` on PATH for every session.
+- **Checked:** on the box, CPU only: FlashInfer `silu_and_mul` builds (nvcc 13.5, sm_89) in 8.7 s; before the overlay it failed on `-lcudart`. Box unit tests 33 passed; ruff clean in the touched files.

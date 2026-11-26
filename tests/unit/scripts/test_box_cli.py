@@ -132,10 +132,11 @@ def test_check_reports_what_trtllm_and_the_disk_need(box, cfg):
 
 def test_uv_of_the_box_user_is_on_the_path_in_setup_and_session(box, cfg):
     # uv lives in /home/app/.local/bin, which a non-interactive ssh does not put on PATH
-    assert cfg["path"] == ["/home/app/.local/bin"]
-    assert box.setup_cmd(cfg, "sglang")[2].startswith("export PATH=/home/app/.local/bin:$PATH && ")
+    assert cfg["path"][0] == "/home/app/.local/bin"
+    line = "export PATH=" + ":".join(cfg["path"]) + ":$PATH"
+    assert box.setup_cmd(cfg, "sglang")[2].startswith(line + " && ")
     s = box.session_script(cfg, "p", "1", "x", [0], hours=1, commit="c", dirty=False)
-    assert s.index("export PATH=/home/app/.local/bin:$PATH") < s.index("box_guard wait")
+    assert s.index(line) < s.index("box_guard wait")
 
 
 # ---- shared-box resource rule (law-rag, 2026-11-18: the box hung once on RAM; no swap) ----
@@ -211,3 +212,26 @@ def test_trtllm_setup_uses_the_torch_its_wheel_requires(box, cfg):
     assert cfg["setup_env"]["trtllm"] == {"TRTLLM_TORCH": "2.14.0"}
     assert "TRTLLM_TORCH=2.14.0" in box.setup_cmd(cfg, "trtllm")[2]
     assert "TRTLLM_TORCH" not in box.setup_cmd(cfg, "vllm")[2]
+
+
+# ---- FlashInfer JIT without a system CUDA: CUDA_HOME = symlink overlay of the pip nvidia-cuda-* wheels ----
+# 2026-11-27, 40a: "Could not find nvcc ... cuda_home='/usr/local/cuda' doesn't exist", then "-lcudart"
+
+
+def test_sessions_point_cuda_home_at_our_overlay_and_put_ninja_on_the_path(box, cfg):
+    s = box.session_script(cfg, "p", "1", "x", [0], hours=1, commit="c", dirty=False)
+    assert f"export CUDA_HOME={cfg['root']}/home/cuda" in s
+    assert f"{cfg['root']}/home/tools" in s.split("export PATH=", 1)[1].split("\n", 1)[0]
+
+
+def test_sglang_setup_builds_the_cuda_overlay_after_the_engine_venv(box, cfg):
+    remote = box.setup_cmd(cfg, "sglang")[2]
+    want = f"bash src/ops/box/cuda_home.sh {cfg['root']}/home/venvs/sglang {cfg['root']}/home/cuda"
+    assert want in remote and remote.index("setup_studio.sh") < remote.index("cuda_home.sh")
+    assert "cuda_home.sh" not in box.setup_cmd(cfg, "trtllm")[2]
+
+
+def test_cuda_home_script_only_links_inside_its_output_and_names_what_the_linker_wants():
+    sh = (CLI.parent / "cuda_home.sh").read_text()
+    assert "libcudart.so" in sh and "lib64/stubs/libcuda.so" in sh and "ninja" in sh
+    assert "sudo" not in sh and "/usr/local/cuda" not in sh.replace("no /usr/local/cuda", "")
