@@ -417,7 +417,7 @@ class LocalDryRun:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--plan", required=True, help="plan name(s), comma-separated: configs/plans/*/<plan>.yaml")
+    ap.add_argument("--plan", required=True, help="plan name(s), a,b: configs/plans/*/<plan>.yaml")
     ap.add_argument(
         "--session",
         required=True,
