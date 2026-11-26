@@ -198,3 +198,10 @@ def test_trtllm_sessions_find_the_extracted_openmpi_and_the_others_do_not_see_it
                                             ("l40s-box-parity", False)])  # fmt: skip
 def test_a_plan_needs_mpi_when_its_engine_is_trtllm(box, plan, want):
     assert box.plan_needs_mpi(plan) is want
+
+
+def test_trtllm_setup_uses_the_torch_its_wheel_requires(box, cfg):
+    # tensorrt-llm 1.3.0rc29 requires torch >=2.14.0a0,<=2.14.0 (uv resolve on the box, 2026-11-27)
+    assert cfg["setup_env"]["trtllm"] == {"TRTLLM_TORCH": "2.14.0"}
+    assert "TRTLLM_TORCH=2.14.0" in box.setup_cmd(cfg, "trtllm")[2]
+    assert "TRTLLM_TORCH" not in box.setup_cmd(cfg, "vllm")[2]

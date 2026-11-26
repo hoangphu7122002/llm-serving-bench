@@ -252,6 +252,7 @@ def sysroot(cfg: dict) -> str:
 def setup_cmd(cfg: dict, engine: str) -> list[str]:
     root = cfg["root"]
     mpi = [f"bash src/ops/box/mpi_sysroot.sh {sysroot(cfg)}"] if engine == "trtllm" else []
+    extra = "".join(f"{k}={v} " for k, v in ((cfg.get("setup_env") or {}).get(engine) or {}).items())
     hf = (cfg.get("env") or {}).get("HF_HOME", f"{root}/hf")
     return ssh(cfg, " && ".join([
         *_path_line(cfg),
@@ -261,7 +262,7 @@ def setup_cmd(cfg: dict, engine: str) -> list[str]:
         f"UV_CACHE_DIR={root}/.cache/uv UV_PYTHON_INSTALL_DIR={root}/home/.uv/python uv sync --frozen",
         *mpi,
         f"HOME={root}/home UV_CACHE_DIR={root}/.cache/uv HF_HOME={hf} ENGINE={engine} "
-        f"MODELS={BOX_MODEL} NO_SUDO=1 NO_ARCHIVE=1 MPI_SYSROOT={sysroot(cfg)} "
+        f"MODELS={BOX_MODEL} NO_SUDO=1 NO_ARCHIVE=1 MPI_SYSROOT={sysroot(cfg)} {extra}"
         f"{_capped(cfg)} bash src/ops/lightning/setup_studio.sh",
     ]))  # fmt: skip
 
