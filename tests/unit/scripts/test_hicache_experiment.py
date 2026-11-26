@@ -14,6 +14,8 @@ import pytest
 import yaml
 from script_loader import load_script
 
+from shared.config import load_experiment
+
 steps = load_script("ops/plan_steps")
 acc = load_script("vendors/modal/accounts")
 cmp = load_script("analysis/hicache_compare")
@@ -77,7 +79,7 @@ def test_the_experiment_file_is_what_the_plan_builds(plan, exp_file):
         repeats=json.loads(p["VALIDATE_REPEATS"]),
         warmup_s=float(p["VALIDATE_WARMUP_S"]),
     )
-    written = yaml.safe_load((ROOT / f"configs/experiments/{exp_file}.yaml").read_text())
+    written = load_experiment(ROOT / f"configs/experiments/{exp_file}.yaml")
     assert levels == [260, 520]
     assert written == {**built, "name": f"l4-{exp_file.removesuffix('-l4')}"}
     assert written["search"]["warmup_s"] == 1200 and written["search"]["stationary_start"]

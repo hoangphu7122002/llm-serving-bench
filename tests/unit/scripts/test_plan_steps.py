@@ -5,6 +5,8 @@ from pathlib import Path
 import pytest
 from script_loader import load_script
 
+from shared.config import load_experiment
+
 steps = load_script("ops/plan_steps")
 
 PROBE = {
@@ -809,9 +811,9 @@ def test_capacity_l40s_plans_search_from_1350_with_the_l40s_levels_reused():
 
 # ---- quality of another engine (plan quality-vllm, GPU session #11a) --------------------------------------
 def quality_vllm_exp() -> dict:
-    from shared.config import CONFIG_DIR, read_yaml
+    from shared.config import CONFIG_DIR, load_experiment
 
-    return read_yaml(CONFIG_DIR / "experiments" / "quality-vllm.yaml")
+    return load_experiment(CONFIG_DIR / "experiments" / "quality-vllm.yaml")
 
 
 def test_an_entry_with_its_own_engine_takes_no_session_flags():
@@ -1326,8 +1328,6 @@ def test_moe_plans_probe_two_variants_then_search_the_30b_on_two_gpus():
     import json
     from pathlib import Path
 
-    import yaml
-
     probe, cap = steps.load_plan("moe-l4-probe"), steps.load_plan("moe-l4-capacity")
     root = Path(__file__).parents[3]
     for n in ("moe-l4-probe", "moe-l4-capacity"):
@@ -1335,7 +1335,7 @@ def test_moe_plans_probe_two_variants_then_search_the_30b_on_two_gpus():
             "DO NOT run before the owner says so"
             in (root / f"configs/plans/{n}.yaml").read_text().splitlines()[0]
         )
-    exp = yaml.safe_load((root / probe["params"]["PROBE_EXP"]).read_text())
+    exp = load_experiment(root / probe["params"]["PROBE_EXP"])
     assert exp["model"] == "qwen3-30b-a3b-fp8" and set(exp["variants"]) == {"tp2", "ep2"}
     assert exp["variants"]["ep2"]["ep-size"] == 2 and exp["variants"]["tp2"]["tp-size"] == 2
     assert probe["steps"][1] == "probe" and probe["params"]["PROBE_MODE"] == "plain"
@@ -1663,7 +1663,6 @@ def test_dry_workload_keeps_the_classes_and_fixes_a_short_think_time():
 
 
 def test_embed_capacity_plans_probe_the_embedding_model_alone_on_sglang_and_vllm():
-    import yaml
 
     root = Path(__file__).parents[3]
     for name, session in (("one-l4-embed-capacity-sglang", "28a"), ("one-l4-embed-capacity-vllm", "28b")):
@@ -1675,7 +1674,7 @@ def test_embed_capacity_plans_probe_the_embedding_model_alone_on_sglang_and_vllm
         assert plan["steps"] == ["record", "probe", "report", "push"] and plan["dry_skip"] == ["record"]
         p = plan["params"]
         assert p["PROBE_MODE"] == "embedding"
-        exp = yaml.safe_load((root / p["PROBE_EXP"]).read_text())
+        exp = load_experiment(root / p["PROBE_EXP"])
         assert exp["model"] == "qwen3-embedding-0.6b" and exp["probe"]["concurrency"] == [
             1,
             2,
@@ -1694,13 +1693,13 @@ def test_embed_capacity_plans_probe_the_embedding_model_alone_on_sglang_and_vllm
         n_levels = len(exp["probe"]["concurrency"]) + len(req["batch"]["concurrency"])
         level_s = exp["probe"]["warmup_s"] + exp["probe"]["max_measure_s"]
         assert n_levels * level_s < 20 * 60  # the whole ladder < 20 min
-    sg = yaml.safe_load((root / "configs/experiments/embed-capacity-sglang.yaml").read_text())
+    sg = load_experiment(root / "configs/experiments/embed-capacity-sglang.yaml")
     (args,) = sg["variants"].values()
     assert sg["engine"] == "sglang-default" and args["is-embedding"] and args["disable-radix-cache"]
     assert args["context-length"] == 2048 and args["max-prefill-tokens"] >= 32 * 513
     assert "PROBE_ENGINE" not in steps.load_plan("one-l4-embed-capacity-sglang")["params"]
     assert steps.load_plan("one-l4-embed-capacity-vllm")["params"]["PROBE_ENGINE"] == "vllm"
-    vl = yaml.safe_load((root / "configs/experiments/embed-capacity-vllm.yaml").read_text())
+    vl = load_experiment(root / "configs/experiments/embed-capacity-vllm.yaml")
     (va,) = vl["variants"].values()
     assert vl["engine"] == "vllm-default" and (va["runner"], va["convert"]) == ("pooling", "embed")
     assert va["enable-prefix-caching"] is False and va["no-enable-prefix-caching"] is True
