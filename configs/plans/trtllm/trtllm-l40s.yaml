@@ -10,7 +10,7 @@
 #   configs/slo.yaml, 30 s warm-up, 10-min windows, stationary start, seed 0), FP8 weights + FP8 KV, prefix reuse on (TRT-LLM:
 #   kv_cache_config.enable_block_reuse, the preset's default), token budget 256 (max_num_tokens = vLLM max-num-batched-tokens 256).
 # Levels: VALIDATE_USERS (base levels levels/U=<n>, seed 0 = the SAME request stream as the reused levels below), one engine start:
-#   U    SGLang chunk 256 (std / relaxed / strict)    vLLM triton 256 (std / relaxed / strict)     source (docs/reports/results-slo-table.md)
+#   U    SGLang chunk 256 (std / relaxed / strict)    vLLM triton 256 (std / relaxed / strict)     source (docs/results/results-slo-table.md)
 #   1350 0.982 / 1.000 / 0.886  (9a)                  0.985 / 1.000 / 0.881  (9b)                   both pass standard
 #   1518 0.849 / 0.964 / 0.617  (10a)                 0.959 / 0.998 / 0.801  (10b)                  SGLang fails, vLLM passes standard
 #   1687 0.733 / 0.918 / 0.473  (10a)                 0.883 / 0.982 / 0.649  (10b)                  both fail standard, both pass relaxed

@@ -48,7 +48,7 @@ NOTE12_USERS = (("paper, datasheet + Little", 5301), ("paper + prefill 17 % + 7.
 ARCH = {"layers": 36, "hidden": 2560, "heads": 32, "kv_heads": 8, "head_dim": 128, "inter": 9728, "vocab": 151936,
         "params": 4_022_468_096}
 
-# Standard-tier edges (users) and price. Edges: docs/reports/final-capacity-summary.md (L4) and results-slo-table.md runs
+# Standard-tier edges (users) and price. Edges: docs/results/final-capacity-summary.md (L4) and results-slo-table.md runs
 # 9a/10a (L40S SGLang, 1434 holds 0.914, 1518 fails 0.849), 9b/10b (L40S vLLM, 1602 holds 0.934, 1687 fails 0.883).
 # Price per GPU-hour, GPU only: CHANGELOG Step 164 (L4 0.80), docs/plan/roadmap-features.md and Step 165 (L40S 1.95).
 EDGES = (

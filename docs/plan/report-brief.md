@@ -5,7 +5,7 @@ From the coordinator session (triton-06), 2026-10-23. The student (Nguyen Dac Ho
 ## First, read
 
 1. `docs/plan/deliverables.md`: spine, coverage matrix, the 10 chapters, figure policy, schedule (on branch `origin/docs/deliverables-plan`, PR #192, if not merged yet: `git show origin/docs/deliverables-plan:docs/plan/deliverables.md`).
-2. `AGENTS.md`, `docs/reference/project-brief.md`, `docs/plan/roadmap.md`, `docs/reports/final-capacity-summary.md`, `docs/reports/results-slo-table.md`, and `docs/CHANGELOG.md` (Steps 132-153 are the endpoint work).
+2. `AGENTS.md`, `docs/reference/project-brief.md`, `docs/plan/roadmap.md`, `docs/results/final-capacity-summary.md`, `docs/results/results-slo-table.md`, and `docs/CHANGELOG.md` (Steps 132-153 are the endpoint work).
 3. The LaTeX scaffold: branch `origin/feat/report-scaffold` (PR #193, files in `report/`: `main.tex`, ten chapter files with outlines, `common/` with `\fig` and `\todofig`, `Makefile` with `make pdf` and `make overleaf`, `README.md` with the writing rules). Base your work on it (or on main once it is merged).
 4. Style reference for the setup, read-only: `~/Desktop/stuff/servant-thesis/latex` (the student's other thesis; its TT1 and TT2 are 57 and 84 pages with 23 figures; each chapter there had fact-check and human-check passes recorded as QA files). Never read `.env` or token files there.
 5. Research notes for chapter 7 and the seminar (outside the repo): `/private/tmp/claude-501/-Users-hoangphu-Triton/de152e8c-63f3-4766-9ff2-76bcdff00dde/scratchpad/kv-research/{dynamo,tensorrt-llm,open-frameworks,seminar-extras}.md`. Keep their UNVERIFIED marks.

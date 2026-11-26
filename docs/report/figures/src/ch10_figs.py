@@ -1,7 +1,7 @@
 """Chapter 10 figures. Re-draw with:  python3 docs/report/figures/src/ch10_figs.py
 
-Inputs : numbers copied with their source in the constants below (docs/reports/final-capacity-summary.md,
-         docs/reports/results-slo-table.md, CHANGELOG steps 158, 167, 168); docs/report/figures/data/ch09-curves.csv.
+Inputs : numbers copied with their source in the constants below (docs/results/final-capacity-summary.md,
+         docs/results/results-slo-table.md, CHANGELOG steps 158, 167, 168); docs/report/figures/data/ch09-curves.csv.
 Outputs: docs/report/figures/data/ch10-*.csv and docs/report/figures/fig-ch10-*.png
 """
 from __future__ import annotations
@@ -75,7 +75,7 @@ def fig_evidence():
 # ---------------------------------------------------------------------------------------------------------------
 # Figure 2: users per GPU and per USD of GPU rent per hour at the three tiers.
 # (holds, fails, seeds at holds) per layout and tier; None = no level passes.
-# L4: docs/reports/final-capacity-summary.md and results-slo-table.md; L40S (SGLang): results-slo-table.md sessions 9a, 9b, 10a, 10b.
+# L4: docs/results/final-capacity-summary.md and results-slo-table.md; L40S (SGLang): results-slo-table.md sessions 9a, 9b, 10a, 10b.
 CAP = {
     "1xL4": {"gpus": 1, "price": 0.80, "strict": (None, 150, 3), "standard": (225, 260, 3), "relaxed": (260, 560, 3)},
     "2xL4": {"gpus": 2, "price": 0.80, "strict": (None, 400, 3), "standard": (640, 800, 3), "relaxed": (800, 1100, 3)},

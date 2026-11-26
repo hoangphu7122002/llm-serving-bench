@@ -8,9 +8,9 @@ Files audited:
 
 Checked against:
 - docs/notes 04, 10, 11, 12, 13, 14, 15, 20, 26, 32, 39 and 40
-- `docs/reports/results-slo-table.md` and `final-capacity-summary.md`
+- `docs/results/results-slo-table.md` and `final-capacity-summary.md`
 - `docs/CHANGELOG.md`
-- `config/slo.yaml` and `workloads/specs/assistant-mix.yaml`
+- `config/slo.yaml` and `configs/workloads/assistant-mix.yaml`
 - the step 3 and step 5 code under `src/workload/analysis/`
 - `docs/report/figures/src/ch03_extract.py` and `ch03_figs.py`
 - the 23 figure PNGs, and both rendered PDFs (`build/main.pdf`, pages 9-24 for Chapter 1 and pages 9-30 for Chapter 3)

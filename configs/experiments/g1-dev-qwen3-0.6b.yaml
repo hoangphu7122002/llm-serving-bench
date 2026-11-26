@@ -1,7 +1,7 @@
 # Development run: the whole pipeline on the smallest model (cheap, fast load). Numbers are NOT for the report.
 name: g1-dev-qwen3-0.6b
 model: qwen3-0.6b
-workload: workloads/specs/synthetic-1000x250.yaml
+workload: configs/workloads/synthetic-1000x250.yaml
 prompts: corpus                     # real text from data/corpus (make data-pull)
 sampling: {temperature: 0.7, top_p: 0.8, top_k: 20}   # production values from the model card
 # warm-up ≥ Z + R (30 s think + ~2 s answer) so users are spread out; ≥ 200 requests per level (notes/03)

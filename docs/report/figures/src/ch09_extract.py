@@ -217,7 +217,7 @@ def ablation(tab: pd.DataFrame) -> pd.DataFrame:
 
 
 def mix_cost() -> pd.DataFrame:
-    """Modelled GPU time per request (calibrated FP8 L4, decode batch 16) for the request mixes of workloads/specs/*.yaml,
+    """Modelled GPU time per request (calibrated FP8 L4, decode batch 16) for the request mixes of configs/workloads/*.yaml,
     from the class means of the traces (ch03-pd-shares.csv) and the per-token costs of ch03-pd-costs.csv (Chapter 3, Table 3.x)."""
     sh = pd.read_csv(DATA / "ch03-pd-shares.csv")
     co = pd.read_csv(DATA / "ch03-pd-costs.csv")

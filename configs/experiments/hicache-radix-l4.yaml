@@ -14,7 +14,7 @@ engine_args:
   kv-cache-dtype: fp8_e4m3
   chunked-prefill-size: 256
   enable-cache-report: true
-workload: workloads/specs/assistant-mix.yaml
+workload: configs/workloads/assistant-mix.yaml
 sampling:
   temperature: 0
 canary:

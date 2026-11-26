@@ -14,7 +14,7 @@ margin_s: 600
 params:
   VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
   VALIDATE_MODEL: qwen3-vl-4b-fp8
-  VALIDATE_WORKLOAD: workloads/specs/vlm-images.yaml
+  VALIDATE_WORKLOAD: configs/workloads/vlm-images.yaml
   VALIDATE_ENGINE: vllm-default
   VALIDATE_ENGINE_ARGS: '{"linear-backend": "triton", "max-model-len": 8192, "max-num-batched-tokens": 2048, "max-num-seqs": 64, "limit-mm-per-prompt.image": 1, "limit-mm-per-prompt.video": 0}'
   VALIDATE_REPEATS: '{"levels": [350], "seeds": [1, 2, 3]}'

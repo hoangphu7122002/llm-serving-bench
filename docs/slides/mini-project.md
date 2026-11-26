@@ -174,7 +174,7 @@ We use three public traces: Azure conversation with 27.3 million requests, Azure
 > About 29 % of the prompts in our load are 3,000 tokens or longer: their prefill alone passes 0.5 s
 
 <!--
-This is the cumulative distribution of prompt length for the three traces, on a log axis. Most prompts are short, but each curve has a long tail. The dashed line is 3,000 tokens. On the L4 a prompt of that size needs more than half a second just to be read, before the first token can appear, and in our load generator about 29 percent of prompts are at least that long. Medians are 340 to 1,930 tokens, p99 is 3.5 to 7.7 thousand, and the longest prompt, in BurstGPT, is 126 thousand tokens. This long tail is the reason the strict tier will never pass later. Sources: results/traces/lengths.csv and docs/reports/final-capacity-summary.md.
+This is the cumulative distribution of prompt length for the three traces, on a log axis. Most prompts are short, but each curve has a long tail. The dashed line is 3,000 tokens. On the L4 a prompt of that size needs more than half a second just to be read, before the first token can appear, and in our load generator about 29 percent of prompts are at least that long. Medians are 340 to 1,930 tokens, p99 is 3.5 to 7.7 thousand, and the longest prompt, in BurstGPT, is 126 thousand tokens. This long tail is the reason the strict tier will never pass later. Sources: results/traces/lengths.csv and docs/results/final-capacity-summary.md.
 -->
 
 ---
@@ -398,7 +398,7 @@ A user only occupies the GPU while waiting for an answer
 > The paper model says thousands, Little's law on measurements says hundreds, the real edge is lower still
 
 <!--
-Little's law turns requests in flight into users. A user occupies the GPU only while waiting for an answer, not while reading and thinking, so users equal concurrency times think time plus response time, divided by response time. The illustration: thirty requests in flight, thirty seconds of thinking and ten seconds of waiting give 120 users. Now apply it. The paper model with datasheet numbers predicts 3,907, 5,301 and 5,933 users for the three tiers. A concurrency search on a real L4, with a mean think time of 351.5 seconds, gives about 219, 498 and 1,297 users by Little's law. The measured edge is lower still: strict never passes, standard is borderline at 225, relaxed holds at 260. Validation at 498 users gave 0.76 at the standard tier, a fail. Sources: docs/notes/07 section 3, docs/notes/12 section 1, docs/reports/final-capacity-summary.md.
+Little's law turns requests in flight into users. A user occupies the GPU only while waiting for an answer, not while reading and thinking, so users equal concurrency times think time plus response time, divided by response time. The illustration: thirty requests in flight, thirty seconds of thinking and ten seconds of waiting give 120 users. Now apply it. The paper model with datasheet numbers predicts 3,907, 5,301 and 5,933 users for the three tiers. A concurrency search on a real L4, with a mean think time of 351.5 seconds, gives about 219, 498 and 1,297 users by Little's law. The measured edge is lower still: strict never passes, standard is borderline at 225, relaxed holds at 260. Validation at 498 users gave 0.76 at the standard tier, a fail. Sources: docs/notes/07 section 3, docs/notes/12 section 1, docs/results/final-capacity-summary.md.
 -->
 
 ---
@@ -570,7 +570,7 @@ The prefix cache, SGLang's radix tree, keeps the KV of prompts already processed
 > SGLang and vLLM are the same within noise; TensorRT-LLM misses the standard tier on an L4 even with budget 2,048
 
 <!--
-We compared the three engines with the same FP8 configuration and the same load. SGLang is our main engine: with three seeds the standard tier is borderline at 225 users, 0.906 plus or minus 0.017, and fails at 260. vLLM looks better in single seeds, 0.912 at 300, but three seeds at 320 give 0.861 plus or minus 0.045, so the two are the same within noise. vLLM needed one non-default setting, the Triton linear backend: its default Marlin FP8 path scored 0.607 at 450 users against 0.825. TensorRT-LLM with the shared budget of 256 gave 0.667 and 0.672, far below, so we stopped at the decision gate; it needed a release-candidate container. Later we found that budget 256 is a mis-setting for this engine (next slide) and reran it with 2,048: it still fails, 0.767 to 0.789. Sources: docs/notes/22-trtllm.md, docs/reports/results-slo-table.md, docs/notes/15, CHANGELOG steps 190 and 191.
+We compared the three engines with the same FP8 configuration and the same load. SGLang is our main engine: with three seeds the standard tier is borderline at 225 users, 0.906 plus or minus 0.017, and fails at 260. vLLM looks better in single seeds, 0.912 at 300, but three seeds at 320 give 0.861 plus or minus 0.045, so the two are the same within noise. vLLM needed one non-default setting, the Triton linear backend: its default Marlin FP8 path scored 0.607 at 450 users against 0.825. TensorRT-LLM with the shared budget of 256 gave 0.667 and 0.672, far below, so we stopped at the decision gate; it needed a release-candidate container. Later we found that budget 256 is a mis-setting for this engine (next slide) and reran it with 2,048: it still fails, 0.767 to 0.789. Sources: docs/notes/22-trtllm.md, docs/results/results-slo-table.md, docs/notes/15, CHANGELOG steps 190 and 191.
 -->
 
 ---
@@ -617,7 +617,7 @@ We reran TensorRT-LLM on one L4 with the larger token budget of 2,048, FP8 weigh
 > About 225 users at the standard tier; the strict tier never passes
 
 <!--
-The result of the one-GPU work. The figure shows the share of requests inside each tier against the number of users. Thin lines are single-seed levels; the dots with error bars are three seeds. The dashed line is the 0.90 pass line. Standard sits just around it at 225 users: mean 0.906, but mean minus one standard deviation is 0.889, just under our pass rule, so we call it borderline. At 260 it fails. Relaxed holds at 260 and fails by 560. Strict never passes, whatever the number of users, because about 29 percent of prompts have at least 3,000 tokens and their prefill alone takes more than half a second. All values are FP8 weights and KV, SGLang, chunk 256. The edge between 225 and 260 was not pinned because the 240 level was cut by a cancelled run. Source: docs/reports/final-capacity-summary.md.
+The result of the one-GPU work. The figure shows the share of requests inside each tier against the number of users. Thin lines are single-seed levels; the dots with error bars are three seeds. The dashed line is the 0.90 pass line. Standard sits just around it at 225 users: mean 0.906, but mean minus one standard deviation is 0.889, just under our pass rule, so we call it borderline. At 260 it fails. Relaxed holds at 260 and fails by 560. Strict never passes, whatever the number of users, because about 29 percent of prompts have at least 3,000 tokens and their prefill alone takes more than half a second. All values are FP8 weights and KV, SGLang, chunk 256. The edge between 225 and 260 was not pinned because the 240 level was cut by a cancelled run. Source: docs/results/final-capacity-summary.md.
 -->
 
 ---
@@ -671,7 +671,7 @@ Prompts of 3,000 tokens or more go to one replica, short ones to the other: a sh
 > About 225, 320 and 300 users per GPU: close to linear, and no cheaper user after two GPUs
 
 <!--
-With two or four GPUs the best layout we measured is two independent replicas, with a router that sends long prompts, 3,000 tokens or more, to one group and short prompts to the other. A short question then no longer waits behind a long prefill, which was the head-of-line blocking we saw on one GPU. With two L4 the standard tier holds at 640 users, 0.931 plus or minus 0.014 over three seeds, and fails at 800: that is 2.5 to 2.8 times the single-GPU edge, more than two times because of the routing. With four L4, two long and two short, it holds at 1,200 and fails at 1,500 on one seed; the edge is 1.9 times the two-GPU edge. Per GPU that is about 225, 320 and 300 users, so a user is not cheaper after two GPUs. Source: docs/reports/final-capacity-summary.md and docs/notes/16.
+With two or four GPUs the best layout we measured is two independent replicas, with a router that sends long prompts, 3,000 tokens or more, to one group and short prompts to the other. A short question then no longer waits behind a long prefill, which was the head-of-line blocking we saw on one GPU. With two L4 the standard tier holds at 640 users, 0.931 plus or minus 0.014 over three seeds, and fails at 800: that is 2.5 to 2.8 times the single-GPU edge, more than two times because of the routing. With four L4, two long and two short, it holds at 1,200 and fails at 1,500 on one seed; the edge is 1.9 times the two-GPU edge. Per GPU that is about 225, 320 and 300 users, so a user is not cheaper after two GPUs. Source: docs/results/final-capacity-summary.md and docs/notes/16.
 -->
 
 ---
@@ -1009,7 +1009,7 @@ Follow one request. The gateway maps the API key to a department, applies a work
 > Idle means no GPU container; the first request after idle waits for a start
 
 <!--
-The scaler is a small rule engine. A pool at zero replicas shows no load, so a refused request is itself the signal to scale up. Otherwise it scales up when in-flight requests stay at or above 70 percent of capacity for 30 seconds, with a cooldown of 60 seconds. It scales down when in-flight stays under 10 percent of capacity for 300 seconds, one replica at a time, with a longer cooldown. The minimum is zero, so an idle service holds no GPU container, and Modal bills per second. The first request after an idle period waits for a start, which the snapshot cut to seconds. The figure is a simulation, not a measurement: with a minimum of one replica and a four-minute start, autoscaling costs 42 dollars a day on a weekday against 77 for a fixed four-GPU fleet, 46 percent less, and 19 on a weekend, at 0.80 dollars per L4-hour. On the AWS side everything is pay per use, with a one dollar budget alarm; the monthly AWS bill was not measured. Sources: scaler config, notes 24, 25, docs/reports/autoscale-sim.md.
+The scaler is a small rule engine. A pool at zero replicas shows no load, so a refused request is itself the signal to scale up. Otherwise it scales up when in-flight requests stay at or above 70 percent of capacity for 30 seconds, with a cooldown of 60 seconds. It scales down when in-flight stays under 10 percent of capacity for 300 seconds, one replica at a time, with a longer cooldown. The minimum is zero, so an idle service holds no GPU container, and Modal bills per second. The first request after an idle period waits for a start, which the snapshot cut to seconds. The figure is a simulation, not a measurement: with a minimum of one replica and a four-minute start, autoscaling costs 42 dollars a day on a weekday against 77 for a fixed four-GPU fleet, 46 percent less, and 19 on a weekend, at 0.80 dollars per L4-hour. On the AWS side everything is pay per use, with a one dollar budget alarm; the monthly AWS bill was not measured. Sources: scaler config, notes 24, 25, docs/results/autoscale-sim.md.
 -->
 
 ---
@@ -1245,7 +1245,7 @@ Last, we measured the SLO through the gateway on one real L4. Simulated users wi
 | 2 × L4, length-aware | 640 holds, 800 fails (3 seeds) | ~320 | ~400 |
 | 4 × L4, 2 long + 2 short | 1,200 holds, 1,500 fails (1 seed) | ~300 | ~375 |
 
-<p class="small">Cost assumes USD 0.80 per L4-hour (Modal list price, GPU only; CPU and memory add about 40 %). Strict never passes, on any layout (about 0.60, 0.55 to 0.63, 0.67). Source: docs/reports/final-capacity-summary.md.</p>
+<p class="small">Cost assumes USD 0.80 per L4-hour (Modal list price, GPU only; CPU and memory add about 40 %). Strict never passes, on any layout (about 0.60, 0.55 to 0.63, 0.67). Source: docs/results/final-capacity-summary.md.</p>
 
 <div class="cards">
 <div class="card sage">
@@ -1274,7 +1274,7 @@ TP=2, prefill/decode split, sticky routing, threshold 4,000, admission control (
 > The best price is two L4: about 400 users per dollar-hour
 
 <!--
-The summary table of the whole study. For each layout, the number of users at the standard edge, per GPU, and per dollar-hour at an assumed 0.80 dollars per L4-hour, GPU only. One L4: about 225 users, borderline, 281 per dollar-hour. Two L4 with length-aware routing: 640 users hold and 800 fail, three seeds, about 320 per GPU and 400 per dollar-hour. Four L4: 1,200 hold, 1,500 fail on one seed, about 300 per GPU and 375 per dollar-hour. So scaling is close to linear but a user is not cheaper beyond two GPUs. Strict never passes on any layout. The edge of four GPUs between 1,200 and 1,500 is not pinned. The price is the Modal list price of the GPU alone, not a bill; adding CPU and memory (about 0.32 dollars per hour) raises every dollar figure by 40 percent, so read the dollar columns as relative. Every number is a cell of the SLO table in docs/reports/results-slo-table.md.
+The summary table of the whole study. For each layout, the number of users at the standard edge, per GPU, and per dollar-hour at an assumed 0.80 dollars per L4-hour, GPU only. One L4: about 225 users, borderline, 281 per dollar-hour. Two L4 with length-aware routing: 640 users hold and 800 fail, three seeds, about 320 per GPU and 400 per dollar-hour. Four L4: 1,200 hold, 1,500 fail on one seed, about 300 per GPU and 375 per dollar-hour. So scaling is close to linear but a user is not cheaper beyond two GPUs. Strict never passes on any layout. The edge of four GPUs between 1,200 and 1,500 is not pinned. The price is the Modal list price of the GPU alone, not a bill; adding CPU and memory (about 0.32 dollars per hour) raises every dollar figure by 40 percent, so read the dollar columns as relative. Every number is a cell of the SLO table in docs/results/results-slo-table.md.
 -->
 
 ---

@@ -33,7 +33,7 @@
 | overload at 4 | answer, do not reject; log and alert (tier fallback to relaxed is a later option) |
 - Users are estimated from in-flight with Little's law (U ~ in-flight x (response time + think time) / response time); the in-flight values measured at the passing levels (U=1200: long p95 14 / 7, short p95 17 / 15) are the check.
 
-## 4. Simulation (offline, `scripts/analysis/autoscale_sim.py`, [autoscale-sim.md](../reports/autoscale-sim.md))
+## 4. Simulation (offline, `scripts/analysis/autoscale_sim.py`, [autoscale-sim.md](../results/autoscale-sim.md))
 Assumptions: edges 225 / 640 / 1200, a replica takes 3 min to start (costs, serves nothing), $1.1 per L4-hour (estimate), a minute "violates" when U is above the edge of the ready replicas (no queue model).
 
 | profile | policy | cost / day | minutes over the edge |

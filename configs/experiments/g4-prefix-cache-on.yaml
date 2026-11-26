@@ -8,7 +8,7 @@
 name: g4-prefix-cache-on
 engine_args:
   enable-cache-report: true      # usage.prompt_tokens_details.cached_tokens → RequestRecord.cached_tok
-workload: workloads/specs/assistant-mix.yaml
+workload: configs/workloads/assistant-mix.yaml
 sampling: {temperature: 0}
 canary: {every_s: 30}
 # warm-up 5 min so sessions reach turns ≥ 2; one 10-min window (the step sets fixed / start / measure_s)

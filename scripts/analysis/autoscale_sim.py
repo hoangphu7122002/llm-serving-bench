@@ -1,6 +1,6 @@
 """Offline autoscaling simulation: cost and SLO-violation minutes of a 1 / 2 / 4 replica endpoint vs a static 4 x L4 (note 25).
 
-    python scripts/analysis/autoscale_sim.py [--out docs/reports/autoscale-sim.md]
+    python scripts/analysis/autoscale_sim.py [--out docs/results/autoscale-sim.md]
 
 CPU only, stdlib. One step = 1 minute. State n in {1, 2, 4} replicas (1 GPU each); capacity = the measured standard edge of that layout
 (EDGE); a replica that is starting costs money but serves nothing for START_MIN minutes. Users U(t) come from synthetic profiles.
@@ -143,7 +143,7 @@ def summarize() -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--out", default=str(ROOT / "docs/reports/autoscale-sim.md"))
+    ap.add_argument("--out", default=str(ROOT / "docs/results/autoscale-sim.md"))
     a = ap.parse_args()
     text = (
         "# Autoscaling simulation (note 25)\n\n"

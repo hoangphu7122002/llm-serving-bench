@@ -6,18 +6,15 @@ import json
 from pathlib import Path
 
 import pytest
-import yaml
 from script_loader import load_script
 
 from measure.search import level_estimate_s
-from shared.config import plan_path
+from shared.config import load_experiment, plan_path
 
 steps = load_script("ops/plan_steps")
 
 ROOT = Path(__file__).parents[3]
-BASE = yaml.safe_load(
-    (ROOT / "results/runs/20261009-1254_session4_quant-cache/configs/capacity-best.yaml").read_text()
-)
+BASE = load_experiment(ROOT / "results/runs/20261009-1254_session4_quant-cache/configs/capacity-best.yaml")
 CAP = {"tiers": [{"tier": "standard", "users_mean_z": 498.0}]}
 TRT, SOAK = steps.load_plan("trtllm-l4-b2048"), steps.load_plan("one-l4-soak-200")
 L4_CONTAINER_USD_PER_H = 0.80 + 4 * 0.0000131 * 3600 + 16 * 0.00000222 * 3600  # GPU + 4 CPU + 16 GiB = ~1.12

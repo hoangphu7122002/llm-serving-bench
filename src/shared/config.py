@@ -13,6 +13,7 @@ CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs"
 
 BASE = CONFIG_DIR / "base.yaml"
 PLANS_DIR = CONFIG_DIR / "plans"
+OLD_SPECS = "workloads/specs/"  # before 2026-11-26; run folders still say it
 
 
 def read_yaml(path: Path) -> dict:
@@ -29,8 +30,13 @@ def _merge(base: dict, over: dict) -> dict:
 
 def load_experiment(path: Path, base: Path = BASE) -> dict:
     """An experiment yaml on top of configs/base.yaml: the file states only what it changes
-    (nested keys merge). A full config (e.g. one written into a run folder) reads unchanged."""
-    return _merge(read_yaml(base) or {}, read_yaml(path) or {})
+    (nested keys merge). A full config (e.g. one written into a run folder) reads unchanged, except an old
+    `workloads/specs/<x>.yaml` path, which now points to configs/workloads/<x>.yaml (moved 2026-11-26)."""
+    exp = _merge(read_yaml(base) or {}, read_yaml(path) or {})
+    workload = exp.get("workload")
+    if isinstance(workload, str) and workload.startswith(OLD_SPECS):
+        exp["workload"] = "configs/workloads/" + workload.removeprefix(OLD_SPECS)
+    return exp
 
 
 def plan_path(name: str, plans: Path = PLANS_DIR) -> Path:

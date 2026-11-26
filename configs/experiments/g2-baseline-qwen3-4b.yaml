@@ -1,7 +1,7 @@
 # G2 baseline: SGLang defaults (Studio backends), Qwen3-4B-Instruct-2507 bf16, one L4, synthetic 1000 → 250.
 # Compare with `make predict` (same model, GPU and lengths). Every optimization is measured against this run.
 name: g2-baseline-qwen3-4b
-workload: workloads/specs/synthetic-1000x250.yaml
+workload: configs/workloads/synthetic-1000x250.yaml
 sampling: {temperature: 0.7, top_p: 0.8, top_k: 20}
 # start near half the paper prediction (make predict: ~140 users at standard) to skip tiny levels;
 # warm-up ≥ Z + R (30 s + ~12 s); ≥ 300 requests per level so attainment is not a coin flip (notes/03)

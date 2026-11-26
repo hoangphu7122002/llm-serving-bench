@@ -26,4 +26,4 @@ This repo already works the second way: `modal run --detach`, plan steps with `.
 2. **Preemption while serving.** Router in front with retry, >= 2 replicas, stateless replicas. Our router (`src/gateway`) already returns 503 + Retry-After under admission control.
 3. **GPU queue.** A 2-4 GPU container may wait 10-20 min: many 1-GPU replicas are easier to get than one TP server. Our best layouts are replicas (2 long + 2 short), so this fits.
 4. **Autoscaling.** The benchmarks measure a steady load on a fixed number of replicas. Not measured: time to add a replica, behaviour on a sudden spike, cost of scale-to-zero. Needed before any claim about a serverless service.
-5. **Cost.** Per-second billing helps only with low or bursty load; at steady high load the users-per-$/h table ([final-capacity-summary](../reports/final-capacity-summary.md)) is what counts.
+5. **Cost.** Per-second billing helps only with low or bursty load; at steady high load the users-per-$/h table ([final-capacity-summary](../results/final-capacity-summary.md)) is what counts.

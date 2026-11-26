@@ -1,7 +1,7 @@
 # Plan one-l4-vlm-capacity-sglang — DRAFT, NOT RUN. DO NOT run before the owner says so: do not start, schedule or `make dry` it for a session until then.
 # VLM pool, capacity search (note 28): how many simulated users sending IMAGE requests does Qwen3-VL-4B-Instruct-FP8 hold on ONE L4 alone (SGLang)?
 #   Every user sends ONE request per visit: one synthetic 1024 x 1024 image (~1024 image tokens, new pixels each time) + a 200-token text,
-#   300 streamed answer tokens; think time = the assistant-mix trace fit (mean ~351 s) -> workloads/specs/vlm-images.yaml (class `vlm`, single turn).
+#   300 streamed answer tokens; think time = the assistant-mix trace fit (mean ~351 s) -> configs/workloads/vlm-images.yaml (class `vlm`, single turn).
 # BEFORE the run: the VL weights are already in the backup account's models Volume (25c / 26a downloaded them); nothing to download.
 # Run (Modal, 1 x L4, backup account, spawned: the laptop may sleep):
 #   python src/ops/modal/cli.py --account backup session --plan one-l4-vlm-capacity-sglang --session 27a --gpu L4 --hours 1.2
@@ -33,7 +33,7 @@ margin_s: 600
 params:
   VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
   VALIDATE_MODEL: qwen3-vl-4b-fp8
-  VALIDATE_WORKLOAD: workloads/specs/vlm-images.yaml
+  VALIDATE_WORKLOAD: configs/workloads/vlm-images.yaml
   VALIDATE_ENGINE_ARGS: '{"mm-attention-backend": "triton_attn", "context-length": 8192, "chunked-prefill-size": 2048, "max-running-requests": 64, "mem-fraction-static": 0.85}'
   VALIDATE_SEARCH: '{"start": 50, "max_users": 1600, "rel_tol": 0.25, "tiers": ["standard"], "below_start": false}'
   VALIDATION_MEASURE_S: 600

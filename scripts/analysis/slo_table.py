@@ -1,6 +1,6 @@
-"""One table of measured SLO attainment for every load level in results/runs/ (docs/reports/results-slo-table.md).
+"""One table of measured SLO attainment for every load level in results/runs/ (docs/results/results-slo-table.md).
 
-    python scripts/analysis/slo_table.py [--runs results/runs] [--out docs/reports/results-slo-table.md]
+    python scripts/analysis/slo_table.py [--runs results/runs] [--out docs/results/results-slo-table.md]
 
 CPU only, stdlib + yaml. Reads the light files committed in git: <group>/levels/[rep<k>_]U=<U>.json (attainment, n,
 n_failed, client_lag_p99_ms), <group>/config.resolved.yaml and metadata.json (engine, layout, GPUs, and the noise-gate

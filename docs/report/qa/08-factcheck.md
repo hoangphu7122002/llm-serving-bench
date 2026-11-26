@@ -1,6 +1,6 @@
 # Fact-check: docs/report/chapters/08-serving-system.tex
 
-Checked against the repo, not copied from the draft. "Nxx" = docs/notes/xx, "CL n" = CHANGELOG step n, "SIM" = docs/reports/autoscale-sim.md and a rerun of `scripts/analysis/autoscale_sim.py` (offline, stdlib), "CAP" = docs/reports/final-capacity-summary.md, "EP" = `src/serve/` code and `configs/serve/` (read only), "CH1/CH6" = chapters 1 and 6.
+Checked against the repo, not copied from the draft. "Nxx" = docs/notes/xx, "CL n" = CHANGELOG step n, "SIM" = docs/results/autoscale-sim.md and a rerun of `scripts/analysis/autoscale_sim.py` (offline, stdlib), "CAP" = docs/results/final-capacity-summary.md, "EP" = `src/serve/` code and `configs/serve/` (read only), "CH1/CH6" = chapters 1 and 6.
 
 ## Numbers and claims
 

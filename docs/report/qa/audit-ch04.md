@@ -2,7 +2,7 @@
 
 Date: 2026-10-23. File: `docs/report/chapters/04-performance-model.tex`. Line numbers refer to the draft before this revision (281 lines); the revised file was rewritten in place, so each item says what replaced the quoted text.
 
-Checked against `docs/report/STYLE.md`, the five systematic problems of `docs/report/qa/audit-ch01-ch03.md` (worktree report-ch01), `config/{hardware,models,slo}.yaml`, `src/predict/**`, `scripts/analysis/predict_vs_measured.py`, `results/analysis/predict/*.txt`, `docs/reports/results-slo-table.md`, notes 04, 07, 10, 11, 12, 14, 20, 26 and 32, the seven figure PNGs and the rendered pages. Number checks are in `docs/report/qa/04-factcheck.md`.
+Checked against `docs/report/STYLE.md`, the five systematic problems of `docs/report/qa/audit-ch01-ch03.md` (worktree report-ch01), `config/{hardware,models,slo}.yaml`, `src/predict/**`, `scripts/analysis/predict_vs_measured.py`, `results/analysis/predict/*.txt`, `docs/results/results-slo-table.md`, notes 04, 07, 10, 11, 12, 14, 20, 26 and 32, the seven figure PNGs and the rendered pages. Number checks are in `docs/report/qa/04-factcheck.md`.
 
 Severity: **B** = wrong on a number, definition or technical statement the chapter rests on; **S** = should fix; **N** = nit.
 

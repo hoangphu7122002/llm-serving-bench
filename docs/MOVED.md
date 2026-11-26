@@ -21,6 +21,8 @@ and `scripts/` is grouped by purpose. The first commit is a pure `git mv` (histo
 | `scripts/make_random_lora.py` | `scripts/data/make_random_lora.py` |
 | `config/` | `configs/` (+ `configs/base.yaml`; experiments now diff-only) |
 | `scripts/vendors/` (lightning, modal, dynamo) | `src/ops/` |
+| `workloads/specs/` | `configs/workloads/` (an old run config's `workload:` path is mapped on load) |
+| `docs/reports/` (result tables, session overviews) | `docs/results/` (`docs/report/` = the LaTeX report, unchanged) |
 | `configs/plans/<plan>.yaml` | `configs/plans/<family>/<plan>.yaml` (found by name: `make session PLAN=<plan>` unchanged) |
 | `gateway/domain.py` · `adapters.py` | `gateway/policies.py` · `proxy.py` |
 | `report/domain.py` · `adapters.py` | `report/tables.py` · `page.py` |

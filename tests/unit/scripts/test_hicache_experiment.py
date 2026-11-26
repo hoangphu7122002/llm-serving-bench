@@ -23,9 +23,7 @@ mem = load_ops("modal/hostmem_check")
 
 ROOT = Path(__file__).parents[3]
 RADIX, HIC = steps.load_plan("one-l4-hicache-radix"), steps.load_plan("one-l4-hicache-64")
-BASE = yaml.safe_load(
-    (ROOT / "results/runs/20261009-1254_session4_quant-cache/configs/capacity-best.yaml").read_text()
-)
+BASE = load_experiment(ROOT / "results/runs/20261009-1254_session4_quant-cache/configs/capacity-best.yaml")
 CAP = {"tiers": [{"tier": "standard", "users_mean_z": 498.0}]}
 HICACHE_FLAGS = {
     "enable-hierarchical-cache": True,

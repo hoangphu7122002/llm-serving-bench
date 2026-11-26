@@ -13,7 +13,7 @@ Checked against docs/notes (04-12, 14, 15, 21, 22, 40), docs/reports (final-capa
 | note 04 KV pool "3.95 GB left for KV" | 3.95 GB is free memory after CUDA-graph capture; pool = 52,311 tokens, K and V 3.59 GB each | server logs of spike base-4b and session 3 probe (lines "KV Cache is allocated", "avail mem=3.95 GB") |
 | tier-rule wording ("p90" in GLOSSARY / config comments) | rule = request-level share >= 0.90 (pass_ratio), 3 seeds: mean - sd >= 0.90; sentence about the glossary replaced by "not the 90th percentile of a latency" | config/slo.yaml; SLO header |
 | relaxed baseline edge 30 users (N04) | 28: U=30 scores 0.897 (< 0.90), U=28 scores 0.948 | results/g2-baseline-qwen3-4b/20260927-151950/levels |
-| think time median 104 / p90 1,033 / mean 352 (N06) | 103 / 1,032 / 351.5 | workloads/specs/assistant-mix.yaml comment; capacity.json z_mean 351.502; chapter 3 |
+| think time median 104 / p90 1,033 / mean 352 (N06) | 103 / 1,032 / 351.5 | configs/workloads/assistant-mix.yaml comment; capacity.json z_mean 351.502; chapter 3 |
 
 ## Claims
 
@@ -251,7 +251,7 @@ Checked on 2026-11-01. "34a/34c/34b" = `results/runs/20261030-{1130,1420,1231}_s
 |---|---|---|---|---|
 | 1 | setup | Modal, one L4, FP8 + FP8 KV, block reuse, chunked prefill, max_num_tokens 2,048, U 150/225/300, seed 1; 34c same plan and seed, new container; noise label clean | `config/plans/trtllm-l4-b2048.yaml` header; CHANGELOG steps 190, 191 | ok |
 | 2 | Table trtllm-l4 | strict 0.583/0.557, 0.511/0.528, 0.432/0.420; standard 0.767/0.768, 0.772/0.789, 0.788/0.776; relaxed 0.927/0.917, 0.935/0.933, 0.949/0.948; requests 288/289, 417/417, 553/553; no failure or reject | 34a, 34c "Every repeat" and tier tables (reject rate 0.000) | ok |
-| 3 | SGLang column | 0.898 (8a U150), 0.906 +- 0.017 (24a), 0.860 (4e U300) | `docs/reports/results-slo-table.md` rows 8a, 24a, 4e | ok |
+| 3 | SGLang column | 0.898 (8a U150), 0.906 +- 0.017 (24a), 0.860 (4e U300) | `docs/results/results-slo-table.md` rows 8a, 24a, 4e | ok |
 | 4 | half busy at 150 | util 50 % (34c) and 88 % (34a) at U150, 99 % at U300 in both | CHANGELOG steps 191 and 190 | ok; the two runs differ at U150 and the text gives both |
 | 5 | TPOT tail | TTFT p50 0.36-0.37 vs 0.30 s; TPOT p50 27 vs 23 ms; >50 ms 19.5 / 18.5 vs 1.0 %; 21.6 % at U150; p90 55/71/129 vs 30/31/40 ms | C192 | ok (hand-copied; parquet not in git) |
 | 6 | "about a fifth close to the 21-23 % that miss" | 1 - 0.767..0.789 = 0.211..0.233 | 34a/34c | ok, "overlap not counted" stated |

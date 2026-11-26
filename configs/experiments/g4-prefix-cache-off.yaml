@@ -4,7 +4,7 @@ name: g4-prefix-cache-off
 engine_args:
   enable-cache-report: true      # still reported: cached_tokens should be ~0
   disable-radix-cache: true
-workload: workloads/specs/assistant-mix.yaml
+workload: configs/workloads/assistant-mix.yaml
 sampling: {temperature: 0}
 canary: {every_s: 30}
 search: {warmup_s: 300, measure_s: 600}

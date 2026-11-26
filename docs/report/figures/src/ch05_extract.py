@@ -32,7 +32,7 @@ def levels_json(folder: Path, key: str = "U") -> pd.DataFrame:
     return pd.DataFrame(rows).sort_values("level").reset_index(drop=True)
 
 
-# ---------------------------------------------------------------- SLO table (docs/reports/results-slo-table.md)
+# ---------------------------------------------------------------- SLO table (docs/results/results-slo-table.md)
 def slo_rows() -> pd.DataFrame:
     """Parse the markdown table written by scripts/analysis/slo_table.py into one row per (session, config, U)."""
     out = []

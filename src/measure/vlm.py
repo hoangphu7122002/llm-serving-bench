@@ -9,7 +9,7 @@ meeting the VLM SLO (TTFT <= 2 s and TPOT <= 50 ms) against the owner's bar (>= 
 The image is built in memory (stdlib zlib, no Pillow): a mosaic of 32 x 32-pixel tiles whose colours come
 from a seed, so every request carries different pixels (no multimodal cache hit) at the same token count.
 
-A VLM POOL (workload class `vlm`, workloads/specs/vlm-images.yaml, note 28): the simulated users themselves
+A VLM POOL (workload class `vlm`, configs/workloads/vlm-images.yaml, note 28): the simulated users themselves
 send image requests in the closed loop (measure/users.py); ImagePrompts turns a `vlm` message into the
 same image + text content, the image seeded from the user's own rng (deterministic per seed, new pixels each).
 """

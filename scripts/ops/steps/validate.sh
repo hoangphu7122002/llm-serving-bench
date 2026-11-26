@@ -44,7 +44,7 @@
 #           sidecar_settings). Dry run: the fake engine answers /v1/embeddings. Kind "vlm" (plans one-l4-embed-vlm-sidecar*):
 #           a vision LLM; Poisson streamed chat requests with one synthetic image → levels/sidecar/<stem>.vlm.json
 #           (TTFT / TPOT p50/p95, attainment vs TTFT <= 2 s and TPOT <= 50 ms, verdict at >= 0.90).
-#           VALIDATE_WORKLOAD=workloads/specs/vlm-images.yaml (plans one-l4-vlm-capacity-*, note 28): a workload spec
+#           VALIDATE_WORKLOAD=configs/workloads/vlm-images.yaml (plans one-l4-vlm-capacity-*, note 28): a workload spec
 #           replacing the reused config's; class `vlm` = the users themselves send image requests (one synthetic
 #           image + text each, SLO TTFT x2 like rag / code). A dry run fixes its think time at 0.2 s (dry-workload).
 #           VALIDATE_SEARCH "below_start": false: a failing `start` ends the search at 0 (no probe of U = 1).

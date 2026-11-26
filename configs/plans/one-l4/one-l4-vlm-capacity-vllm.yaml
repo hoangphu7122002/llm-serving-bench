@@ -1,6 +1,6 @@
 # Plan one-l4-vlm-capacity-vllm — DRAFT, NOT RUN. DO NOT run before the owner says so: do not start, schedule or `make dry` it for a session until then.
 # VLM pool, capacity search (note 28): the twin of one-l4-vlm-capacity-sglang (27a) on vLLM 0.30.0: same model (Qwen3-VL-4B-Instruct-FP8), same
-#   image workload (workloads/specs/vlm-images.yaml: one 1024 x 1024 image + 200 text tokens, 300 answer tokens, trace think time), same search.
+#   image workload (configs/workloads/vlm-images.yaml: one 1024 x 1024 image + 200 text tokens, 300 answer tokens, trace think time), same search.
 # BEFORE the run: the VL weights are already in the backup account's models Volume (25c / 26a downloaded them); nothing to download.
 # Run (Modal, 1 x L4, backup account, spawned):
 #   python src/ops/modal/cli.py --account backup session --plan one-l4-vlm-capacity-vllm --session 27b --gpu L4 --hours 1.2
@@ -34,7 +34,7 @@ margin_s: 600
 params:
   VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
   VALIDATE_MODEL: qwen3-vl-4b-fp8
-  VALIDATE_WORKLOAD: workloads/specs/vlm-images.yaml
+  VALIDATE_WORKLOAD: configs/workloads/vlm-images.yaml
   VALIDATE_ENGINE: vllm-default
   VALIDATE_ENGINE_ARGS: '{"linear-backend": "triton", "max-model-len": 8192, "max-num-batched-tokens": 2048, "max-num-seqs": 64, "limit-mm-per-prompt.image": 1, "limit-mm-per-prompt.video": 0}'
   VALIDATE_SEARCH: '{"start": 50, "max_users": 1600, "rel_tol": 0.25, "tiers": ["standard"], "below_start": false}'

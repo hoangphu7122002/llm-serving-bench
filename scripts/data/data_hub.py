@@ -73,7 +73,7 @@ Each file keeps the license of its source:
 - `corpus/code.jsonl` — codeparrot-clean-valid Python files, only MIT / Apache-2.0 / BSD / ISC licensed files.
 - `corpus/code_instructions.jsonl` — CodeAlpaca-20k instructions (sahil2801/CodeAlpaca-20k), CC BY 4.0.
 - `traces/requests.parquet` (from tag `v2`) — request lengths and arrival times only, no text.
-  Schema `ts, source, kind, in_tok, out_tok, session_id, elapsed_s`, built by `workloads/adapters/traces.py`.
+  Schema `ts, source, kind, in_tok, out_tok, session_id, elapsed_s`, built by `src/workload/traces/download.py`.
   CC BY 4.0:
   - Azure LLM inference trace 2024 (Azure/AzurePublicDataset, conv + code, 1 week). Cite: Stojkovic et al.,
     "DynamoLLM: Designing LLM Inference Clusters for Performance and Energy Efficiency", HPCA 2025.

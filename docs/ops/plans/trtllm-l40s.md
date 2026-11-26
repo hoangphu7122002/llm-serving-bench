@@ -29,7 +29,7 @@ Reading rule (1 seed, noise about +-0.02-0.05 attainment near the edge, note 15)
 - else **same within noise**.
 - **Host tier pays** (30b vs 30a): standard +0.05 or more at 1518 or 1687 AND `server.log` shows the host pool allocated (else it is not a test).
 
-## 2. Reused baselines (do not re-measure; source `docs/reports/results-slo-table.md`, runs in `results/runs/`)
+## 2. Reused baselines (do not re-measure; source `docs/results/results-slo-table.md`, runs in `results/runs/`)
 
 | U | SGLang chunk 256: strict / std / relaxed (n) | run | vLLM triton 256: strict / std / relaxed (n) | run |
 |---|---|---|---|---|
@@ -109,7 +109,7 @@ Stop rules (any one = `python src/ops/modal/cli.py stop` now, then diagnose; nev
 
 ```bash
 make runs-pull SESSION=runs/${ID}_session30a_trtllm-l40s ARGS="--include 'validate/levels/*.json' 'report/*' '*.json' '*.txt'"
-python scripts/analysis/slo_table.py      # regenerates docs/reports/results-slo-table.md: 30a / 30b rows next to 9a / 9b / 10a / 10b
+python scripts/analysis/slo_table.py      # regenerates docs/results/results-slo-table.md: 30a / 30b rows next to 9a / 9b / 10a / 10b
 ```
 
 Per U, put TRT-LLM next to the two rows of section 2 and apply the rule of section 1. Also read: `smoke.json` `tpot_s` (decode speed alone),

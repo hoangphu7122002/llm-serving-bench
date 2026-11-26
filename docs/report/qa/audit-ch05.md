@@ -2,7 +2,7 @@
 
 Date: 2026-10-23. Skeptical read of `docs/report/chapters/05-single-gpu-optimisation.tex` as it stood before the revision (414 lines, PDF pages 33-59, 27 pages), against the five systematic problems of `report-ch01/report/qa/audit-ch01-ch03.md` and `docs/report/STYLE.md`.
 
-Checked against: docs/notes 04, 06, 07, 09, 10, 11, 12, 14, 15; `config/slo.yaml`; `docs/reports/final-capacity-summary.md`; `docs/report/figures/data/ch05-*.csv`; the 11 figure PNGs; the rendered PDF. The fact-check (`05-factcheck.md`) had already verified the numbers; this audit looks at definitions, mechanisms, duplication, template and figures.
+Checked against: docs/notes 04, 06, 07, 09, 10, 11, 12, 14, 15; `config/slo.yaml`; `docs/results/final-capacity-summary.md`; `docs/report/figures/data/ch05-*.csv`; the 11 figure PNGs; the rendered PDF. The fact-check (`05-factcheck.md`) had already verified the numbers; this audit looks at definitions, mechanisms, duplication, template and figures.
 
 Severity: **B** = wrong on a number, definition or mechanism the chapter rests on; **S** = should fix; **N** = nit (listed only when repeated).
 

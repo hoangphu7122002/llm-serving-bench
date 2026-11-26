@@ -1,7 +1,7 @@
-"""Chapter 1 data: attainment per load level of the final layouts, parsed from docs/reports/results-slo-table.md.
+"""Chapter 1 data: attainment per load level of the final layouts, parsed from docs/results/results-slo-table.md.
 
 Writes docs/report/figures/data/ch01-attainment.csv (one row per layout and load level) and ch01-capacity.csv
-(copy of the edge table of docs/reports/final-capacity-summary.md). Run:  python3 docs/report/figures/src/ch01_extract.py
+(copy of the edge table of docs/results/final-capacity-summary.md). Run:  python3 docs/report/figures/src/ch01_extract.py
 """
 from __future__ import annotations
 

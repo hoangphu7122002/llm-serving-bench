@@ -75,7 +75,7 @@ Legend: ✅ done · ⏳ in progress / approved · ⬜ not started · 💳 needs 
 |---|---|---|---|---|---|
 | F0 | Environment (Lightning Studio, SGLang 0.5.20, venv staging) + harness (simulator, metrics, capacity search, recording, quality tools, probe) | – | `make run` / `make probe` / `make quality` | 🖥 | ✅ notes 01, 03 |
 | F1 | Paper model: roofline, KV bytes/token, Little's law | – | `make predict` | 🖥 | ✅ |
-| F2 | Synthetic workload + token-exact prompts from real text (corpus v1 on HF) | – | `workloads/specs/*`, `make data-pull` | 🖥 | ✅ |
+| F2 | Synthetic workload + token-exact prompts from real text (corpus v1 on HF) | – | `configs/workloads/*`, `make data-pull` | 🖥 | ✅ |
 | F3 | Trace analysis (Azure 2024, BurstGPT, ShareGPT; 7 steps, DuckDB/Polars) → real workload spec | F2 | `assistant-mix.yaml` with real numbers, plots for slides | 🖥 | ✅ PRs #2 #3 #6–#13 |
 | F4 | Feasibility spike 1×L4 (FP8, prefix cache, chunked prefill, LoRA, FlashInfer, NGRAM, EAGLE3) | F0 | OK/FAIL list | 💳 ~0.8 | ✅ EAGLE3 left to F6 |
 | F5 | Baseline Qwen3-4B bf16 1×L4 + diagnosis | F0, F1, F2, F4 | 0 / 16 / 30 users; causes (a) + (b) | 💳 ~1.3 | ✅ note 04 |
@@ -131,7 +131,7 @@ Steps 0–1 are merged (PR #2, #3). Remaining steps, one PR each:
 | `f3-s4-arrivals` | Requests per minute over the day/week, peak ÷ mean (per hour), inter-arrival CV (> 1 = bursty), per source | – | `arrivals.csv` · `fig_arrivals.png` | peak factor and CV per source |
 | `f3-s5-sessions` | BurstGPT conversation sessions: turns per session, prompt growth per turn (history re-sent → prefix-cache potential = share of prompt tokens repeated from earlier turns) | – | `sessions.csv` · `fig_sessions.png` | turns distribution + estimated reusable-prefix share |
 | `f3-s6-think-time` | Think time Z per turn = `ts[next] − (ts + elapsed_s)` within a session; drop negatives and gaps > 1 h (a new visit); fit median / p90 | s5 | `think_time.csv` · `fig_think_time.png` | Z median / p90; share dropped |
-| `f3-s7-export-spec` | Write `workloads/specs/assistant-mix.yaml` from s2 (shares, lognormal median / p90 per class), s5 (turns), s6 (think time); validate generated sessions against the traces (KS test on in / out per class) | s2, s3, s4, s6 | updated spec + `validation.csv` | `WorkloadSpec.from_yaml` loads it; KS statistic per class reported |
+| `f3-s7-export-spec` | Write `configs/workloads/assistant-mix.yaml` from s2 (shares, lognormal median / p90 per class), s5 (turns), s6 (think time); validate generated sessions against the traces (KS test on in / out per class) | s2, s3, s4, s6 | updated spec + `validation.csv` | `WorkloadSpec.from_yaml` loads it; KS statistic per class reported |
 
 **Rules for every task**
 - Files: `src/workload/analysis/s<N>_<name>.py` (pure rules: thresholds, formulas — no polars,

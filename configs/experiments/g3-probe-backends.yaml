@@ -4,7 +4,7 @@
 # Variants ② … ⑨ each differ from `flashinfer` by ONE flag, so each effect can be read on its own.
 name: g3-probe-backends
 engine: sglang-default             # preset: Triton attention + PyTorch sampling (the G2 baseline)
-workload: workloads/specs/assistant-mix.yaml   # F3 s7; probe forces Z = 0
+workload: configs/workloads/assistant-mix.yaml   # F3 s7; probe forces Z = 0
 sampling: {temperature: 0.7, top_p: 0.8, top_k: 20}
 probe: {concurrency: [1, 4, 8, 16], warmup_s: 15, measure_s: 45, start_spread_s: 2.0}
 variants:

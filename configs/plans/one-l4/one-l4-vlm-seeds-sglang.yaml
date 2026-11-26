@@ -14,7 +14,7 @@ margin_s: 600
 params:
   VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
   VALIDATE_MODEL: qwen3-vl-4b-fp8
-  VALIDATE_WORKLOAD: workloads/specs/vlm-images.yaml
+  VALIDATE_WORKLOAD: configs/workloads/vlm-images.yaml
   VALIDATE_ENGINE_ARGS: '{"mm-attention-backend": "triton_attn", "context-length": 8192, "chunked-prefill-size": 2048, "max-running-requests": 64, "mem-fraction-static": 0.85}'
   VALIDATE_REPEATS: '{"levels": [350], "seeds": [1, 2, 3]}'
   VALIDATION_MEASURE_S: 600

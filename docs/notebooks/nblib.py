@@ -120,7 +120,7 @@ def engine_python() -> str:
     return out
 
 
-def mini_probe(name: str, variants: dict, *, concurrency=(1, 4, 8), workload="workloads/specs/assistant-mix.yaml",
+def mini_probe(name: str, variants: dict, *, concurrency=(1, 4, 8), workload="configs/workloads/assistant-mix.yaml",
                sampling=None, engine_args=None, model="qwen3-4b", engine="sglang-default", warmup_s=10, measure_s=30, min_requests=20,
                max_measure_s=60, fresh=False) -> pl.DataFrame:
     """Run `cli.probe` on a small generated experiment; returns its probe.parquet. Resumes unless fresh=True."""

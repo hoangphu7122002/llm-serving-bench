@@ -25,9 +25,7 @@ cmp = load_script("analysis/dynamo_compare")
 
 ROOT = Path(__file__).parents[3]
 MODAL = ROOT / "src" / "ops" / "modal"
-BASE = yaml.safe_load(
-    (ROOT / "results/runs/20261009-1254_session4_quant-cache/configs/capacity-best.yaml").read_text()
-)
+BASE = load_experiment(ROOT / "results/runs/20261009-1254_session4_quant-cache/configs/capacity-best.yaml")
 CAP = {"tiers": [{"tier": "standard", "users_mean_z": 498.0}]}
 TRT, HOST, DYN = (
     steps.load_plan("trtllm-l40s"),
@@ -60,7 +58,7 @@ def built(plan, engine_args=None):
 
 
 def test_trtllm_l40s_levels_are_the_ones_sglang_and_vllm_were_measured_at_with_the_same_config():
-    table = (ROOT / "docs/reports/results-slo-table.md").read_text()
+    table = (ROOT / "docs/results/results-slo-table.md").read_text()
     for u in users(TRT):  # the reused baseline rows exist for BOTH engines on the L40S
         assert f"| 1xL40S | sglang; fp8, kv fp8, chunk 256, flashinfer, mixed | {u} |" in table
         assert f"| 1xL40S | vllm; fp8, budget 256, linear triton | {u} |" in table

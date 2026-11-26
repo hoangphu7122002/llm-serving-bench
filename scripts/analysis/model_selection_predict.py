@@ -116,7 +116,7 @@ def request_bytes(c: dict, ctx: int) -> tuple[float, str]:
 
 def request_pool(n_sessions: int = 4000, seed: int = 7) -> list[tuple[str, int, int]]:
     """(class, prompt, answer) of every turn of sampled assistant-mix sessions, rescaled to the sent means."""
-    spec = WorkloadSpec.from_yaml((ROOT / "workloads/specs/assistant-mix.yaml").read_text())
+    spec = WorkloadSpec.from_yaml((ROOT / "configs/workloads/assistant-mix.yaml").read_text())
     rng = random.Random(seed)
     raw = [
         (s.class_name, t.context_tok, max(1, t.out_tok))
