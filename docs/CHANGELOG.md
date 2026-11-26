@@ -2109,3 +2109,10 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **Did:** `scripts/ops/steps/_lib.sh` `kill_own <pattern>` kills only processes whose `/proc/<pid>/environ` carries this session's `SESSION_ID` (every vendor exports it, engines inherit it); no SESSION_ID → nothing killed. `cleanup_engines` uses it for every engine pattern. Hot-patched on the box at once; the in-flight 40a rerun (0225, old function already loaded) was stopped by SIGKILL on its own SESSION_ID PIDs. Told law-rag-6c.
 - **Checked:** `tests/unit/scripts/test_cleanup_engines_scope.py` on the box (Linux /proc): own fake engine killed, another session's and an unset one spared (3 passed); law-rag's GPU1 PIDs unchanged before and after. Skipped on macOS.
 - **Open:** `src/measure/pd_vllm_matrix_io.py` still `pkill -f` between variants (Modal-only plan); must be scoped before any box use.
+
+## Step 216 — L40S box: push also sends the prompt corpus (2026-11-27)
+
+- **Why:** 40a run 0302 got its SGLang server up (Steps 213–214 work), then died at the first load level with `KeyError: 'rag'`. `data/corpus` is git-ignored, so the tracked-file push never sent it (Modal mounts it from the laptop).
+- **Did:** `push` (and `setup`, `check`, `session`) also rsyncs `data/corpus/` (31 MB), taken from this checkout or, in a worktree, from the main worktree. `--rsync-path="mkdir -p … && rsync"` because macOS openrsync has no `--mkpath`.
+- **Also seen:** box_guard flags every run `interference` while law-rag trains on GPU1 (`sibling_busy`, 15 events in 0302). The rule is unchanged; parity vs Modal will show whether it matters.
+- **Checked:** real `push` rc 0; box tests 35 passed; ruff clean.

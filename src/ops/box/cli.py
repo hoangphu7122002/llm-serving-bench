@@ -84,6 +84,27 @@ def push_step(cfg: dict) -> tuple[list[str], str]:
     return push_cmd(cfg), push_files(tracked_files())
 
 
+def corpus_dir() -> Path:
+    """data/corpus (git-ignored; prompts of every load test): this checkout's, else the main worktree's."""
+    own = ROOT / "data" / "corpus"
+    if own.is_dir():
+        return own
+    common = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--git-common-dir"],
+                            capture_output=True, text=True).stdout.strip()  # fmt: skip
+    return (ROOT / common).resolve().parent / "data" / "corpus"
+
+
+def corpus_cmd(cfg: dict) -> list[str]:
+    """rsync of the prompt corpus (Modal mounts it; 2026-11-27 40a died on KeyError 'rag' without it)."""
+    dst = f"{cfg['root']}/data/corpus/"
+    mk = f"--rsync-path=mkdir -p {shlex.quote(dst)} && rsync"  # macOS openrsync has no --mkpath
+    return ["rsync", "-az", mk, f"{corpus_dir()}/", f"{cfg['ssh']}:{dst}"]
+
+
+def push_steps(cfg: dict) -> list[tuple[list[str], str | None]]:
+    return [push_step(cfg), (corpus_cmd(cfg), None)]
+
+
 def pull_cmd(cfg: dict, run: str) -> list[str]:
     local = ROOT / "results" / "runs" / run
     return ["rsync", "-az", f"{cfg['ssh']}:{cfg['root']}/results/runs/{run}/", f"{local}/"]
@@ -339,11 +360,11 @@ def main(argv: list[str] | None = None) -> int:
     a = parse_args(argv)
     cfg = load_backend(a.backend)
     if a.verb == "setup":
-        return _do([push_step(cfg), (setup_cmd(cfg, a.engine), None)], a.dry_print)
+        return _do([*push_steps(cfg), (setup_cmd(cfg, a.engine), None)], a.dry_print)
     if a.verb == "check":
-        return _do([push_step(cfg), (check_cmd(cfg, a.backend), None)], a.dry_print)
+        return _do([*push_steps(cfg), (check_cmd(cfg, a.backend), None)], a.dry_print)
     if a.verb == "push":
-        return _do([push_step(cfg)], a.dry_print)
+        return _do(push_steps(cfg), a.dry_print)
     if a.verb == "status":
         return _do([(status_cmd(cfg), None)], a.dry_print)
     if a.verb == "stop":
@@ -361,7 +382,7 @@ def main(argv: list[str] | None = None) -> int:
     gpus = pick_gpus(a.gpus, tuple(cfg["gpus"]))
     script = session_script(cfg, a.plan, a.session, run_id, gpus, a.hours, commit, dirty,
                             dry=a.dry_run, backend=a.backend, mpi=plan_needs_mpi(a.plan))  # fmt: skip
-    rc = _do([push_step(cfg), (upload_cmd(cfg, run_id), script), (launch_cmd(cfg, a.plan, run_id), None)],
+    rc = _do([*push_steps(cfg), (upload_cmd(cfg, run_id), script), (launch_cmd(cfg, a.plan, run_id), None)],
              a.dry_print)  # fmt: skip
     if rc == 0 and not a.dry_print:
         run = run_name(a.plan, a.session, run_id)
