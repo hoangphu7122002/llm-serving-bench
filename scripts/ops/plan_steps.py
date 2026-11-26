@@ -1410,9 +1410,11 @@ def engine_kind(preset: str) -> str:
 
 
 def load_plan(name: str) -> dict:
-    path = PLANS_DIR / f"{name}.yaml"
+    from shared.config import plan_path
+
+    path = plan_path(name, PLANS_DIR)
     if not path.exists():
-        known = ", ".join(sorted(p.stem for p in PLANS_DIR.glob("*.yaml")))
+        known = ", ".join(sorted(p.stem for p in PLANS_DIR.rglob("*.yaml")))
         raise SystemExit(f"unknown plan {name!r} (known: {known})")
     plan = yaml.safe_load(path.read_text())
     if plan.get("name") != name or not plan.get("steps"):
@@ -1893,7 +1895,7 @@ def main(argv: list[str] | None = None) -> None:
     )
     t.add_argument("--reserve-min", type=float, default=0, help="minutes to keep for the later steps")
     pe = sub.add_parser(
-        "plan-env", help="print configs/plans/<plan>.yaml as shell (steps, params as env defaults)"
+        "plan-env", help="print configs/plans/<family>/<plan>.yaml as shell (steps, params as env defaults)"
     )
     pe.add_argument("plan")
     ek = sub.add_parser("engine-kind", help="print the kind (sglang | vllm | trtllm | dynamo) of a preset")

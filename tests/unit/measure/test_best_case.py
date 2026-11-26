@@ -17,6 +17,7 @@ from measure.best_case import (
     report_md,
 )
 from measure.best_case_io import closed_loop
+from shared.config import plan_path
 from shared.types import RequestRecord
 
 ROOT = Path(__file__).parents[3]
@@ -187,7 +188,7 @@ def test_plan_runs_both_engines_in_one_step_with_the_final_l4_flags():
         steps.load_plan("final-l4-sglang")["params"]["VALIDATE_ENGINE_ARGS"]
     )
     assert [steps.engine_kind(e["engine"]) for e in spec.engines] == ["vllm", "sglang"]
-    head = (ROOT / "configs" / "plans" / "best-case-l4.yaml").read_text().split("name:")[0]
+    head = plan_path("best-case-l4").read_text().split("name:")[0]
     assert "DO NOT run before owner says so" in head and "UNVERIFIED" in head and "0.7 h" in head
     steps.skip_reason  # noqa: B018  (time-left knows the step)
     assert "best-case" in steps.QUANT_STEP_MIN

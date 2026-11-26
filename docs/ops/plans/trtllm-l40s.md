@@ -1,6 +1,6 @@
 # Plans `trtllm-l40s` (30a) and `trtllm-l40s-host` (30b) — TensorRT-LLM against SGLang and vLLM on ONE L40S
 
-`configs/plans/trtllm-l40s.yaml` · `configs/plans/trtllm-l40s-host.yaml` · experiments `configs/experiments/trtllm-l40s.yaml`, `trtllm-l40s-host.yaml` ·
+`configs/plans/trtllm/trtllm-l40s.yaml` · `configs/plans/trtllm/trtllm-l40s-host.yaml` · experiments `configs/experiments/trtllm-l40s.yaml`, `trtllm-l40s-host.yaml` ·
 prepared 2026-10-23, **not run** (CPU checks only). Modal, 1 x L40S, the TensorRT-LLM NGC image (`--image trtllm`, note 22).
 Rules: [runbook-gpu-session.md](../runbook-gpu-session.md) (cost, ask first, log) · [runbook-gpu-session-modal.md](../runbook-gpu-session-modal.md) (commands, preemption).
 Background: [note 22](../../notes/22-trtllm.md) (TRT-LLM on L4: lost, TPOT 80 ms single stream) · [note 14](../../notes/14-capacity-search-l40s-partial.md) (L40S edges) ·

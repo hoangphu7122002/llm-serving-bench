@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run_plan.sh <plan> — run configs/plans/<plan>.yaml: its steps in order, each from scripts/ops/steps/<step>.sh.
+# run_plan.sh <plan> — run configs/plans/<family>/<plan>.yaml: its steps in order, each from scripts/ops/steps/<step>.sh.
 #   bash scripts/ops/run_plan.sh quant-cache                 real run (one GPU start; the vendor's watcher enforces the time cap)
 #   DRY=1 bash scripts/ops/run_plan.sh quant-cache           fake engine (plan_steps.write_dry_configs), no push; `make dry PLAN=…`
 # A failed step NEVER ends the run: it is logged in $SESSION_DIR/steps.txt and the next step runs (each step reads
@@ -16,7 +16,7 @@
 #   cost cap of the FIRST start (SESSION_DEADLINE = first start + BENCH_HOURS), skips the non-final steps already
 #   `ok` in steps.txt, logs "RESUMED after preemption" and adds a `resume restart=N left_min=M` line to steps.txt;
 #   validate re-reads its finished levels from disk (cli.run). A run with DONE is not run again.
-PLAN="${1:?usage: bash scripts/ops/run_plan.sh <plan>  (plans: configs/plans/*.yaml)}"
+PLAN="${1:?usage: bash scripts/ops/run_plan.sh <plan>  (plans: configs/plans/*/*.yaml)}"
 export PLAN
 if [ "${DRY:-0}" = 1 ] && [ -z "${PROBE_EXP:-}" ]; then  # `make dry`: fake-engine experiments (tests pass their own)
   export DRY_CONFIGS="$(mktemp -d)"

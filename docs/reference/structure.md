@@ -95,11 +95,12 @@ llm-serving-bench/
 │   ├── kv_reuse.yaml           #   KV-reuse simulation: pool sizes (from server logs), costs, users, topologies (note 20)
 │   ├── engines/                #   sglang-default.yaml · vllm-default.yaml · trtllm-default.yaml (TensorRT-LLM trial, note 22)
 │   ├── experiments/            #   diff-only on base.yaml: g1-dev-qwen3-0.6b · g2-baseline-qwen3-4b · g3-probe-backends (probe)
-│   └── plans/                  #   backends.yaml · quant-cache.yaml · … · two-l4-*.yaml (2xL4 layouts) · pd-debug*.yaml (PD debug
-│                               #   matrix, note 18) · four-l4-*.yaml (4xL4 layouts, note 16 §9; -admit: §9.2):
-│                               #   steps, params, time cap, the question; optional `memory_gb:` = Modal container RAM (only
-│                               #   host-KV-pool plans: one-l4-hicache-64, trtllm-l40s-host; runbooks in docs/ops/plans/)
-│                               #   trtllm-l40s*.yaml (TRT-LLM on L40S) · dynamo-a100.yaml (Dynamo matrix, 2 x A100)
+│   └── plans/                  #   one folder per family, a plan is found by name (shared.config.plan_path):
+│                               #   early/ (backends · quant-cache · int4 · best-case-l4 · quality-vllm · dynamo-a100) ·
+│                               #   one-l4/ · two-l4/ · four-l4/ (2xL4 / 4xL4 layouts, note 16 §9) · lora/ · validate/ ·
+│                               #   pd-debug/ (note 18) · trtllm/ (TRT-LLM on L4 / L40S) · moe/ · l40s/ · final/;
+│                               #   a plan = steps, params, time cap, the question; optional `memory_gb:` = Modal container
+│                               #   RAM (host-KV-pool plans; runbooks in docs/ops/plans/)
 │
 ├── workloads/specs/            # synthetic-1000x250.yaml (matches make predict) · assistant-mix.yaml (placeholder)
 │
@@ -108,7 +109,7 @@ llm-serving-bench/
 │   │                           #     push-run / pull-run: session outputs ↔ HF runs repo (+ HF.txt pointer) · make_random_lora.py
 │   ├── analysis/               #   CPU analyses of results (slo_table, levels, engine_compare, …)
 │   ├── ops/                    #   what runs a plan on a GPU machine:
-│   │   ├── run_plan.sh         #     run_plan.sh <plan>: runs configs/plans/<plan>.yaml — steps in order, deadline margin,
+│   │   ├── run_plan.sh         #     run_plan.sh <plan>: runs configs/plans/<family>/<plan>.yaml — steps in order, deadline margin,
 │   │   │                       #     a failed step is logged in steps.txt and the next runs, DONE / FAILED markers;
 │   │   │                       #     BENCH_RESUME=1 (Modal): a preemption restart resumes (resume.json, cap from 1st start)
 │   │   ├── steps/              #     one file per step, shared by every plan: record · preflight · quality · probe · winner ·

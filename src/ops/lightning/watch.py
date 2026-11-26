@@ -120,10 +120,11 @@ class Session:
 
 
 def plan_cap_s(plan: str, root: Path = ROOT) -> float:
-    """configs/plans/<plan>.yaml time_cap_h in seconds (5.5 h when the plan has none or is unknown)."""
+    """configs/plans/<family>/<plan>.yaml time_cap_h in seconds (5.5 h: the plan has none or is unknown)."""
     import yaml
 
-    path = root / "configs" / "plans" / f"{plan}.yaml"
+    found = sorted((root / "configs" / "plans").rglob(f"{plan}.yaml"))
+    path = found[0] if found else root / "configs" / "plans" / f"{plan}.yaml"
     cfg = yaml.safe_load(path.read_text()) if path.exists() else {}
     return float((cfg or {}).get("time_cap_h", HOURS)) * 3600
 
@@ -416,7 +417,7 @@ class LocalDryRun:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--plan", required=True, help="plan name(s), comma-separated: configs/plans/<plan>.yaml")
+    ap.add_argument("--plan", required=True, help="plan name(s), comma-separated: configs/plans/*/<plan>.yaml")
     ap.add_argument(
         "--session",
         required=True,

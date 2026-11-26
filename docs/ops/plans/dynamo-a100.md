@@ -1,6 +1,6 @@
 # Plan `dynamo-a100` (31a) — NVIDIA Dynamo on 2 x A100-80GB: prefill / decode split and KV-aware routing against aggregated
 
-`configs/plans/dynamo-a100.yaml` · experiment `configs/experiments/dynamo-a100.yaml` (variant agg-kv; the other two differ only in `layout` / `router`) ·
+`configs/plans/early/dynamo-a100.yaml` · experiment `configs/experiments/dynamo-a100.yaml` (variant agg-kv; the other two differ only in `layout` / `router`) ·
 engine preset `configs/engines/dynamo-vllm.yaml` · steps `topo · record · dynamo-matrix · dynamo-report · report · push` · prepared 2026-10-23, **not run**
 (CPU checks, a fake-engine dry run and a launcher test with a stub python only). Modal, `A100-80GB:2` in ONE container, image `dynamo` (`--image dynamo`).
 Rules: [runbook-gpu-session.md](../runbook-gpu-session.md) · [runbook-gpu-session-modal.md](../runbook-gpu-session-modal.md).

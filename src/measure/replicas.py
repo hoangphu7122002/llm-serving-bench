@@ -17,8 +17,8 @@ Policy pd (prefill / decode disaggregation, note 17): replica i also gets its ro
 (gateway.policies.role_engine_args: --disaggregation-mode, -transfer-backend, -bootstrap-port on a prefill,
 then the spec's role_args) and the spec's engine_env; logs replica<i>-<role>.server.log. Shared flags
 (FP8 KV, page size) stay identical on both sides, as SGLang requires. Once all is healthy, wait_ready sends
-ONE short request through the router: a broken KV transfer (no TCP transport in the Mooncake wheel, …) then fails the
-run in about a minute with both engines' log tails, instead of a 10-minute level of failed requests.
+ONE short request through the router: a broken KV transfer (no TCP transport in the Mooncake wheel, …) then
+fails the run in about a minute with both engines' log tails, instead of a 10-minute level of failed requests.
 vLLM engines (`"pd_protocol": "vllm"`, note 19): the role flag is --kv-transfer-config (kv_producer on a
 prefill, kv_consumer on a decode replica) and each replica also gets its own env
 (gateway.policies.role_engine_env: NIXL side channel port + i, VLLM_HOST_IP, Mooncake bootstrap port); the
