@@ -2,8 +2,6 @@
 
 **Find out how many concurrent users one, two or four L4 GPUs can serve Qwen3-4B at a latency target, and which serving configuration gets you there.**
 
-[![Last commit](https://img.shields.io/github/last-commit/hoangphu7122002/llm-serving-bench)](https://github.com/hoangphu7122002/llm-serving-bench/commits/main)
-
 | Layout (Qwen3-4B-Instruct-2507, L4) | Standard tier holds at | Relaxed tier holds at | Strict tier |
 |---|---|---|---|
 | 1 x L4 | ~225 users (borderline, 0.906 ± 0.017, 3 seeds) | 260 | never |
@@ -52,16 +50,8 @@ GPU work is costly and goes through a Lightning Studio or Modal. Read [docs/ops/
 
 ## How it works
 
-```mermaid
-flowchart LR
-  A["Workload spec<br/>configs/workloads/ + traces"] --> B["Prompts<br/>token-exact, real text"]
-  B --> C["User simulator<br/>U users: send, stream, think"]
-  C --> D["Engine<br/>SGLang / vLLM / TRT-LLM<br/>on 1-4 L4"]
-  D --> E["Per-token timestamps<br/>TTFT, TPOT, ITL"]
-  E --> F["Share of requests<br/>meeting the SLO"]
-  F --> G["Capacity search<br/>double, then bisect"]
-  G --> H["Max users per tier<br/>strict / standard / relaxed"]
-```
+<p align="center"><img src="docs/assets/benchmark.png" alt="Workload spec, prompts and user simulator drive an engine on 1-4 L4; per-token timings give the SLO share, and a capacity search finds max users per tier" width="100%"></p>
+<sub>Drawn by docs/assets/make_figures.py (needs Google Chrome).</sub>
 
 From concurrent requests C to users U: one user occupies the GPU only while waiting for the answer R, not while reading and thinking Z. So U = C x (R + Z) / R, for example 30 x 40 / 10 = 120 users (worked example from [docs/reference/architecture.md](docs/reference/architecture.md)).
 
