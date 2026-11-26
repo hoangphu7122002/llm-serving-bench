@@ -7,7 +7,7 @@ SERVE_PATHS := src/serve tests/serve scripts/serve src/ops/serve
 SERVE_CONFIG ?= configs/serve/example.yaml
 
 .PHONY: serve-setup serve-test serve-lint serve-fmt serve-dev serve-run serve-integration serve-rules serve-stack \
-        serve-stack-down serve-e2e serve-chaos serve-modal-up serve-modal-down
+        serve-stack-down serve-e2e serve-chaos serve-modal-up serve-modal-down serve-figs
 
 serve-setup:  ## serve: create .venv-serve with everything its tests need (gateway, redis, aws, prometheus, fakes)
 	uv venv .venv-serve --python 3.12
@@ -62,3 +62,6 @@ serve-modal-up:  ## serve: the endpoint on the laptop, its pool on Modal (needs 
 
 serve-modal-down:  ## serve: stop every llmep-* app on Modal
 	$(SERVE_PY) src/ops/serve/modal/down.py
+
+serve-figs:  ## serve: draw docs/serve/figures (AWS diagram style, -color + -bw PNGs; needs Chrome, root uv venv)
+	uv run python docs/serve/figures/src/make_aws_figs.py

@@ -6,6 +6,7 @@ a network, a GPU or a vendor account.
 ```
 llm-serving-bench/                 (only the serving endpoint's parts; the whole repo: docs/reference/structure.md)
 ├── docs/serve/                    AGENTS.md (rules) · GLOSSARY.md · structure.md (this) · adr/NNNN-*.md
+│                                  figures/ (serve-*-{color,bw}.png; src/make_aws_figs.py draws them)
 ├── configs/serve/example.yaml     operator config of the gateway (keys, routes, pools; no defaults in code)
 ├── configs/serve/scaler.example.yaml   operator config of the scaler (pools, min/max, schedule)
 ├── configs/serve/batch.example.yaml    operator config of the Batch API and workers (state, SQS, S3, keys)
@@ -72,6 +73,21 @@ llm-serving-bench/                 (only the serving endpoint's parts; the whole
 │   └── test_architecture.py       enforces the layers and proves the checker rejects violations
 └── src/serve/README.md            what it is + the make commands
 ```
+
+## Pictures
+`docs/serve/figures/serve-<name>-{color,bw}.png`, drawn by `docs/serve/figures/src/make_aws_figs.py`
+(`make serve-figs`; style kit `aws_kit.py` + icons next to it). Red dashed "not built" = code or config only.
+
+| Figure | Caption |
+|---|---|
+| [aws](figures/serve-aws-color.png) | the AWS serverless endpoint (Terraform, 55 `llmep-*` resources) and the Modal pool |
+| [stack](figures/serve-stack-color.png) | the containers: `make serve-stack` (fake engine) and `make serve-modal-up` (Modal) |
+| [chat](figures/serve-chat-color.png) | one request through `GatewayService`: refusals, queue gate, stream relay, telemetry |
+| [batch](figures/serve-batch-color.png) | batch lifecycle on AWS: upload, tasks, worker, retries + DLQ, sweeper |
+| [scaling](figures/serve-scaling-color.png) | Prometheus alerts -> scaler (containers); EventBridge tick -> scaler Lambda (AWS) |
+| [deploy](figures/serve-deploy-color.png) | the four ways to start it and what runs where |
+| [trust](figures/serve-trust-color.png) | keys, tokens, IAM roles, private bucket, where the secrets live |
+| [ports](figures/serve-ports-color.png) | ports and their adapters per deployment |
 
 ## Layer rules (enforced)
 ```
