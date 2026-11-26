@@ -1,0 +1,21 @@
+# Plan l40s-box-length-vllm (E2v) — two vLLM replicas behind the length-aware router. Only after l40s-box-parity-vllm passed.
+#   make box ARGS="session --plan l40s-box-length-vllm --session 40f --gpus 0,1 --hours 3"
+# vLLM holds U 1518 on one L40S (10b) where SGLang does not: expected ~1.8-2.0 x ~1600 = ~2,900-3,200 users. Search from 3000,
+# standard only, 10 % bracket. Same layout as l40s-box-length (SGLang), so the two engines compare on the same router.
+name: l40s-box-length-vllm
+session_no: 40f
+question: How many users do two L40S serve at standard >= 0.90 as two vLLM replicas behind a length-aware router (>= 3000 prompt tokens -> replica 0)?
+time_cap_h: 3.0
+steps: [record, validate, report]
+final_steps: [report]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE: vllm-default
+  VALIDATE_ENGINE_ARGS: '{"max-num-batched-tokens": 256, "linear-backend": "triton"}'
+  VALIDATE_REPLICAS: '{"n": 2, "policy": "length_aware", "long_threshold_tokens": 3000, "long_replicas": 1}'
+  VALIDATE_SEARCH: '{"start": 3000, "max_users": 4096, "rel_tol": 0.1, "tiers": ["standard"]}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""

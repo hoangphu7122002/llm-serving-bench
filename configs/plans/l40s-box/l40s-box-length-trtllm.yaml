@@ -1,0 +1,23 @@
+# Plan l40s-box-length-trtllm (E2t) — two TensorRT-LLM replicas behind the length-aware router. Only after l40s-box-parity-trtllm passed.
+#   make box ARGS="session --plan l40s-box-length-trtllm --session 40h --gpus 0,1 --hours 3"
+# TRT-LLM 2048 holds U 1518 on one L40S (30e 0.933): expected ~2,900-3,200 users. Search from 3000, standard only, 10 % bracket.
+name: l40s-box-length-trtllm
+session_no: 40h
+question: How many users do two L40S serve at standard >= 0.90 as two TensorRT-LLM (budget 2048) replicas behind a length-aware router?
+time_cap_h: 3.0
+steps: [record, smoke, validate, report]
+final_steps: [report]
+dry_skip: [record, smoke]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE: trtllm-default
+  VALIDATE_ENGINE_ARGS: '{"max_num_tokens": 2048}'
+  VALIDATE_REPLICAS: '{"n": 2, "policy": "length_aware", "long_threshold_tokens": 3000, "long_replicas": 1}'
+  VALIDATE_SEARCH: '{"start": 3000, "max_users": 4096, "rel_tol": 0.1, "tiers": ["standard"]}'
+  VALIDATION_MEASURE_S: 600
+  SMOKE_MODELS: qwen3-4b-fp8
+  SMOKE_READY_S: 1200
+  SMOKE_MAX_TPOT_S: 0.05
+  ANSWERS_REFERENCE: ""

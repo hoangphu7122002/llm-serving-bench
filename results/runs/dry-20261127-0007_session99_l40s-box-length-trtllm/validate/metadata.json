@@ -1,0 +1,28 @@
+{
+  "git_commit": "20716e70c1f6a27a3779f1b6acd26e8ea3416f4d",
+  "git_dirty": true,
+  "host": "MacBook-Pro-cua-Hoang.local",
+  "python": "3.12.13",
+  "started_at": "2026-11-27T00:07:16+0700",
+  "experiment": "dry-best-validate",
+  "gpu": "unknown",
+  "gpu_count": 1,
+  "platform": "unknown",
+  "plan": "l40s-box-length-trtllm",
+  "data_version": "unknown",
+  "workers": 1,
+  "status": "ok",
+  "finished_at": "2026-11-27T00:07:21+0700",
+  "users": {
+    "standard": 4
+  },
+  "bracket": {
+    "standard": {
+      "pass": 4,
+      "fail": null
+    }
+  },
+  "stop_reason": null,
+  "reused_levels": {},
+  "confirm": {}
+}

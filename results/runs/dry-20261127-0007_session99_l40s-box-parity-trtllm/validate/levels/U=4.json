@@ -1,0 +1,1 @@
+{"users": 4, "attainment": {"standard": 1.0}, "n": 12, "n_failed": 0, "n_rejected": 0, "reject_rate": 0.0, "total_tps": 94.32434758808121, "window_s": 1.0177647919626907, "prefix_hit": null, "gpu": "NVMLError_LibraryNotFound: NVML Shared Library Not Found", "client_lag_p99_ms": 0.64, "client_lag_max_ms": 0.64, "window_epoch": [1795712833.18, 1795712834.198]}

@@ -1,6 +1,6 @@
 """Box vendor CLI — the shared 2× L40S lab box (ssh + rsync + tmux), same verbs as the Lightning / Modal CLIs.
 
-    python src/ops/box/cli.py setup [--engine sglang|vllm]   uv env + engine venv + models in `root` (CPU)
+    python src/ops/box/cli.py setup [--engine sglang|vllm|trtllm]  uv env, engine venv, model in `root` (CPU)
     python src/ops/box/cli.py check                           GPUs, topology + P2P, driver, guard sample
     python src/ops/box/cli.py push                            rsync the code into `root` (no data, runs, .env)
     python src/ops/box/cli.py session --plan P --session N [--id ID] [--hours H] [--gpus 0|0,1] [--dry-run]
@@ -96,6 +96,7 @@ def _env_lines(cfg: dict) -> list[str]:
         "PYTHON_CMD": cfg["python"],
         "ENGINE_PYTHON_SGLANG": f"{root}/home/venvs/sglang/bin/python",
         "ENGINE_PYTHON_VLLM": f"{root}/home/venvs/vllm/bin/python",
+        "ENGINE_PYTHON_TRTLLM": f"{root}/home/venvs/trtllm/bin/python",
         "BENCH_GPU": "L40S",
         "PUSH_EVERY_STEP": "0",  # results come back with `pull`; the box has no HF token
         **{k: str(v) for k, v in (cfg.get("env") or {}).items()},
@@ -134,7 +135,8 @@ def session_script(
         lines += ["export DRY=1", f"bash scripts/ops/run_plan.sh {plan}; rc=$?"]
     else:
         lines += [
-            f"{py} -m cli.box_guard wait --backend {backend} 2>&1 | tee \"$SESSION_DIR/box_wait.log\"",
+            f"{py} -m cli.box_guard wait --backend {backend} --gpus {g} 2>&1"
+            ' | tee "$SESSION_DIR/box_wait.log"',  # the gate looks only at the run's GPUs
             'if [ "${PIPESTATUS[0]}" != 0 ]; then echo "box not idle in time" > "$SESSION_DIR/NOT_IDLE"; '
             'exit 3; fi',
             f"{py} -m cli.box_guard watch --root-pid $$ --out \"$SESSION_DIR/box_guard.jsonl\" & WATCH=$!",
@@ -185,9 +187,17 @@ def check_cmd(cfg: dict, backend: str) -> list[str]:
         "nvidia-smi topo -m",
         "nvidia-smi topo -p2p r",
         f"cd {root} && PYTHONPATH=src {cfg['python']} -m cli.box_guard check --backend {backend}",
-        f"for e in sglang vllm; do p={root}/home/venvs/$e/bin/python; [ -x $p ] && $p -c "
-        "\"import importlib.metadata as m, sys; print(sys.argv[1], m.version(sys.argv[1]))\" $e; done",
+        f"for e in sglang vllm trtllm; do p={root}/home/venvs/$e/bin/python; [ -x $p ] && $p -c "
+        "\"import importlib.metadata as m, sys; k={'trtllm': 'tensorrt_llm'}.get(sys.argv[1], sys.argv[1]); "
+        "print(k, m.version(k))\" $e; done",
+        "docker --version",  # TRT-LLM fallback: the NGC image, if the pip wheel does not install
+        "ldconfig -p | grep -c libmpi.so || echo 'no libmpi (trtllm pip wheel needs libopenmpi-dev)'",
+        f"df -h {root.rsplit('/', 1)[0]} | tail -1",  # venvs ~8 GB each + model ~5 GB on a shared disk
+        "free -g | head -2",
     ]))  # fmt: skip
+
+
+BOX_MODEL = "Qwen/Qwen3-4B-Instruct-2507-FP8"  # the one model every box plan serves (~5 GB; shared disk)
 
 
 def setup_cmd(cfg: dict, engine: str) -> list[str]:
@@ -198,7 +208,7 @@ def setup_cmd(cfg: dict, engine: str) -> list[str]:
         "mkdir -p home .cache/uv .cache/tmp",
         f"UV_CACHE_DIR={root}/.cache/uv uv sync --frozen",
         f"HOME={root}/home UV_CACHE_DIR={root}/.cache/uv HF_HOME={hf} ENGINE={engine} "
-        "bash src/ops/lightning/setup_studio.sh",
+        f"MODELS={BOX_MODEL} NO_SUDO=1 NO_ARCHIVE=1 bash src/ops/lightning/setup_studio.sh",
     ]))  # fmt: skip
 
 
@@ -217,7 +227,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                     help="print the commands, run nothing")
     sub = ap.add_subparsers(dest="verb", required=True)
     s = sub.add_parser("setup")
-    s.add_argument("--engine", default="sglang", choices=["sglang", "vllm"])
+    s.add_argument("--engine", default="sglang", choices=["sglang", "vllm", "trtllm"])
     sub.add_parser("check")
     sub.add_parser("push")
     se = sub.add_parser("session")

@@ -1,0 +1,1 @@
+python -m cli.run results/runs/dry-20261127-0006_session99_l40s-box-parity-vllm/configs/validation.yaml --run-dir results/runs/dry-20261127-0006_session99_l40s-box-parity-vllm/validate

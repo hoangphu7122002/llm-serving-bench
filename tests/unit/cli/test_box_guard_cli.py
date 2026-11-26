@@ -39,3 +39,11 @@ def test_wait_command_exits_0_when_idle(monkeypatch):
     monkeypatch.setattr(box_guard, "wait_idle", lambda *a, **k: (True, []))
     monkeypatch.setattr(box_guard, "BoxReader", lambda **k: None)
     assert box_guard.main(["wait"]) == 0
+
+
+def test_wait_passes_the_gpus_of_the_run_to_the_gate(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(box_guard, "wait_idle", lambda *a, **k: (seen.update(k), (True, []))[1])
+    monkeypatch.setattr(box_guard, "BoxReader", lambda **k: None)
+    assert box_guard.main(["wait", "--timeout-s", "1", "--gpus", "0"]) == 0
+    assert seen["gpus"] == {0}

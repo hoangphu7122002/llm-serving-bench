@@ -1,0 +1,22 @@
+# Plan l40s-box-parity-vllm (E1v) — gate for every vLLM box number: one L40S of the lab box against Modal 9b / 10b.
+# Run (box, GPU 0; after `make box ARGS="setup --engine vllm"`; ASK the owner first):
+#   make box ARGS="session --plan l40s-box-parity-vllm --session 40e --gpus 0 --hours 1.2"
+# Same engine config as capacity-l40s-vllm (vLLM 0.30.0, FP8, --linear-backend triton, budget 256). Levels Modal measured:
+# U 1350 (9b standard 0.985) and 1518 (10b 0.959; SGLang fails there). Pass = standard within ±0.02 of Modal at both,
+# box_guard clean, noise clean. vLLM cold start ~9 min (compile + graphs).
+name: l40s-box-parity-vllm
+session_no: 40e
+question: Does one L40S of the lab box give the same vLLM standard attainment as Modal (9b / 10b) at U = 1350 and 1518?
+time_cap_h: 1.2
+steps: [record, validate, report]
+final_steps: [report]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE: vllm-default
+  VALIDATE_ENGINE_ARGS: '{"max-num-batched-tokens": 256, "linear-backend": "triton"}'
+  VALIDATE_REPEATS: '{"levels": [1350, 1518], "seeds": [1]}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""

@@ -66,6 +66,7 @@ def test_session_script_gates_watches_runs_and_judges(box, cfg):
     assert "BENCH_GIT_COMMIT=abc123" in s and "BENCH_GIT_DIRTY=0" in s
     assert f"export HOME={cfg['root']}/home" in s  # engine venvs + uv python stay inside our folder
     assert "--gpus 0" in s and "--root-pid $$" in s
+    assert "box_guard wait --backend l40s-box --gpus 0 " in s  # the gate looks only at the run's GPUs
     assert "exit 3" in s  # not idle: no run, the reason left in NOT_IDLE
 
 
@@ -107,3 +108,22 @@ def test_a_plan_that_wants_one_gpu_gets_gpu_zero_unless_told(box):
     assert box.pick_gpus("0") == [0] and box.pick_gpus("0,1") == [0, 1]
     with pytest.raises(ValueError):
         box.pick_gpus("2")
+
+
+@pytest.mark.parametrize("engine", ["sglang", "vllm", "trtllm"])
+def test_setup_on_the_shared_box_never_sudos_never_archives_and_fetches_one_model(box, cfg, engine):
+    remote = box.setup_cmd(cfg, engine)[2]
+    assert f"ENGINE={engine}" in remote and "NO_SUDO=1" in remote and "NO_ARCHIVE=1" in remote
+    assert "MODELS=Qwen/Qwen3-4B-Instruct-2507-FP8" in remote  # ~5 GB, not the Studio's 20 GB list
+    assert "sudo" not in remote.replace("NO_SUDO", "")
+
+
+def test_session_names_the_trtllm_venv_too(box, cfg):
+    s = box.session_script(cfg, "p", "1", "x", [0], hours=1, commit="c", dirty=False)
+    assert f"ENGINE_PYTHON_TRTLLM={cfg['root']}/home/venvs/trtllm/bin/python" in s
+
+
+def test_check_reports_what_trtllm_and_the_disk_need(box, cfg):
+    remote = box.check_cmd(cfg, "l40s-box")[2]
+    for probe in ("docker --version", "libmpi", "df -h", "free -g", "for e in sglang vllm trtllm"):
+        assert probe in remote

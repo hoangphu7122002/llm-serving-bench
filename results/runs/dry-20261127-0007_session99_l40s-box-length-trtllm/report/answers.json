@@ -1,0 +1,89 @@
+{
+  "reference": "",
+  "rows": [
+    {
+      "config": "validate",
+      "level": "U=1",
+      "klass": "all",
+      "n": 4,
+      "valid_pct": 100.0,
+      "repetitive_pct": 0.0,
+      "agree_pct": null,
+      "divergence": null,
+      "pairs": 0,
+      "is_reference": false,
+      "canary_pct": 100.0,
+      "canary_n": 2
+    },
+    {
+      "config": "validate",
+      "level": "U=1",
+      "klass": "chat",
+      "n": 4,
+      "valid_pct": 100.0,
+      "repetitive_pct": 0.0,
+      "agree_pct": null,
+      "divergence": null,
+      "pairs": 0,
+      "is_reference": false,
+      "canary_pct": null,
+      "canary_n": 0
+    },
+    {
+      "config": "validate",
+      "level": "U=2",
+      "klass": "all",
+      "n": 8,
+      "valid_pct": 100.0,
+      "repetitive_pct": 0.0,
+      "agree_pct": null,
+      "divergence": null,
+      "pairs": 0,
+      "is_reference": false,
+      "canary_pct": 100.0,
+      "canary_n": 2
+    },
+    {
+      "config": "validate",
+      "level": "U=2",
+      "klass": "chat",
+      "n": 8,
+      "valid_pct": 100.0,
+      "repetitive_pct": 0.0,
+      "agree_pct": null,
+      "divergence": null,
+      "pairs": 0,
+      "is_reference": false,
+      "canary_pct": null,
+      "canary_n": 0
+    },
+    {
+      "config": "validate",
+      "level": "U=4",
+      "klass": "all",
+      "n": 16,
+      "valid_pct": 100.0,
+      "repetitive_pct": 0.0,
+      "agree_pct": null,
+      "divergence": null,
+      "pairs": 0,
+      "is_reference": false,
+      "canary_pct": 100.0,
+      "canary_n": 1
+    },
+    {
+      "config": "validate",
+      "level": "U=4",
+      "klass": "chat",
+      "n": 16,
+      "valid_pct": 100.0,
+      "repetitive_pct": 0.0,
+      "agree_pct": null,
+      "divergence": null,
+      "pairs": 0,
+      "is_reference": false,
+      "canary_pct": null,
+      "canary_n": 0
+    }
+  ]
+}

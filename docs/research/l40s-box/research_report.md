@@ -33,6 +33,16 @@ Not planned: DP attention (aimed at MLA/MoE; for a dense GQA model ≈ TP), vLLM
 
 ## Gaps
 
-- Whether L40S on this box does PCIe P2P is unknown until E0 (`nvidia-smi topo -p2p r`).
+- ~~Whether L40S on this box does PCIe P2P is unknown until E0~~ **Answered 2026-11-27: P2P = NS (not supported)**
+  (`nvidia-smi topo -p2p r`, read only). By the rule above E4 (PD) is not run; E3 (TP=2) is kept as the contrast
+  but is expected at the low end (all-reduce through host memory).
+
+## Added 2026-11-27: other engines
+
+On Modal's L40S, SGLang (chunk 256) fails standard at U 1518 while vLLM (10b, 0.959) and TensorRT-LLM with budget 2048
+(30e, 0.933) pass it (CHANGELOG Step 167). A box result with SGLang only would understate two L40S. Added, same gate
+logic: E1v `l40s-box-parity-vllm` (40e, U 1350 / 1518 vs 9b / 10b), E1t `l40s-box-parity-trtllm` (40g, seed 0 at
+U 1350 / 1518 vs 30e, smoke first), then E2v / E2t (40f / 40h) = the E2 length layout with that engine, search from
+3000. The TRT-LLM pip wheel needs libmpi on the box (no sudo on a shared box): if missing, E1t / E2t wait.
 - NVML event-reason field names were not verified from docs (404); the existing telemetry code already handles both names.
 - No published replica-vs-TP numbers for a ≈4B model on PCIe; E2/E3 expectations are estimates.

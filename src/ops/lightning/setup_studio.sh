@@ -15,6 +15,8 @@
 #                                    # (TRTLLM_VERSION, default 1.3.0rc29; torch 2.10.0 cu130 first; needs libopenmpi-dev,
 #                                    # installed with sudo apt if missing). NON-failing for the others: a failed install
 #                                    # prints "trtllm install FAILED" and exits 3 before packing; sglang / vllm untouched.
+#   NO_ARCHIVE=1 NO_SUDO=1 …          # shared lab box (src/ops/box/cli.py): no venv archive (disk), never sudo apt
+#                                    # (a missing libmpi stops the trtllm install with exit 3 and says so)
 #
 # Outputs:
 #   ~/venvs/<engine>   engine runtime venv, engine = sglang (default) | vllm | trtllm (separate from the repo's laptop-side .venv)
@@ -81,7 +83,10 @@ elif [ "$ENGINE" = trtllm ]; then
     log "tensorrt_llm $TRTLLM_VERSION already installed"
   else
     # the wheel links OpenMPI even on one GPU (install docs: apt libopenmpi-dev)
-    if ! ldconfig -p 2>/dev/null | grep -q libmpi.so; then
+    if ! ldconfig -p 2>/dev/null | grep -q libmpi.so && [ "${NO_SUDO:-0}" = 1 ]; then
+      log "trtllm install FAILED: libmpi missing and NO_SUDO=1 (ask the box owner to apt install libopenmpi-dev)"
+      exit 3
+    elif ! ldconfig -p 2>/dev/null | grep -q libmpi.so; then
       log "installing libopenmpi-dev (sudo apt)"
       { sudo apt-get update -qq && sudo apt-get install -y -qq libopenmpi-dev; } || log "libopenmpi-dev install failed"
     fi
@@ -123,6 +128,9 @@ done
 
 # Pack the venv into one archive. On a freshly switched GPU machine, reading ~70k small files from the synced
 # Studio disk takes minutes (lazy fetch); one sequential archive → local disk is much faster (src/ops/lightning/stage_env.sh).
+if [ "${NO_ARCHIVE:-0}" = 1 ]; then
+  log "NO_ARCHIVE=1: venv not packed"
+else
 mkdir -p "$(dirname "$ARCHIVE")"
 if [ ! -f "$ARCHIVE" ] || [ -n "$(find "$VENV" -newer "$ARCHIVE" -print -quit)" ]; then
   log "packing venv -> $ARCHIVE"
@@ -132,6 +140,7 @@ else
   log "archive up to date: $ARCHIVE"
 fi
 ls -lh "$ARCHIVE"
+fi
 
 log "done. versions:"
 if [ "$ENGINE" = trtllm ]; then  # metadata only: `import tensorrt_llm` wants the GPU and the MPI libs

@@ -119,11 +119,11 @@ def test_our_own_processes_are_not_interference():
     assert interference_events(samples, our_gpus={0}, rule=RULE) == []
 
 
-def test_a_foreign_pid_on_any_gpu_is_one_event_with_its_time_span():
+def test_a_foreign_pid_on_our_gpu_is_one_event_with_its_time_span():
     app = {"uuid": "GPU-1", "pid": 555, "mem_mib": 9000.0}
     samples = [_sample(t, ours=[1]) for t in range(10)]
     samples += [_sample(t, apps=[app], ours=[1]) for t in range(10, 15)]
-    (ev,) = interference_events(samples, our_gpus={0}, rule=RULE)
+    (ev,) = interference_events(samples, our_gpus={0, 1}, rule=RULE)
     assert ev["kind"] == "foreign_pid" and ev["pid"] == 555 and ev["gpu"] == "GPU-1"
     assert (ev["t_start"], ev["t_end"]) == (10, 14)
 
@@ -168,3 +168,34 @@ def test_rule_from_mapping_overrides_only_given_keys():
     assert r.idle_s == 60 and r.util_max_pct == RULE.util_max_pct
     with pytest.raises(KeyError):
         GuardRule.from_mapping({"idle_sec": 60})
+
+
+# ---- only the GPUs the run will use (law-rag keeps embed + rerank on GPU 1, a few GB, always) ----
+
+
+def test_idle_checks_only_the_gpus_the_run_will_use():
+    app = {"uuid": "GPU-1", "pid": 7, "mem_mib": 5800}
+    busy1 = _sample(0, gpus=[_gpu(0), _gpu(1, util=3, mem=6000)], apps=[app])
+    assert idle_failures(busy1, RULE)  # whole box: not idle
+    assert idle_failures(busy1, RULE, gpus={0}) == []  # GPU 0 alone: idle
+    assert idle_failures(busy1, RULE, gpus={1})
+
+
+def test_idle_window_passes_the_gpu_filter_through():
+    samples = [_sample(t, gpus=[_gpu(0), _gpu(1, mem=6000)]) for t in range(0, 31)]
+    assert idle_window(samples, RULE, gpus={0})[0] is True
+    assert idle_window(samples, RULE)[0] is False
+
+
+def test_a_light_foreign_process_on_the_other_gpu_is_not_interference():
+    # law-rag embed + rerank stay on GPU 1 (few GB, low util) while we run on GPU 0
+    apps = [{"uuid": "GPU-1", "pid": 7, "mem_mib": 4000}]
+    gpus = [_gpu(0, util=90, mem=40000), _gpu(1, util=10, mem=4000)]
+    samples = [_sample(t, gpus=gpus, apps=apps) for t in range(60)]
+    assert interference_events(samples, {0}, RULE) == []
+
+
+def test_a_foreign_process_on_our_gpu_is_interference():
+    apps = [{"uuid": "GPU-0", "pid": 7, "mem_mib": 4000}]
+    samples = [_sample(t, apps=apps) for t in range(5)]
+    assert [e["kind"] for e in interference_events(samples, {0}, RULE)] == ["foreign_pid"]

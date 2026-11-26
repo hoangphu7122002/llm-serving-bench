@@ -15,7 +15,7 @@ import json
 import os
 import subprocess
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from pathlib import Path
 
 from measure.box_guard import (
@@ -96,6 +96,7 @@ def wait_idle(
     sleep: Callable[[float], None] = time.sleep,
     log: Callable[..., None] = print,
     log_every_s: float = 60.0,
+    gpus: Collection[int] | None = None,
 ) -> tuple[bool, list[str]]:
     """Sample until the box has been idle for rule.idle_s (True, []) or timeout_s passed (False, why)."""
     samples: list[dict] = []
@@ -104,7 +105,7 @@ def wait_idle(
         s = read()
         start = s["t"] if start is None else start
         samples.append(s)
-        ok, why = idle_window(samples, rule)
+        ok, why = idle_window(samples, rule, gpus)
         if ok:
             log(f"box idle for {rule.idle_s:g} s")
             return True, []

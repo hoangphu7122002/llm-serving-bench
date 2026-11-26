@@ -1,0 +1,26 @@
+
+[l40s-box-parity-trtllm 00:07:11] DRY: skip record
+
+[l40s-box-parity-trtllm 00:07:11] DRY: skip smoke
+
+[l40s-box-parity-trtllm 00:07:11] start validate
+
+[l40s-box-parity-trtllm 00:07:12] DRY: the fake engine stands in for trtllm-default
+4
+{
+  "run_dir": "results/runs/dry-20261127-0007_session99_l40s-box-parity-trtllm/validate",
+  "users": {
+    "standard": 4
+  },
+  "measured_now": [
+    4
+  ]
+}
+
+[l40s-box-parity-trtllm 00:07:14] done validate
+
+[l40s-box-parity-trtllm 00:07:14] start report
+
+[l40s-box-parity-trtllm 00:07:15] done report
+
+[l40s-box-parity-trtllm 00:07:15] DONE
