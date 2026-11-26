@@ -12,6 +12,7 @@ CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs"
 
 
 BASE = CONFIG_DIR / "base.yaml"
+PLANS_DIR = CONFIG_DIR / "plans"
 
 
 def read_yaml(path: Path) -> dict:
@@ -30,6 +31,13 @@ def load_experiment(path: Path, base: Path = BASE) -> dict:
     """An experiment yaml on top of configs/base.yaml: the file states only what it changes
     (nested keys merge). A full config (e.g. one written into a run folder) reads unchanged."""
     return _merge(read_yaml(base) or {}, read_yaml(path) or {})
+
+
+def plan_path(name: str, plans: Path = PLANS_DIR) -> Path:
+    """configs/plans/<family>/<name>.yaml (plans are grouped in folders; a name is unique). Missing → the flat
+    path configs/plans/<name>.yaml, which does not exist (callers check)."""
+    found = sorted(plans.rglob(f"{name}.yaml"))
+    return found[0] if found else plans / f"{name}.yaml"
 
 
 def load_slos(path: Path = CONFIG_DIR / "slo.yaml") -> tuple[list[SLO], float]:

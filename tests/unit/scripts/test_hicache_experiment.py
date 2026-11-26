@@ -64,7 +64,7 @@ def test_the_load_is_u260_and_u520_with_three_seeds_and_a_20_minute_warmup_and_1
 def test_only_the_host_kv_pool_plans_ask_for_more_ram():
     # one-l4-hicache-64: SGLang 64 GB host pool; trtllm-l40s-host: TensorRT-LLM 64 GiB host_cache_size; one-l4-vllm-offload-64: vLLM 64 GiB
     pools = {"one-l4-hicache-64", "trtllm-l40s-host", "one-l4-vllm-offload-64", "one-l4-vllm-offload-hi-64"}
-    others = [p for p in (ROOT / "configs/plans").glob("*.yaml") if p.stem not in pools]
+    others = [p for p in (ROOT / "configs/plans").rglob("*.yaml") if p.stem not in pools]
     assert others and not [p.name for p in others if "memory_gb" in yaml.safe_load(p.read_text())]
 
 
@@ -103,7 +103,7 @@ def test_validate_warmup_sets_the_level_warmup_and_unset_keeps_the_reused_config
     on, _ = steps.build_validation(BASE, CAP, users=[260], measure_s=600, warmup_s=1200)
     off, _ = steps.build_validation(BASE, CAP, users=[260])
     assert on["search"]["warmup_s"] == 1200 and off["search"]["warmup_s"] == BASE["search"]["warmup_s"] == 30
-    from measure.domain.search import level_estimate_s  # the deadline guard sees the long warm-up
+    from measure.search import level_estimate_s  # the deadline guard sees the long warm-up
 
     assert level_estimate_s(on["search"]) == 1200 + 600 + 150
     with pytest.raises(ValueError, match="VALIDATE_WARMUP_S"):
@@ -257,7 +257,7 @@ def test_a_run_without_cache_report_has_no_hit_and_no_verdict():
 
 
 def test_the_report_shows_the_prefix_hit_of_every_repeat_only_when_measured():
-    from report.domain import repeat_level_rows
+    from report.tables import repeat_level_rows
 
     base = {"users": 260, "attainment": {"standard": 0.9}, "n": 100}
     head, rows = repeat_level_rows(

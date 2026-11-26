@@ -2,10 +2,10 @@
 
 import pytest
 
-from predict.domain.calibration import decode_overhead_from_tpot, prefill_eff_from_slope, slope_through_origin
-from predict.domain.capacity import decode_step_s, prefill_s
-from predict.domain.hardware import GPU
-from predict.domain.model_spec import ModelSpec
+from predict.calibration import decode_overhead_from_tpot, prefill_eff_from_slope, slope_through_origin
+from predict.capacity import decode_step_s, prefill_s
+from predict.hardware import GPU
+from predict.model_spec import ModelSpec
 
 L4 = GPU(name="L4", mem_bytes=24e9, bw_bytes_s=300e9, flops_bf16=121e12, flops_fp8=242e12)
 FP8_4B = ModelSpec(params=4_022_468_096, layers=36, kv_heads=8, head_dim=128, weight_bytes=1, kv_bytes=1)

@@ -7,9 +7,9 @@ import time
 
 import pytest
 
-import measure.adapters.pd_vllm_matrix as adp
-from measure.adapters.engine import EngineError
-from measure.domain import pd_vllm_matrix as dom
+import measure.pd_vllm_matrix_io as adp
+from measure import pd_vllm_matrix as dom
+from measure.engine import EngineError
 
 BASE = {"n": 2, "policy": "pd", "pd_protocol": "vllm", "engine_env": {"UCX_NET_DEVICES": "all"}}
 

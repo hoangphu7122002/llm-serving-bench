@@ -1,5 +1,5 @@
 """HTTP side of vLLM prefill / decode disaggregation in the replica router (note 19). Proxy
-(gateway/adapters.py) calls handle_vllm_pd for a JSON POST when it runs with pd_protocol "vllm" or
+(gateway/proxy.py) calls handle_vllm_pd for a JSON POST when it runs with pd_protocol "vllm" or
 "vllm-mooncake"; SGLang's flow (Proxy._handle_pd) is untouched.
 
   vllm           NixlConnector / NixlPushConnector (vLLM's toy_proxy_server.py protocol, sequential):
@@ -34,7 +34,7 @@ import httpx
 
 from gateway.vllm_pd import decode_body, engine_id_of, mooncake_params, prefill_body
 
-# gateway/adapters.py's hop-by-hop set (not imported: adapters imports this module) + our own X-Request-Id
+# gateway/proxy.py's hop-by-hop set (not imported: adapters imports this module) + our own X-Request-Id
 HOP = {"connection", "keep-alive", "proxy-connection", "transfer-encoding", "content-length", "te", "trailer",
        "upgrade", "host", "x-request-id"}  # fmt: skip
 

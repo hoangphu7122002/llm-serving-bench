@@ -10,6 +10,8 @@ from unittest.mock import MagicMock
 import pytest
 from script_loader import load_script
 
+from shared.config import plan_path
+
 ROOT = Path(__file__).parents[3]
 steps = load_script("ops/plan_steps")
 MODAL = ROOT / "src" / "ops" / "modal"
@@ -33,7 +35,7 @@ def test_plan_screens_the_vllm_edge_levels_with_seed_1_on_the_same_config():
         "max_num_tokens": 256
     }  # = vLLM max-num-batched-tokens 256
     assert p["SMOKE_MODELS"].split(",") == ["qwen3-4b-fp8", "qwen3-4b"]  # FP8 first, bf16 fallback
-    head = (ROOT / "configs" / "plans" / "trtllm-l4-screen.yaml").read_text()
+    head = plan_path("trtllm-l4-screen").read_text()
     assert "DO NOT run before the owner says" in head and "UNVERIFIED" in head and "gate" in head.lower()
     assert (ROOT / "scripts" / "ops" / "steps" / "smoke.sh").exists()
 

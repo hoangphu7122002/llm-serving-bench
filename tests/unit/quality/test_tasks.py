@@ -6,7 +6,7 @@ from collections import Counter
 
 from fake_corpus import make_corpus
 
-from quality.domain.tasks import (
+from quality.tasks import (
     build_tasks,
     code_block_valid,
     code_line_exact,

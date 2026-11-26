@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from script_loader import load_script
 
-from shared.config import load_experiment
+from shared.config import load_experiment, plan_path
 
 steps = load_script("ops/plan_steps")
 
@@ -1094,7 +1094,7 @@ def test_two_l4_pd_engine_flags_exist_in_the_recorded_sglang_help():
     import json
     from pathlib import Path
 
-    from gateway.domain import TRANSFER_BACKENDS, role_engine_args
+    from gateway.policies import TRANSFER_BACKENDS, role_engine_args
 
     root = Path(__file__).parents[3]
     help_text = (root / "results/runs/20261009-1254_session4_quant-cache/sglang-help.txt").read_text()
@@ -1110,7 +1110,7 @@ def test_two_l4_pd_engine_flags_exist_in_the_recorded_sglang_help():
 def _pd_debug(plan: str) -> tuple[dict, list[dict], dict]:
     import json
 
-    from measure.domain.pd_debug import probe_settings, variants
+    from measure.pd_debug import probe_settings, variants
 
     p = steps.load_plan(plan)
     spec = json.loads(p["params"]["PD_DEBUG"])
@@ -1176,7 +1176,7 @@ def test_pd_debug_nixl_plan_is_separate_and_every_variant_is_gated_on_the_nixl_i
 def test_pd_debug_engine_flags_exist_in_the_recorded_sglang_help():
     from pathlib import Path
 
-    from gateway.domain import role_engine_args
+    from gateway.policies import role_engine_args
 
     root = Path(__file__).parents[3]
     help_text = (root / "results/runs/20261009-1254_session4_quant-cache/sglang-help.txt").read_text()
@@ -1197,7 +1197,6 @@ def test_time_left_knows_the_pd_debug_step():
 
 def test_four_l4_pd_plan_is_a_draft_with_2p2d_sticky_prefill_and_a_valid_3p1d_variant():
     import json
-    from pathlib import Path
 
     plan = steps.load_plan("four-l4-pd")
     p = plan["params"]
@@ -1213,7 +1212,7 @@ def test_four_l4_pd_plan_is_a_draft_with_2p2d_sticky_prefill_and_a_valid_3p1d_va
         [0, 1, 2, 3],
     )
     assert s["prefill_sticky"] is True and s["prefill_sticky_margin"] == 4
-    text = (Path(__file__).parents[3] / "configs/plans/four-l4-pd.yaml").read_text()
+    text = plan_path("four-l4-pd").read_text()
     assert "MUST WAIT FOR THE OWNER" in text.splitlines()[0]
     variant = text.split("'{", 1)[1].split("}}'", 1)[0]  # the 3P+1D line in the header comment
     three = steps.replica_settings(json.loads("{" + variant.replace("\n#", "").replace("  ", " ") + "}}"))
@@ -1225,7 +1224,6 @@ def test_four_l4_pd_plan_is_a_draft_with_2p2d_sticky_prefill_and_a_valid_3p1d_va
 
 def test_four_l4_plans_share_engine_config_and_levels_and_differ_only_in_the_router():
     import json
-    from pathlib import Path
 
     names = ("four-l4-replicas", "four-l4-length", "four-l4-length-sticky")
     plans = {n: steps.load_plan(n) for n in names}
@@ -1246,7 +1244,7 @@ def test_four_l4_plans_share_engine_config_and_levels_and_differ_only_in_the_rou
                 "rel_tol": 0.25,
                 "tiers": ["standard"],
             }
-        text = (Path(__file__).parents[3] / f"configs/plans/{n}.yaml").read_text()
+        text = plan_path(n).read_text()
         assert (
             "DO NOT run before the owner says so" in text.splitlines()[0]
             and "L4:4" in text
@@ -1268,11 +1266,10 @@ def test_four_l4_plans_share_engine_config_and_levels_and_differ_only_in_the_rou
 
 def test_four_l4_length_admit_is_2x2_plus_admit_with_caps_from_the_passing_level():
     import json
-    from pathlib import Path
 
     plan = steps.load_plan("four-l4-length-admit")
     p, b = plan["params"], steps.load_plan("four-l4-length-2x2-seeds")["params"]
-    text = (Path(__file__).parents[3] / "configs/plans/four-l4-length-admit.yaml").read_text()
+    text = plan_path("four-l4-length-admit").read_text()
     assert "DO NOT run before the owner says so" in text.splitlines()[0]
     assert "NOT tuned on this run" in text or "Not tuned on this run" in text
     assert (p["VALIDATE_FROM"], p["VALIDATE_ENGINE_ARGS"]) == (b["VALIDATE_FROM"], b["VALIDATE_ENGINE_ARGS"])
@@ -1333,7 +1330,7 @@ def test_moe_plans_probe_two_variants_then_search_the_30b_on_two_gpus():
     for n in ("moe-l4-probe", "moe-l4-capacity"):
         assert (
             "DO NOT run before the owner says so"
-            in (root / f"configs/plans/{n}.yaml").read_text().splitlines()[0]
+            in plan_path(n).read_text().splitlines()[0]
         )
     exp = load_experiment(root / probe["params"]["PROBE_EXP"])
     assert exp["model"] == "qwen3-30b-a3b-fp8" and set(exp["variants"]) == {"tp2", "ep2"}
@@ -1435,14 +1432,14 @@ def test_sidecar_on_the_dry_runs_fake_engine_reuses_it_with_its_model_path():
 def test_embed_sidecar_plans_are_drafts_at_u225_on_the_24a_config_with_one_engine_start_each():
     import json
 
-    root = Path(__file__).parents[3]
+    Path(__file__).parents[3]
     ref = steps.load_plan("one-l4-edge-seeds")
     rates = {}
     for name, session, seeds in (
         ("one-l4-embed-sidecar", "25a", [1, 2, 3]),
         ("one-l4-embed-sidecar-stress", "25b", [1]),
     ):
-        plan, text = steps.load_plan(name), (root / f"configs/plans/{name}.yaml").read_text()
+        plan, text = steps.load_plan(name), plan_path(name).read_text()
         assert "DRAFT, NOT RUN" in text.splitlines()[0] and "DO NOT run before the owner says so" in text
         p = plan["params"]
         assert plan["session_no"] == session and plan["deadline_guard"]
@@ -1493,14 +1490,14 @@ def test_embedding_plus_vlm_list_keeps_the_order_and_checks_the_three_way_memory
 def test_vlm_sidecar_plans_are_drafts_on_the_25a_config_with_both_sidecars():
     import json
 
-    root = Path(__file__).parents[3]
+    Path(__file__).parents[3]
     ref = steps.load_plan("one-l4-embed-sidecar")
     vlm_rates = {}
     for name, session, seeds in (
         ("one-l4-embed-vlm-sidecar", "25c", [1, 2, 3]),
         ("one-l4-embed-vlm-sidecar-stress", "25d", [1]),
     ):
-        plan, text = steps.load_plan(name), (root / f"configs/plans/{name}.yaml").read_text()
+        plan, text = steps.load_plan(name), plan_path(name).read_text()
         assert "DRAFT, NOT RUN" in text.splitlines()[0] and "DO NOT run before the owner says so" in text
         p = plan["params"]
         assert plan["session_no"] == session and plan["deadline_guard"]
@@ -1528,7 +1525,7 @@ def test_vlm_sidecar_plans_are_drafts_on_the_25a_config_with_both_sidecars():
         assert emb["rate_per_s"] == 0.2 and vlm["kind"] == "vlm" and vlm["image_px"] == 1024
         vlm_rates[name] = vlm["rate_per_s"]
     assert vlm_rates == {"one-l4-embed-vlm-sidecar": 0.05, "one-l4-embed-vlm-sidecar-stress": 0.5}
-    assert "ASSUMPTION" in (root / "configs/plans/one-l4-embed-vlm-sidecar.yaml").read_text()  # the rare rate
+    assert "ASSUMPTION" in plan_path("one-l4-embed-vlm-sidecar").read_text()  # the rare rate
 
 
 def test_earlier_sidecar_plans_still_pass_the_memory_check_unchanged():
@@ -1544,14 +1541,14 @@ def test_earlier_sidecar_plans_still_pass_the_memory_check_unchanged():
 def test_embed_break_point_plans_are_the_25b_twin_at_2_and_6_calls_per_s():
     import json
 
-    root = Path(__file__).parents[3]
+    Path(__file__).parents[3]
     ref = steps.load_plan("one-l4-embed-sidecar-stress")["params"]
     for name, session, rate in (
         ("one-l4-embed-sidecar-2cps", "25e", 2),
         ("one-l4-embed-sidecar-6cps", "25f", 6),
         ("one-l4-embed-sidecar-1cps", "25g", 1),
     ):
-        plan, text = steps.load_plan(name), (root / f"configs/plans/{name}.yaml").read_text()
+        plan, text = steps.load_plan(name), plan_path(name).read_text()
         assert "DRAFT, NOT RUN" in text.splitlines()[0] and "DO NOT run before the owner says so" in text
         assert plan["session_no"] == session and plan["deadline_guard"] and plan["time_cap_h"] == 0.6
         p = plan["params"]
@@ -1565,9 +1562,9 @@ def test_embed_break_point_plans_are_the_25b_twin_at_2_and_6_calls_per_s():
 def test_one_l4_qwen3vl_text_is_the_24a_run_on_the_vl_weights():
     import json
 
-    root = Path(__file__).parents[3]
+    Path(__file__).parents[3]
     plan, ref = steps.load_plan("one-l4-qwen3vl-text"), steps.load_plan("one-l4-edge-seeds")
-    text = (root / "configs/plans/one-l4-qwen3vl-text.yaml").read_text()
+    text = plan_path("one-l4-qwen3vl-text").read_text()
     assert "DRAFT, NOT RUN" in text.splitlines()[0] and "DO NOT run before the owner says so" in text
     p, b = plan["params"], ref["params"]
     assert p["VALIDATE_MODEL"] == "qwen3-vl-4b-fp8" and "VALIDATE_SIDECAR" not in p
@@ -1580,10 +1577,10 @@ def test_one_l4_qwen3vl_text_is_the_24a_run_on_the_vl_weights():
 def test_qwen3vl_text_fix_plans_change_only_the_engine_side_of_26a():
     import json
 
-    root = Path(__file__).parents[3]
+    Path(__file__).parents[3]
     base = steps.load_plan("one-l4-qwen3vl-text")["params"]
     for name, session in (("one-l4-qwen3vl-text-piecewise", "26b"), ("one-l4-qwen3vl-text-vllm", "26c")):
-        plan, text = steps.load_plan(name), (root / f"configs/plans/{name}.yaml").read_text()
+        plan, text = steps.load_plan(name), plan_path(name).read_text()
         assert "DRAFT, NOT RUN" in text.splitlines()[0] and "DO NOT run before the owner says so" in text
         p = plan["params"]
         assert plan["session_no"] == session and plan["deadline_guard"]
@@ -1603,9 +1600,9 @@ def test_qwen3vl_text_fix_plans_change_only_the_engine_side_of_26a():
 def test_vlm_capacity_plans_search_the_image_workload_on_sglang_and_vllm():
     import json
 
-    root = Path(__file__).parents[3]
+    Path(__file__).parents[3]
     for name, session in (("one-l4-vlm-capacity-sglang", "27a"), ("one-l4-vlm-capacity-vllm", "27b")):
-        plan, text = steps.load_plan(name), (root / f"configs/plans/{name}.yaml").read_text()
+        plan, text = steps.load_plan(name), plan_path(name).read_text()
         assert "DRAFT, NOT RUN" in text.splitlines()[0] and "DO NOT run before the owner says so" in text
         assert f"--plan {name} --session {session} --gpu L4 --hours 1.2" in text
         assert ": " not in plan["question"]
@@ -1666,7 +1663,7 @@ def test_embed_capacity_plans_probe_the_embedding_model_alone_on_sglang_and_vllm
 
     root = Path(__file__).parents[3]
     for name, session in (("one-l4-embed-capacity-sglang", "28a"), ("one-l4-embed-capacity-vllm", "28b")):
-        plan, text = steps.load_plan(name), (root / f"configs/plans/{name}.yaml").read_text()
+        plan, text = steps.load_plan(name), plan_path(name).read_text()
         assert "DRAFT, NOT RUN" in text.splitlines()[0] and "DO NOT run before the owner says so" in text
         assert f"--account backup session --plan {name} --session {session} --gpu L4 --hours 0.6" in text
         assert ": " not in plan["question"]

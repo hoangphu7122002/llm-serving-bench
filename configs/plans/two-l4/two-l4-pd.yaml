@@ -1,0 +1,44 @@
+# Plan two-l4-pd — G3 layout E5: prefill / decode DISAGGREGATION, SGLang PD over 2 x L4: GPU0 = prefill engine, GPU1 = decode engine,
+#   KV cache sent GPU0 -> GPU1 per request over TCP (mooncake_tcp: PCIe + host, no NVLink, no RDMA), our router (policy pd) in front.
+# Run (Modal, 2 x L4 in ONE container; DO NOT start before the owner says so; ~1 h of GPU, cap 1.6 h; needs the image change of note 17 §5):
+#   python src/ops/modal/cli.py session --plan two-l4-pd --session 16a --gpu L4:2 --hours 1.6
+#   3 seeds later (~3 h, only if the screen is worth it): add  --env 'VALIDATE_REPEATS={"levels": [400, 520, 800, 1100], "seeds": [1, 2, 3]}'
+#   NIXL instead of Mooncake TCP:  --env 'VALIDATE_REPLICAS={"n": 2, "policy": "pd", "transfer_backend": "nixl", ...}'  (needs pip nixl)
+# Why: notes 10 / 11 / 13: on one L4 the standard misses are TTFT of short requests stuck behind long prefills (head-of-line), plus decode
+#   steps slowed by prefill chunks. PD removes the second (decode GPU never prefills) but NOT the first: the prefill GPU still runs prefills
+#   first come first served, and every request pays one KV transfer (36 layers x 8 KV heads x 128 x 2 (K, V) x 1 byte FP8 = 72 KiB per
+#   token: a 4k prompt = ~0.3 GB over TCP). This plan measures exactly that against 15a-c (same engine config, same levels).
+#   Hypotheses, protocol, what is verified: docs/notes/17.
+# Layout (VALIDATE_REPLICAS policy pd, measure/replicas.py + src/gateway):
+#   CUDA_VISIBLE_DEVICES=0 sglang.launch_server ... --disaggregation-mode prefill --disaggregation-transfer-backend mooncake_tcp
+#     --disaggregation-bootstrap-port 8998                                                                  log validate/replica0-prefill.server.log
+#   CUDA_VISIBLE_DEVICES=1 sglang.launch_server ... --disaggregation-mode decode  --disaggregation-transfer-backend mooncake_tcp
+#                                                                                                           log validate/replica1-decode.server.log
+#   python -m cli.route --policy pd --roles prefill,decode --bootstrap-ports 8998: each request -> BOTH engines with bootstrap_host /
+#     bootstrap_port / bootstrap_room (SGLang's PD protocol); the decode stream is the answer. Log requests.router.jsonl: prefill_s vs first_s.
+#   Both engines: FP8 weights + FP8 KV + chunk 256 (#4's winner, VALIDATE_FROM) — the same KV dtype / page size on both sides is required.
+#   MC_TCP_ENABLE_CONNECTION_POOL=true: without it Mooncake TCP opens one connection per transfer (port exhaustion under load, note 17).
+#   Fail fast: after both are healthy ONE request goes through the router; no KV path -> validate fails in ~1 min with both log tails.
+# Levels: 400 / 520 / 800 / 1100, 1 seed (screening, as 15a-c's screen); 10 min each. 15c needed 46 min for these 4 levels, so --hours 1.6
+#   leaves the deadline guard room for the last level (1.1 h was too tight).
+# Deadline: deadline_guard + deadline_stop (ok-partial).
+# Reused (not measured again): #4's winner config + env (VALIDATE_FROM); 15a-c screens (2xL4 replicas / TP2 / length-aware) and note 15 (1xL4).
+# Cost (estimate, unverified prices): ~$2.2/h (2 x L4 + 8 CPU + 32 GB) -> ~1 h ~ $2.2, cap 1.6 h ~ $3.5.
+# Risks: mooncake-transfer-engine wheel without TCP or CUDA support (smoke fails in ~1 min); KV transfer over TCP slower than prefill (TTFT
+#   up); decode KV pool = one GPU for all running requests (retractions at high U); 3 engines-worth of CPU on 8 cores. Note 17 §7.
+name: two-l4-pd
+session_no: 16a
+question: Does prefill / decode disaggregation (GPU0 prefill, GPU1 decode, KV over TCP) serve more users at the SLO on two L4 than replicas / length-aware routing?
+time_cap_h: 1.6
+steps: [record, validate, report, push]
+final_steps: [report, push]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256}'
+  VALIDATE_REPLICAS: '{"n": 2, "policy": "pd", "roles": ["prefill", "decode"], "transfer_backend": "mooncake_tcp", "bootstrap_port": 8998, "engine_env": {"MC_TCP_ENABLE_CONNECTION_POOL": "true"}}'
+  VALIDATE_REPEATS: '{"levels": [400, 520, 800, 1100], "seeds": [1]}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""

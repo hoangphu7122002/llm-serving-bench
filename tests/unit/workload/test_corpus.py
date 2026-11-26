@@ -1,6 +1,6 @@
 """Pure extraction rules used when building the prompt corpora."""
 
-from workload.corpus.adapters import is_permissive_code, sharegpt_user_turns
+from workload.corpus.build import is_permissive_code, sharegpt_user_turns
 
 
 def test_sharegpt_keeps_only_non_empty_user_turns():

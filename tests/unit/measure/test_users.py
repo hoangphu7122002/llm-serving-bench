@@ -6,9 +6,9 @@ import httpx
 import pytest
 from fake_llm import FakeLLM
 
-from measure.adapters.client import stream_chat
-from measure.domain.users import in_measure_window, run_users
-from workload.spec.domain.spec import WorkloadSpec
+from measure.client import stream_chat
+from measure.users import in_measure_window, run_users
+from workload.spec.spec import WorkloadSpec
 
 
 class WordPrompts:
@@ -199,7 +199,7 @@ think: {fixed_s: 0}
 
 def test_stationary_delays_are_the_residual_think_time():
     # steady state: delay = U · Z*, Z* length-biased → mean E[Z²] / (2 E[Z]); fixed Z → uniform over [0, Z]
-    from measure.domain.users import stationary_delays
+    from measure.users import stationary_delays
 
     d = stationary_delays(spec(think_s=100.0), 20000, seed=1)
     assert max(d) <= 100 and abs(sum(d) / len(d) - 50) < 2
@@ -207,7 +207,7 @@ def test_stationary_delays_are_the_residual_think_time():
 
 
 def test_stationary_delays_with_a_heavy_tail_wait_longer_than_the_mean_think_time():
-    from measure.domain.users import stationary_delays
+    from measure.users import stationary_delays
 
     heavy = WorkloadSpec.from_yaml("""
 name: t

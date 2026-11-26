@@ -1,4 +1,4 @@
-"""Multi-process load generator (measure/domain/workers.py + the parent's bookkeeping in adapters/workers.py).
+"""Multi-process load generator (measure/workers.py + the parent's bookkeeping in adapters/workers.py).
 
 No processes here (unit): the K workers are run as K run_users calls on user subsets. The real spawn path
 is tests/integration/measure/test_workers.py.
@@ -17,12 +17,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from measure.adapters.lag import lag_summary
-from measure.adapters.workers import WorkerFailed, _Collector
-from measure.domain.users import run_users
-from measure.domain.workers import merge_parts, split_users, window_done
+from measure.lag import lag_summary
+from measure.users import run_users
+from measure.workers import merge_parts, split_users, window_done
+from measure.workers_io import WorkerFailed, _Collector
 from shared.types import RequestRecord
-from workload.spec.domain.spec import WorkloadSpec
+from workload.spec.spec import WorkloadSpec
 
 ROOT = Path(__file__).parents[3]
 MIX = WorkloadSpec.from_yaml((ROOT / "workloads/specs/assistant-mix.yaml").read_text())

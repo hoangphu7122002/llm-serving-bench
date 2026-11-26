@@ -7,19 +7,9 @@ import time
 
 import pytest
 
-from measure.adapters.gpu import GpuSampler
-from measure.adapters.lag import sample_loop_lag
-from measure.adapters.telemetry import (
-    ProcReader,
-    SmiReader,
-    TelemetrySampler,
-    append_noise,
-    client_location,
-    container_info,
-    noise_snapshot,
-    read_noise,
-)
-from measure.domain.telemetry import (
+from measure.gpu import GpuSampler
+from measure.lag import sample_loop_lag
+from measure.telemetry import (
     SMI_EVENT_FIELD,
     host_summary,
     in_window,
@@ -34,7 +24,17 @@ from measure.domain.telemetry import (
     telemetry_settings,
     throttle_names,
 )
-from measure.domain.workers import merge_parts
+from measure.telemetry_io import (
+    ProcReader,
+    SmiReader,
+    TelemetrySampler,
+    append_noise,
+    client_location,
+    container_info,
+    noise_snapshot,
+    read_noise,
+)
+from measure.workers import merge_parts
 
 L4_IDLE = "0, GPU-aaaa, NVIDIA L4, 0, 0, 210, 405, 2040, 16.12, 0x0000000000000001"
 L4_CAPPED = "0, GPU-aaaa, NVIDIA L4, 98, 61, 1650, 6250, 2040, 71.90, 0x0000000000000004"

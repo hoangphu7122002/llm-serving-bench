@@ -43,7 +43,7 @@ prefill–decode disaggregation, multi-LoRA serving, across SGLang, vLLM and Ten
   ∈ {1, 4, 16, 64, 128} and open-loop Poisson rates.
 - **Trace replay:** time-compressed / rate-scaled real traces. Extra class: **rl-rollout** (see [note 02](../notes/02-verl-and-rl-rollout.md)).
 
-## 4. Metrics and fairness rules (`src/measure/domain/metrics.py`)
+## 4. Metrics and fairness rules (`src/measure/metrics.py`)
 - **TTFT**, **TPOT** = (E2E − TTFT) / (output_tokens − 1), **ITL** distribution, **E2E** — mean, p50, p90, p99.
 - **Throughput** (req/s, output tok/s, total tok/s) · **goodput** (req/s meeting a configurable SLO, e.g. TTFT ≤ 1 s,
   TPOT ≤ 100 ms) · prefix hit rate · makespan (rl-rollout) · gateway overhead · GPU util/memory (NVML, 500 ms).

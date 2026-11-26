@@ -1,9 +1,9 @@
-"""F3 step 0: every trace source becomes the same table (workload.traces.domain)."""
+"""F3 step 0: every trace source becomes the same table (workload.traces.schema)."""
 
 import polars as pl
 
-from workload.traces.adapters import normalize
-from workload.traces.domain import COLUMNS, is_valid
+from workload.traces.download import normalize
+from workload.traces.schema import COLUMNS, is_valid
 
 AZURE = """TIMESTAMP,ContextTokens,GeneratedTokens
 2024-05-10 00:00:00.500000+00:00,2162,5

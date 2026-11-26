@@ -1,0 +1,39 @@
+# Plan two-l4-replicas — G3 layout E2: TWO independent SGLang replicas (one per L4, CUDA_VISIBLE_DEVICES) behind the replica router, round robin.
+# Run (Modal, 2 x L4 in ONE container; DO NOT start before the owner says so; ~3.4 h, see cost below):
+#   python src/ops/modal/cli.py session --plan two-l4-replicas --session 15a --gpu L4:2 --hours 3.6
+#   cheaper first pass (1 seed, ~1.2 h): add  --env 'VALIDATE_REPEATS={"levels": [400, 520, 640, 800, 1100], "seeds": [1]}'
+# Why: roadmap G3 "TP vs replicas" (technique 11) and RQ "how many users do 2 L4 serve at the SLO, which layout". Design + hypotheses: docs/notes/16.
+#   Same engine config as the best 1xL4 config (FP8 weights + FP8 KV, chunked-prefill-size 256, #4's winner), so the only change is the layout.
+# Layout: 2 x `sglang.launch_server` (replica0 on GPU 0, replica1 on GPU 1, each its own port) + `python -m cli.route --policy round_robin`
+#   (src/gateway; stdlib asyncio + httpx, streams SSE through); the load generator points at the router URL, nothing else changes.
+#   Launcher: src/measure/replicas.py (experiment key `replicas:`, plan param VALIDATE_REPLICAS). Other policies without a code change:
+#   --env 'VALIDATE_REPLICAS={"n": 2, "policy": "least_loaded"}'  or  "prefix_hash" (a conversation stays on one replica: keeps its prefix cache).
+# Levels (U, 10 min each, real think time, 3 seeds = 3 other request streams; VALIDATE_REPEATS like final-l4-*): baselines 1xL4 (note 15):
+#   standard fails at 260 (0.886 +- 0.021, so the edge is a bit below 260); relaxed holds at 260, fails at 560. Two L4 with perfect scaling = 2x:
+#     400 / 520     standard: does ~1.5x / 2x of the 1xL4 level hold?   640: only if scaling is better than 2x (E4 may be)
+#     800 / 1100    relaxed: the 2x bracket of 260-560 (1100 ~ 2 x 560 is expected to fail)
+#   Every level records all 3 tiers (strict too); the report gives mean +- sd per tier and the verdict mean - sd >= 0.90.
+#   15 level-runs x ~12.5 min = ~3.1 h + 2 engine starts in parallel (~3-5 min) + record / report / push.
+# Deadline: deadline_guard + deadline_stop: no repeat starts when it would not end margin_s (600 s) before the session deadline (--hours); the run
+#   then ends "ok-partial" (the highest level loses its repeats first) and the report shows what was measured.
+# Reused (not measured again): #4's winner config + env (VALIDATE_FROM); the 1xL4 baselines of note 15 are the comparison, not re-run.
+# Cost (estimate, unverified prices): L4 ~$0.80/h per GPU x 2 + 8 CPU x $0.047 + 32 GB x $0.008 = ~$2.2/h -> ~3.4 h ~ $7.6; the 1-seed pass ~$2.7.
+# Risks: two engines share 8 CPU cores with the router and the load generator (client_lag p99 > 50 ms is flagged in the report); round robin sends
+#   a conversation's next turn to the other replica half the time, so its prefix is not cached there (prefix_hash avoids this); both replicas JIT /
+#   load at the same time from one cache Volume (first start slower); router per-request log requests.router.jsonl shows balance and router delay.
+name: two-l4-replicas
+session_no: 15a
+question: How many users do two L4 serve at standard / relaxed >= 0.90 as two independent SGLang replicas (FP8 + chunk 256) behind a round-robin router?
+time_cap_h: 3.6             # ceiling; 15 level-runs x ~12.5 min + engine start + record / report / push + margin
+steps: [record, validate, report, push]
+final_steps: [report, push]
+dry_skip: [record]          # needs the GPU box
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256}'
+  VALIDATE_REPLICAS: '{"n": 2, "policy": "round_robin"}'
+  VALIDATE_REPEATS: '{"levels": [400, 520, 640, 800, 1100], "seeds": [1, 2, 3]}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""

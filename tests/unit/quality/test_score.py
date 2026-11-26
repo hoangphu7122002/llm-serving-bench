@@ -4,8 +4,8 @@ import math
 
 import pytest
 
-from quality.domain.score import delta, markdown, score_all, score_label
-from quality.domain.tasks import Task
+from quality.score import delta, markdown, score_all, score_label
+from quality.tasks import Task
 
 SRC = "def f(x):\n    y = x + 1\n    return y\n"
 TASKS = [
@@ -103,7 +103,7 @@ def _row(**over):
 
 
 def test_gate_passes_a_candidate_inside_every_threshold():
-    from quality.domain.score import passes_gate
+    from quality.score import passes_gate
 
     scores = {"bf16": _row(), "fp8": _row(chat_acc=59.2, rag_ppl=5.14, chat_agree=61.0, needle=88.0)}
     ok, reasons = passes_gate(scores, "fp8", "bf16")
@@ -112,7 +112,7 @@ def test_gate_passes_a_candidate_inside_every_threshold():
 
 
 def test_gate_fails_with_one_reason_per_broken_threshold():
-    from quality.domain.score import passes_gate
+    from quality.score import passes_gate
 
     scores = {"bf16": _row(), "int4": _row(chat_acc=58.5, code_ppl=5.2, chat_agree=40.0, quote=76.0)}
     ok, reasons = passes_gate(scores, "int4", "bf16")
@@ -122,7 +122,7 @@ def test_gate_fails_with_one_reason_per_broken_threshold():
 
 
 def test_gate_widens_a_tolerance_where_the_noise_floor_is_already_worse():
-    from quality.domain.score import gate_all, passes_gate
+    from quality.score import gate_all, passes_gate
 
     # the harmless bf16 variant itself drops 4 pt of needle and agrees on only 55 % of chat answers
     scores = {
@@ -139,7 +139,7 @@ def test_gate_widens_a_tolerance_where_the_noise_floor_is_already_worse():
 
 
 def test_gate_skips_metrics_that_were_not_measured():
-    from quality.domain.score import passes_gate
+    from quality.score import passes_gate
 
     scores = {"bf16": _row(code_acc=math.nan), "int4": _row(code_acc=10.0, needle=math.nan)}
     ok, reasons = passes_gate(scores, "int4", "bf16")
@@ -147,7 +147,7 @@ def test_gate_skips_metrics_that_were_not_measured():
 
 
 def test_gate_is_invalid_when_the_reference_or_the_candidate_mostly_failed():
-    from quality.domain.score import passes_gate
+    from quality.score import passes_gate
 
     ok = {"errors": 0, "n_rows": 400}
     scores = {"bf16": {**ok, "errors": 353}, "fp8": dict(ok)}  # session #4: the bf16 engine OOMed
@@ -160,7 +160,7 @@ def test_gate_is_invalid_when_the_reference_or_the_candidate_mostly_failed():
 
 def test_chat_agree_never_fails_a_label():
     """Session #4c: FP8 agreed on 12 % of greedy chat answers (bf16-noise 68 %) with acc / PPL ≈ bf16."""
-    from quality.domain.score import passes_gate
+    from quality.score import passes_gate
 
     scores = {"bf16": _row(), "fp8": _row(chat_agree=12.0)}
     ok, reasons = passes_gate(scores, "fp8", "bf16")
@@ -169,7 +169,7 @@ def test_chat_agree_never_fails_a_label():
 
 def test_a_task_rate_may_drop_by_one_sampling_error():
     """n = 50 tasks at 84 %: a difference of two such rates has SE ~7.3 pt: −4 pt passes, −8 not."""
-    from quality.domain.score import passes_gate
+    from quality.score import passes_gate
 
     ref = _row(line_valid=84.0, line_valid_n=50)
     ok, reasons = passes_gate({"bf16": ref, "fp8": _row(line_valid=80.0)}, "fp8", "bf16")

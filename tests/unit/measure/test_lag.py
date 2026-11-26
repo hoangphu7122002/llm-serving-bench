@@ -3,7 +3,7 @@
 import asyncio
 import time
 
-from measure.adapters.lag import lag_summary, sample_loop_lag
+from measure.lag import lag_summary, sample_loop_lag
 
 
 def test_summary_p99_and_max_and_empty():

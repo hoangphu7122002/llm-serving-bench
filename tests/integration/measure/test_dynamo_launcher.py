@@ -1,4 +1,4 @@
-"""src/ops/dynamo/launch.sh through measure.adapters.engine (preset dynamo-vllm, kind dynamo), with a
+"""src/ops/dynamo/launch.sh through measure.engine (preset dynamo-vllm, kind dynamo), with a
 stub python: `-m dynamo.frontend` runs the fake engine on the frontend port, `-m dynamo.vllm` prints its
 arguments and sleeps, anything else (the metrics scraper) runs for real. Checks the commands each layout
 starts (GPU, ports, connector roles, budgets), readiness by a chat answer, the scraper's file, and that
@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from measure.adapters.engine import Engine
+from measure.engine import Engine
 from shared.config import CONFIG_DIR, read_yaml
 
 ROOT = Path(__file__).parents[3]

@@ -2,7 +2,7 @@
 
 import pytest
 
-from workload.corpus.domain import is_held_out, split
+from workload.corpus.split import is_held_out, split
 
 TEXTS = [f"prompt number {i} about topic {i % 13}" for i in range(5000)]
 

@@ -1,8 +1,8 @@
-"""Repeats of fixed levels: file names and run order (src/measure/domain/repeats.py)."""
+"""Repeats of fixed levels: file names and run order (src/measure/repeats.py)."""
 
 import pytest
 
-from measure.domain.repeats import parse_rep_stem, rep_stem, repeat_jobs, repeat_users, summary_rows
+from measure.repeats import parse_rep_stem, rep_stem, repeat_jobs, repeat_users, summary_rows
 
 
 def test_stem_round_trip_and_base_levels_are_not_repeats():

@@ -1,4 +1,4 @@
-"""PD debug matrix runner (src/measure/adapters/pd_debug.py, note 18) with fakes: no process, no network.
+"""PD debug matrix runner (src/measure/pd_debug_io.py, note 18) with fakes: no process, no network.
 Variant order, per-variant failure isolation, deadline skip, module gate, resume, cleanup after each variant,
 decode restart only after a failure, the summary files; one request against an in-memory HTTP transport."""
 
@@ -8,8 +8,8 @@ import json
 import httpx
 import pytest
 
-import measure.adapters.pd_debug as run
-from measure.domain.pd_debug import probe_settings, variants
+import measure.pd_debug_io as run
+from measure.pd_debug import probe_settings, variants
 
 SPEC = {
     "variants": [

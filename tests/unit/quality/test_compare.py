@@ -4,7 +4,7 @@ import math
 
 import pytest
 
-from quality.domain.compare import Comparison, Position, aggregate, compare_sequences, topk_kl, within_noise
+from quality.compare import Comparison, Position, aggregate, compare_sequences, topk_kl, within_noise
 
 LN = math.log
 

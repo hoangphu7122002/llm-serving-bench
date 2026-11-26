@@ -4,10 +4,10 @@ import math
 
 import pytest
 
-from predict.domain.capacity import decode_step_s, prefill_s
-from predict.domain.engine_sim import SimRequest, attainment, simulate
-from predict.domain.hardware import GPU
-from predict.domain.model_spec import ModelSpec
+from predict.capacity import decode_step_s, prefill_s
+from predict.engine_sim import SimRequest, attainment, simulate
+from predict.hardware import GPU
+from predict.model_spec import ModelSpec
 from shared.types import SLO
 
 GPU_ = GPU(name="X", mem_bytes=24e9, bw_bytes_s=300e9, flops_bf16=121e12, flops_fp8=242e12).calibrated(

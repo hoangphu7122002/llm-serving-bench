@@ -1,6 +1,6 @@
 """Capacity search: the largest number of users U whose SLO attainment stays above the pass ratio."""
 
-from measure.domain.search import CapacitySearch
+from measure.search import CapacitySearch
 
 
 class FakeSystem:
@@ -53,7 +53,7 @@ def test_zero_when_even_one_user_fails_and_capped_when_everything_passes():
 
 import pytest  # noqa: E402
 
-from measure.domain.search import SearchStop, level_estimate_s, stop_before_deadline  # noqa: E402
+from measure.search import SearchStop, level_estimate_s, stop_before_deadline  # noqa: E402
 
 KNOWN = {450: {"strict": 0.99, "standard": 1.0}, 900: {"strict": 0.95, "standard": 0.99}}
 

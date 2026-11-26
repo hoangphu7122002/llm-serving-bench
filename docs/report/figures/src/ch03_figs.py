@@ -450,7 +450,7 @@ def fig_think():
 # ------------------------------------------------------------------ 13. spec vs trace
 def fig_spec():
     sys.path.insert(0, str(REPO / "src"))
-    from workload.spec.domain.spec import WorkloadSpec  # noqa: E402
+    from workload.spec.spec import WorkloadSpec  # noqa: E402
 
     spec = WorkloadSpec.from_yaml((REPO / "workloads/specs/assistant-mix.yaml").read_text())
     tr = pd.read_csv(DATA / "ch03-spec-trace-sample.csv")

@@ -7,8 +7,8 @@ from pathlib import Path
 from fake_corpus import write_corpus
 
 from cli.quality import main
-from measure.adapters.engine import Engine
-from quality.adapters.pack import read_raw
+from measure.engine import Engine
+from quality.pack import read_raw
 
 FAKE_ENGINE = str(Path(__file__).parents[2] / "fakes" / "fake_engine.py")
 

@@ -2,7 +2,7 @@
 
 import pytest
 
-from predict.domain.model_spec import ModelSpec
+from predict.model_spec import ModelSpec
 
 # Qwen/Qwen3-4B-Instruct-2507 config.json (relevant fields) and parameter count from its safetensors
 QWEN3_4B = {

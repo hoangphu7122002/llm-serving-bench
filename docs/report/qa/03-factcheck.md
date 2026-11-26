@@ -153,7 +153,7 @@ Recomputed from `data/traces/requests.parquet` and `data/traces/raw/*.csv` (duck
 
 ## Revision after the audit (2026-10-23): new or changed numbers
 
-"S" = `docs/report/figures/src/ch03_calibrated.py` output (`docs/report/figures/data/ch03-pd-*.csv`); "SPEC" = 200,000 draws of `workloads/specs/assistant-mix.yaml` with `src/workload/spec/domain/spec.py`, seed 0.
+"S" = `docs/report/figures/src/ch03_calibrated.py` output (`docs/report/figures/data/ch03-pd-*.csv`); "SPEC" = 200,000 draws of `workloads/specs/assistant-mix.yaml` with `src/workload/spec/spec.py`, seed 0.
 
 | # | claim (short) | value in text | source | verdict |
 |---|---|---|---|---|

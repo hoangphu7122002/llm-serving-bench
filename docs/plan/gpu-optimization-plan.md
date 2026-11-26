@@ -187,7 +187,7 @@ One GPU start per batch of plans (rule "batch GPU sessions"); all plans are PRs 
 
 ### Phase 3: load shapes the generator does not make yet
 
-**Why:** the simulator is closed-loop with think time and a random start offset (`measure/domain/users.py`). A closed loop slows
+**Why:** the simulator is closed-loop with think time and a random start offset (`measure/users.py`). A closed loop slows
 itself when the server slows, so its edge is optimistic against an open arrival process, and the start offset hides burst
 arrival. guidellm separates these as `concurrent`, `constant`, `poisson`, `sweep` rate types.
 

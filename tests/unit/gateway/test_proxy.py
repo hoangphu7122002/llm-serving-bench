@@ -1,4 +1,4 @@
-"""Replica router HTTP side (src/gateway/adapters.py) on in-process fake engines: streaming passes through,
+"""Replica router HTTP side (src/gateway/proxy.py) on in-process fake engines: streaming passes through,
 in-flight accounting, length rule on real request bodies, errors, the pd (prefill / decode) flow. No sockets,
 no processes."""
 
@@ -11,8 +11,8 @@ import time
 import httpx
 from fake_llm import FakeLLM
 
-from gateway.adapters import Proxy
-from gateway.domain import Router
+from gateway.policies import Router
+from gateway.proxy import Proxy
 
 
 class Recorder:

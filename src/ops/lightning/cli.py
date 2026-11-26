@@ -73,7 +73,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     sub.add_parser("setup", help="env + models on the Studio (once; the Studio must be running)")
     sub.add_parser("check", help="GPU, versions, flags (needs a GPU machine)")
     s = sub.add_parser("session", help="run plan(s) on an L4, always stop, copy light files back")
-    s.add_argument("--plan", required=True, help="configs/plans/<plan>.yaml; several: a,b (one GPU start)")
+    s.add_argument("--plan", required=True, help="plan name(s), a,b = one GPU start")
     s.add_argument(
         "--session",
         required=True,

@@ -1,4 +1,4 @@
-"""Multi-replica launcher with vLLM PD roles (measure/adapters/replicas.py, pd_protocol vllm, note 19): role
+"""Multi-replica launcher with vLLM PD roles (measure/replicas.py, pd_protocol vllm, note 19): role
 flags,
 per-replica env, router flags, engine-kind check. Fake Engine, no processes."""
 
@@ -7,8 +7,8 @@ import json
 
 import pytest
 
-import measure.adapters.replicas as rep
-from measure.adapters.engine import EngineError
+import measure.replicas as rep
+from measure.engine import EngineError
 
 VLLM = {"kind": "vllm", "health": "/health", "args": {"kv-cache-dtype": "fp8_e4m3"}}
 SGLANG = {"kind": "sglang", "health": "/health", "args": {}}

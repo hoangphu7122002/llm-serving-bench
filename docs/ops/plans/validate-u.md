@@ -1,6 +1,6 @@
 # Plan `validate-u` — how many users does FP8 really hold in the standard tier?
 
-`configs/plans/validate-u.yaml` · steps `validate · report · push` · run: `make session VENDOR=lightning PLAN=validate-u
+`configs/plans/validate/validate-u.yaml` · steps `validate · report · push` · run: `make session VENDOR=lightning PLAN=validate-u
 SESSION_NO=4d ID=<id>` (dry: `make dry PLAN=validate-u SESSION_NO=4d`). GPU session **#4d** (`results/runs/…_session4d_validate-u`).
 
 Why: session #4's capacity search gave standard C = 5 → Little's U = 498, but the validation at U = 498 (real think

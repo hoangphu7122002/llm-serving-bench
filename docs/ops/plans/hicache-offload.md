@@ -1,6 +1,6 @@
 # Plans `one-l4-hicache-radix` (29a) and `one-l4-hicache-64` (29b) — does a 64 GB host KV pool pay on one L4?
 
-`configs/plans/one-l4-hicache-radix.yaml` · `configs/plans/one-l4-hicache-64.yaml` · steps `record · validate · report · push` ·
+`configs/plans/one-l4/one-l4-hicache-radix.yaml` · `configs/plans/one-l4/one-l4-hicache-64.yaml` · steps `record · validate · report · push` ·
 experiments `configs/experiments/hicache-radix-l4.yaml`, `hicache-64-l4.yaml` · prepared 2026-10-23, **not run** (CPU checks only).
 Modal, 1 x L4 per plan, **a container with 128 GiB RAM for the HiCache plan**. Why and the prediction: [note 20](../../notes/20-kv-reuse-offload.md) §3e, §5 item 3.
 Rules: [runbook-gpu-session.md](../runbook-gpu-session.md) (cost, ask first, log) · [runbook-gpu-session-modal.md](../runbook-gpu-session-modal.md) (commands, preemption).
@@ -30,7 +30,7 @@ Rules: [runbook-gpu-session.md](../runbook-gpu-session.md) (cost, ask first, log
 ## Where `prefix_hit` comes from (nothing new)
 
 `enable-cache-report` makes SGLang return `usage.prompt_tokens_details.cached_tokens`; the client stores it per request (`cached_tok`, -1 = not reported)
-and every level writes `prefix_hit` = sum(cached) / sum(prompt tokens) of the requests **in the 10-min window** (`measure/domain/metrics.py`) into
+and every level writes `prefix_hit` = sum(cached) / sum(prompt tokens) of the requests **in the 10-min window** (`measure/metrics.py`) into
 `validate/levels/rep<seed>_U=<n>.json` (also in the level parquet and the report table). Session 4's capacity config has no cache report, so the
 `final-l4-*` levels show `prefix_hit: null`; both plans here switch it on. SLO attainment is in the same json (`attainment` per tier).
 Server side, for a cross-check: `validate/server.log` (the engine's log; prefill lines carry `#cached-token`) and `validate/engine_cmd.txt` (the exact command line).

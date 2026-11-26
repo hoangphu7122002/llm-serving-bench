@@ -1,6 +1,6 @@
 # Plan `dynamo-a100` (31a) — NVIDIA Dynamo on 2 x A100-80GB: prefill / decode split and KV-aware routing against aggregated
 
-`configs/plans/dynamo-a100.yaml` · experiment `configs/experiments/dynamo-a100.yaml` (variant agg-kv; the other two differ only in `layout` / `router`) ·
+`configs/plans/early/dynamo-a100.yaml` · experiment `configs/experiments/dynamo-a100.yaml` (variant agg-kv; the other two differ only in `layout` / `router`) ·
 engine preset `configs/engines/dynamo-vllm.yaml` · steps `topo · record · dynamo-matrix · dynamo-report · report · push` · prepared 2026-10-23, **not run**
 (CPU checks, a fake-engine dry run and a launcher test with a stub python only). Modal, `A100-80GB:2` in ONE container, image `dynamo` (`--image dynamo`).
 Rules: [runbook-gpu-session.md](../runbook-gpu-session.md) · [runbook-gpu-session-modal.md](../runbook-gpu-session-modal.md).
@@ -63,7 +63,7 @@ Legend: **UNVERIFIED** = not confirmed in a primary source for the version used 
  levels/U=<n>.json now carries window_epoch [start, end] (epoch s) → dynamo_compare.py cuts the metrics by it
 ```
 
-- Engine kind `dynamo` (`measure/adapters/engine.py`): the preset's `command` formatted with `{python} {port} {model_path}` + flags; preset key
+- Engine kind `dynamo` (`measure/engine.py`): the preset's `command` formatted with `{python} {port} {model_path}` + flags; preset key
   `ready_chat: true` = ready only when a 1-token chat is answered (the frontend answers `/health` before the workers register).
 - `src/ops/dynamo/launch.sh` (ports from the frontend port P: workers P+1 / P+2, KV events P+11 / P+12, NIXL side channel P+21 / P+22),
   `scrape.py` (stdlib), `link_probe.py` (torch copy GB/s both ways, peer access, one NIXL / UCX WRITE GPU1 -> GPU0).

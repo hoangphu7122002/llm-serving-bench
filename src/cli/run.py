@@ -9,7 +9,7 @@ runs, Modal preemptions); a level cut mid-way is measured again.
 Experiment keys: name, model | model_path, engine (preset name or inline), engine_args, workload,
 prompts (corpus | words), slo_tiers | configs/slo.yaml, pass_ratio, sampling, search, seed, results_dir,
 replicas (optional, G3: {n, gpus, policy, long_threshold_tokens, long_replicas, chars_per_token}: n copies of
-the engine, one per GPU, behind the replica router — measure/adapters/replicas.py; logs replica<i>.server.log,
+the engine, one per GPU, behind the replica router — measure/replicas.py; logs replica<i>.server.log,
 router.server.log, requests.router.jsonl).
 Optional `search` keys of a find-the-maximum run (plan param VALIDATE_SEARCH, scripts/ops/plan_steps.py):
   tiers          search only these SLO tiers (every tier is still recorded per level)
@@ -27,19 +27,19 @@ Optional `sidecars` (plan param VALIDATE_SIDECAR, note 26): [{kind, model | mode
 port, rate_per_s, input_tokens, limit_p95_ms | max_tokens, image_px}]: other models on the SAME GPU, started
 BEFORE the LLM engine, in list order (SGLang sizes its memory pool from the free memory at start), and stopped
 after it; logs sidecar<i>.server.log. During every measured level each sidecar gets its own load
-(measure/adapters/sidecar.py): kind embedding = open-loop Poisson /v1/embeddings →
+(measure/sidecar.py): kind embedding = open-loop Poisson /v1/embeddings →
 levels/sidecar/<stem>.embed.json; kind vlm = open-loop Poisson streamed chat requests with one image →
 levels/sidecar/<stem>.vlm.json (the k-th sidecar of a kind, k > 0: <stem>.embed<k>.json / <stem>.vlm<k>.json).
 Without `sidecars` nothing of this runs (every earlier experiment).
 A workload with class `vlm` (workloads/specs/vlm-images.yaml, note 28): the users themselves send image
-requests (one seeded synthetic image + the class's text each, measure/domain/vlm.py ImagePrompts); in_tok of
+requests (one seeded synthetic image + the class's text each, measure/vlm.py ImagePrompts); in_tok of
 those records counts the text tokens only (+ ~1024 image tokens each). Other workloads: unchanged.
 Every level json also has client_lag_p99_ms / client_lag_max_ms (event-loop lag of this load generator).
 Optional `search.workers` K (plan param VALIDATE_WORKERS; default 1 = one process, as every earlier run): the
-U users run in K spawned processes (user i → process i % K, measure/adapters/workers.py), same users, same
+U users run in K spawned processes (user i → process i % K, measure/workers_io.py), same users, same
 window, merged outputs; the client lag is pooled over all processes; level json + metadata get "workers".
 Optional `telemetry` (plan param VALIDATE_TELEMETRY; true or {interval_s, noise_gate, idle_util_max_pct,
-idle_s}, measure/domain/telemetry.py; unset = nothing of this runs, every earlier run): per level, every
+idle_s}, measure/telemetry.py; unset = nothing of this runs, every earlier run): per level, every
 interval_s one nvidia-smi read (util gpu / memory, SM and memory clocks, power, throttle reasons) →
 levels/smi_U=<n>[.tag].parquet, and engine / client process CPU % and RSS + the client's worst event-loop
 lag of that second → levels/host_U=<n>[.tag].parquet; the level json gets "telemetry" (per-GPU and process
@@ -66,27 +66,19 @@ from pathlib import Path
 import httpx
 import polars as pl
 
-from measure.adapters.client import adapter_sender, stream_chat
-from measure.adapters.engine import Engine
-from measure.adapters.gpu import GpuSampler
-from measure.adapters.lag import lag_summary, sample_loop_lag
-from measure.adapters.record import append_run_index, write_run_files
-from measure.adapters.replicas import ReplicaSet
-from measure.adapters.sidecar import LOADS, embed_texts
-from measure.adapters.telemetry import (
-    TelemetrySampler,
-    append_noise,
-    client_location,
-    noise_snapshot,
-    read_noise,
-)
-from measure.adapters.workers import run_workers
-from measure.domain.embed import EMBED_P95_LIMIT_MS, embed_summary
-from measure.domain.metrics import prefix_hit_share, summarize
-from measure.domain.noise import noise_verdict
-from measure.domain.repeats import rep_stem, repeat_jobs, repeat_users, summary_rows
-from measure.domain.search import CapacitySearch, SearchStop, level_estimate_s, stop_before_deadline
-from measure.domain.telemetry import (
+from measure.client import adapter_sender, stream_chat
+from measure.embed import EMBED_P95_LIMIT_MS, embed_summary
+from measure.engine import Engine
+from measure.gpu import GpuSampler
+from measure.lag import lag_summary, sample_loop_lag
+from measure.metrics import prefix_hit_share, summarize
+from measure.noise import noise_verdict
+from measure.record import append_run_index, write_run_files
+from measure.repeats import rep_stem, repeat_jobs, repeat_users, summary_rows
+from measure.replicas import ReplicaSet
+from measure.search import CapacitySearch, SearchStop, level_estimate_s, stop_before_deadline
+from measure.sidecar import LOADS, embed_texts
+from measure.telemetry import (
     host_summary,
     in_window,
     lag_edge,
@@ -94,11 +86,19 @@ from measure.domain.telemetry import (
     smi_summary,
     telemetry_settings,
 )
-from measure.domain.users import in_measure_window, run_users
-from measure.domain.vlm import VLM_CLASS, ImagePrompts, vlm_summary
+from measure.telemetry_io import (
+    TelemetrySampler,
+    append_noise,
+    client_location,
+    noise_snapshot,
+    read_noise,
+)
+from measure.users import in_measure_window, run_users
+from measure.vlm import VLM_CLASS, ImagePrompts, vlm_summary
+from measure.workers_io import run_workers
 from shared.config import CONFIG_DIR, load_experiment, load_slos, read_yaml
 from shared.types import SLO
-from workload.spec.domain.spec import WorkloadSpec
+from workload.spec.spec import WorkloadSpec
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -122,9 +122,9 @@ def _prompts(exp: dict, model_entry: dict | None, spec: WorkloadSpec | None = No
 def _text_prompts(exp: dict, model_entry: dict | None):
     if exp.get("prompts", "corpus") == "words":
         return WordPrompts()
-    from workload.corpus.adapters import load_corpus
-    from workload.spec.adapters import load_tokenizer
-    from workload.spec.domain.prompts import PromptBuilder
+    from workload.corpus.build import load_corpus
+    from workload.spec.prompts import PromptBuilder
+    from workload.spec.tokenizer import load_tokenizer
 
     tokenizer = load_tokenizer(model_entry.get("config_from", model_entry["hf_id"]))
     return PromptBuilder(tokenizer, load_corpus(part="load"))
@@ -590,7 +590,7 @@ async def _canary(http: httpx.AsyncClient, exp: dict, every_s: float, out: list[
         await asyncio.sleep(every_s)
 
 
-_adapter_sender = adapter_sender  # the load's sender (measure/adapters/client.py; cli.best_case, tests)
+_adapter_sender = adapter_sender  # the load's sender (measure/client.py; cli.best_case, tests)
 
 
 def _users_kwargs(exp: dict, cfg: dict, seed: int | None) -> dict:

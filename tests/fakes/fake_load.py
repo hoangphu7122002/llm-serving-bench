@@ -1,4 +1,4 @@
-"""Load functions for multi-process load tests (measure/adapters/workers.py): importable by spawned workers.
+"""Load functions for multi-process load tests (measure/workers_io.py): importable by spawned workers.
 
 `job` as users_load's, but no server: the sender answers at once after `job["answer_s"]`, no network."""
 
@@ -9,7 +9,7 @@ import os
 import time
 from pathlib import Path
 
-from measure.domain.users import run_users
+from measure.users import run_users
 from shared.types import RequestRecord
 
 

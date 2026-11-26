@@ -2,7 +2,7 @@
 
 import pytest
 
-import measure.domain.metrics as m
+import measure.metrics as m
 from shared.types import SLO, RequestRecord
 
 

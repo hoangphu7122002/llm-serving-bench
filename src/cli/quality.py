@@ -9,7 +9,7 @@
 
 kl: greedy continuations of real prompts (chat / rag / code corpus) with top-k logprobs from both servers,
 compared up to the first diverging token → top-1 agreement and mean KL. gsm8k: exact-match accuracy.
-pack: the per-class quality pack (quality.domain.tasks) on the held-out corpus → one raw .jsonl per engine.
+pack: the per-class quality pack (quality.tasks) on the held-out corpus → one raw .jsonl per engine.
 score: rebuilds the same tasks, scores every <raw-dir>/*.jsonl → quality.json + quality.md (one row per
 label, deltas vs the reference). Metrics and thresholds: docs/ops/quality-pack.md.
 The engines must already be running (cli/run.py starts them in experiments).
@@ -27,12 +27,12 @@ from pathlib import Path
 
 import httpx
 
-from quality.adapters.logprobs import greedy_positions
-from quality.domain.compare import Comparison, aggregate, compare_sequences
-from quality.domain.gsm8k import gold_answer, is_correct, prompt_for
-from quality.domain.score import markdown, score_all
-from quality.domain.tasks import Task, build_tasks
-from workload.corpus.adapters import DATA_DIR
+from quality.compare import Comparison, aggregate, compare_sequences
+from quality.gsm8k import gold_answer, is_correct, prompt_for
+from quality.logprobs import greedy_positions
+from quality.score import markdown, score_all
+from quality.tasks import Task, build_tasks
+from workload.corpus.build import DATA_DIR
 
 
 async def run_kl(
@@ -74,7 +74,7 @@ async def run_gsm8k(
 
 def _kl_prompts(n: int, seed: int, max_chars: int = 2000) -> list[str]:
     """Real text from each class corpus, truncated — content matters here, exact token length doesn't."""
-    from workload.corpus.adapters import load_corpus
+    from workload.corpus.build import load_corpus
 
     corpus, rng = load_corpus(part="eval"), random.Random(seed)
     kinds = [k for k in ("chat", "rag", "code") if k in corpus]
@@ -82,7 +82,7 @@ def _kl_prompts(n: int, seed: int, max_chars: int = 2000) -> list[str]:
 
 
 def _tasks(corpus_dir: Path, n: int, seed: int) -> list[Task]:
-    from workload.corpus.adapters import load_corpus
+    from workload.corpus.build import load_corpus
 
     return build_tasks(load_corpus(corpus_dir, part="eval"), n, seed)
 
@@ -100,7 +100,7 @@ def pack(
 ):
     """GPU side: run every task against one engine and keep the raw answers (no scoring here).
     api = how lm / code_line reach the engine: sglang (/generate, default) or vllm (/v1/completions)."""
-    from quality.adapters.pack import run_pack, write_raw
+    from quality.pack import run_pack, write_raw
 
     tasks = _tasks(corpus_dir, n, seed)
     started = datetime.now(UTC).isoformat(timespec="seconds")
@@ -122,7 +122,7 @@ def score(
     raw_dir: Path, reference: str, out: Path, n: int | None, seed: int | None, corpus_dir: Path
 ) -> dict:
     """CPU side: rebuild the tasks (same corpus part, n, seed), score every raw file, write .json + .md."""
-    from quality.adapters.pack import read_raw
+    from quality.pack import read_raw
 
     runs, metas = {}, []
     for path in sorted(raw_dir.glob("*.jsonl")):
@@ -199,7 +199,7 @@ def main(argv: list[str] | None = None) -> None:
             ):
                 r = await run_kl(ref, c, a.model, _kl_prompts(a.n_prompts, a.seed), a.tokens, a.top_k)
             return {"check": "kl", **r.__dict__}
-        from quality.adapters.gsm8k_data import load_questions
+        from quality.gsm8k_data import load_questions
 
         async with httpx.AsyncClient(base_url=a.url) as http:
             acc, rows = await run_gsm8k(http, a.model, load_questions(a.n, a.seed), a.max_tokens)

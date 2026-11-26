@@ -70,7 +70,8 @@ IMAGE_ENV = {"trtllm": TRTLLM_ENV, "dynamo": DYNAMO_ENV}
 def plan_memory_gb(plan: str) -> float:
     """The plan's top-level `memory_gb:` (container RAM in GiB), 0.0 = none / no such plan (the default RAM).
     Read with a regex: this CLI runs outside the project venv (no PyYAML guaranteed)."""
-    path = ROOT / "configs" / "plans" / f"{plan}.yaml"
+    found = sorted((ROOT / "configs" / "plans").rglob(f"{plan}.yaml"))
+    path = found[0] if found else ROOT / "configs" / "plans" / f"{plan}.yaml"
     if not path.is_file():
         return 0.0
     m = re.search(r"^memory_gb:\s*([0-9]+(?:\.[0-9]+)?)", path.read_text(), re.MULTILINE)

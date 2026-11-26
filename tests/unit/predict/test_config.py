@@ -2,7 +2,7 @@
 
 import pytest
 
-from predict.adapters import load_gpu, load_model_spec
+from predict.loaders import load_gpu, load_model_spec
 
 
 def test_gpu_numbers_are_converted_from_datasheet_units(tmp_path):
@@ -33,7 +33,7 @@ def test_model_spec_combines_the_model_entry_its_hf_config_and_the_kv_dtype(
 
 
 def test_int4_model_reads_about_a_quarter_of_the_bf16_bytes():
-    from predict.adapters import load_model_spec
+    from predict.loaders import load_model_spec
 
     bf16, int4 = load_model_spec("qwen3-4b"), load_model_spec("qwen3-4b-w4a16")
     assert int4.weight_bytes == 0.53 and 0.25 < int4.weight_bytes / bf16.weight_bytes < 0.3

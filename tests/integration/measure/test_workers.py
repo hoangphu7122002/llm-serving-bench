@@ -1,4 +1,4 @@
-"""Multi-process load generator with real spawned processes (measure/adapters/workers.py), no network:
+"""Multi-process load generator with real spawned processes (measure/workers_io.py), no network:
 the load functions of fakes/fake_load.py answer at once. cli.run end to end with workers: see test_run.py."""
 
 import asyncio
@@ -12,8 +12,8 @@ from pathlib import Path
 import pytest
 from fake_load import dying_load, instant_load, raising_load
 
-from measure.adapters.workers import WorkerFailed, run_workers
-from workload.spec.domain.spec import WorkloadSpec
+from measure.workers_io import WorkerFailed, run_workers
+from workload.spec.spec import WorkloadSpec
 
 ROOT = Path(__file__).parents[3]
 SPEC_YAML = (
@@ -64,8 +64,8 @@ INTERRUPTED = """
 import asyncio, sys
 sys.path[:0] = ["src", "tests/fakes"]
 from fake_load import instant_load
-from measure.adapters.workers import run_workers
-from workload.spec.domain.spec import WorkloadSpec
+from measure.workers_io import run_workers
+from workload.spec.spec import WorkloadSpec
 spec = WorkloadSpec.from_yaml(sys.argv[2])
 job = {"n_users": 4, "spec": spec, "answer_s": 0.002, "pid_dir": sys.argv[1],
        "users_kwargs": {"warmup_s": 0.1, "measure_s": 600, "seed": 1, "start_spread_s": 0.05}}

@@ -1,5 +1,5 @@
 """vLLM prefill / decode disaggregation (note 19): the replica spec, engine flags / env per role and the
-request bodies of vLLM's own PD proxies. PURE (stdlib only); gateway/domain.py delegates here when a pd spec
+request bodies of vLLM's own PD proxies. PURE (stdlib only); gateway/policies.py delegates here when a pd spec
 says `"pd_protocol": "vllm"`, gateway/vllm_pd_proxy.py sends the bodies.
 
 Verified against vLLM v0.30.0 (tag ced6857):

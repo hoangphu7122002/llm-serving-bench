@@ -3,7 +3,7 @@
 How the repo is organized so that a person and an agent can code in it side by side. Two ideas carry it:
 
 1. **The top level groups by kind of thing** — code, config, ops scripts, results and docs don't mix.
-2. **Every code module is split by layer** — pure logic (`domain/`), the outside world (`adapters/`), and one
+2. **Every code module is split by layer** — pure logic and the outside world, one concept per module (`PURE` / `IO` tables in `tests/test_architecture.py`; an I/O twin of a pure module ends in `_io`), and one
    entrypoint that wires them. Looking at a path tells you whether the file is safe to change without a GPU.
 
 Folders appear **when their first real file does** — entries marked *(planned)* don't exist yet.
@@ -26,34 +26,34 @@ llm-serving-bench/
 │   │                           #   analysis · run · probe · winner · answers · quality · route · pd_debug · pd_vllm_matrix · kv_reuse · best_case); the only place that
 │   │                           #   wires the parts
 │   ├── workload/               #   ① what simulated users send
-│   │   ├── traces/             #     domain.py (schema, sources, validity) · adapters.py (download, polars)
-│   │   ├── analysis/           #     one folder per trace-analysis step: s1_lengths/{domain,adapters}.py …
-│   │   ├── corpus/             #     domain.py (held-out split) · adapters.py (build data/corpus, load_corpus)
-│   │   ├── spec/               #     domain/{spec,sampler,prompts}.py · adapters.py (HF tokenizer)
+│   │   ├── traces/             #     schema.py (sources, validity; pure) · download.py (download, normalize, polars)
+│   │   ├── analysis/           #     two modules per trace-analysis step: s1_lengths.py (pure) · s1_lengths_io.py (run) …
+│   │   ├── corpus/             #     split.py (held-out split; pure) · build.py (build data/corpus, load_corpus)
+│   │   ├── spec/               #     spec.py · sampler.py · prompts.py (pure) · tokenizer.py (HF tokenizer)
 │   │   └── README.md           #     data sources, versions, licenses
-│   ├── predict/                #   ② paper model (dense + MoE, tp): domain/{hardware,model_spec,capacity,calibration,engine_sim}.py · adapters.py
-│   │                           #     + domain/{kv_stream,kv_reuse}.py: KV-reuse simulation (GPU / host pools, routing, PD; note 20)
-│   ├── measure/                #   ③ measurement: domain/{metrics,search,users,little,pd_debug,best_case}.py ·
-│   │                           #     adapters/{client,engine,replicas,gpu,record,closed_loop,pd_debug,best_case}.py (replicas: N engines,
+│   ├── predict/                #   ② paper model (dense + MoE, tp): {hardware,model_spec,capacity,calibration,engine_sim}.py · loaders.py
+│   │                           #     + {kv_stream,kv_reuse}.py: KV-reuse simulation (GPU / host pools, routing, PD; note 20)
+│   ├── measure/                #   ③ measurement, flat (pure / I/O side listed in tests/test_architecture.py): {metrics,search,users,little,pd_debug,best_case}.py ·
+│   │                           #     {client,engine,replicas,gpu,record,closed_loop,pd_debug_io,best_case_io}.py (replicas: N engines,
 │   │                           #     one per GPU, behind the replica router — G3; pd: prefill / decode roles, note 17;
 │   │                           #     pd_debug: the PD debug matrix, one fresh prefill + decode pair per variant, note 18)
-│   │                           #     + {domain,adapters}/pd_vllm_matrix.py (vLLM PD debug matrix, note 19)
-│   │                           #     + {domain,adapters}/workers.py: multi-process load generator (search.workers K,
+│   │                           #     + pd_vllm_matrix.py · pd_vllm_matrix_io.py (vLLM PD debug matrix, note 19)
+│   │                           #     + workers.py · workers_io.py: multi-process load generator (search.workers K,
 │   │                           #     user i → process i % K, spawn; off by default; note 16 §9.4)
-│   │                           #     + domain/embed.py · adapters/sidecar.py: a sidecar model on the LLM's GPU and its
+│   │                           #     + embed.py · sidecar.py: a sidecar model on the LLM's GPU and its
 │   │                           #     open-loop embedding load (VALIDATE_SIDECAR, off by default; note 26)
-│   │                           #     + domain/vlm.py: the VLM sidecar's synthetic image request, TTFT/TPOT stats, SLO verdict
-│   │                           #     + domain/{telemetry,noise}.py · adapters/telemetry.py: per-second nvidia-smi clocks /
+│   │                           #     + vlm.py: the VLM sidecar's synthetic image request, TTFT/TPOT stats, SLO verdict
+│   │                           #     + {telemetry,noise}.py · telemetry_io.py: per-second nvidia-smi clocks /
 │   │                           #     throttle reasons, engine + client CPU / RSS, noise gate (VALIDATE_TELEMETRY, off by default)
-│   │                           #     + domain/paired.py: ABBA order and bootstrap interval of paired A/B differences
-│   │                           #     + embedding capacity probe alone on a GPU (PROBE_MODE embedding, note 29): domain/embed.py ladder stats
-│   ├── quality/                #   ④ guardrail: domain/{compare,gsm8k,tasks,score,load_checks}.py ·
-│   │                           #     adapters/{logprobs,gsm8k_data,pack}.py — quality pack: docs/ops/quality-pack.md
-│   ├── report/                 #   ⑤ one page per GPU session: domain.py (tables, verdicts) · adapters.py (figure, md)
+│   │                           #     + paired.py: ABBA order and bootstrap interval of paired A/B differences
+│   │                           #     + embedding capacity probe alone on a GPU (PROBE_MODE embedding, note 29): embed.py ladder stats
+│   ├── quality/                #   ④ guardrail, flat: {compare,gsm8k,tasks,score,load_checks}.py (pure) ·
+│   │                           #     {logprobs,gsm8k_data,pack}.py (I/O) — quality pack: docs/ops/quality-pack.md
+│   ├── report/                 #   ⑤ one page per GPU session: tables.py (tables, verdicts; pure) · page.py (figure, md)
 │   ├── shared/                 #   types.py (PURE: RequestRecord · SLO · …) · config.py · hf.py
-│   ├── gateway/                #   replica router (G3, note 16): domain.py (policies round_robin · least_loaded ·
+│   ├── gateway/                #   replica router (G3, note 16): policies.py (policies round_robin · least_loaded ·
 │   │                           #     length_aware · prefix_hash · pd = prefill/decode disaggregation, note 17) ·
-│   │                           #     adapters.py (asyncio HTTP proxy, streams SSE; pd: SGLang bootstrap protocol);
+│   │                           #     proxy.py (asyncio HTTP proxy, streams SSE; pd: SGLang bootstrap protocol);
 │   │                           #     vllm_pd.py (PURE: vLLM PD spec, --kv-transfer-config, bodies) · vllm_pd_proxy.py
 │   │                           #     (vLLM's PD flows: NIXL prefill-then-decode, Mooncake concurrent; note 19);
 │   │                           #     admission control (length_aware `admit`: per-group in-flight cap → 503 +
@@ -95,11 +95,12 @@ llm-serving-bench/
 │   ├── kv_reuse.yaml           #   KV-reuse simulation: pool sizes (from server logs), costs, users, topologies (note 20)
 │   ├── engines/                #   sglang-default.yaml · vllm-default.yaml · trtllm-default.yaml (TensorRT-LLM trial, note 22)
 │   ├── experiments/            #   diff-only on base.yaml: g1-dev-qwen3-0.6b · g2-baseline-qwen3-4b · g3-probe-backends (probe)
-│   └── plans/                  #   backends.yaml · quant-cache.yaml · … · two-l4-*.yaml (2xL4 layouts) · pd-debug*.yaml (PD debug
-│                               #   matrix, note 18) · four-l4-*.yaml (4xL4 layouts, note 16 §9; -admit: §9.2):
-│                               #   steps, params, time cap, the question; optional `memory_gb:` = Modal container RAM (only
-│                               #   host-KV-pool plans: one-l4-hicache-64, trtllm-l40s-host; runbooks in docs/ops/plans/)
-│                               #   trtllm-l40s*.yaml (TRT-LLM on L40S) · dynamo-a100.yaml (Dynamo matrix, 2 x A100)
+│   └── plans/                  #   one folder per family, a plan is found by name (shared.config.plan_path):
+│                               #   early/ (backends · quant-cache · int4 · best-case-l4 · quality-vllm · dynamo-a100) ·
+│                               #   one-l4/ · two-l4/ · four-l4/ (2xL4 / 4xL4 layouts, note 16 §9) · lora/ · validate/ ·
+│                               #   pd-debug/ (note 18) · trtllm/ (TRT-LLM on L4 / L40S) · moe/ · l40s/ · final/;
+│                               #   a plan = steps, params, time cap, the question; optional `memory_gb:` = Modal container
+│                               #   RAM (host-KV-pool plans; runbooks in docs/ops/plans/)
 │
 ├── workloads/specs/            # synthetic-1000x250.yaml (matches make predict) · assistant-mix.yaml (placeholder)
 │
@@ -108,7 +109,7 @@ llm-serving-bench/
 │   │                           #     push-run / pull-run: session outputs ↔ HF runs repo (+ HF.txt pointer) · make_random_lora.py
 │   ├── analysis/               #   CPU analyses of results (slo_table, levels, engine_compare, …)
 │   ├── ops/                    #   what runs a plan on a GPU machine:
-│   │   ├── run_plan.sh         #     run_plan.sh <plan>: runs configs/plans/<plan>.yaml — steps in order, deadline margin,
+│   │   ├── run_plan.sh         #     run_plan.sh <plan>: runs configs/plans/<family>/<plan>.yaml — steps in order, deadline margin,
 │   │   │                       #     a failed step is logged in steps.txt and the next runs, DONE / FAILED markers;
 │   │   │                       #     BENCH_RESUME=1 (Modal): a preemption restart resumes (resume.json, cap from 1st start)
 │   │   ├── steps/              #     one file per step, shared by every plan: record · preflight · quality · probe · winner ·
@@ -152,7 +153,7 @@ llm-serving-bench/
 ## 2. Layers and dependency rules (enforced by `tests/test_architecture.py`)
 
 ```
-shared/types  ◄──  domain (domain.py | domain/)  ◄──  adapters (adapters.py | adapters/)  ◄──  cli/
+shared/types  ◄──  pure (PURE)  ◄──  I/O (IO)  ◄──  cli/
                          ▲                                  ▲
                other features' domain             shared/config · shared/hf (I/O)
 ```
@@ -179,8 +180,8 @@ In practice:
 | A procedure I'll repeat | `docs/ops/runbook-*.md` |
 | A finished step (what, result, why) | one section in `docs/CHANGELOG.md` |
 | Something I just understood / an experiment's takeaway (with the command to re-run it) | `docs/notes/NN-*.md` |
-| Pure logic | `src/<area>/<feature>/domain.py` (or `domain/`) + a test in `tests/unit/<area>/` |
-| Code that touches HTTP, processes, files, git, the Hub | `src/<area>/<feature>/adapters.py` (+ integration test if it spawns something) |
+| Pure logic | a module named for its concept, listed in `PURE` + a test in `tests/unit/<area>/` |
+| Code that touches HTTP, processes, files, git, the Hub | a module listed in `IO` (`X_io.py` if it is the twin of pure `X.py`) (+ integration test if it spawns something) |
 | A new command | `src/cli/<command>.py` + a `make` target |
 | Engine flags for a preset | `configs/engines/<name>.yaml` |
 | One experiment (model, engine, GPUs, workload, SLO, search) | `configs/experiments/<name>.yaml` |
@@ -191,7 +192,7 @@ In practice:
 
 ## 4. Recording runs (every run must be reproducible)
 
-- **Written automatically by `measure/adapters/record.py` into `results/<exp>/<run_id>/`** before measuring starts
+- **Written automatically by `measure/record.py` into `results/<exp>/<run_id>/`** before measuring starts
   - `command.txt` — the exact command typed
   - `engine_cmd.txt` — the full engine launch command after all overrides
   - `config.resolved.yaml` — the experiment config as run

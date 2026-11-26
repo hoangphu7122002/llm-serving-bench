@@ -5,7 +5,7 @@
 #   (GPU: ~0.7 h per engine, estimate)
 # Inputs:   VALIDATE_FROM's capacity-best config (model, sampling, prompts: as validate.sh) · BEST_CASE = JSON
 #           {concurrency, prompt_tokens, max_tokens, warmup_s, measure_s, engines: [{name, engine, engine_args}]}
-#           (measure/domain/best_case.py). Each entry stages its own engine venv (vllm: ENGINE=vllm SLIM=1 bash
+#           (measure/best_case.py). Each entry stages its own engine venv (vllm: ENGINE=vllm SLIM=1 bash
 #           src/ops/lightning/setup_studio.sh). A new engine = a new entry (+ its preset in configs/engines/).
 # Outputs:  $SESSION_DIR/best-case/<name>/{levels/C=<n>.{json,parquet}, server.log, …} · best-case/{report.md, best-case.json}
 # Read it:  best-case/report.md: per engine a table over C (aggregate tok/s, per-stream tok/s, TTFT / TPOT p50 / p90,

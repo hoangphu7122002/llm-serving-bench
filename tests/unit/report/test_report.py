@@ -4,8 +4,8 @@ import json
 
 import polars as pl
 
-from report.adapters import build_report
-from report.domain import capacity_rows, md_table, validation_verdict
+from report.page import build_report
+from report.tables import capacity_rows, md_table, validation_verdict
 
 CAP = {
     "z_mean_s": 351.5,
@@ -115,7 +115,7 @@ def test_a_failed_quality_step_says_not_measured_with_the_exception_line(tmp_pat
 
 
 def test_cache_rows_percentiles_and_prefix_hit():
-    from report.domain import cache_rows
+    from report.tables import cache_rows
 
     level = {"users": 180, "n": 400, "attainment": {"standard": 0.934}, "prefix_hit": 0.71234}
     rows = cache_rows({"cache-on": {"level": level, "ttft_s": [0.1, 0.2, 0.3], "ttft_followup_s": [0.1]}})
@@ -134,7 +134,7 @@ def test_cache_rows_percentiles_and_prefix_hit():
 
 
 def test_session4_report_shows_preflight_gate_and_cache_runs(tmp_path):
-    from report.domain import gate_rows
+    from report.tables import gate_rows
 
     (tmp_path / "preflight.json").write_text(
         json.dumps({"int4_ok": False, "hicache_ok": True, "generate_ok": True, "errors": ["int4: OOM\nmore"]})
@@ -177,7 +177,7 @@ def _levels(tmp_path, *rows):
 
 
 def test_level_rows_sorted_numerically_with_reused_levels_marked():
-    from report.domain import level_rows
+    from report.tables import level_rows
 
     levels = [
         {"users": 1350, "attainment": {"standard": 0.98, "relaxed": 1.0}, "n": 9, "client_lag_p99_ms": 3.0},
@@ -190,7 +190,7 @@ def test_level_rows_sorted_numerically_with_reused_levels_marked():
 
 
 def test_lag_warning_only_above_50_ms_p99():
-    from report.domain import lag_warnings
+    from report.tables import lag_warnings
 
     levels = [
         {"users": 2000, "client_lag_p99_ms": 120.0, "client_lag_max_ms": 900.0},
@@ -202,7 +202,7 @@ def test_lag_warning_only_above_50_ms_p99():
 
 
 def test_search_and_confirm_rows():
-    from report.domain import confirm_rows, search_rows
+    from report.tables import confirm_rows, search_rows
 
     meta = {
         "users": {"standard": 1700},
@@ -265,7 +265,7 @@ def test_report_of_fixed_runs_keeps_working_one_level_and_several(tmp_path):
 
 
 def test_mean_sd_uses_the_sample_sd_and_a_single_run_has_none():
-    from report.domain import mean_sd
+    from report.tables import mean_sd
 
     s = mean_sd([0.90, 0.92, 0.94])
     assert s["n"] == 3 and abs(s["mean"] - 0.92) < 1e-12 and abs(s["sd"] - 0.02) < 1e-12
@@ -274,7 +274,7 @@ def test_mean_sd_uses_the_sample_sd_and_a_single_run_has_none():
 
 
 def test_edge_holds_when_mean_minus_sd_reaches_the_pass_ratio():
-    from report.domain import edge_verdict, mean_sd
+    from report.tables import edge_verdict, mean_sd
 
     assert edge_verdict(mean_sd([0.93, 0.95, 0.97])) == "holds"  # 0.95 - 0.02 = 0.93
     assert edge_verdict(mean_sd([0.90, 0.92, 0.94])) == "holds"  # mean - sd = 0.90 exactly: inclusive
@@ -291,7 +291,7 @@ def _rec(klass, ttft, status="ok", t_send=0.0):
 
 
 def test_class_attainment_counts_failures_and_uses_the_class_ttft_limit():
-    from report.domain import class_attainment
+    from report.tables import class_attainment
     from shared.config import load_slos
 
     standard = next(s for s in load_slos()[0] if s.name == "standard")  # TTFT 1 s, rag / code 2 s
@@ -306,7 +306,7 @@ def test_class_attainment_counts_failures_and_uses_the_class_ttft_limit():
 
 
 def test_repeat_stats_and_class_rows():
-    from report.domain import repeat_class_rows, repeat_stats, repeat_tier_rows
+    from report.tables import repeat_class_rows, repeat_stats, repeat_tier_rows
 
     lv = lambda u, s, std: {"users": u, "seed": s, "attainment": {"standard": std, "strict": 0.5}}  # noqa: E731
     stats = repeat_stats([lv(560, 1, 0.8), lv(260, 1, 0.93), lv(260, 2, 0.95), lv(260, 3, 0.97)])

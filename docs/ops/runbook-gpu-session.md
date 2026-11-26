@@ -57,7 +57,7 @@ python src/ops/lightning/studio.py --studio inference-devbox-gcp stop           
 
 ### The loop: a plan on a vendor
 
-A **plan** (`configs/plans/<plan>.yaml`) is a list of steps; a **vendor** (`src/ops/<vendor>/`) is where it runs.
+A **plan** (`configs/plans/<family>/<plan>.yaml`) is a list of steps; a **vendor** (`src/ops/<vendor>/`) is where it runs.
 Every vendor has the same verbs (`cli.py`, README per vendor):
 
 | Verb | What | lightning | modal |

@@ -6,7 +6,7 @@ import zlib
 
 import pytest
 
-from measure.domain.vlm import VLM_SLO, image_tokens, mosaic_png, vlm_messages, vlm_summary
+from measure.vlm import VLM_SLO, image_tokens, mosaic_png, vlm_messages, vlm_summary
 from shared.types import RequestRecord
 
 
@@ -84,7 +84,7 @@ class _Words:
 def test_image_prompts_build_one_image_plus_text_for_class_vlm():
     import random
 
-    from measure.domain.vlm import ImagePrompts
+    from measure.vlm import ImagePrompts
 
     image, text = ImagePrompts(_Words(), image_px=64).message("vlm", 5, random.Random(1))
     assert image["type"] == "image_url" and text == {"type": "text", "text": "chat chat chat chat chat"}
@@ -95,7 +95,7 @@ def test_image_prompts_build_one_image_plus_text_for_class_vlm():
 def test_image_prompts_are_deterministic_per_seed_and_new_per_request():
     import random
 
-    from measure.domain.vlm import ImagePrompts
+    from measure.vlm import ImagePrompts
 
     p = ImagePrompts(_Words(), image_px=64)
     a, b = random.Random(7), random.Random(7)
@@ -107,7 +107,7 @@ def test_image_prompts_are_deterministic_per_seed_and_new_per_request():
 def test_image_prompts_leave_every_text_class_and_its_rng_use_unchanged():
     import random
 
-    from measure.domain.vlm import ImagePrompts
+    from measure.vlm import ImagePrompts
 
     a, b = random.Random(3), random.Random(3)
     for kind in ("chat", "rag", "code"):
@@ -119,9 +119,9 @@ def test_users_of_an_image_workload_send_one_single_turn_image_request_per_visit
     import asyncio
     import time
 
-    from measure.domain.users import run_users
-    from measure.domain.vlm import ImagePrompts
-    from workload.spec.domain.spec import WorkloadSpec
+    from measure.users import run_users
+    from measure.vlm import ImagePrompts
+    from workload.spec.spec import WorkloadSpec
 
     spec = WorkloadSpec.from_yaml(
         "name: v\nclasses:\n  vlm: {share: 1.0, first_tok: 6, out_tok: 300, turns: 1}\nturns: 1\n"

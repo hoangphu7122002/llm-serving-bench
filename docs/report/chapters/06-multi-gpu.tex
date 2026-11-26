@@ -30,7 +30,7 @@ Each replica is one SGLang server pinned to one GPU with \texttt{CUDA\_VISIBLE\_
 
 The case for routing by length comes from Chapter~\ref{sec:ch05}. On one L4 most misses of the standard tier are short requests that wait behind the prefill of a long prompt, 1 to 1.4~s for 4,000 to 8,000 tokens (note 11). In the assistant mix, 29\,\% of the requests have 3,000 prompt tokens or more and carry about 60\,\% of the prompt tokens (note 16, section 3; a simulation of the load generator's own draws gives 28\,\% and 58\,\% at 520 users, note 20). We chose the threshold of 3,000 tokens from the 4,000-token misses of note 11, and only 4,000 was tried against it. Figure~\ref{fig:ch06-flow-routing} follows one request through the router: the length estimate picks the group, and inside the group the replica with the fewest requests in flight takes it. The boxes in its bottom row are the variants we ran against this rule.
 
-\fig{fig-ch06-flow-routing.png}{0.8\linewidth}{Flow of one request through the router. Green policies were measured in a run; the dashed one exists in the code but was run only inside the groups. Sources: \file{src/gateway/domain.py} and \file{src/gateway/adapters.py}; note 16, sections 3 and 9; Tables~\ref{tab:ch06-two-l4} and~\ref{tab:ch06-four-l4}. Script: \file{docs/report/figures/src/ch06_figs.py}.}{fig:ch06-flow-routing}
+\fig{fig-ch06-flow-routing.png}{0.8\linewidth}{Flow of one request through the router. Green policies were measured in a run; the dashed one exists in the code but was run only inside the groups. Sources: \file{src/gateway/policies.py} and \file{src/gateway/proxy.py}; note 16, sections 3 and 9; Tables~\ref{tab:ch06-two-l4} and~\ref{tab:ch06-four-l4}. Script: \file{docs/report/figures/src/ch06_figs.py}.}{fig:ch06-flow-routing}
 
 \subsubsection{Two L4}
 
@@ -132,7 +132,7 @@ Notes 17 to 19 hold the design and the debugging. The question was whether PD on
 
 We used SGLang 0.5.20 in its prefill and decode modes with the Mooncake transfer engine over TCP, because the Modal containers offer no RDMA network. Our router sends each request to a prefill and a decode server with the \emph{bootstrap} fields (the prefill server's address and a random request id) and streams the decode answer back; the decode server then fetches the KV cache from the prefill server. Both run the engine flags of every other layout, apart from one variant with a prefill chunk of 2,048 tokens. A request can therefore wait twice (Figure~\ref{fig:ch06-flow-pd}): first for the prefill GPU, then for its 141~MiB of KV cache to reach a free slot on the decode GPU. In run 16d the transfer was the short step and the first queue the long one.
 
-\fig{fig-ch06-flow-pd.png}{0.85\linewidth}{Flow of one request in the 1P+1D layout and the two places where it waits. Sources: the paragraph above; \file{src/gateway/adapters.py} (the router sends the request to both servers); note 18, section 7.2 (run 16d, one seed). Script: \file{docs/report/figures/src/ch06_figs.py}.}{fig:ch06-flow-pd}
+\fig{fig-ch06-flow-pd.png}{0.85\linewidth}{Flow of one request in the 1P+1D layout and the two places where it waits. Sources: the paragraph above; \file{src/gateway/proxy.py} (the router sends the request to both servers); note 18, section 7.2 (run 16d, one seed). Script: \file{docs/report/figures/src/ch06_figs.py}.}{fig:ch06-flow-pd}
 
 \subsubsection{Debugging history}
 

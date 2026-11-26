@@ -33,8 +33,8 @@ from predict_vs_measured import (  # noqa: E402
     pool_of,
 )
 
-from predict.domain.calibration import prefill_eff_from_slope, slope_through_origin  # noqa: E402
-from predict.domain.capacity import prefill_s  # noqa: E402
+from predict.calibration import prefill_eff_from_slope, slope_through_origin  # noqa: E402
+from predict.capacity import prefill_s  # noqa: E402
 
 
 def slope_row(name: str, e: pd.DataFrame) -> str:

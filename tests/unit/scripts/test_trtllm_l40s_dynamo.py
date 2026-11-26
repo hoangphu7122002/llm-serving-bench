@@ -16,7 +16,7 @@ import pytest
 import yaml
 from script_loader import load_ops, load_script
 
-from measure.adapters.engine import build_command
+from measure.engine import build_command
 from shared.config import load_experiment
 
 steps = load_script("ops/plan_steps")

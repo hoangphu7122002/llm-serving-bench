@@ -4,8 +4,8 @@
     make kv-reuse ARGS="check"            only the comparison with the measured runs (note 07 §4, note 16 §8)
 
 CPU only, deterministic (seeds in configs/kv_reuse.yaml). Replays the benchmark's own request stream
-(predict.domain.kv_stream: the load generator's sessions, lengths, think times and prompt structure) through
-GPU / host prefix pools for 1, 2, 4 GPUs, the router policies and PD layouts (predict.domain.kv_reuse).
+(predict.kv_stream: the load generator's sessions, lengths, think times and prompt structure) through
+GPU / host prefix pools for 1, 2, 4 GPUs, the router policies and PD layouts (predict.kv_reuse).
 
 Corpus stream lengths (needed to draw the same corpus offsets as a real run) come from
 <out>/stream_tokens.json; when missing they are counted once with the model's tokenizer on the "load" part of
@@ -28,11 +28,11 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 
-from predict.domain.kv_reuse import Result, Topology, simulate
-from predict.domain.kv_stream import StreamParams, request_stream, sharing
+from predict.kv_reuse import Result, Topology, simulate
+from predict.kv_stream import StreamParams, request_stream, sharing
 from shared.config import CONFIG_DIR, read_yaml
 from shared.paths import DATA_DIR, RESULTS_DIR, ROOT
-from workload.spec.domain.spec import WorkloadSpec
+from workload.spec.spec import WorkloadSpec
 
 CHARS_PER_TOKEN = 3.8  # fallback only (gateway default; measured 3.57-4.22 per corpus with the tokenizer)
 KINDS = ("chat", "rag", "code")
@@ -44,12 +44,12 @@ def stream_tokens(out: Path, corpus_dir: Path, hf_id: str) -> tuple[dict[str, in
     if cache.exists():
         d = json.loads(cache.read_text())
         return d["stream_tokens"], d["n_instructions"], d["source"]
-    from workload.corpus.adapters import load_corpus
+    from workload.corpus.build import load_corpus
 
     corpus = load_corpus(corpus_dir, part="load")
     n_instr = len(corpus["code_instructions"])
     try:
-        from workload.spec.adapters import load_tokenizer
+        from workload.spec.tokenizer import load_tokenizer
 
         tok = load_tokenizer(hf_id)
         lengths = {k: len(tok.encode("\n\n".join(corpus[k]))) for k in KINDS}

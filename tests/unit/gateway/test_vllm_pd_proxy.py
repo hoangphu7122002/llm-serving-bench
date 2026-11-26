@@ -11,8 +11,8 @@ import httpx
 import pytest
 
 from cli.route import parse_args, pd_layout
-from gateway.adapters import Proxy
-from gateway.domain import Router
+from gateway.policies import Router
+from gateway.proxy import Proxy
 
 KV = {
     "do_remote_prefill": True,

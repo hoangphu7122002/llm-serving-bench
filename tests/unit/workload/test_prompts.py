@@ -2,7 +2,7 @@
 
 import random
 
-from workload.spec.domain.prompts import PromptBuilder
+from workload.spec.prompts import PromptBuilder
 
 
 class WordTokenizer:

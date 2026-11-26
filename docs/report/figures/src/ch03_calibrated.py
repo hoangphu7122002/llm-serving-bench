@@ -31,9 +31,9 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(REPO / "src"))
 
-from predict.adapters import load_gpu, load_model_spec  # noqa: E402
-from predict.domain.calibration import decode_overhead_from_tpot, prefill_eff_from_slope  # noqa: E402
-from workload.analysis.s3_prefill_decode.domain import token_cost  # noqa: E402
+from predict.loaders import load_gpu, load_model_spec  # noqa: E402
+from predict.calibration import decode_overhead_from_tpot, prefill_eff_from_slope  # noqa: E402
+from workload.analysis.s3_prefill_decode import token_cost  # noqa: E402
 
 OUT = REPO / "report" / "figures" / "data"
 TRACES = REPO / "results" / "traces"

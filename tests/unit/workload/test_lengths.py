@@ -4,8 +4,8 @@ import numpy as np
 import polars as pl
 import pytest
 
-from workload.analysis.s1_lengths.adapters import cdf, length_table, plot_cdf, plot_in_out
-from workload.analysis.s1_lengths.domain import Reference, log_edges
+from workload.analysis.s1_lengths import Reference, log_edges
+from workload.analysis.s1_lengths_io import cdf, length_table, plot_cdf, plot_in_out
 
 
 def test_log_edges_cover_the_range_evenly_on_a_log_axis():

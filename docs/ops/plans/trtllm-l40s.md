@@ -1,6 +1,6 @@
 # Plans `trtllm-l40s` (30a) and `trtllm-l40s-host` (30b) — TensorRT-LLM against SGLang and vLLM on ONE L40S
 
-`configs/plans/trtllm-l40s.yaml` · `configs/plans/trtllm-l40s-host.yaml` · experiments `configs/experiments/trtllm-l40s.yaml`, `trtllm-l40s-host.yaml` ·
+`configs/plans/trtllm/trtllm-l40s.yaml` · `configs/plans/trtllm/trtllm-l40s-host.yaml` · experiments `configs/experiments/trtllm-l40s.yaml`, `trtllm-l40s-host.yaml` ·
 prepared 2026-10-23, **not run** (CPU checks only). Modal, 1 x L40S, the TensorRT-LLM NGC image (`--image trtllm`, note 22).
 Rules: [runbook-gpu-session.md](../runbook-gpu-session.md) (cost, ask first, log) · [runbook-gpu-session-modal.md](../runbook-gpu-session-modal.md) (commands, preemption).
 Background: [note 22](../../notes/22-trtllm.md) (TRT-LLM on L4: lost, TPOT 80 ms single stream) · [note 14](../../notes/14-capacity-search-l40s-partial.md) (L40S edges) ·
@@ -52,7 +52,7 @@ What the previous level left in the prefix cache belongs to other users' session
 
 - `SMOKE_MAX_TPOT_S` (smoke.sh, `plan_steps.py smoke --max-tpot-s`): single-stream TPOT above it writes `smoke.json` `ok: false` + `gate`, and the
   validate step skips itself. 0.05 s = the standard tier's TPOT limit: under load TPOT only grows, so the standard tier could not pass.
-- 30b passes `llm_api_options.kv_cache_config.host_cache_size` (bytes) through `VALIDATE_ENGINE_ARGS`; `measure/adapters/engine.py` deep-merges it
+- 30b passes `llm_api_options.kv_cache_config.host_cache_size` (bytes) through `VALIDATE_ENGINE_ARGS`; `measure/engine.py` deep-merges it
   into the `--extra_llm_api_options` YAML (`validate/server.trtllm-options.yaml` shows it). Plan key `memory_gb: 96` sets the container RAM.
 - Nothing in the record step can check `host_cache_size` (a YAML key, not a flag): an unknown key stops the engine at start (pydantic validation:
   UNVERIFIED that trtllm-serve's YAML is strict), so the first minutes of 30b tell.

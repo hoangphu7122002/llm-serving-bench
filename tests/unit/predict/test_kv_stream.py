@@ -2,7 +2,7 @@
 
 import random
 
-from predict.domain.kv_stream import (
+from predict.kv_stream import (
     MSG_WRAP,
     StreamParams,
     _draw_prompt,
@@ -10,8 +10,8 @@ from predict.domain.kv_stream import (
     sharing,
     user_requests,
 )
-from workload.spec.domain.prompts import PromptBuilder
-from workload.spec.domain.spec import WorkloadSpec
+from workload.spec.prompts import PromptBuilder
+from workload.spec.spec import WorkloadSpec
 
 SPEC = WorkloadSpec.from_yaml(
     """

@@ -1,6 +1,6 @@
 import pytest
 
-from measure.domain.little import capacity_rows, users_by_little
+from measure.little import capacity_rows, users_by_little
 
 
 def test_users_by_little_hand_numbers():

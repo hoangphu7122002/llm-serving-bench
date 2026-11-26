@@ -4,7 +4,7 @@
 # `--help` of the installed version → the plan's record step greps `serve --help` and fails in seconds if one is missing.
 # Mirrors configs/engines/vllm-default.yaml + final-l4-vllm (FP8 weights, FP8 KV, prefix cache, token budget 256).
 # `args`: flag → value (underscores, as trtllm-serve spells them); true → bare flag; false/null → omitted.
-# `llm_api_options`: nested LLM-API settings → YAML file → --extra_llm_api_options (measure/adapters/engine.py).
+# `llm_api_options`: nested LLM-API settings → YAML file → --extra_llm_api_options (measure/engine.py).
 # Experiments override `args` with `engine_args`; an `llm_api_options` dict there is deep-merged over this one.
 kind: trtllm
 health: /health                     # trtllm-serve docs list /health, /metrics, /version, /v1/models

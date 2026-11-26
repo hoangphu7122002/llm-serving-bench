@@ -2,8 +2,8 @@
 
 import pytest
 
-from predict.domain.kv_reuse import PrefixStore, Topology, lookup, simulate
-from predict.domain.kv_stream import KvRequest, Segment
+from predict.kv_reuse import PrefixStore, Topology, lookup, simulate
+from predict.kv_stream import KvRequest, Segment
 
 HDR = Segment(("hdr",), 4)
 

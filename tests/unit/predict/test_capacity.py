@@ -2,7 +2,7 @@
 
 import pytest
 
-from predict.domain.capacity import (
+from predict.capacity import (
     decode_step_s,
     kv_capacity_tokens,
     max_concurrency,
@@ -10,8 +10,8 @@ from predict.domain.capacity import (
     prefill_s,
     users_from_concurrency,
 )
-from predict.domain.hardware import GPU
-from predict.domain.model_spec import ModelSpec
+from predict.hardware import GPU
+from predict.model_spec import ModelSpec
 from shared.types import SLO
 
 L4 = GPU(name="L4", mem_bytes=24e9, bw_bytes_s=300e9, flops_bf16=121e12, flops_fp8=242e12)
