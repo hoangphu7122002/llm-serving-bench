@@ -1,7 +1,7 @@
 """cleanup_engines (scripts/ops/steps/_lib.sh) kills only this session's engines, never a pattern box-wide.
 
 2026-11-27, shared L40S box: `pkill -f "vllm.entrypoints|VLLM::"` in cleanup_engines killed law-rag's vLLM
-servers on GPU1. kill_own now picks processes by SESSION_ID in /proc/<pid>/environ (Linux only; run on the box).
+servers on GPU1. kill_own picks processes by SESSION_ID in /proc/<pid>/environ (Linux only; run on the box).
 """
 
 import os
