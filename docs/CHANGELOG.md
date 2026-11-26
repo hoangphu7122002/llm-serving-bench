@@ -2122,3 +2122,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **Why:** 40e (vLLM, run 0339) died at engine start: FlashInfer's `sampling` JIT includes `curand.h`, which the CUDA 13.0 compiler wheels lack.
 - **Did:** `cuda_home.sh` also installs `nvidia-curand` at the venv's version (10.4.0.35) and re-installs when the package list changes (`.pkgs` stamp). Checked on the box (CPU): the failed `sampling` module builds.
 - **40a (SGLang, run 0316, seed 1, GPU0, law-rag SFT on GPU1):** standard 0.908 at U 1350 (Modal 0.982, −0.074) and 0.930 at U 1434 (Modal 0.914, +0.016). U 1350 ran first with a cold FlashInfer JIT cache: TTFT p50 3.2 s / p90 10 s in minute 0, p90 ~1 s afterwards. Not a parity verdict yet; 40a is re-run with the warm cache.
+
+## Step 218 — L40S box: TRT-LLM's MPI spawn kept on loopback (2026-11-27)
+
+- **Why:** 40g (TRT-LLM, run 0342) hung 20 min in `worker_initialization_wait`, so smoke failed and validation was skipped. On the box (CPU) `MPIPoolExecutor(1)` hung as well: the spawned rank started but never connected back over the box's docker / tailscale interfaces.
+- **Did:** TRT-LLM sessions also export `OMPI_MCA_btl=self,vader,tcp`, `OMPI_MCA_btl_tcp_if_include=lo` and `OMPI_MCA_oob_tcp_if_include=lo`. PMIx relocation turned out not to be needed.
+- **Checked:** on the box (CPU) with the session's MPI lines: `MPIPoolExecutor` spawn returns (`SPAWN OK`); without the btl lines it still hangs. Box tests 37 passed.

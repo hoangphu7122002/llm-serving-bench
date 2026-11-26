@@ -258,3 +258,11 @@ def test_cuda_home_adds_the_curand_headers_flashinfer_sampling_includes():
     sh = (CLI.parent / "cuda_home.sh").read_text()  # 40e (vLLM): "curand.h: No such file or directory"
     assert '"nvidia-curand==$CURAND"' in sh and "nvidia_curand-*.dist-info" in sh
 
+
+def test_trtllm_mpi_spawn_stays_on_loopback(box, cfg):
+    # 40g: TRT-LLM hung 20 min in worker_initialization_wait; MPIPoolExecutor spawns only with these
+    s = box.session_script(cfg, "p", "1", "x", [0], hours=1, commit="c", dirty=False, mpi=True)
+    for line in ("export OMPI_MCA_btl_tcp_if_include=lo", "export OMPI_MCA_oob_tcp_if_include=lo",
+                 "export OMPI_MCA_btl=self,vader,tcp"):  # fmt: skip
+        assert line in s
+

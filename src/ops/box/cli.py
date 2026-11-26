@@ -143,6 +143,10 @@ def _mpi_env(root: str) -> list[str]:
         f"OPAL_PKGDATADIR={root}/usr/share/openmpi",
         f"OPAL_PKGLIBDIR={lib}/openmpi/lib/openmpi3",
         "OMPI_MCA_mtl=^psm",  # no InfiniPath library on the box
+        # MPI_Comm_spawn (TRT-LLM's worker) hangs over the box's docker / tailscale NICs; one host -> loopback
+        "OMPI_MCA_btl=self,vader,tcp",
+        "OMPI_MCA_btl_tcp_if_include=lo",
+        "OMPI_MCA_oob_tcp_if_include=lo",
     ]
 
 
