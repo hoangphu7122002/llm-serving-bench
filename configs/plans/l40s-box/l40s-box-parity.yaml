@@ -17,6 +17,8 @@ margin_s: 600
 params:
   VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
   VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256}'
-  VALIDATE_REPEATS: '{"levels": [1350, 1434], "seeds": [1]}'
+  # U 450 first, as Modal 9a (450 -> 900 -> 1350): a cold first level stalls TTFT ~1 min (40a 0316: p90 10 s,
+  # standard 0.908 vs 0.982); 450 is also a parity point (Modal standard 1.00)
+  VALIDATE_REPEATS: '{"levels": [450, 1350, 1434], "seeds": [1]}'
   VALIDATION_MEASURE_S: 600
   ANSWERS_REFERENCE: ""

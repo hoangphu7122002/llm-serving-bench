@@ -81,7 +81,7 @@ def test_engine_plans_copy_the_modal_engine_config_and_never_push(name):
 def test_vllm_parity_measures_levels_modal_measured():
     p = steps.load_plan("l40s-box-parity-vllm")["params"]
     levels = json.loads(p["VALIDATE_REPEATS"])["levels"]
-    assert levels == [1350, 1518]  # 9b 0.985, 10b 0.959
+    assert levels == [450, 1350, 1518]  # warm level first as in 9b (450, 900, 1350); 9b 0.985, 10b 0.959
     assert "VALIDATE_REPLICAS" not in p
     steps.repeat_settings(json.loads(p["VALIDATE_REPEATS"]))
 
@@ -101,3 +101,11 @@ def test_two_gpu_engine_plans_use_the_sglang_length_layout(name):
     s = json.loads(p["VALIDATE_SEARCH"])
     steps.search_settings(s)
     assert s["start"] >= 2 * 1350 and s["tiers"] == ["standard"]
+
+
+def test_parity_plans_warm_the_engine_with_a_low_level_first():
+    # Modal reached U 1350 after 450 and 900; a cold first level stalls TTFT for ~1 min on the box (40a, 40e)
+    for name in ("l40s-box-parity", "l40s-box-parity-vllm"):
+        p = steps.load_plan(name)["params"]
+        assert json.loads(p["VALIDATE_REPEATS"])["levels"][0] == 450
+
