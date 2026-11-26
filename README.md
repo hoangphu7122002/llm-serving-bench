@@ -57,6 +57,9 @@ From concurrent requests C to users U: one user occupies the GPU only while wait
 
 ## Architecture
 
+<p align="center"><img src="docs/serve/figures/serve-aws-color.png" alt="Serving endpoint on AWS: apps call the llmep-gateway Lambda, which takes a slot in DynamoDB and streams from Modal L4 replicas running SGLang Qwen3-4B; an EventBridge-driven scaler sets replicas; batch jobs go through SQS to a worker; CloudWatch and SNS alert the operator" width="100%"></p>
+<sub>The serving endpoint as deployed (AWS ap-southeast-1 + Modal). Drawn by [`docs/serve/figures/src/make_aws_figs.py`](docs/serve/figures/src/make_aws_figs.py).</sub>
+
 | Layer | Stack |
 |---|---|
 | Study code | Python 3.12+, `PYTHONPATH=src`, not installed as a package; `src/{cli,workload,predict,measure,quality,report,gateway,shared}` |
