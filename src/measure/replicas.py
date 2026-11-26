@@ -36,9 +36,9 @@ from pathlib import Path
 import httpx
 
 from gateway.domain import replica_spec, role_engine_args, role_engine_env, router_args
-from measure.adapters.engine import Engine, EngineError
+from measure.engine import Engine, EngineError
 
-SRC = Path(__file__).resolve().parents[2]
+SRC = Path(__file__).resolve().parents[1]
 SMOKE = {  # one tiny request through the router (policy pd): proves the prefill → decode KV path
     "model": "default",
     "messages": [{"role": "user", "content": "Reply with one word: ok"}],
@@ -48,7 +48,7 @@ SMOKE = {  # one tiny request through the router (policy pd): proves the prefill
 
 
 def visible_gpus() -> int:
-    from measure.adapters.gpu import nvml_read
+    from measure.gpu import nvml_read
 
     return len(nvml_read())
 

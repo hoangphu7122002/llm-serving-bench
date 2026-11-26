@@ -6,7 +6,7 @@ import httpx
 import pytest
 from fake_llm import FakeLLM, VirtualClock
 
-from measure.adapters.client import stream_chat
+from measure.client import stream_chat
 
 MSGS = [{"role": "user", "content": "hello"}]
 
@@ -24,8 +24,8 @@ def run(fake: FakeLLM, **kw):
 def test_client_timestamps_tokens_so_ttft_and_tpot_match_the_server_delays(monkeypatch):
     from types import SimpleNamespace
 
-    import measure.adapters.client as client
-    from measure.domain.metrics import tpot, ttft
+    import measure.client as client
+    from measure.metrics import tpot, ttft
 
     # virtual time: the fake server's delays move the client's clock, so the check is exact and a busy CPU
     # (real sleeps overshoot by tens of ms) cannot fail it
@@ -106,7 +106,7 @@ def test_a_base_request_is_the_same_in_both_styles():
 
 
 def test_unknown_lora_style_is_rejected():
-    from measure.adapters.client import with_adapter
+    from measure.client import with_adapter
 
     with pytest.raises(ValueError):
         with_adapter("default", None, "a0", "header")

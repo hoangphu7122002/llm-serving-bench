@@ -5,7 +5,7 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass
 
-from workload.spec.domain.spec import WorkloadSpec
+from workload.spec.spec import WorkloadSpec
 
 
 @dataclass(frozen=True)

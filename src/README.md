@@ -22,9 +22,11 @@ Inside every feature the same two layers (rules enforced by `tests/test_architec
 
 | file / folder | what | may import |
 |---|---|---|
-| `domain.py` or `domain/` | pure logic — tested in milliseconds, no GPU, no network | stdlib, `shared.types`, other domains, yaml |
-| `adapters.py` or `adapters/` | the outside world — HTTP, processes, files, polars, matplotlib | domain, `shared`, any library |
+| `domain.py`, or a module in `PURE` | pure logic — tested in milliseconds, no GPU, no network | stdlib, `shared.types`, other domains, yaml |
+| `adapters.py`, or a module in `IO` | the outside world — HTTP, processes, files, polars, matplotlib | domain, `shared`, any library |
 
+Flat packages (`measure`, `predict`, `quality`, `workload/spec`) hold one concept per module; `PURE` / `IO` in
+`tests/test_architecture.py` say which side each is on (an I/O twin of a pure module ends in `_io`).
 Reading one feature = open its folder: `domain` first (the rules), then `adapters` (how data gets in and out),
 then its test in `tests/unit/<area>/`.
 

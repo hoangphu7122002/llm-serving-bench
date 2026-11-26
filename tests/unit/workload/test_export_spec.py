@@ -11,7 +11,7 @@ from workload.analysis.s7_export_spec.domain import (
     session_shares,
     turn_stats,
 )
-from workload.spec.domain.spec import WorkloadSpec
+from workload.spec.spec import WorkloadSpec
 
 
 def test_turn_stats_from_histogram():
@@ -84,7 +84,7 @@ def test_rag_and_code_are_single_turn_and_the_generated_request_mix_hits_the_tar
     from collections import Counter
 
     from workload.analysis.s7_export_spec.domain import spec_mean_turns
-    from workload.spec.domain.sampler import sample_session
+    from workload.spec.sampler import sample_session
 
     target = {"chat": 0.765, "rag": 0.135, "code": 0.10}
     mt = {"chat": spec_mean_turns(TURNS), "rag": 1.0, "code": 1.0}

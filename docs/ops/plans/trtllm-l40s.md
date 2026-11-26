@@ -52,7 +52,7 @@ What the previous level left in the prefix cache belongs to other users' session
 
 - `SMOKE_MAX_TPOT_S` (smoke.sh, `plan_steps.py smoke --max-tpot-s`): single-stream TPOT above it writes `smoke.json` `ok: false` + `gate`, and the
   validate step skips itself. 0.05 s = the standard tier's TPOT limit: under load TPOT only grows, so the standard tier could not pass.
-- 30b passes `llm_api_options.kv_cache_config.host_cache_size` (bytes) through `VALIDATE_ENGINE_ARGS`; `measure/adapters/engine.py` deep-merges it
+- 30b passes `llm_api_options.kv_cache_config.host_cache_size` (bytes) through `VALIDATE_ENGINE_ARGS`; `measure/engine.py` deep-merges it
   into the `--extra_llm_api_options` YAML (`validate/server.trtllm-options.yaml` shows it). Plan key `memory_gb: 96` sets the container RAM.
 - Nothing in the record step can check `host_cache_size` (a YAML key, not a flag): an unknown key stops the engine at start (pydantic validation:
   UNVERIFIED that trtllm-serve's YAML is strict), so the first minutes of 30b tell.

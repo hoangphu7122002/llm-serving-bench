@@ -1,7 +1,7 @@
 """The confirm record of a find-the-maximum run: a second sample of each final passing U, reported only."""
 
 from cli.run import _confirm
-from measure.domain.search import CapacitySearch, SearchStop
+from measure.search import CapacitySearch, SearchStop
 
 
 def _search(results):

@@ -7,7 +7,7 @@ container cancels most of the seed and drift noise; the paired differences then 
 
 Status: the math only. The runner does not alternate two engines yet (VALIDATE_ORDER is not a plan param);
 these functions can already pair two existing runs that share seeds (e.g. rep<seed>_U=<n>.json of A and B).
-Before pairing, measure.domain.noise.pair_verdict must accept the two runs (same GPU model).
+Before pairing, measure.noise.pair_verdict must accept the two runs (same GPU model).
 """
 
 from __future__ import annotations

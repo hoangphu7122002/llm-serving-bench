@@ -5,7 +5,7 @@ import json
 import polars as pl
 
 from cli.winner import pick
-from measure.domain.winner import Level, engine_flags, passes, rank, reason
+from measure.winner import Level, engine_flags, passes, rank, reason
 
 
 def L(v, c, ttft, tpot, cmd=""):

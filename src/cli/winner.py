@@ -17,7 +17,7 @@ from pathlib import Path
 import polars as pl
 import yaml
 
-from measure.domain.winner import TPOT_P90_LIMIT_MS, TTFT_P90_LIMIT_MS, Level, rank, reason
+from measure.winner import TPOT_P90_LIMIT_MS, TTFT_P90_LIMIT_MS, Level, rank, reason
 
 
 def _min_requests(run_dir: Path) -> int:

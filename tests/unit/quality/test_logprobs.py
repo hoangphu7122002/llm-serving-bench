@@ -6,7 +6,7 @@ import json
 import httpx
 import pytest
 
-from quality.adapters.logprobs import greedy_positions
+from quality.logprobs import greedy_positions
 
 
 def fake_server(seen: list):

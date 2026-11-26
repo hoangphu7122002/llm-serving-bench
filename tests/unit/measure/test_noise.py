@@ -1,6 +1,6 @@
 """Noise gate: label a run clean / noisy / unchecked; reject A/B pairs on different GPU models."""
 
-from measure.domain.noise import (
+from measure.noise import (
     CLEAN,
     NOISY,
     UNCHECKED,
@@ -10,7 +10,7 @@ from measure.domain.noise import (
     snapshot_failures,
     summarize_reads,
 )
-from measure.domain.telemetry import parse_smi
+from measure.telemetry import parse_smi
 
 IDLE = "0, GPU-a, NVIDIA L4, 0, 0, 210, 405, 2040, 16.0, 0x1"
 

@@ -1,6 +1,6 @@
 """The benchmark's request stream with prefix identity, for the KV-reuse simulation (note 20). PURE.
 
-Same generator as a real run (measure.domain.users.run_users): one rng per user (seed * 1_000_003 + u),
+Same generator as a real run (measure.users.run_users): one rng per user (seed * 1_000_003 + u),
 first request after stationary_delays, sessions from workload.spec sample_session, the prompt builder's rng
 draws mimicked in the same order (question, code instruction, corpus offset). With the real token length of
 each corpus stream (`stream_tokens`) a user's sessions, lengths and think times are the ones a GPU run with
@@ -24,10 +24,10 @@ import random
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from measure.domain.users import FOLLOWUP_KIND, stationary_delays
-from workload.spec.domain.prompts import RAG_QUESTIONS
-from workload.spec.domain.sampler import sample_session
-from workload.spec.domain.spec import WorkloadSpec
+from measure.users import FOLLOWUP_KIND, stationary_delays
+from workload.spec.prompts import RAG_QUESTIONS
+from workload.spec.sampler import sample_session
+from workload.spec.spec import WorkloadSpec
 
 # Qwen3 chat template, measured with the model's tokenizer (no default system prompt):
 USER_HEAD = 3  # "<|im_start|>user\n" — the only tokens EVERY request shares

@@ -22,8 +22,8 @@ import time
 from collections.abc import Awaitable, Callable, Sequence
 
 from shared.types import RequestRecord
-from workload.spec.domain.sampler import sample_session
-from workload.spec.domain.spec import WorkloadSpec
+from workload.spec.sampler import sample_session
+from workload.spec.spec import WorkloadSpec
 
 Send = Callable[
     [list[dict], int, str | None], Awaitable[tuple[RequestRecord, str]]
@@ -176,7 +176,7 @@ async def run_users(
     the window bounds (window_start / window_end, perf_counter seconds) and every record of the level, warm-up
     and wind-down included (all_records): the answers file keeps them all, so configs share more prompts.
 
-    Multi-process load (measure/adapters/workers.py; all three None = one process, the default):
+    Multi-process load (measure/workers_io.py; all three None = one process, the default):
     uids: run only these users of the n_users (user u keeps its own seed-derived stream and start delay, so
     a user behaves the same whichever process runs it); t0: the shared start (perf_counter, system-wide
     monotonic) to wait for; wait_end(in_window) → window end: replaces the local window rule (the parent

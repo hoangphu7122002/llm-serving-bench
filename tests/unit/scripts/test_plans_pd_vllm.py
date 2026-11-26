@@ -7,7 +7,7 @@ from pathlib import Path
 
 from script_loader import load_script
 
-from measure.domain.pd_vllm_matrix import variant_spec
+from measure.pd_vllm_matrix import variant_spec
 
 ROOT = Path(__file__).parents[3]
 steps = load_script("ops/plan_steps")

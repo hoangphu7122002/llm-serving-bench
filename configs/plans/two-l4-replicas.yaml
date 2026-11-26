@@ -6,7 +6,7 @@
 #   Same engine config as the best 1xL4 config (FP8 weights + FP8 KV, chunked-prefill-size 256, #4's winner), so the only change is the layout.
 # Layout: 2 x `sglang.launch_server` (replica0 on GPU 0, replica1 on GPU 1, each its own port) + `python -m cli.route --policy round_robin`
 #   (src/gateway; stdlib asyncio + httpx, streams SSE through); the load generator points at the router URL, nothing else changes.
-#   Launcher: src/measure/adapters/replicas.py (experiment key `replicas:`, plan param VALIDATE_REPLICAS). Other policies without a code change:
+#   Launcher: src/measure/replicas.py (experiment key `replicas:`, plan param VALIDATE_REPLICAS). Other policies without a code change:
 #   --env 'VALIDATE_REPLICAS={"n": 2, "policy": "least_loaded"}'  or  "prefix_hash" (a conversation stays on one replica: keeps its prefix cache).
 # Levels (U, 10 min each, real think time, 3 seeds = 3 other request streams; VALIDATE_REPEATS like final-l4-*): baselines 1xL4 (note 15):
 #   standard fails at 260 (0.886 +- 0.021, so the edge is a bit below 260); relaxed holds at 260, fails at 560. Two L4 with perfect scaling = 2x:

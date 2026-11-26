@@ -9,8 +9,8 @@ from pathlib import Path
 
 import httpx
 
-from measure.adapters.client import stream_chat
-from measure.adapters.replicas import ReplicaSet
+from measure.client import stream_chat
+from measure.replicas import ReplicaSet
 
 FAKE = str(Path(__file__).parents[2] / "fakes" / "fake_engine.py")
 PRESET = {"kind": "custom", "health": "/health", "command": [sys.executable, FAKE, "--port", "{port}"]}

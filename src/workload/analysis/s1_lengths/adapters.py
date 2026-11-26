@@ -13,7 +13,7 @@ import polars as pl  # noqa: E402
 
 from shared.paths import SPECS_DIR  # noqa: E402
 from workload.analysis.s1_lengths.domain import QUANTILES, Reference, log_edges  # noqa: E402
-from workload.spec.domain.spec import WorkloadSpec  # noqa: E402
+from workload.spec.spec import WorkloadSpec  # noqa: E402
 
 MEASURES = {"in_tok": "prompt tokens", "out_tok": "output tokens"}
 

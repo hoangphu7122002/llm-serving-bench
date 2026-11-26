@@ -1,6 +1,6 @@
 """KV prefix reuse across GPU and host pools, for N GPUs, routing policies and PD (note 20). PURE.
 
-    stream = request_stream(spec, n_users, seed, end_s, params)            # predict.domain.kv_stream
+    stream = request_stream(spec, n_users, seed, end_s, params)            # predict.kv_stream
     res = simulate(stream, Topology(n_gpu=2, route="prefix_hash", host_tok=466_000, host_shared=True),
                    gpu_tok=199_770, page=16, window=(3600, 7200))
     res.hit_share, res.busy(cost)                                          # token-weighted hits, prefill busy
@@ -30,7 +30,7 @@ import zlib
 from dataclasses import dataclass, field
 
 from gateway.domain import RequestInfo, Router
-from predict.domain.kv_stream import KvRequest, Segment
+from predict.kv_stream import KvRequest, Segment
 
 ROUTES = ("round_robin", "prefix_hash", "random", "length_aware")
 WRITE_MODES = ("write_through", "write_back")

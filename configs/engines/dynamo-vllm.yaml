@@ -4,7 +4,7 @@
 # example scripts examples/backends/vllm/launch/{agg_router,disagg}.sh; the record step greps `--help` of both modules and fails in
 # seconds if one is missing.
 # The engine is a LAUNCHER (src/ops/dynamo/launch.sh) in one process group: frontend (OpenAI API on {port}) + 2 vLLM workers
-# (GPU0, GPU1) + a /metrics scraper. measure/adapters/engine.py kind `dynamo` = the command below formatted with {python} {port}
+# (GPU0, GPU1) + a /metrics scraper. measure/engine.py kind `dynamo` = the command below formatted with {python} {port}
 # {model_path}, then `args` as --flag value (experiments override them with `engine_args`, the variants of the plan do).
 # ready_chat: the frontend answers /health before the workers have registered: ready = /health 200 AND one 1-token chat answered.
 kind: dynamo

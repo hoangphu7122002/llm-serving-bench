@@ -2,7 +2,7 @@
 
 import time
 
-from measure.adapters.gpu import GpuSampler
+from measure.gpu import GpuSampler
 
 
 def test_sampler_records_readings_until_stopped():

@@ -8,7 +8,7 @@ capacity layout levels/U=<u>.answers.parquet — with its .canary.jsonl, and pri
 (rows = config × level × class): valid %, repetitive %, agreement with the reference on the same prompt_sha
 (ROUGE-L >= 0.8, median first diverging word), canary identical %, n. Writes the table to --out
 (default <run_dir>/report/answers.md) and the numbers next to it (.json). Metrics:
-src/quality/domain/load_checks.py.
+src/quality/load_checks.py.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from pathlib import Path
 
 import polars as pl
 
-from quality.domain.load_checks import Level, markdown, parse_label, summarize
+from quality.load_checks import Level, markdown, parse_label, summarize
 
 SUFFIX = ".answers.parquet"
 
@@ -55,7 +55,7 @@ def answers(run_dir: Path, reference: str | None, out: Path | None) -> str:
         raise SystemExit(f"no *{SUFFIX} under {run_dir}")
     rows = summarize(levels, reference)
     md = f"# Load-test answers — {run_dir.name}\n\n" + markdown(rows, reference)
-    md += "Metrics: src/quality/domain/load_checks.py · docs/ops/quality-pack.md\n"
+    md += "Metrics: src/quality/load_checks.py · docs/ops/quality-pack.md\n"
     out = out or run_dir / "report" / "answers.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(md)

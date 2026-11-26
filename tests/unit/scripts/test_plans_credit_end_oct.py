@@ -9,7 +9,7 @@ import pytest
 import yaml
 from script_loader import load_script
 
-from measure.domain.search import level_estimate_s
+from measure.search import level_estimate_s
 
 steps = load_script("ops/plan_steps")
 

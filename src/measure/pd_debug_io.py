@@ -29,7 +29,7 @@ from pathlib import Path
 
 import httpx
 
-from measure.domain.pd_debug import (
+from measure.pd_debug import (
     body,
     classify_stream,
     phase_summary,

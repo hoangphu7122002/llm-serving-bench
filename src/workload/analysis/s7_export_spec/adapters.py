@@ -20,7 +20,7 @@ from workload.analysis.s7_export_spec.domain import (
     spec_mean_turns,
     turn_stats,
 )
-from workload.spec.domain.spec import WorkloadSpec
+from workload.spec.spec import WorkloadSpec
 
 KS_SAMPLE = 200_000  # per class: enough for a stable KS, light on RAM
 SEED = 0

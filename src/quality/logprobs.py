@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import httpx
 
-from quality.domain.compare import Position
+from quality.compare import Position
 
 
 async def greedy_positions(

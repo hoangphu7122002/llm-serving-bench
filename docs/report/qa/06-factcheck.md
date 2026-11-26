@@ -62,7 +62,7 @@ Checked against the repo, not copied from the draft. "SLO" = docs/reports/result
 | 56 | MoE capacity | 160 users: 0.669 / 0.421 / 0.890, 290 req, 44 tok/s; < 80 per GPU | SLO 23b; N23 M2 | ok |
 | 57 | LoRA arithmetic | 2r/d = 1.3 % (r 16), 5 % (r 64), d = 2,560 | arithmetic | ok |
 | 58 | LoRA adapters on attention projections | claim | not in N08 §3 | **removed** |
-| 59 | Zipf exponent 1; 61 used, top 8 = 58 %; uniform top 8 = 21 % | N08 §2; config/plans/lora-cap-vllm.yaml (s = 1.0); src/measure/domain/users.py | ok |
+| 59 | Zipf exponent 1; 61 used, top 8 = 58 %; uniform top 8 = 21 % | N08 §2; config/plans/lora-cap-vllm.yaml (s = 1.0); src/measure/users.py | ok |
 | 60 | slots min(8, n+1), csgmv, LRU, 0.19 GB at 8 slots r16 | N08 §1, §3, §5 | ok |
 | 61 | LoRA at 450 table | 4i 0.785, 6b-6f 0.650/0.637/0.644/0.563/0.560; miss shares and p90 | SLO; N08 §2 | ok |
 | 62 | cost vs reference | 14 to 19 points (4i 0.785, 4e 0.842) | SLO 4e at 450 = 0.842 | ok |

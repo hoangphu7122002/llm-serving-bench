@@ -1110,7 +1110,7 @@ def test_two_l4_pd_engine_flags_exist_in_the_recorded_sglang_help():
 def _pd_debug(plan: str) -> tuple[dict, list[dict], dict]:
     import json
 
-    from measure.domain.pd_debug import probe_settings, variants
+    from measure.pd_debug import probe_settings, variants
 
     p = steps.load_plan(plan)
     spec = json.loads(p["params"]["PD_DEBUG"])

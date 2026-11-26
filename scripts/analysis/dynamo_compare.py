@@ -35,7 +35,7 @@ TIERS = ("strict", "standard", "relaxed")
 
 def parse_prom(lines: list[str]) -> dict[str, float]:
     """Sample lines → {series name: value summed over its label sets} (buckets dropped). Same rule as
-    measure.domain.pd_vllm_matrix.parse_prom (kept local: this script reads files only)."""
+    measure.pd_vllm_matrix.parse_prom (kept local: this script reads files only)."""
     out: dict[str, float] = {}
     for line in lines:
         name_labels, _, rest = line.partition(" ")

@@ -11,8 +11,8 @@ import matplotlib.pyplot as plt  # noqa: E402
 import polars as pl  # noqa: E402
 
 from predict.adapters import load_gpu, load_model_spec  # noqa: E402
-from predict.domain.hardware import GPU  # noqa: E402
-from predict.domain.model_spec import ModelSpec  # noqa: E402
+from predict.hardware import GPU  # noqa: E402
+from predict.model_spec import ModelSpec  # noqa: E402
 from workload.analysis.s2_classes.adapters import class_expr  # noqa: E402
 from workload.analysis.s2_classes.domain import CLASSES  # noqa: E402
 from workload.analysis.s3_prefill_decode.domain import (  # noqa: E402

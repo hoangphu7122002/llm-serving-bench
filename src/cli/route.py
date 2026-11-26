@@ -13,7 +13,7 @@
 
 Policies: round_robin · least_loaded · length_aware · prefix_hash · pd (src/gateway/domain.py). The load
 generator points at http://<host>:<port> unchanged; streaming passes through. In a capacity run the launcher
-(measure/adapters/replicas.py, experiment key `replicas:`) starts this itself.
+(measure/replicas.py, experiment key `replicas:`) starts this itself.
 Outputs: none besides the optional --log (JSONL, one line per request) and GET /router/stats.
 Stops on SIGTERM / SIGINT (closes upstream connections, flushes the log).
 """

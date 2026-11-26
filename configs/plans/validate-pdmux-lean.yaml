@@ -6,7 +6,7 @@
 # the same time instead of one waiting for the other.
 # Needs (SGLang asserts, python/sglang/srt/arg_groups/validation_hook.py at v0.5.20): chunked prefill off
 # (chunked-prefill-size -1) and overlap schedule off. "false" drops an inherited flag (see `_flags` in
-# src/measure/adapters/engine.py). L4 = sm_89 is in its arch table (pdmux_context.py get_arch_constraints, major 8).
+# src/measure/engine.py). L4 = sm_89 is in its arch table (pdmux_context.py get_arch_constraints, major 8).
 # Risks: SGLang warns of a slowdown with torch >= 2.7 (we run 2.13); the sgl_kernel `spatial` green-context ops may
 # not work on L4. If the engine fails to start, the step fails fast and the next plan still runs.
 # #4j crashed on a SGLang 0.5.20 bug (Scheduler.gpu_id / .tp_size moved to .ps); stage_env.sh now patches the staged venv (re-run as #4k).

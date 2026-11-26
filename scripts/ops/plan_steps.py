@@ -289,7 +289,7 @@ def repeat_settings(spec: dict, clamp: int | None = None) -> dict:
     """VALIDATE_REPEATS → the experiment's `search` keys (cli.run): fixed levels, each once per seed.
 
       {"levels": [260, 560], "seeds": [1, 2, 3]}   levels run ascending, one engine start, each U once per
-      seed (another request stream of the same load): levels/rep<seed>_U=<n>.*, see measure/domain/repeats.py.
+      seed (another request stream of the same load): levels/rep<seed>_U=<n>.*, see measure/repeats.py.
     A deadline stop ends the run cleanly before a repeat that would not fit (ok-partial, what was measured is
     reported). `clamp` (dry run only): the levels are scaled down so the highest = clamp (distinct, >= 1)."""
     bad = set(spec) - REPEAT_KEYS
@@ -495,7 +495,7 @@ def build_validation(
     `telemetry` = VALIDATE_TELEMETRY ("1" = the defaults, "0" = off, or a JSON object {interval_s, noise_gate,
     idle_util_max_pct, idle_s}; plan gpu-optimization 0.5 / 0.9 / 0.10): experiment key `telemetry` (cli.run:
     per-second nvidia-smi clocks / throttle reasons, engine and client CPU / RSS, noise gate). Checked here
-    (measure.domain.telemetry.telemetry_settings) so a bad value fails on the laptop. Unset = no change."""
+    (measure.telemetry.telemetry_settings) so a bad value fails on the laptop. Unset = no change."""
     if search and users:
         raise ValueError("VALIDATE_USERS and VALIDATE_SEARCH cannot be combined")
     if repeats and (search or users):
@@ -509,7 +509,7 @@ def build_validation(
         if "model_path" not in experiment:  # a literal model_path (dry run, tests) stays, as in apply_base
             experiment = {**experiment, "model": model}
     if workload:
-        from workload.spec.domain.spec import WorkloadSpec
+        from workload.spec.spec import WorkloadSpec
 
         path = (
             Path(workload) if Path(workload).is_absolute() else Path(__file__).resolve().parents[2] / workload
@@ -547,7 +547,7 @@ def build_validation(
         sc["workers"] = int(workers)
     exp = {**experiment, "name": f"{experiment['name']}-validate", "search": sc}
     if telemetry is not None and str(telemetry).strip() not in ("", "0"):
-        from measure.domain.telemetry import telemetry_settings
+        from measure.telemetry import telemetry_settings
 
         raw = str(telemetry).strip()
         value = True if raw == "1" else json.loads(raw)
@@ -585,7 +585,7 @@ def replica_settings(spec: dict) -> dict:
 
 
 def quality_verdict(kl: dict, noise: dict) -> dict:
-    from quality.domain.compare import Comparison, within_noise
+    from quality.compare import Comparison, within_noise
 
     fields = ("compared", "matched", "top1_agree", "mean_kl")
     cand = Comparison(**{k: kl[k] for k in fields})
@@ -595,7 +595,7 @@ def quality_verdict(kl: dict, noise: dict) -> dict:
 
 def _engine_f7(exp_dir: Path, name: str, model: dict, args: dict, env: dict, engine="sglang-default"):
     from cli.run import _model
-    from measure.adapters.engine import Engine
+    from measure.engine import Engine
     from shared.config import CONFIG_DIR, read_yaml
 
     path, _ = _model(model)
@@ -874,7 +874,7 @@ def quality_api(preset: dict) -> str:
 
 def _engine_pack(session_exp: dict, entry: dict | None, log_path: Path):
     from cli.run import _model
-    from measure.adapters.engine import Engine
+    from measure.engine import Engine
 
     flags, env, model = engine_args(session_exp.get("engine_args", {}), entry)
     if model and "model_path" not in session_exp:
@@ -1092,7 +1092,7 @@ def run_quality_pack(
 
 
 # ---- reuse of earlier sessions (plan param REUSE_FROM) -------------------------------------------------
-MAX_REUSE_ERROR_SHARE = 0.05  # = quality.domain.score.MAX_ERROR_SHARE: above it a label is not a measurement
+MAX_REUSE_ERROR_SHARE = 0.05  # = quality.score.MAX_ERROR_SHARE: above it a label is not a measurement
 PROBE_SAME_KEYS = ("model", "engine", "engine_args", "workload", "prompts", "sampling", "probe", "seed")
 
 
@@ -1136,7 +1136,7 @@ def reuse_quality(
     `skip`: labels to measure afresh whatever the sources hold."""
     import shutil
 
-    from quality.adapters.pack import read_raw
+    from quality.pack import read_raw
 
     cfg, done = session_exp["quality"], {}
     (out_dir / "raw").mkdir(parents=True, exist_ok=True)
@@ -1183,7 +1183,7 @@ def check_quality_inputs(session_exp: dict, raw_dir: Path, measure: list[str]) -
     """Problems that would make a quality comparison meaningless, before any engine starts: every label NOT
     measured here must be a reused raw file with this experiment's n / seed, the same task count as the
     others and <= 5 % failed tasks; the reference and noise labels must exist. [] = fine."""
-    from quality.adapters.pack import read_raw
+    from quality.pack import read_raw
 
     cfg = session_exp["quality"]
     labels = list(cfg["labels"])
@@ -1516,8 +1516,8 @@ def run_smoke(
     import httpx
 
     from cli.run import _model
-    from measure.adapters.client import stream_chat
-    from measure.adapters.engine import Engine
+    from measure.client import stream_chat
+    from measure.engine import Engine
     from shared.config import CONFIG_DIR, read_yaml
 
     preset = read_yaml(CONFIG_DIR / "engines" / f"{preset_name}.yaml")
@@ -2001,7 +2001,7 @@ def main(argv: list[str] | None = None) -> None:
         a.out.write_text(yaml.safe_dump(dry_workload(a.spec.read_text()), sort_keys=False))
         print(a.out)
     elif a.cmd == "best-case-engines":
-        from measure.domain.best_case import parse_spec
+        from measure.best_case import parse_spec
 
         for e in parse_spec(json.loads(a.spec)).engines:
             print(e["name"], engine_kind(e["engine"]))
@@ -2046,7 +2046,7 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd == "label-kind":
         print(measured_kind(_exp(a.session_exp), [x for x in a.labels.split(",") if x]))
     elif a.cmd == "gate":
-        from quality.domain.score import gate_all
+        from quality.score import gate_all
 
         cfg = _exp(a.session_exp)["quality"]
         scores = _read(a.scores)["labels"]

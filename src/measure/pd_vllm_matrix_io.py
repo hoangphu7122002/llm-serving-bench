@@ -1,5 +1,5 @@
 """vLLM PD debug matrix, the outside-world side (plan pd-debug-vllm, note 19): GPU link probe, one prefill
-+ decode pair per variant (measure.adapters.replicas.ReplicaSet), a small load generator through the router,
++ decode pair per variant (measure.replicas.ReplicaSet), a small load generator through the router,
 NIXL metrics, log scanning, and the verdict files after EVERY variant (a crash later keeps what was learned).
 
     results = run_matrix(base_spec, variants, preset, python, model_path, engine_args, out_dir, stages=…)
@@ -26,9 +26,8 @@ from pathlib import Path
 import httpx
 
 from gateway.domain import replica_spec
-from measure.adapters.engine import EngineError
-from measure.adapters.replicas import ReplicaSet
-from measure.domain.pd_vllm_matrix import (
+from measure.engine import EngineError
+from measure.pd_vllm_matrix import (
     DEFAULT_PROMPT_TOKENS,
     DEFAULT_STAGES,
     first_error,
@@ -43,6 +42,7 @@ from measure.domain.pd_vllm_matrix import (
     variant_spec,
     verdict,
 )
+from measure.replicas import ReplicaSet
 
 PORT_STEP = 10  # side channel / bootstrap ports of variant k: base + PORT_STEP * k
 WORDS = ("data user model system query result value table index cache token batch queue server field record "

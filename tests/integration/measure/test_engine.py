@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from measure.adapters.engine import Engine, EngineError, build_command
+from measure.engine import Engine, EngineError, build_command
 
 PY = "/venv/bin/python"
 

@@ -12,7 +12,7 @@
 #   of 15a-c (same engine config as the 1xL4 vLLM winner: FP8 weights + FP8 KV, Triton FP8 GEMM, max-num-batched-tokens 256).
 #   Honest expectation (notes 10 / 13 / 17): PD removes prefill chunks from decode steps but NOT the prefill queue (head-of-line on the
 #   prefill GPU), which is what misses the standard SLO; length-aware routing (15c: standard 0.951 @ 520, relaxed 0.977 @ 800) may still win.
-# Layout (VALIDATE_REPLICAS policy pd + pd_protocol vllm, measure/adapters/replicas.py + src/gateway/vllm_pd*.py):
+# Layout (VALIDATE_REPLICAS policy pd + pd_protocol vllm, measure/replicas.py + src/gateway/vllm_pd*.py):
 #   CUDA_VISIBLE_DEVICES=0 VLLM_HOST_IP=127.0.0.1 VLLM_NIXL_SIDE_CHANNEL_HOST=127.0.0.1 VLLM_NIXL_SIDE_CHANNEL_PORT=5600 UCX_NET_DEVICES=all
 #     python -m vllm.entrypoints.openai.api_server ... --kv-transfer-config '{"kv_connector":"NixlPushConnector","kv_role":"kv_producer",
 #     "kv_load_failure_policy":"fail"}'                                                                      log validate/replica0-prefill.server.log

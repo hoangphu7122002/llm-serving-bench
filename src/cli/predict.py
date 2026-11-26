@@ -14,7 +14,7 @@ from __future__ import annotations
 import argparse
 
 from predict.adapters import load_gpu, load_model_spec
-from predict.domain.capacity import predict_users
+from predict.capacity import predict_users
 from shared.config import load_slos
 
 

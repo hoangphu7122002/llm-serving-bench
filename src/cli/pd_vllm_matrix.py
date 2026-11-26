@@ -10,7 +10,7 @@ works between two L4 in one container, and how well. Run by scripts/ops/steps/pd
 
 Inputs: the experiment gives the model (and, without --engine, the engine preset + flags: the dry run's fake);
 --engine replaces the engine AND its flags (--engine-args are then the new engine's own), as validate does.
-Each variant = --replicas + its overrides (measure/domain/pd_vllm_matrix.py variant_spec). Stages default:
+Each variant = --replicas + its overrides (measure/pd_vllm_matrix.py variant_spec). Stages default:
 sequential 3 → concurrency 4 / 16 / 64 → ~4 req/s for 45 s; --dry shrinks them and skips the GPU probe.
 Deadline: SESSION_DEADLINE (epoch s) - --margin-s; a variant that no longer fits is "not run".
 Outputs (--out): probe.json, verdict.md (the table), verdict.json, <variant>/{result.json, *.server.log,
@@ -26,8 +26,8 @@ import sys
 from pathlib import Path
 
 from cli.run import _model
-from measure.adapters.pd_vllm_matrix import run_matrix
-from measure.domain.pd_vllm_matrix import DEFAULT_PROMPT_TOKENS, DEFAULT_STAGES, check_stages
+from measure.pd_vllm_matrix import DEFAULT_PROMPT_TOKENS, DEFAULT_STAGES, check_stages
+from measure.pd_vllm_matrix_io import run_matrix
 from shared.config import CONFIG_DIR, load_experiment, read_yaml
 
 DRY_STAGES = [

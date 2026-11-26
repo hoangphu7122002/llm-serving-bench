@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from workload.spec.domain.prompts import PromptBuilder
+from workload.spec.prompts import PromptBuilder
 
 
 def test_exact_length_holds_with_the_real_qwen3_tokenizer():

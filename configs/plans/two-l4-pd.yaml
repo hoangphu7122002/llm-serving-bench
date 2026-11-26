@@ -9,7 +9,7 @@
 #   first come first served, and every request pays one KV transfer (36 layers x 8 KV heads x 128 x 2 (K, V) x 1 byte FP8 = 72 KiB per
 #   token: a 4k prompt = ~0.3 GB over TCP). This plan measures exactly that against 15a-c (same engine config, same levels).
 #   Hypotheses, protocol, what is verified: docs/notes/17.
-# Layout (VALIDATE_REPLICAS policy pd, measure/adapters/replicas.py + src/gateway):
+# Layout (VALIDATE_REPLICAS policy pd, measure/replicas.py + src/gateway):
 #   CUDA_VISIBLE_DEVICES=0 sglang.launch_server ... --disaggregation-mode prefill --disaggregation-transfer-backend mooncake_tcp
 #     --disaggregation-bootstrap-port 8998                                                                  log validate/replica0-prefill.server.log
 #   CUDA_VISIBLE_DEVICES=1 sglang.launch_server ... --disaggregation-mode decode  --disaggregation-transfer-backend mooncake_tcp

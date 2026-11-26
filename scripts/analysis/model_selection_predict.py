@@ -26,13 +26,13 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from predict.adapters import load_gpu  # noqa: E402
-from predict.domain.capacity import decode_step_s, prefill_s  # noqa: E402
-from predict.domain.engine_sim import SimRequest, attainment, simulate  # noqa: E402
-from predict.domain.model_spec import ModelSpec  # noqa: E402
+from predict.capacity import decode_step_s, prefill_s  # noqa: E402
+from predict.engine_sim import SimRequest, attainment, simulate  # noqa: E402
+from predict.model_spec import ModelSpec  # noqa: E402
 from shared.config import load_slos  # noqa: E402
 from shared.hf import fetch_config  # noqa: E402
-from workload.spec.domain.sampler import sample_session  # noqa: E402
-from workload.spec.domain.spec import WorkloadSpec  # noqa: E402
+from workload.spec.sampler import sample_session  # noqa: E402
+from workload.spec.spec import WorkloadSpec  # noqa: E402
 
 PREFILL_EFF, DECODE_OVERHEAD_S = 0.169, 0.0078  # measured on the L4 (note 12)
 MEM_FRACTION = 0.9

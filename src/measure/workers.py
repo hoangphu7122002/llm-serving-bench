@@ -2,8 +2,8 @@
 
 One asyncio process (one core) runs late at high U on a busy machine (4 x L4: 4 engines + router + client
 in one container, note 16 §9.4). With `workers: K` the U users are split over K processes: user i → worker
-i % K. Each user keeps its own seed-derived random stream (measure/domain/users.py), so K = 1 and K = 4 draw
-the SAME users; only the process that sends them changes. The process side is measure/adapters/workers.py.
+i % K. Each user keeps its own seed-derived random stream (measure/users.py), so K = 1 and K = 4 draw
+the SAME users; only the process that sends them changes. The process side is measure/workers_io.py.
 """
 
 from __future__ import annotations

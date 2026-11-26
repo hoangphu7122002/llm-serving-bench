@@ -9,11 +9,11 @@ import httpx
 import pytest
 from fake_llm import FakeLLM
 
-import measure.domain.users as users
-from measure.adapters.client import retry_after_s, stream_chat
-from measure.domain.users import failure_backoff_s, run_users
+import measure.users as users
+from measure.client import retry_after_s, stream_chat
+from measure.users import failure_backoff_s, run_users
 from shared.types import RequestRecord
-from workload.spec.domain.spec import WorkloadSpec
+from workload.spec.spec import WorkloadSpec
 
 ROOT = Path(__file__).resolve().parents[3]
 

@@ -3,7 +3,7 @@
 How the repo is organized so that a person and an agent can code in it side by side. Two ideas carry it:
 
 1. **The top level groups by kind of thing** — code, config, ops scripts, results and docs don't mix.
-2. **Every code module is split by layer** — pure logic (`domain/`), the outside world (`adapters/`), and one
+2. **Every code module is split by layer** — pure logic (`domain.py`, or a module listed in `PURE` of `tests/test_architecture.py`), the outside world (`adapters.py`, or `IO`), and one
    entrypoint that wires them. Looking at a path tells you whether the file is safe to change without a GPU.
 
 Folders appear **when their first real file does** — entries marked *(planned)* don't exist yet.
@@ -29,26 +29,26 @@ llm-serving-bench/
 │   │   ├── traces/             #     domain.py (schema, sources, validity) · adapters.py (download, polars)
 │   │   ├── analysis/           #     one folder per trace-analysis step: s1_lengths/{domain,adapters}.py …
 │   │   ├── corpus/             #     domain.py (held-out split) · adapters.py (build data/corpus, load_corpus)
-│   │   ├── spec/               #     domain/{spec,sampler,prompts}.py · adapters.py (HF tokenizer)
+│   │   ├── spec/               #     spec.py · sampler.py · prompts.py (pure) · adapters.py (HF tokenizer)
 │   │   └── README.md           #     data sources, versions, licenses
-│   ├── predict/                #   ② paper model (dense + MoE, tp): domain/{hardware,model_spec,capacity,calibration,engine_sim}.py · adapters.py
-│   │                           #     + domain/{kv_stream,kv_reuse}.py: KV-reuse simulation (GPU / host pools, routing, PD; note 20)
-│   ├── measure/                #   ③ measurement: domain/{metrics,search,users,little,pd_debug,best_case}.py ·
-│   │                           #     adapters/{client,engine,replicas,gpu,record,closed_loop,pd_debug,best_case}.py (replicas: N engines,
+│   ├── predict/                #   ② paper model (dense + MoE, tp): {hardware,model_spec,capacity,calibration,engine_sim}.py · adapters.py
+│   │                           #     + {kv_stream,kv_reuse}.py: KV-reuse simulation (GPU / host pools, routing, PD; note 20)
+│   ├── measure/                #   ③ measurement, flat (pure / I/O side listed in tests/test_architecture.py): {metrics,search,users,little,pd_debug,best_case}.py ·
+│   │                           #     {client,engine,replicas,gpu,record,closed_loop,pd_debug_io,best_case_io}.py (replicas: N engines,
 │   │                           #     one per GPU, behind the replica router — G3; pd: prefill / decode roles, note 17;
 │   │                           #     pd_debug: the PD debug matrix, one fresh prefill + decode pair per variant, note 18)
-│   │                           #     + {domain,adapters}/pd_vllm_matrix.py (vLLM PD debug matrix, note 19)
-│   │                           #     + {domain,adapters}/workers.py: multi-process load generator (search.workers K,
+│   │                           #     + pd_vllm_matrix.py · pd_vllm_matrix_io.py (vLLM PD debug matrix, note 19)
+│   │                           #     + workers.py · workers_io.py: multi-process load generator (search.workers K,
 │   │                           #     user i → process i % K, spawn; off by default; note 16 §9.4)
-│   │                           #     + domain/embed.py · adapters/sidecar.py: a sidecar model on the LLM's GPU and its
+│   │                           #     + embed.py · sidecar.py: a sidecar model on the LLM's GPU and its
 │   │                           #     open-loop embedding load (VALIDATE_SIDECAR, off by default; note 26)
-│   │                           #     + domain/vlm.py: the VLM sidecar's synthetic image request, TTFT/TPOT stats, SLO verdict
-│   │                           #     + domain/{telemetry,noise}.py · adapters/telemetry.py: per-second nvidia-smi clocks /
+│   │                           #     + vlm.py: the VLM sidecar's synthetic image request, TTFT/TPOT stats, SLO verdict
+│   │                           #     + {telemetry,noise}.py · telemetry_io.py: per-second nvidia-smi clocks /
 │   │                           #     throttle reasons, engine + client CPU / RSS, noise gate (VALIDATE_TELEMETRY, off by default)
-│   │                           #     + domain/paired.py: ABBA order and bootstrap interval of paired A/B differences
-│   │                           #     + embedding capacity probe alone on a GPU (PROBE_MODE embedding, note 29): domain/embed.py ladder stats
-│   ├── quality/                #   ④ guardrail: domain/{compare,gsm8k,tasks,score,load_checks}.py ·
-│   │                           #     adapters/{logprobs,gsm8k_data,pack}.py — quality pack: docs/ops/quality-pack.md
+│   │                           #     + paired.py: ABBA order and bootstrap interval of paired A/B differences
+│   │                           #     + embedding capacity probe alone on a GPU (PROBE_MODE embedding, note 29): embed.py ladder stats
+│   ├── quality/                #   ④ guardrail, flat: {compare,gsm8k,tasks,score,load_checks}.py (pure) ·
+│   │                           #     {logprobs,gsm8k_data,pack}.py (I/O) — quality pack: docs/ops/quality-pack.md
 │   ├── report/                 #   ⑤ one page per GPU session: domain.py (tables, verdicts) · adapters.py (figure, md)
 │   ├── shared/                 #   types.py (PURE: RequestRecord · SLO · …) · config.py · hf.py
 │   ├── gateway/                #   replica router (G3, note 16): domain.py (policies round_robin · least_loaded ·
@@ -152,7 +152,7 @@ llm-serving-bench/
 ## 2. Layers and dependency rules (enforced by `tests/test_architecture.py`)
 
 ```
-shared/types  ◄──  domain (domain.py | domain/)  ◄──  adapters (adapters.py | adapters/)  ◄──  cli/
+shared/types  ◄──  pure (domain.py | PURE)  ◄──  I/O (adapters.py | IO)  ◄──  cli/
                          ▲                                  ▲
                other features' domain             shared/config · shared/hf (I/O)
 ```
@@ -179,7 +179,7 @@ In practice:
 | A procedure I'll repeat | `docs/ops/runbook-*.md` |
 | A finished step (what, result, why) | one section in `docs/CHANGELOG.md` |
 | Something I just understood / an experiment's takeaway (with the command to re-run it) | `docs/notes/NN-*.md` |
-| Pure logic | `src/<area>/<feature>/domain.py` (or `domain/`) + a test in `tests/unit/<area>/` |
+| Pure logic | `src/<area>/<feature>/domain.py`, or a new module in a flat package listed in `PURE` + a test in `tests/unit/<area>/` |
 | Code that touches HTTP, processes, files, git, the Hub | `src/<area>/<feature>/adapters.py` (+ integration test if it spawns something) |
 | A new command | `src/cli/<command>.py` + a `make` target |
 | Engine flags for a preset | `configs/engines/<name>.yaml` |
@@ -191,7 +191,7 @@ In practice:
 
 ## 4. Recording runs (every run must be reproducible)
 
-- **Written automatically by `measure/adapters/record.py` into `results/<exp>/<run_id>/`** before measuring starts
+- **Written automatically by `measure/record.py` into `results/<exp>/<run_id>/`** before measuring starts
   - `command.txt` — the exact command typed
   - `engine_cmd.txt` — the full engine launch command after all overrides
   - `config.resolved.yaml` — the experiment config as run

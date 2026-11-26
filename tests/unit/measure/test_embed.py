@@ -5,7 +5,7 @@ import random
 
 import pytest
 
-from measure.domain.embed import (
+from measure.embed import (
     capacity_at_slo,
     embed_capacity,
     embed_summary,

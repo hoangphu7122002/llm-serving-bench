@@ -10,7 +10,7 @@ import threading
 import time
 from collections.abc import Callable
 
-from measure.adapters.telemetry import TelemetrySampler
+from measure.telemetry_io import TelemetrySampler
 
 
 def nvml_read() -> list[dict]:
@@ -32,7 +32,7 @@ def nvml_read() -> list[dict]:
 
 
 class GpuSampler:
-    """NVML rows every `interval_s` (rows, unavailable). Optional `telemetry` (measure/adapters/telemetry.py
+    """NVML rows every `interval_s` (rows, unavailable). Optional `telemetry` (measure/telemetry_io.py
     TelemetrySampler, experiment key `telemetry`): per-second nvidia-smi clocks / throttle reasons and process
     CPU / RSS in their own thread, entered and left with this sampler; without it nothing else runs."""
 

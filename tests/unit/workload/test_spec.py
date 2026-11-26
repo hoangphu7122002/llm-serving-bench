@@ -5,7 +5,7 @@ import statistics
 
 import pytest
 
-from workload.spec.domain.spec import Length, ThinkTime, WorkloadSpec
+from workload.spec.spec import Length, ThinkTime, WorkloadSpec
 
 
 def test_fixed_length_always_returns_its_value():

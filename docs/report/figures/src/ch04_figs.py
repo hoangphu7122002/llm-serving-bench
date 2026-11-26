@@ -22,7 +22,7 @@ from matplotlib.patches import FancyArrowPatch, FancyBboxPatch, Rectangle
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "src"))
 from predict.adapters import load_gpu, load_model_spec  # noqa: E402
-from predict.domain.capacity import decode_step_s, kv_capacity_tokens, prefill_s  # noqa: E402
+from predict.capacity import decode_step_s, kv_capacity_tokens, prefill_s  # noqa: E402
 
 from style import DATA, REPO, plt, save  # noqa: E402
 

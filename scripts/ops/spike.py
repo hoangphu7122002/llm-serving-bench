@@ -28,10 +28,10 @@ from pathlib import Path
 
 import httpx
 
-from measure.adapters.client import stream_chat
-from measure.adapters.engine import Engine, EngineError
-from measure.domain.metrics import tpot, ttft
-from quality.adapters.logprobs import greedy_positions
+from measure.client import stream_chat
+from measure.engine import Engine, EngineError
+from measure.metrics import tpot, ttft
+from quality.logprobs import greedy_positions
 
 HOME = Path.home()
 M = Path(os.environ.get("MODEL_DIR", HOME / "models"))

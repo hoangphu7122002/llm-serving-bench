@@ -1,8 +1,8 @@
 """Vision-language sidecar load (plan param VALIDATE_SIDECAR kind "vlm", note 26): requests and their verdict.
 
 A rarely used VLM shares the LLM's GPU with the embedding sidecar. While a validate level runs, chat requests
-arrive open loop (Poisson, measure/domain/embed.py poisson_times), each with ONE synthetic image and a short
-text prompt, streamed so TTFT and TPOT are measured as for the LLM (measure/domain/metrics.py). Per level:
+arrive open loop (Poisson, measure/embed.py poisson_times), each with ONE synthetic image and a short
+text prompt, streamed so TTFT and TPOT are measured as for the LLM (measure/metrics.py). Per level:
 n, n_failed, TTFT / TPOT p50 / p95 of the requests SENT in the LLM's measurement window, and the share
 meeting the VLM SLO (TTFT <= 2 s and TPOT <= 50 ms) against the owner's bar (>= 0.90).
 
@@ -10,7 +10,7 @@ The image is built in memory (stdlib zlib, no Pillow): a mosaic of 32 x 32-pixel
 from a seed, so every request carries different pixels (no multimodal cache hit) at the same token count.
 
 A VLM POOL (workload class `vlm`, workloads/specs/vlm-images.yaml, note 28): the simulated users themselves
-send image requests in the closed loop (measure/domain/users.py); ImagePrompts turns a `vlm` message into the
+send image requests in the closed loop (measure/users.py); ImagePrompts turns a `vlm` message into the
 same image + text content, the image seeded from the user's own rng (deterministic per seed, new pixels each).
 """
 
@@ -21,8 +21,8 @@ import random
 import struct
 import zlib
 
-from measure.domain.embed import _pct
-from measure.domain.metrics import attainment, tpot, ttft
+from measure.embed import _pct
+from measure.metrics import attainment, tpot, ttft
 from shared.types import SLO, RequestRecord
 
 VLM_SLO = SLO("vlm", ttft_s=2.0, tpot_s=0.050)  # owner's criterion for the rarely used vision model

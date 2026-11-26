@@ -3,7 +3,7 @@ from collections import Counter
 
 import pytest
 
-from measure.domain.users import pick_adapter
+from measure.users import pick_adapter
 
 
 def _share(dist: str, n: int = 4, draws: int = 20000) -> list[float]:

@@ -20,5 +20,5 @@ class GPU:
     decode_overhead_s: float = 0.0  # fixed cost added to every decode step (scheduler, sampling, launches)
 
     def calibrated(self, prefill_eff: float = 1.0, decode_overhead_s: float = 0.0) -> GPU:
-        """The same GPU with measured prefill efficiency and decode overhead (predict.domain.calibration)."""
+        """The same GPU with measured prefill efficiency and decode overhead (predict.calibration)."""
         return replace(self, prefill_eff=prefill_eff, decode_overhead_s=decode_overhead_s)

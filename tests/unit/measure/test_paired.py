@@ -2,7 +2,7 @@
 
 import pytest
 
-from measure.domain.paired import abba_order, bootstrap_interval, paired_differences, paired_verdict
+from measure.paired import abba_order, bootstrap_interval, paired_differences, paired_verdict
 
 
 def test_abba_order_alternates_the_first_side_and_keeps_one_seed_per_pair():

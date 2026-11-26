@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-# p50 = typical request · p90 = what a lognormal workload spec is fitted on (workload/spec/domain/spec.py)
+# p50 = typical request · p90 = what a lognormal workload spec is fitted on (workload/spec/spec.py)
 # p99 / p99.9 = the long tail that stalls everyone else's decode (note 04, cause (b))
 QUANTILES = (0.5, 0.9, 0.99, 0.999)
 

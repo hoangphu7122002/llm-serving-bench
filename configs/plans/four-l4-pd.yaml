@@ -20,7 +20,7 @@
 #     on prefill only (decode never prefills). Add it to VALIDATE_REPLICAS for a variant; default = both roles use VALIDATE_ENGINE_ARGS.
 #   - the router log (requests.router.jsonl) now logs an aborted / empty PD stream as status 502 with an `error` field, and the bench client
 #     counts it as failed (status stream_error / abort / empty): errors are no longer hidden as 200 / ok.
-# Layout (VALIDATE_REPLICAS policy pd, measure/adapters/replicas.py + src/gateway): CUDA_VISIBLE_DEVICES=<i> per replica; prefill k gets
+# Layout (VALIDATE_REPLICAS policy pd, measure/replicas.py + src/gateway): CUDA_VISIBLE_DEVICES=<i> per replica; prefill k gets
 #   --disaggregation-bootstrap-port 8998 + k; logs validate/replica<i>-<role>.server.log. Fail fast: one smoke request through the router.
 # Levels: 400 / 520 / 800 / 1100 / 1500 (4 GPUs: the edge should be about twice the 2 x L4 one), 1 seed (screening), 10 min each.
 # Deadline: deadline_guard + deadline_stop (ok-partial).

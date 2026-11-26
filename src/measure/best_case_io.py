@@ -13,7 +13,7 @@ import time
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
 
-from measure.domain.best_case import BestCaseSpec, level_stats
+from measure.best_case import BestCaseSpec, level_stats
 from shared.types import RequestRecord
 
 Send = Callable[[list[dict], int, str | None], Awaitable[tuple[RequestRecord, str]]]

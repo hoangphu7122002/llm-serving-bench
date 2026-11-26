@@ -2049,3 +2049,7 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **Did:** `scripts/vendors/{lightning,modal,dynamo}` → `src/ops/` (pure `git mv`, then references: Makefile, plans, steps, docs, tests, `endpoint/deploy/modal/pool.py`). Same depth, so every `parents[N]` stays. `tests/test_architecture.py` gains the law-rag rule: `ops` may import anything, nothing else may import `ops`. Tests load vendor scripts with `load_ops(...)`.
 - **Next:** part 3b flat class-per-file packages, part 3c `endpoint/` → `src/serve` + `docker/`.
 
+## Step 205 — Repo layout like law-rag, part 3b: flat packages (2026-11-26)
+
+- **Did:** `measure`, `predict`, `quality` and `workload/spec` lose their `domain/` and `adapters/` folders: one concept per module, like law-rag (pure `git mv`, then imports in src, tests, scripts, report figures, notebooks). Five name clashes: the I/O twin gets `_io` (`measure.best_case_io`, `pd_debug_io`, `pd_vllm_matrix_io`, `telemetry_io`, `workers_io`). Single-file features (`domain.py` + `adapters.py`: gateway, report, traces, corpus, analysis steps) stay. `tests/test_architecture.py` now reads a `PURE` / `IO` table, and a new test fails when a module of a flat package is in neither.
+

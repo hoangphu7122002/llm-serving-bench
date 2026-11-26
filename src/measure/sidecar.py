@@ -6,11 +6,11 @@ generator's code path stays as it was:
 
     with EmbedLoad(sidecar.base_url, texts, rate_per_s=2.0, seed=1) as load:
         ... the LLM level runs ...
-    embed_summary(load.calls, window_start, window_end)      (measure/domain/embed.py)
+    embed_summary(load.calls, window_start, window_end)      (measure/embed.py)
 
 kind "embedding": open-loop Poisson POST /v1/embeddings (SGLang --is-embedding).
 kind "vlm" (a rarely used vision LLM, plans one-l4-embed-vlm-sidecar*): open-loop Poisson streamed chat
-completions, each with ONE synthetic image + a short text (measure/domain/vlm.py), timed by the LLM's own
+completions, each with ONE synthetic image + a short text (measure/vlm.py), timed by the LLM's own
 stream_chat → `calls` are RequestRecords (vlm_summary). LOADS maps a kind to its load class (same interface).
 
 embed_closed_loop: the embedding probe (PROBE_MODE embedding, note 29): the embedding model ALONE, a level of
@@ -27,9 +27,9 @@ import time
 
 import httpx
 
-from measure.adapters.client import stream_chat
-from measure.domain.embed import poisson_times, request_inputs
-from measure.domain.vlm import mosaic_png, vlm_messages
+from measure.client import stream_chat
+from measure.embed import poisson_times, request_inputs
+from measure.vlm import mosaic_png, vlm_messages
 
 TEXT_POOL = (
     64  # distinct inputs per sidecar; the sidecar runs with its radix cache off, so repeats are not hits
@@ -75,7 +75,7 @@ async def embed_closed_loop(
     timeout_s: float = PROBE_TIMEOUT_S,
 ) -> tuple[list[dict], dict]:
     """One level of the embedding probe (PROBE_MODE embedding, note 29): `concurrency` clients, each sends its
-    next call (`inputs` texts, measure/domain/embed.py request_inputs) as soon as the last returned.
+    next call (`inputs` texts, measure/embed.py request_inputs) as soon as the last returned.
     The window [warmup_s, warmup_s + measure_s] is extended until min_requests calls ENDED in it, up to
     max_measure_s (default 4 x measure_s). → (every call, {window_start, window_end, window_s})."""
     calls: list[dict] = []

@@ -6,7 +6,7 @@ Why (note 16 §9.4): on 4 x L4 one load-generator process ran late (client_lag p
 50 ms), so requests waited in the client, not in the engine. Default stays ONE process (cli.run without
 `search.workers`); this module runs only for workers > 1.
 
-How: the parent spawns K workers (user i → worker i % K, measure/domain/workers.py); each unpickles the job,
+How: the parent spawns K workers (user i → worker i % K, measure/workers.py); each unpickles the job,
 says ready; when all are ready the parent sets one start time t0 (perf_counter: system-wide monotonic on
 Linux / macOS, so every process reads the same clock) and each worker runs its users from t0. The parent
 decides the window end with run_users' rule over the in-window counts of ALL workers and sends the same end
@@ -30,10 +30,10 @@ from collections.abc import Awaitable, Callable
 
 import httpx
 
-from measure.adapters.client import adapter_sender
-from measure.adapters.lag import sample_loop_lag
-from measure.domain.users import WaitEnd, run_users
-from measure.domain.workers import merge_parts, split_users, window_done
+from measure.client import adapter_sender
+from measure.lag import sample_loop_lag
+from measure.users import WaitEnd, run_users
+from measure.workers import merge_parts, split_users, window_done
 from shared.types import RequestRecord
 
 LoadFn = Callable[[dict, list[int], float, WaitEnd, dict], Awaitable[None]]  # job, uids, t0, wait_end, stats

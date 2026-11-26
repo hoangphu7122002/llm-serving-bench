@@ -2,7 +2,7 @@
 
 import pytest
 
-from quality.domain.gsm8k import extract_answer, gold_answer, is_correct, prompt_for
+from quality.gsm8k import extract_answer, gold_answer, is_correct, prompt_for
 
 
 @pytest.mark.parametrize(

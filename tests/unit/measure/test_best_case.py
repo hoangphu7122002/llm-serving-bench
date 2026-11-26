@@ -8,8 +8,7 @@ from pathlib import Path
 import pytest
 from script_loader import load_script
 
-from measure.adapters.best_case import closed_loop
-from measure.domain.best_case import (
+from measure.best_case import (
     bandwidth_ceiling_tps,
     ceiling_line,
     level_stats,
@@ -17,6 +16,7 @@ from measure.domain.best_case import (
     parse_spec,
     report_md,
 )
+from measure.best_case_io import closed_loop
 from shared.types import RequestRecord
 
 ROOT = Path(__file__).parents[3]

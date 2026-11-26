@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from predict.domain.capacity import decode_step_s, prefill_s
-from predict.domain.hardware import GPU
-from predict.domain.model_spec import ModelSpec
+from predict.capacity import decode_step_s, prefill_s
+from predict.hardware import GPU
+from predict.model_spec import ModelSpec
 
 DECODE_BATCH = 16  # decode steps are shared by this many requests (= the 16-user baseline)
 

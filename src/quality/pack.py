@@ -6,7 +6,7 @@
 
 SGLang's /generate returns meta_info.input_token_logprobs = [[logprob, token_id, text], …] (the first
 position has logprob None) and input_top_logprobs = [[[logprob, token_id, text], …] | None, …].
-Scoring happens later on a CPU (quality.domain.tasks, cli.quality score).
+Scoring happens later on a CPU (quality.tasks, cli.quality score).
 
 api="vllm" (vLLM has no /generate): the same two tasks go to POST /v1/completions — lm with
 `prompt_logprobs: 1` and max_tokens 1 (choices[0].prompt_logprobs = [None, {token_id: {logprob, rank,
@@ -22,7 +22,7 @@ from pathlib import Path
 
 import httpx
 
-from quality.domain.tasks import Task, lm_stats
+from quality.tasks import Task, lm_stats
 
 
 async def _generate(http: httpx.AsyncClient, text: str, params: dict, logprobs: bool = False) -> dict:

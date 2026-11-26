@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-from measure.adapters.engine import Engine, build_command, llm_api_options
+from measure.engine import Engine, build_command, llm_api_options
 
 ENGINES = Path(__file__).parents[3] / "configs" / "engines"
 
@@ -90,7 +90,7 @@ def test_vllm_embedding_probe_variant_builds_a_pooling_server_without_prefix_cac
 
 def test_free_port_stays_below_the_signed_16_bit_limit_dynamo_needs():
     # Dynamo reads its worker ports (P + 1 .. P + 22) as signed 16-bit numbers; agg-rr failed on 39295 (31b)
-    from measure.adapters.engine import _free_port
+    from measure.engine import _free_port
 
     for _ in range(50):
         assert 20000 <= _free_port() <= 32700

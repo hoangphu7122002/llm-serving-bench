@@ -7,7 +7,7 @@ concurrent requests (short + 3k-token prompts), an open-loop 4 req/s phase; then
         --engine-args '{"chunked-prefill-size": 256}' --spec "$PD_DEBUG" --out <session>/pd-debug [--quick]
 
 --spec = the plan param PD_DEBUG (JSON: replicas, engine_args, probe, variants, sysctl;
-measure/domain/pd_debug.py).
+measure/pd_debug.py).
 --quick: seconds-long probes (dry runs on the fake engine). The deadline is SESSION_DEADLINE − --margin-s.
 Outputs: <out>/<variant>/{replica0-prefill,replica1-decode,router}.server.log, requests.jsonl, result.json;
 <out>/summary.{md,json} (the verdict table). Resumable: a variant with result.json is not run again.
@@ -23,9 +23,9 @@ import sys
 from pathlib import Path
 
 from cli.run import _model
-from measure.adapters.pd_debug import kill_leftovers, module_check, read_net, run_matrix, try_sysctl
-from measure.adapters.replicas import ReplicaSet
-from measure.domain.pd_debug import probe_settings, variants
+from measure.pd_debug import probe_settings, variants
+from measure.pd_debug_io import kill_leftovers, module_check, read_net, run_matrix, try_sysctl
+from measure.replicas import ReplicaSet
 from shared.config import CONFIG_DIR, load_experiment, read_yaml
 
 
@@ -72,7 +72,7 @@ def main(argv: list[str] | None = None) -> None:
 
     gpu_read = None
     if real:
-        from measure.adapters.gpu import nvml_read
+        from measure.gpu import nvml_read
 
         gpu_read = nvml_read
     deadline = (

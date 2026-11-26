@@ -7,7 +7,7 @@ import random
 
 import numpy as np
 
-from workload.spec.domain.spec import Length
+from workload.spec.spec import Length
 
 PLACEHOLDER_FOLLOWUP = {
     "chat": {"median": 60, "p90": 250},

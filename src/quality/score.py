@@ -1,6 +1,6 @@
 """Score the raw answers of the quality pack per engine label (pure: tasks + rows in, numbers / markdown out).
 
-    rows = what quality.adapters.pack wrote for one engine: {id, kind, klass, lm | answer | error}
+    rows = what quality.pack wrote for one engine: {id, kind, klass, lm | answer | error}
     score_label(tasks, rows, ref_rows) → one dict of metrics (see METRICS)
     score_all(tasks, {label: rows}, reference) → {label: metrics}, the reference first
     markdown(scores, reference) → one table + a delta-vs-reference line per label
@@ -14,7 +14,7 @@ from __future__ import annotations
 import math
 import statistics
 
-from quality.domain.tasks import (
+from quality.tasks import (
     Task,
     code_block_valid,
     code_line_exact,

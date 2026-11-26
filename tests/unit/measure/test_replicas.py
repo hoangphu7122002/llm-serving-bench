@@ -1,12 +1,12 @@
-"""Multi-replica launcher (src/measure/adapters/replicas.py) with a fake Engine: GPU pinning, router command,
+"""Multi-replica launcher (src/measure/replicas.py) with a fake Engine: GPU pinning, router command,
 start / stop order, health wait, cleanup when a start fails, pd roles + smoke request. No processes."""
 
 import itertools
 
 import pytest
 
-import measure.adapters.replicas as rep
-from measure.adapters.engine import EngineError
+import measure.replicas as rep
+from measure.engine import EngineError
 
 SGLANG = {"kind": "sglang", "health": "/health", "args": {"attention-backend": "triton"}}
 FAKE = {"kind": "custom", "health": "/health", "command": ["fake", "--port", "{port}"]}

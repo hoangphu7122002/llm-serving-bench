@@ -7,7 +7,7 @@ import urllib.request
 from pathlib import Path
 
 URL = "https://huggingface.co/datasets/openai/gsm8k/resolve/main/main/test-00000-of-00001.parquet"
-CACHE = Path(__file__).resolve().parents[3] / "data" / "raw" / "gsm8k_test.parquet"
+CACHE = Path(__file__).resolve().parents[2] / "data" / "raw" / "gsm8k_test.parquet"
 
 
 def load_questions(n: int, seed: int = 0) -> list[dict]:

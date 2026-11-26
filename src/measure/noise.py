@@ -2,7 +2,7 @@
 
 Why (plan gpu-optimization 0.9): Modal gives a different L4 per container, and our deltas (0.01-0.03) sit
 inside seed noise. Before and after each run we record GPU model and UUID, SM clock, throttle reasons, GPU
-idle at start and the container (measure/adapters/telemetry.py noise_snapshot → <run>/noise.jsonl).
+idle at start and the container (measure/telemetry_io.py noise_snapshot → <run>/noise.jsonl).
 A run is labelled `noisy` when a check fails, `clean` when all pass, `unchecked` when no GPU could be read
 (laptop, CI).
 
@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from measure.domain.telemetry import IDLE_BIT, throttle_names
+from measure.telemetry import IDLE_BIT, throttle_names
 
 IDLE_UTIL_MAX_PCT = 5.0
 IDLE_S = 5.0

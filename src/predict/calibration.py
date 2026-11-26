@@ -8,9 +8,9 @@ Both are measured on ONE GPU, then reused unchanged on another one: the out-of-s
 
 from __future__ import annotations
 
-from predict.domain.capacity import decode_step_s, prefill_s
-from predict.domain.hardware import GPU
-from predict.domain.model_spec import ModelSpec
+from predict.capacity import decode_step_s, prefill_s
+from predict.hardware import GPU
+from predict.model_spec import ModelSpec
 
 
 def slope_through_origin(x: list[float], y: list[float]) -> float:

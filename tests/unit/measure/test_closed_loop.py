@@ -1,8 +1,8 @@
 import polars as pl
 import yaml
 
-from measure.adapters.closed_loop import derive_experiment, mean_e2e_s, think_times
-from measure.domain.search import CapacitySearch
+from measure.closed_loop import derive_experiment, mean_e2e_s, think_times
+from measure.search import CapacitySearch
 
 
 def test_derive_experiment_sets_zero_think_and_leaves_the_original_spec(tmp_path):

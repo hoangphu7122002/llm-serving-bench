@@ -3,8 +3,8 @@
 import polars as pl
 import pytest
 
-from predict.domain.hardware import GPU
-from predict.domain.model_spec import ModelSpec
+from predict.hardware import GPU
+from predict.model_spec import ModelSpec
 from workload.analysis.s3_prefill_decode.adapters import HOUR, class_summary, hourly_sums, with_shares
 from workload.analysis.s3_prefill_decode.domain import dominant, prefill_share, token_cost
 

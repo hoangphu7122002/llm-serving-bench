@@ -63,7 +63,7 @@ Legend: **UNVERIFIED** = not confirmed in a primary source for the version used 
  levels/U=<n>.json now carries window_epoch [start, end] (epoch s) → dynamo_compare.py cuts the metrics by it
 ```
 
-- Engine kind `dynamo` (`measure/adapters/engine.py`): the preset's `command` formatted with `{python} {port} {model_path}` + flags; preset key
+- Engine kind `dynamo` (`measure/engine.py`): the preset's `command` formatted with `{python} {port} {model_path}` + flags; preset key
   `ready_chat: true` = ready only when a 1-token chat is answered (the frontend answers `/health` before the workers register).
 - `src/ops/dynamo/launch.sh` (ports from the frontend port P: workers P+1 / P+2, KV events P+11 / P+12, NIXL side channel P+21 / P+22),
   `scrape.py` (stdlib), `link_probe.py` (torch copy GB/s both ways, peer access, one NIXL / UCX WRITE GPU1 -> GPU0).

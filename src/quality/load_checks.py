@@ -4,7 +4,7 @@ Load tests save every answer (levels/<level>.answers.parquet) and a greedy canar
 seconds (levels/<level>.canary.jsonl). From them, per config × level (× class):
 
     valid %        status ok, non-empty, no U+FFFD (a broken UTF-8 / detokenizer sign)
-    repetitive %   degenerate loops (quality.domain.tasks.repetitive)
+    repetitive %   degenerate loops (quality.tasks.repetitive)
     agree %        prompts sent to both this config and the reference (same prompt_sha): share of answers
                    with ROUGE-L >= 0.8 vs the reference's answer
     divergence     median index of the first word where the answer leaves the reference's
@@ -21,8 +21,8 @@ import statistics
 from collections import Counter
 from dataclasses import dataclass
 
-from quality.domain.score import AGREE_ROUGE
-from quality.domain.tasks import first_divergence, repetitive, rouge_l
+from quality.score import AGREE_ROUGE
+from quality.tasks import first_divergence, repetitive, rouge_l
 
 REPLACEMENT_CHAR = "�"
 _PROBE = re.compile(r"^(?P<variant>.+)_C=(?P<c>\d+)$")

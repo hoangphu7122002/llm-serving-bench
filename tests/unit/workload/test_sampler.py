@@ -5,8 +5,8 @@ from collections import Counter
 
 import pytest
 
-from workload.spec.domain.sampler import sample_session
-from workload.spec.domain.spec import WorkloadSpec
+from workload.spec.sampler import sample_session
+from workload.spec.spec import WorkloadSpec
 
 FIXED = WorkloadSpec.from_yaml("""
 name: fixed

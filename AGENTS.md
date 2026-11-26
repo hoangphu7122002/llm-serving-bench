@@ -43,7 +43,7 @@ src/                     PYTHONPATH=src, not installed — map: src/README.md
 ├─ predict/              ② paper model          ├─ measure/   ③ real measurement
 ├─ quality/              ④ quality guardrail    └─ shared/    types (pure) · config · HF
 ├─ ops/                  GPU vendors (lightning · modal · dynamo), run as scripts; science never imports ops
-   each feature: domain.py|domain/ (PURE, no I/O libraries) · adapters.py|adapters/ (outside world)
+   flat, one concept per module; pure (domain.py · PURE) vs I/O (adapters.py · IO, twin = X_io.py): test_architecture
 tests/  unit/<area>/ (pure, fast) · integration/<area>/ (processes, git, network) · fakes/ · test_architecture.py
 configs/  WHAT TO RUN — base.yaml (experiment defaults) · experiments/ (diff-only) · plans/ · engines/ · hardware ·
           models · slo     workloads/specs/
@@ -86,7 +86,7 @@ RunPod as fallback. AWS Studio `inference-devbox` = free-CPU fallback.
 ## Hard rules
 
 1. **Secrets:** only in `.env` (git-ignored) or platform secrets; read via `os.environ`. Never print, log or commit
-  tokens (`measure/adapters/record.py` filters them out of `env.txt`). `.env.example` lists names only.
+  tokens (`measure/record.py` filters them out of `env.txt`). `.env.example` lists names only.
 2. **Lightning automation uses `LIGHTNING_PROJECT_KEY`** — [ADR-0001](docs/ADR/0001-project-key-for-automation.md).
   Never call Lightning's Model API (`/api/v1/chat/...`): it burns credits and is out of scope.
 3. **Cost:** stop the Studio at the end of every session. Before any GPU run expected to take > 20 min, state the
@@ -103,7 +103,7 @@ RunPod as fallback. AWS Studio `inference-devbox` = free-CPU fallback.
 ## Coding conventions
 
 - Python 3.12 via `uv`; type hints; `ruff` (line length 110). Tests first for domain logic (TDD).
-- New pure logic → `<feature>/domain.py`; anything touching HTTP, processes, files, git or the Hub → `<feature>/adapters.py`;
+- New pure logic → `<feature>/domain.py` (or a module listed in `PURE`); anything touching HTTP, processes, files, git or the Hub → `<feature>/adapters.py`;
   a new command → `cli/<command>.py` + a make target.
 - Every command has `--help` and a docstring stating purpose and outputs.
 - Scripts are **idempotent + resumable** and write results **incrementally** — free-tier Studios restart every 4 h.

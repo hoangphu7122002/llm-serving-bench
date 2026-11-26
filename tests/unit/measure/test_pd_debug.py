@@ -1,11 +1,11 @@
-"""PD debug matrix, pure part (src/measure/domain/pd_debug.py, note 18): variants, probe settings, prompts,
+"""PD debug matrix, pure part (src/measure/pd_debug.py, note 18): variants, probe settings, prompts,
 stream classification, phase summaries, log scan of the 16a lines, verdicts, the summary table."""
 
 import json
 
 import pytest
 
-from measure.domain import pd_debug as d
+from measure import pd_debug as d
 
 SPEC = {
     "replicas": {"n": 2, "policy": "pd", "roles": ["prefill", "decode"], "transfer_backend": "mooncake_tcp"},

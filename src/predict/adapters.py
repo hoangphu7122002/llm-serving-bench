@@ -5,8 +5,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from predict.domain.hardware import GPU
-from predict.domain.model_spec import ModelSpec
+from predict.hardware import GPU
+from predict.model_spec import ModelSpec
 from shared.config import CONFIG_DIR, read_yaml
 
 DTYPE_BYTES = {"bf16": 2, "fp16": 2, "fp8": 1, "int4": 0.53}  # int4: 4 bit + a bf16 scale per 128 weights

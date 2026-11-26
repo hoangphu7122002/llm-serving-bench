@@ -21,6 +21,7 @@ and `scripts/` is grouped by purpose. The first commit is a pure `git mv` (histo
 | `scripts/make_random_lora.py` | `scripts/data/make_random_lora.py` |
 | `config/` | `configs/` (+ `configs/base.yaml`; experiments now diff-only) |
 | `scripts/vendors/` (lightning, modal, dynamo) | `src/ops/` |
+| `src/{measure,predict,quality}/domain/X.py`, `…/adapters/X.py`, `src/workload/spec/domain/X.py` | `src/<pkg>/X.py`; an adapter with the same name as a pure module → `X_io.py` (`measure.best_case_io`, `pd_debug_io`, `pd_vllm_matrix_io`, `telemetry_io`, `workers_io`) |
 
 Not moved: `report/` **inside a run** (`results/runs/<session>/report/`) is the session report, unchanged.
 Sessions already in the HF runs repo keep their old `command.txt` paths; re-running one uses the new paths.

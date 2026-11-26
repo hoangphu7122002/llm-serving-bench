@@ -5,7 +5,7 @@ most favourable load an engine can get (no long prefill, a full decode batch all
 an UPPER bound next to the workload-derived capacity runs, and the shape to compare with a public
 "tokens/s" claim.
 Pure: settings, per-level statistics, the bandwidth ceiling and the report text. The loop itself is
-measure/adapters/best_case.py; the command is cli/best_case.py.
+measure/best_case_io.py; the command is cli/best_case.py.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from measure.domain.metrics import distribution, tpot, ttft
+from measure.metrics import distribution, tpot, ttft
 from shared.types import RequestRecord
 
 DEFAULT_LEVELS = (1, 4, 16, 32, 64, 128)

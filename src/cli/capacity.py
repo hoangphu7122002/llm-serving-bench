@@ -18,8 +18,8 @@ import time
 from pathlib import Path
 
 from cli.run import ROOT, run_experiment
-from measure.adapters.closed_loop import derive_experiment, mean_e2e_s, think_times
-from measure.domain.little import CapacityRow, capacity_rows
+from measure.closed_loop import derive_experiment, mean_e2e_s, think_times
+from measure.little import CapacityRow, capacity_rows
 from shared.config import load_experiment
 
 

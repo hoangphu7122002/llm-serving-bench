@@ -2,7 +2,7 @@
 
 import math
 
-from quality.domain.load_checks import (
+from quality.load_checks import (
     Level,
     agreement,
     answers_by_prompt,

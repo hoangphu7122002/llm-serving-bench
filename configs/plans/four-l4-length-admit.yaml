@@ -9,7 +9,7 @@
 # Level: U=1500 (fails without admission: 18h standard 0.838), seed 1 = the same seed as the baseline 18h. DECISION RULE (note 16 §9.2): admission keeps
 #   standard attainment (rejects counted as FAILED) >= 0.838 + 0.05 = 0.888 -> worth a 3-seed repeat; else DROP. VALIDATE_REPEATS (not VALIDATE_SEARCH: a failing
 #   level makes the search probe U=1).
-# retry_after_s 3: a rejected user waits 3 s (owner), then starts a NEW session (measure/domain/users.py); every retry is a new request that counts in n.
+# retry_after_s 3: a rejected user waits 3 s (owner), then starts a NEW session (measure/users.py); every retry is a new request that counts in n.
 # Measurement: rejected requests (503) stay in the denominator and count as FAILED; reject_rate is in the level file and the report next to attainment.
 #   The attainment of admitted requests alone is never a verdict.
 # Engine: SGLang, #4's winner config (FP8 weights + FP8 KV) + chunked-prefill-size 256, same as four-l4-length-2x2.

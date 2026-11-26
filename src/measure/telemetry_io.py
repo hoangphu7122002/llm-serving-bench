@@ -5,8 +5,8 @@
     append_noise(run_dir, noise_snapshot("before"))    # before the engine starts, again "after" (0.9)
 
 Nothing here ever fails a run: without nvidia-smi (laptop, CI) or /proc (macOS) the reader records why and
-stops; the run goes on exactly as without telemetry. Parsing and summaries: measure/domain/telemetry.py,
-measure/domain/noise.py.
+stops; the run goes on exactly as without telemetry. Parsing and summaries: measure/telemetry.py,
+measure/noise.py.
 """
 
 from __future__ import annotations
@@ -21,8 +21,8 @@ import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-from measure.domain.noise import IDLE_S, summarize_reads
-from measure.domain.telemetry import SMI_EVENT_FIELD, SMI_FIELDS, parse_smi, parse_stat, proc_row
+from measure.noise import IDLE_S, summarize_reads
+from measure.telemetry import SMI_EVENT_FIELD, SMI_FIELDS, parse_smi, parse_stat, proc_row
 
 Run = Callable[..., subprocess.CompletedProcess]
 NOISE_FILE = "noise.jsonl"

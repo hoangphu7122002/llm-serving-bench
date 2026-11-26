@@ -6,8 +6,8 @@ import json
 import httpx
 import pytest
 
-from quality.adapters.pack import run_pack, run_task, vllm_prompt_stats
-from quality.domain.tasks import Task
+from quality.pack import run_pack, run_task, vllm_prompt_stats
+from quality.tasks import Task
 
 
 def task(kind: str, **kw) -> Task:

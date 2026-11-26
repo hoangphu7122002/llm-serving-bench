@@ -103,7 +103,7 @@ def test_validate_warmup_sets_the_level_warmup_and_unset_keeps_the_reused_config
     on, _ = steps.build_validation(BASE, CAP, users=[260], measure_s=600, warmup_s=1200)
     off, _ = steps.build_validation(BASE, CAP, users=[260])
     assert on["search"]["warmup_s"] == 1200 and off["search"]["warmup_s"] == BASE["search"]["warmup_s"] == 30
-    from measure.domain.search import level_estimate_s  # the deadline guard sees the long warm-up
+    from measure.search import level_estimate_s  # the deadline guard sees the long warm-up
 
     assert level_estimate_s(on["search"]) == 1200 + 600 + 150
     with pytest.raises(ValueError, match="VALIDATE_WARMUP_S"):

@@ -11,7 +11,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import polars as pl  # noqa: E402
 
-from measure.domain.repeats import parse_rep_stem  # noqa: E402
+from measure.repeats import parse_rep_stem  # noqa: E402
 from report.domain import (  # noqa: E402
     PASS_RATIO,
     REJECT_NOTE,

@@ -19,7 +19,7 @@ every `*.jsonl` of the directory; the label comes from each file's `meta` line.
 `workload.corpus.domain.split`: a text is **held out** when `sha1(text) % 10 == 0` (~10 % of every class).
 Load tests use `load_corpus(part="load")`, quality checks `part="eval"` — the two never overlap, and the split
 needs no stored index (the HF data tag `v1` fixes the texts). Each task takes its truth from the data itself
-(`src/quality/domain/tasks.py`), so most metrics score an engine on its own, not only against bf16.
+(`src/quality/tasks.py`), so most metrics score an engine on its own, not only against bf16.
 
 ## Metrics
 
@@ -53,7 +53,7 @@ noise is batching nondeterminism only (cf. the kl noise floor).
 | valid syntax (line and instr) | ≥ reference − 2 pts |
 
 `quality.md` prints the delta of every metric vs the reference (points for rates, % for PPL) under the table.
-The thresholds are applied by `quality.domain.score.passes_gate(scores, label, reference, noise)` (GPU session 4
+The thresholds are applied by `quality.score.passes_gate(scores, label, reference, noise)` (GPU session 4
 writes `quality_gate.json` with it): with a `noise` label (bf16 with the other attention kernel), a tolerance is
 widened to the noise floor's own deviation where that is larger — a candidate is never asked to be closer to bf16
 than bf16 is to itself. A drop on a task rate (needle, quote, code line / instr) also allows one standard error of
@@ -66,7 +66,7 @@ Load tests (probe and capacity) save every streamed answer (`levels/<level>.answ
 turn, prompt_sha, out_tok, status, answer, in_window) — every request of the level, warm-up included
 (`in_window` = sent inside the measurement window, the rows of the timing parquet), so configs share more
 `prompt_sha` and agreement has more pairs — and a greedy canary prompt sent every `canary.every_s`
-(`levels/<level>.canary.jsonl`). `cli.answers` (`src/quality/domain/load_checks.py`) turns them into one table,
+(`levels/<level>.canary.jsonl`). `cli.answers` (`src/quality/load_checks.py`) turns them into one table,
 rows = config × level × class (probe: `<variant>` × `C=<c>`; capacity: run dir × `U=<u>`):
 
 | column | meaning |

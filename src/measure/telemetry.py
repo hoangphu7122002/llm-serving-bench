@@ -1,9 +1,9 @@
 """Per-second run telemetry, the pure part: parse `nvidia-smi` and /proc text, CPU %, level summaries.
 
-Why (plan gpu-optimization 0.5 / 0.10): the NVML sampler (measure/adapters/gpu.py) shows util % and power,
+Why (plan gpu-optimization 0.5 / 0.10): the NVML sampler (measure/gpu.py) shows util % and power,
 which never looked saturated on the L4; nobody logged SM clocks, throttle reasons, the engine's CPU or the
 client's own CPU. These answer "power-capped? CPU-bound? is the load generator the limit?" in every later
-run. The I/O side (running nvidia-smi, reading /proc) is measure/adapters/telemetry.py; no file access here.
+run. The I/O side (running nvidia-smi, reading /proc) is measure/telemetry_io.py; no file access here.
 """
 
 from __future__ import annotations
@@ -50,7 +50,7 @@ THROTTLE_BITS = {
     0x100: "display_clocks",
 }
 IDLE_BIT = 0x1
-LAG_LIMIT_MS = 50.0  # above this the level's TTFT / TPOT include client delay (measure/adapters/lag.py)
+LAG_LIMIT_MS = 50.0  # above this the level's TTFT / TPOT include client delay (measure/lag.py)
 
 
 def _num(s: str) -> float | None:
@@ -128,7 +128,7 @@ def parse_stat(text: str) -> dict:
 
 def split_tree(procs: dict[int, dict], root: int) -> tuple[set[int], set[int]]:
     """(client pids, server pids) below `root` (this load generator). Every engine / router / sidecar is
-    started in a NEW session and process group (measure/adapters/engine.py start_new_session), so a
+    started in a NEW session and process group (measure/engine.py start_new_session), so a
     descendant in root's session AND group is the client (the root itself, spawned load workers), any other
     a server. Both ids are compared: one sandbox reporting one of them as 0 still splits the tree."""
     children: dict[int, list[int]] = {}

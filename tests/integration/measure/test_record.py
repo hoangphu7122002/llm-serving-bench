@@ -6,7 +6,7 @@ import subprocess
 
 import yaml
 
-from measure.adapters.record import append_run_index, write_run_files
+from measure.record import append_run_index, write_run_files
 
 
 def git_repo(tmp_path, dirty: bool):
