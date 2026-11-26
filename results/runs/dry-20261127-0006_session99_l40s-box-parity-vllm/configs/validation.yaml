@@ -1,0 +1,43 @@
+model: qwen3-4b
+engine:
+  kind: custom
+  health: /health
+  command:
+  - /Users/hoangphu/Triton/.venv/bin/python3
+  - /Users/hoangphu/Triton-wt/l40s-box/tests/fakes/fake_engine.py
+  - --port
+  - '{port}'
+  - --slowdown-at
+  - '4'
+engine_args:
+  max-num-batched-tokens: 256
+  linear-backend: triton
+prompts: words
+seed: 0
+model_path: '-'
+workload: /var/folders/rl/5flrk68j5_n4vqyvz4yml7jm0000gn/T/tmp.03r5nXkbEM/spec.yaml
+slo_tiers:
+  standard:
+    ttft_s: 1.0
+    tpot_s: 0.05
+pass_ratio: 0.9
+results_dir: /var/folders/rl/5flrk68j5_n4vqyvz4yml7jm0000gn/T/tmp.03r5nXkbEM/results
+sampling:
+  temperature: 0
+name: dry-best-validate
+canary:
+  every_s: 0.3
+search:
+  start: 4
+  max_users: 4
+  warmup_s: 0.2
+  measure_s: 1.0
+  rel_tol: 0
+  fixed: true
+  levels:
+  - 4
+  repeat_seeds:
+  - 1
+  deadline_stop: true
+  stationary_start: true
+  max_measure_s: 301.0

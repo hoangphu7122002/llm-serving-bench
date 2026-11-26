@@ -66,6 +66,7 @@ def test_session_script_gates_watches_runs_and_judges(box, cfg):
     assert "BENCH_GIT_COMMIT=abc123" in s and "BENCH_GIT_DIRTY=0" in s
     assert f"export HOME={cfg['root']}/home" in s  # engine venvs + uv python stay inside our folder
     assert "--gpus 0" in s and "--root-pid $$" in s
+    assert "box_guard wait --backend l40s-box --gpus 0 " in s  # the gate looks only at the run's GPUs
     assert "exit 3" in s  # not idle: no run, the reason left in NOT_IDLE
 
 
@@ -107,3 +108,100 @@ def test_a_plan_that_wants_one_gpu_gets_gpu_zero_unless_told(box):
     assert box.pick_gpus("0") == [0] and box.pick_gpus("0,1") == [0, 1]
     with pytest.raises(ValueError):
         box.pick_gpus("2")
+
+
+@pytest.mark.parametrize("engine", ["sglang", "vllm", "trtllm"])
+def test_setup_on_the_shared_box_never_sudos_never_archives_and_fetches_one_model(box, cfg, engine):
+    remote = box.setup_cmd(cfg, engine)[2]
+    assert f"ENGINE={engine}" in remote and "NO_SUDO=1" in remote and "NO_ARCHIVE=1" in remote
+    assert "MODELS=Qwen/Qwen3-4B-Instruct-2507-FP8" in remote  # ~5 GB, not the Studio's 20 GB list
+    assert "sudo" not in remote.replace("NO_SUDO", "")
+    assert f"UV_PYTHON_INSTALL_DIR={cfg['root']}/home/.uv/python uv sync" in remote
+
+
+def test_session_names_the_trtllm_venv_too(box, cfg):
+    s = box.session_script(cfg, "p", "1", "x", [0], hours=1, commit="c", dirty=False)
+    assert f"ENGINE_PYTHON_TRTLLM={cfg['root']}/home/venvs/trtllm/bin/python" in s
+
+
+def test_check_reports_what_trtllm_and_the_disk_need(box, cfg):
+    remote = box.check_cmd(cfg, "l40s-box")[2]
+    for probe in ("docker --version", "libmpi", "df -h", "free -g", "for e in sglang vllm trtllm"):
+        assert probe in remote
+
+
+def test_uv_of_the_box_user_is_on_the_path_in_setup_and_session(box, cfg):
+    # uv lives in /home/app/.local/bin, which a non-interactive ssh does not put on PATH
+    assert cfg["path"] == ["/home/app/.local/bin"]
+    assert box.setup_cmd(cfg, "sglang")[2].startswith("export PATH=/home/app/.local/bin:$PATH && ")
+    s = box.session_script(cfg, "p", "1", "x", [0], hours=1, commit="c", dirty=False)
+    assert s.index("export PATH=/home/app/.local/bin:$PATH") < s.index("box_guard wait")
+
+
+# ---- shared-box resource rule (law-rag, 2026-11-18: the box hung once on RAM; no swap) ----
+
+
+def test_backend_names_the_resource_floor_and_the_memory_cap(cfg):
+    r = cfg["resources"]
+    assert r["min_ram_gb"] >= 24 and r["min_disk_gb"] >= 25 and r["memory_max"] == "32G"
+
+
+def test_resource_check_stops_below_the_floor(box, cfg):
+    sh = box.resource_check(cfg)
+    assert "free -g" in sh and "df -BG" in sh and cfg["root"].rsplit("/", 1)[0] in sh
+    assert "-ge 24" in sh and "-ge 25" in sh and "exit 4" in sh
+
+
+def test_setup_checks_resources_and_runs_under_a_memory_cap(box, cfg):
+    remote = box.setup_cmd(cfg, "vllm")[2]
+    assert box.resource_check(cfg) in remote
+    assert "systemd-run --user --scope -p MemoryMax=32G bash src/ops/lightning/setup_studio.sh" in remote
+    assert remote.index("exit 4") < remote.index("setup_studio.sh")
+
+
+def test_session_checks_resources_before_the_gate_and_runs_under_a_memory_cap(box, cfg):
+    s = box.session_script(cfg, "p", "1", "x", [0], hours=1, commit="c", dirty=False)
+    assert s.index("exit 4") < s.index("box_guard wait")
+    assert "LOW_RESOURCES" in s
+    remote = box.launch_cmd(cfg, "p", "x")[2]
+    assert "systemd-run --user --scope -p MemoryMax=32G bash" in remote
+
+
+# ---- TRT-LLM's OpenMPI without sudo: extracted from Ubuntu debs in a throwaway docker container ----
+
+
+def test_trtllm_setup_first_extracts_openmpi_into_our_root_with_docker(box, cfg):
+    remote = box.setup_cmd(cfg, "trtllm")[2]
+    sysroot = f"{cfg['root']}/home/sysroot"
+    assert f"bash src/ops/box/mpi_sysroot.sh {sysroot}" in remote
+    assert remote.index("mpi_sysroot.sh") < remote.index("setup_studio.sh")
+    assert f"MPI_SYSROOT={sysroot}" in remote
+    assert "mpi_sysroot" not in box.setup_cmd(cfg, "vllm")[2]
+
+
+def test_mpi_sysroot_script_uses_the_box_ubuntu_and_never_installs_on_the_host():
+    sh = (CLI.parent / "mpi_sysroot.sh").read_text()
+    assert "docker run --rm" in sh and "ubuntu:24.04" in sh and "libopenmpi-dev" in sh
+    assert "--download-only" in sh and "dpkg -x" in sh and "sudo" not in sh
+
+
+def test_trtllm_sessions_find_the_extracted_openmpi_and_the_others_do_not_see_it(box, cfg):
+    lib = f"{cfg['root']}/home/sysroot/usr/lib/x86_64-linux-gnu"
+    s = box.session_script(cfg, "p", "1", "x", [0], hours=1, commit="c", dirty=False, mpi=True)
+    assert f'export LD_LIBRARY_PATH="{lib}:${{LD_LIBRARY_PATH:-}}"' in s
+    assert f"export OPAL_PREFIX={lib}/openmpi" in s
+    other = box.session_script(cfg, "p", "1", "x", [0], hours=1, commit="c", dirty=False)
+    assert "sysroot" not in other  # Debian UCX / hwloc must not shadow the SGLang / vLLM wheels
+
+
+@pytest.mark.parametrize(("plan", "want"), [("l40s-box-parity-trtllm", True), ("l40s-box-parity-vllm", False),
+                                            ("l40s-box-parity", False)])  # fmt: skip
+def test_a_plan_needs_mpi_when_its_engine_is_trtllm(box, plan, want):
+    assert box.plan_needs_mpi(plan) is want
+
+
+def test_trtllm_setup_uses_the_torch_its_wheel_requires(box, cfg):
+    # tensorrt-llm 1.3.0rc29 requires torch >=2.14.0a0,<=2.14.0 (uv resolve on the box, 2026-11-27)
+    assert cfg["setup_env"]["trtllm"] == {"TRTLLM_TORCH": "2.14.0"}
+    assert "TRTLLM_TORCH=2.14.0" in box.setup_cmd(cfg, "trtllm")[2]
+    assert "TRTLLM_TORCH" not in box.setup_cmd(cfg, "vllm")[2]

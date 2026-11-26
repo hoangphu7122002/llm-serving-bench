@@ -1,0 +1,23 @@
+[chain 00:06:57] start l40s-box-parity-vllm (session 99)
+
+[l40s-box-parity-vllm 00:06:57] DRY: skip record
+
+[l40s-box-parity-vllm 00:06:57] start validate
+
+[l40s-box-parity-vllm 00:06:57] DRY: the fake engine stands in for vllm-default
+4
+{
+  "run_dir": "results/runs/dry-20261127-0006_session99_l40s-box-parity-vllm/validate",
+  "users": {
+    "standard": 4
+  },
+  "measured_now": []
+}
+
+[l40s-box-parity-vllm 00:07:00] done validate
+
+[l40s-box-parity-vllm 00:07:00] start report
+
+[l40s-box-parity-vllm 00:07:01] done report
+
+[l40s-box-parity-vllm 00:07:01] DONE

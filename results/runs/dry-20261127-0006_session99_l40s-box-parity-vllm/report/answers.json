@@ -1,0 +1,33 @@
+{
+  "reference": "",
+  "rows": [
+    {
+      "config": "validate",
+      "level": "rep1_U=4",
+      "klass": "all",
+      "n": 16,
+      "valid_pct": 100.0,
+      "repetitive_pct": 0.0,
+      "agree_pct": null,
+      "divergence": null,
+      "pairs": 0,
+      "is_reference": false,
+      "canary_pct": 100.0,
+      "canary_n": 1
+    },
+    {
+      "config": "validate",
+      "level": "rep1_U=4",
+      "klass": "chat",
+      "n": 16,
+      "valid_pct": 100.0,
+      "repetitive_pct": 0.0,
+      "agree_pct": null,
+      "divergence": null,
+      "pairs": 0,
+      "is_reference": false,
+      "canary_pct": null,
+      "canary_n": 0
+    }
+  ]
+}

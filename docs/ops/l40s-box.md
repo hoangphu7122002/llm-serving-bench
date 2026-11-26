@@ -12,23 +12,38 @@ Settings: [configs/backends/l40s-box.yaml](../../configs/backends/l40s-box.yaml)
 - Engine venvs, uv python and caches live in `root/home` (HOME is overridden in every session); models go to the
   shared HF cache (`HF_HOME`, same as law-rag).
 - Every GPU session needs the owner's word first (AGENTS.md) and a row in `docs/ops/compute-log.md`.
-- A session never starts on a busy box: it waits up to `wait_timeout_s` for 30 s of idle (every GPU ≤ 5 %, ≤ 1 GiB,
-  no compute app, no hidden memory, host load < 50 % of cores), else exits 3 and leaves `RUN/NOT_IDLE`.
+- **Resources first** (law-rag rule 2026-11-18: the box hung once on RAM; no swap, no earlyoom): `setup` and every
+  session stop with exit 4 (`RUN/LOW_RESOURCES`) when available RAM < 24 GB or free disk < 25 GB, and run under
+  `systemd-run --user --scope -p MemoryMax=32G` so an overrun kills our run, not the box. One heavy job at a time:
+  one `setup` at a time, never next to another heavy law-rag job.
+- A session never starts on a busy GPU: it waits up to `wait_timeout_s` for 30 s of idle on **the run's GPUs**
+  (`--gpus`; each ≤ 5 %, ≤ 1 GiB, no compute app, no hidden memory) and host load < 50 % of cores, else exits 3 and
+  leaves `RUN/NOT_IDLE`. The other GPU may hold a light neighbour (law-rag keeps embed + rerank on GPU 1, always).
 - While it runs, a watcher samples the box every second (`RUN/box_guard.jsonl`); at the end `RUN/box_guard.json`
-  says `clean` or `interference` (a process outside our tree on any GPU, the other GPU > 50 % for 10 s, host load ≥
-  80 % of cores for 10 s). **An `interference` run gives no number for the report**; rerun it.
+  says `clean` or `interference` (a process outside our tree on one of our GPUs, the other GPU > 50 % for 10 s,
+  host load ≥ 80 % of cores for 10 s). **An `interference` run gives no number for the report**; rerun it.
+- **Who says go:** the law-rag Claude session that runs the box messages `L40S_FREE gpus=<0|1|0,1> hours=<h>`;
+  Triton answers `L40S_DONE` after each block. Two-GPU plans need GPU 1 empty, i.e. law-rag stopping embed +
+  rerank: the owner's call, not a peer's.
 
 ## Order (each step only if the one before passed)
 
 ```bash
 make box ARGS="setup"                     # once, CPU only: rsync code, uv sync, SGLang venv + models in root
-make box ARGS="setup --engine vllm"       # only if a vLLM plan is added
+make box ARGS="setup --engine vllm"       # vLLM venv (CPU, ~10 min)
+make box ARGS="setup --engine trtllm"     # TRT-LLM pip wheel; OpenMPI unpacked from Ubuntu debs by a throwaway
+                                          # docker container into root/home/sysroot (src/ops/box/mpi_sysroot.sh; no sudo)
 make box ARGS="check"                     # E0: driver, PCIe link, topology, P2P (topo -p2p r), one guard sample, versions
 make box ARGS="session --plan l40s-box-parity --session 40a --gpus 0 --hours 1.2"   # E1 gate vs Modal run 10a
 make box ARGS="pull --run <id>_session40a_l40s-box-parity"                          # back to results/runs/
 make box ARGS="session --plan l40s-box-length --session 40b --gpus 0,1 --hours 3"   # E2 (after E1 passed)
 make box ARGS="session --plan l40s-box-tp2 --session 40c --gpus 0,1 --hours 2"      # E3
 make box ARGS="session --plan l40s-box-pd --session 40d --gpus 0,1 --hours 1.6"     # E4, only with time left
+# other engines (Modal L40S: vLLM 10b and TRT-LLM 2048 30e hold U 1518, SGLang does not)
+make box ARGS="session --plan l40s-box-parity-vllm --session 40e --gpus 0 --hours 1.2"     # E1v vs 9b / 10b
+make box ARGS="session --plan l40s-box-parity-trtllm --session 40g --gpus 0 --hours 1.2"   # E1t vs 30e (smoke first)
+make box ARGS="session --plan l40s-box-length-vllm --session 40f --gpus 0,1 --hours 3"     # E2v, after E1v
+make box ARGS="session --plan l40s-box-length-trtllm --session 40h --gpus 0,1 --hours 3"   # E2t, after E1t
 make box ARGS="status"                    # GPU use + our tmux sessions
 make box ARGS="stop --name triton-<plan>-<id>"
 make box ARGS="-n session --plan … --session …"   # print the commands, run nothing
@@ -47,6 +62,8 @@ Rehearse on the laptop first: `make dry PLAN=l40s-box-parity SESSION_NO=40a`.
 
 ## Known limits
 
-- PCIe only, no NVLink: TP and PD pay for it; results are not those of an NVLink server.
+- PCIe only, no NVLink, and **no P2P** (`nvidia-smi topo -p2p r` = NS, checked 2026-11-27): TP all-reduce and the PD
+  KV hop go through host memory, so E3 / E4 are expected to lose more than the research report assumed.
+- 62 GB host RAM, 84 GB free disk (shared): no host KV tier, one venv per engine, no venv archives.
 - `utilization.gpu` is a coarse time fraction (nvidia-smi samples 1/6–1 s); the gate needs 30 s of it.
 - A neighbour can start between the gate and our engine start: the watcher catches it, the run is marked.

@@ -1,0 +1,232 @@
+diff --git a/src/ops/box/cli.py b/src/ops/box/cli.py
+index dbe66b1..d5c46a9 100644
+--- a/src/ops/box/cli.py
++++ b/src/ops/box/cli.py
+@@ -1,6 +1,6 @@
+ """Box vendor CLI — the shared 2× L40S lab box (ssh + rsync + tmux), same verbs as the Lightning / Modal CLIs.
+ 
+-    python src/ops/box/cli.py setup [--engine sglang|vllm]   uv env + engine venv + models in `root` (CPU)
++    python src/ops/box/cli.py setup [--engine sglang|vllm|trtllm]  uv env, engine venv, model in `root` (CPU)
+     python src/ops/box/cli.py check                           GPUs, topology + P2P, driver, guard sample
+     python src/ops/box/cli.py push                            rsync the code into `root` (no data, runs, .env)
+     python src/ops/box/cli.py session --plan P --session N [--id ID] [--hours H] [--gpus 0|0,1] [--dry-run]
+@@ -96,6 +96,7 @@ def _env_lines(cfg: dict) -> list[str]:
+         "PYTHON_CMD": cfg["python"],
+         "ENGINE_PYTHON_SGLANG": f"{root}/home/venvs/sglang/bin/python",
+         "ENGINE_PYTHON_VLLM": f"{root}/home/venvs/vllm/bin/python",
++        "ENGINE_PYTHON_TRTLLM": f"{root}/home/venvs/trtllm/bin/python",
+         "BENCH_GPU": "L40S",
+         "PUSH_EVERY_STEP": "0",  # results come back with `pull`; the box has no HF token
+         **{k: str(v) for k, v in (cfg.get("env") or {}).items()},
+@@ -185,11 +186,19 @@ def check_cmd(cfg: dict, backend: str) -> list[str]:
+         "nvidia-smi topo -m",
+         "nvidia-smi topo -p2p r",
+         f"cd {root} && PYTHONPATH=src {cfg['python']} -m cli.box_guard check --backend {backend}",
+-        f"for e in sglang vllm; do p={root}/home/venvs/$e/bin/python; [ -x $p ] && $p -c "
+-        "\"import importlib.metadata as m, sys; print(sys.argv[1], m.version(sys.argv[1]))\" $e; done",
++        f"for e in sglang vllm trtllm; do p={root}/home/venvs/$e/bin/python; [ -x $p ] && $p -c "
++        "\"import importlib.metadata as m, sys; k={'trtllm': 'tensorrt_llm'}.get(sys.argv[1], sys.argv[1]); "
++        "print(k, m.version(k))\" $e; done",
++        "docker --version",  # TRT-LLM fallback: the NGC image, if the pip wheel does not install
++        "ldconfig -p | grep -c libmpi.so || echo 'no libmpi (trtllm pip wheel needs libopenmpi-dev)'",
++        f"df -h {root.rsplit('/', 1)[0]} | tail -1",  # venvs ~8 GB each + model ~5 GB on a shared disk
++        "free -g | head -2",
+     ]))  # fmt: skip
+ 
+ 
++BOX_MODEL = "Qwen/Qwen3-4B-Instruct-2507-FP8"  # the one model every box plan serves (~5 GB; shared disk)
++
++
+ def setup_cmd(cfg: dict, engine: str) -> list[str]:
+     root = cfg["root"]
+     hf = (cfg.get("env") or {}).get("HF_HOME", f"{root}/hf")
+@@ -198,7 +207,7 @@ def setup_cmd(cfg: dict, engine: str) -> list[str]:
+         "mkdir -p home .cache/uv .cache/tmp",
+         f"UV_CACHE_DIR={root}/.cache/uv uv sync --frozen",
+         f"HOME={root}/home UV_CACHE_DIR={root}/.cache/uv HF_HOME={hf} ENGINE={engine} "
+-        "bash src/ops/lightning/setup_studio.sh",
++        f"MODELS={BOX_MODEL} NO_SUDO=1 NO_ARCHIVE=1 bash src/ops/lightning/setup_studio.sh",
+     ]))  # fmt: skip
+ 
+ 
+@@ -217,7 +226,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+                     help="print the commands, run nothing")
+     sub = ap.add_subparsers(dest="verb", required=True)
+     s = sub.add_parser("setup")
+-    s.add_argument("--engine", default="sglang", choices=["sglang", "vllm"])
++    s.add_argument("--engine", default="sglang", choices=["sglang", "vllm", "trtllm"])
+     sub.add_parser("check")
+     sub.add_parser("push")
+     se = sub.add_parser("session")
+diff --git a/src/ops/lightning/setup_studio.sh b/src/ops/lightning/setup_studio.sh
+index 3d4bbc9..f3d22c9 100755
+--- a/src/ops/lightning/setup_studio.sh
++++ b/src/ops/lightning/setup_studio.sh
+@@ -15,6 +15,8 @@
+ #                                    # (TRTLLM_VERSION, default 1.3.0rc29; torch 2.10.0 cu130 first; needs libopenmpi-dev,
+ #                                    # installed with sudo apt if missing). NON-failing for the others: a failed install
+ #                                    # prints "trtllm install FAILED" and exits 3 before packing; sglang / vllm untouched.
++#   NO_ARCHIVE=1 NO_SUDO=1 …          # shared lab box (src/ops/box/cli.py): no venv archive (disk), never sudo apt
++#                                    # (a missing libmpi stops the trtllm install with exit 3 and says so)
+ #
+ # Outputs:
+ #   ~/venvs/<engine>   engine runtime venv, engine = sglang (default) | vllm | trtllm (separate from the repo's laptop-side .venv)
+@@ -81,7 +83,10 @@ elif [ "$ENGINE" = trtllm ]; then
+     log "tensorrt_llm $TRTLLM_VERSION already installed"
+   else
+     # the wheel links OpenMPI even on one GPU (install docs: apt libopenmpi-dev)
+-    if ! ldconfig -p 2>/dev/null | grep -q libmpi.so; then
++    if ! ldconfig -p 2>/dev/null | grep -q libmpi.so && [ "${NO_SUDO:-0}" = 1 ]; then
++      log "trtllm install FAILED: libmpi missing and NO_SUDO=1 (ask the box owner to apt install libopenmpi-dev)"
++      exit 3
++    elif ! ldconfig -p 2>/dev/null | grep -q libmpi.so; then
+       log "installing libopenmpi-dev (sudo apt)"
+       { sudo apt-get update -qq && sudo apt-get install -y -qq libopenmpi-dev; } || log "libopenmpi-dev install failed"
+     fi
+@@ -123,6 +128,9 @@ done
+ 
+ # Pack the venv into one archive. On a freshly switched GPU machine, reading ~70k small files from the synced
+ # Studio disk takes minutes (lazy fetch); one sequential archive → local disk is much faster (src/ops/lightning/stage_env.sh).
++if [ "${NO_ARCHIVE:-0}" = 1 ]; then
++  log "NO_ARCHIVE=1: venv not packed"
++else
+ mkdir -p "$(dirname "$ARCHIVE")"
+ if [ ! -f "$ARCHIVE" ] || [ -n "$(find "$VENV" -newer "$ARCHIVE" -print -quit)" ]; then
+   log "packing venv -> $ARCHIVE"
+@@ -132,6 +140,7 @@ else
+   log "archive up to date: $ARCHIVE"
+ fi
+ ls -lh "$ARCHIVE"
++fi
+ 
+ log "done. versions:"
+ if [ "$ENGINE" = trtllm ]; then  # metadata only: `import tensorrt_llm` wants the GPU and the MPI libs
+diff --git a/tests/unit/cli/test_box_guard_cli.py b/tests/unit/cli/test_box_guard_cli.py
+index 793f332..491335e 100644
+--- a/tests/unit/cli/test_box_guard_cli.py
++++ b/tests/unit/cli/test_box_guard_cli.py
+@@ -39,3 +39,11 @@ def test_wait_command_exits_0_when_idle(monkeypatch):
+     monkeypatch.setattr(box_guard, "wait_idle", lambda *a, **k: (True, []))
+     monkeypatch.setattr(box_guard, "BoxReader", lambda **k: None)
+     assert box_guard.main(["wait"]) == 0
++
++
++def test_wait_takes_the_gpus_of_the_run():
++    import inspect
++
++    from cli import box_guard
++
++    assert "--gpus" in inspect.getsource(box_guard.main).split('"wait"')[1].split("add_parser")[0]
+diff --git a/tests/unit/measure/test_box_guard.py b/tests/unit/measure/test_box_guard.py
+index da8d009..0469df8 100644
+--- a/tests/unit/measure/test_box_guard.py
++++ b/tests/unit/measure/test_box_guard.py
+@@ -168,3 +168,19 @@ def test_rule_from_mapping_overrides_only_given_keys():
+     assert r.idle_s == 60 and r.util_max_pct == RULE.util_max_pct
+     with pytest.raises(KeyError):
+         GuardRule.from_mapping({"idle_sec": 60})
++
++
++# ---- only the GPUs the run will use (law-rag keeps embed + rerank on GPU 1, a few GB, always) ----
++
++
++def test_idle_checks_only_the_gpus_the_run_will_use():
++    busy1 = _sample(0, gpus=[_gpu(0), _gpu(1, util=3, mem=6000)], apps=[{"uuid": "GPU-1", "pid": 7, "mem_mib": 5800}])
++    assert idle_failures(busy1, RULE)  # whole box: not idle
++    assert idle_failures(busy1, RULE, gpus={0}) == []  # GPU 0 alone: idle
++    assert idle_failures(busy1, RULE, gpus={1})
++
++
++def test_idle_window_passes_the_gpu_filter_through():
++    samples = [_sample(t, gpus=[_gpu(0), _gpu(1, mem=6000)]) for t in range(0, 31)]
++    assert idle_window(samples, RULE, gpus={0})[0] is True
++    assert idle_window(samples, RULE)[0] is False
+diff --git a/tests/unit/scripts/test_box_cli.py b/tests/unit/scripts/test_box_cli.py
+index d6c3808..be4fde5 100644
+--- a/tests/unit/scripts/test_box_cli.py
++++ b/tests/unit/scripts/test_box_cli.py
+@@ -66,6 +66,7 @@ def test_session_script_gates_watches_runs_and_judges(box, cfg):
+     assert "BENCH_GIT_COMMIT=abc123" in s and "BENCH_GIT_DIRTY=0" in s
+     assert f"export HOME={cfg['root']}/home" in s  # engine venvs + uv python stay inside our folder
+     assert "--gpus 0" in s and "--root-pid $$" in s
++    assert "box_guard wait --backend l40s-box --gpus 0 " in s  # the gate looks only at the run's GPUs
+     assert "exit 3" in s  # not idle: no run, the reason left in NOT_IDLE
+ 
+ 
+@@ -107,3 +108,22 @@ def test_a_plan_that_wants_one_gpu_gets_gpu_zero_unless_told(box):
+     assert box.pick_gpus("0") == [0] and box.pick_gpus("0,1") == [0, 1]
+     with pytest.raises(ValueError):
+         box.pick_gpus("2")
++
++
++@pytest.mark.parametrize("engine", ["sglang", "vllm", "trtllm"])
++def test_setup_on_the_shared_box_never_sudos_never_archives_and_fetches_one_model(box, cfg, engine):
++    remote = box.setup_cmd(cfg, engine)[2]
++    assert f"ENGINE={engine}" in remote and "NO_SUDO=1" in remote and "NO_ARCHIVE=1" in remote
++    assert "MODELS=Qwen/Qwen3-4B-Instruct-2507-FP8" in remote  # ~5 GB, not the Studio's 20 GB list
++    assert "sudo" not in remote.replace("NO_SUDO", "")
++
++
++def test_session_names_the_trtllm_venv_too(box, cfg):
++    s = box.session_script(cfg, "p", "1", "x", [0], hours=1, commit="c", dirty=False)
++    assert f"ENGINE_PYTHON_TRTLLM={cfg['root']}/home/venvs/trtllm/bin/python" in s
++
++
++def test_check_reports_what_trtllm_and_the_disk_need(box, cfg):
++    remote = box.check_cmd(cfg, "l40s-box")[2]
++    for probe in ("docker --version", "libmpi", "df -h", "free -g", "for e in sglang vllm trtllm"):
++        assert probe in remote
+diff --git a/tests/unit/scripts/test_plans_l40s_box.py b/tests/unit/scripts/test_plans_l40s_box.py
+index dd3b47f..95ffe9a 100644
+--- a/tests/unit/scripts/test_plans_l40s_box.py
++++ b/tests/unit/scripts/test_plans_l40s_box.py
+@@ -55,3 +55,49 @@ def test_pd_layout_matches_the_l4_pd_spec():
+     assert json.loads(p["VALIDATE_REPLICAS"]) == json.loads(l4["VALIDATE_REPLICAS"])
+     s = steps.replica_settings(json.loads(p["VALIDATE_REPLICAS"]))
+     assert s["policy"] == "pd" and s["gpus"] == [0, 1]
++
++
++# ---- other engines (Modal L40S: vLLM 9b / 10b, TRT-LLM budget 2048 30e hold U 1518 where SGLang fails) ----
++ENGINE_PLANS = {  # plan -> the Modal plan whose engine config it must copy
++    "l40s-box-parity-vllm": "capacity-l40s-vllm",
++    "l40s-box-length-vllm": "capacity-l40s-vllm",
++    "l40s-box-parity-trtllm": "trtllm-l40s-2048",
++    "l40s-box-length-trtllm": "trtllm-l40s-2048",
++}
++
++
++@pytest.mark.parametrize("name", sorted(ENGINE_PLANS))
++def test_engine_plans_copy_the_modal_engine_config_and_never_push(name):
++    plan, modal = steps.load_plan(name), steps.load_plan(ENGINE_PLANS[name])
++    p, m = plan["params"], modal["params"]
++    assert plan["name"] == name and plan["session_no"].startswith("40")
++    assert "push" not in plan["steps"] + plan["final_steps"]
++    assert plan["deadline_guard"] and plan["time_cap_h"] <= 3.0
++    assert p["VALIDATE_ENGINE"] == m["VALIDATE_ENGINE"]
++    assert json.loads(p["VALIDATE_ENGINE_ARGS"]) == json.loads(m["VALIDATE_ENGINE_ARGS"])
++    assert p["VALIDATE_FROM"] == m["VALIDATE_FROM"] and p["VALIDATION_MEASURE_S"] == 600
++
++
++def test_vllm_parity_measures_levels_modal_measured():
++    p = steps.load_plan("l40s-box-parity-vllm")["params"]
++    levels = json.loads(p["VALIDATE_REPEATS"])["levels"]
++    assert levels == [1350, 1518]  # 9b 0.985, 10b 0.959
++    assert "VALIDATE_REPLICAS" not in p
++    steps.repeat_settings(json.loads(p["VALIDATE_REPEATS"]))
++
++
++def test_trtllm_parity_replays_30e_seed_0_after_a_smoke_gate():
++    plan = steps.load_plan("l40s-box-parity-trtllm")
++    p = plan["params"]
++    assert plan["steps"][:3] == ["record", "smoke", "validate"]
++    assert p["VALIDATE_USERS"] == "1350,1518"  # seed 0 = the same request stream as 30e (0.950 / 0.933)
++    assert p["SMOKE_MODELS"] == "qwen3-4b-fp8" and float(p["SMOKE_MAX_TPOT_S"]) == 0.05
++
++
++@pytest.mark.parametrize("name", ["l40s-box-length-vllm", "l40s-box-length-trtllm"])
++def test_two_gpu_engine_plans_use_the_sglang_length_layout(name):
++    p, sg = steps.load_plan(name)["params"], steps.load_plan("l40s-box-length")["params"]
++    assert json.loads(p["VALIDATE_REPLICAS"]) == json.loads(sg["VALIDATE_REPLICAS"])
++    s = json.loads(p["VALIDATE_SEARCH"])
++    steps.search_settings(s)
++    assert s["start"] >= 2 * 1350 and s["tiers"] == ["standard"]

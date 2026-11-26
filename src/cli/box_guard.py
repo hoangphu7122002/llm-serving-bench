@@ -1,6 +1,6 @@
 """Shared-box guard on the box itself (started by src/ops/box/cli.py; rules: measure/box_guard.py).
 
-    python -m cli.box_guard wait    [--backend l40s-box] [--timeout-s S]   exit 0 idle, 3 not idle in time
+    python -m cli.box_guard wait    [--backend B] [--timeout-s S] [--gpus 0]   exit 0 idle, 3 not idle in time
     python -m cli.box_guard watch   --root-pid PID --out RUN/box_guard.jsonl   until PID exits
     python -m cli.box_guard verdict --samples RUN/box_guard.jsonl --out RUN/box_guard.json --gpus 0,1
     python -m cli.box_guard check   [--backend l40s-box]                    one sample + why it is not idle
@@ -39,6 +39,7 @@ def main(argv: list[str] | None = None) -> int:
     w = sub.add_parser("wait")
     w.add_argument("--timeout-s", type=float, default=None)
     w.add_argument("--backend", default=None)
+    w.add_argument("--gpus", default=None, help="only these GPUs must be idle, e.g. 0 (default: every GPU)")
     wa = sub.add_parser("watch")
     wa.add_argument("--root-pid", type=int, required=True)
     wa.add_argument("--out", type=Path, required=True)
@@ -56,7 +57,9 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "wait":
         b = backend(name)
         timeout = a.timeout_s if a.timeout_s is not None else float(b.get("wait_timeout_s", 3600))
-        ok, _ = wait_idle(BoxReader(), GuardRule.from_mapping(b.get("guard") or {}), timeout_s=timeout)
+        gpus = {int(g) for g in a.gpus.split(",") if g.strip()} if a.gpus else None
+        rule = GuardRule.from_mapping(b.get("guard") or {})
+        ok, _ = wait_idle(BoxReader(), rule, timeout_s=timeout, gpus=gpus)
         return 0 if ok else NOT_IDLE
     if a.cmd == "watch":
         n = watch(BoxReader(root_pid=a.root_pid), a.out, running=lambda: pid_alive(a.root_pid),

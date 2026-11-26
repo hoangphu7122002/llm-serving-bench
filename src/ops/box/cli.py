@@ -1,6 +1,6 @@
 """Box vendor CLI — the shared 2× L40S lab box (ssh + rsync + tmux), same verbs as the Lightning / Modal CLIs.
 
-    python src/ops/box/cli.py setup [--engine sglang|vllm]   uv env + engine venv + models in `root` (CPU)
+    python src/ops/box/cli.py setup [--engine sglang|vllm|trtllm]  uv env, engine venv, model in `root` (CPU)
     python src/ops/box/cli.py check                           GPUs, topology + P2P, driver, guard sample
     python src/ops/box/cli.py push                            rsync the code into `root` (no data, runs, .env)
     python src/ops/box/cli.py session --plan P --session N [--id ID] [--hours H] [--gpus 0|0,1] [--dry-run]
@@ -96,11 +96,51 @@ def _env_lines(cfg: dict) -> list[str]:
         "PYTHON_CMD": cfg["python"],
         "ENGINE_PYTHON_SGLANG": f"{root}/home/venvs/sglang/bin/python",
         "ENGINE_PYTHON_VLLM": f"{root}/home/venvs/vllm/bin/python",
+        "ENGINE_PYTHON_TRTLLM": f"{root}/home/venvs/trtllm/bin/python",
         "BENCH_GPU": "L40S",
         "PUSH_EVERY_STEP": "0",  # results come back with `pull`; the box has no HF token
         **{k: str(v) for k, v in (cfg.get("env") or {}).items()},
     }
-    return [f"export {k}={shlex.quote(v)}" for k, v in env.items()]
+    return [*_path_line(cfg), *(f"export {k}={shlex.quote(v)}" for k, v in env.items())]
+
+
+def _mpi_lines(cfg: dict) -> list[str]:
+    """OpenMPI from the sysroot, TRT-LLM plans only (Debian UCX / hwloc must not shadow other wheels)."""
+    lib = f"{sysroot(cfg)}/usr/lib/x86_64-linux-gnu"
+    return [f'export LD_LIBRARY_PATH="{lib}:${{LD_LIBRARY_PATH:-}}"', f"export OPAL_PREFIX={lib}/openmpi"]
+
+
+def plan_needs_mpi(plan: str) -> bool:
+    """True for a plan whose engine preset is TRT-LLM (plans live in configs/plans/<family>/<plan>.yaml)."""
+    paths = sorted((ROOT / "configs" / "plans").glob(f"*/{plan}.yaml"))
+    if not paths:
+        raise FileNotFoundError(f"no plan {plan} under configs/plans/")
+    params = (yaml.safe_load(paths[0].read_text()) or {}).get("params") or {}
+    return str(params.get("VALIDATE_ENGINE", "")).startswith("trtllm")
+
+
+def resource_check(cfg: dict) -> str:
+    """Shell block: exit 4 (LOW_RESOURCES) when available RAM or free disk is under the backend's floor."""
+    r, disk_path = cfg["resources"], cfg["root"].rsplit("/", 1)[0]
+    return (
+        "{ avail=$(free -g | awk '/^Mem:/{print $7}'); "
+        f"disk=$(df -BG --output=avail {disk_path} | tail -1 | tr -dc 0-9); "
+        f'if [ "$avail" -ge {r["min_ram_gb"]} ] && [ "$disk" -ge {r["min_disk_gb"]} ]; '
+        'then echo "resources ok: ram ${avail}G disk ${disk}G"; '
+        f'else echo "LOW_RESOURCES: ram ${{avail}}G disk ${{disk}}G '
+        f'(need {r["min_ram_gb"]} / {r["min_disk_gb"]})"; '
+        "exit 4; fi; }"
+    )
+
+
+def _capped(cfg: dict) -> str:
+    return f"systemd-run --user --scope -p MemoryMax={cfg['resources']['memory_max']}"
+
+
+def _path_line(cfg: dict) -> list[str]:
+    """`export PATH=<cfg path>:$PATH` (uv of the box user), or nothing."""
+    dirs = cfg.get("path") or []
+    return [f"export PATH={':'.join(dirs)}:$PATH"] if dirs else []
 
 
 def session_script(
@@ -114,6 +154,7 @@ def session_script(
     dirty: bool,
     dry: bool = False,
     backend: str = "l40s-box",
+    mpi: bool = False,
 ) -> str:
     """The bash script one session runs on the box: gate → watch → plan driver → verdict."""
     run = run_name(plan, session_no, run_id)
@@ -124,17 +165,21 @@ def session_script(
         "set -u",
         f"cd {shlex.quote(cfg['root'])}",
         *_env_lines(cfg),
+        *(_mpi_lines(cfg) if mpi else []),
         f"mkdir -p \"$HOME\" \"$TMPDIR\" 2>/dev/null; export SESSION_ID={run_id} SESSION_NO={session_no}",
         f"export SESSION_DIR=results/runs/{run} SESSION_LOG=results/runs/{run}/session.log",
         f"export CUDA_VISIBLE_DEVICES={g} BENCH_GIT_COMMIT={commit} BENCH_GIT_DIRTY={int(dirty)}",
         f"export SESSION_DEADLINE=$(( $(date +%s) + {int(hours * 3600)} ))",
         'mkdir -p "$SESSION_DIR"',
     ]
+    if not dry:
+        lines.append(resource_check(cfg).replace("exit 4", 'touch "$SESSION_DIR/LOW_RESOURCES"; exit 4'))
     if dry:
         lines += ["export DRY=1", f"bash scripts/ops/run_plan.sh {plan}; rc=$?"]
     else:
         lines += [
-            f"{py} -m cli.box_guard wait --backend {backend} 2>&1 | tee \"$SESSION_DIR/box_wait.log\"",
+            f"{py} -m cli.box_guard wait --backend {backend} --gpus {g} 2>&1"
+            ' | tee "$SESSION_DIR/box_wait.log"',  # the gate looks only at the run's GPUs
             'if [ "${PIPESTATUS[0]}" != 0 ]; then echo "box not idle in time" > "$SESSION_DIR/NOT_IDLE"; '
             'exit 3; fi',
             f"{py} -m cli.box_guard watch --root-pid $$ --out \"$SESSION_DIR/box_guard.jsonl\" & WATCH=$!",
@@ -161,7 +206,8 @@ def launch_cmd(cfg: dict, plan: str, run_id: str) -> list[str]:
     name = f"{cfg['tmux_prefix']}{plan}-{run_id}"
     script = script_path(cfg, run_id)
     log = f"{cfg['root']}/.box/session-{run_id}.log"
-    return ssh(cfg, f"tmux new-session -d -s {name} {shlex.quote(f'bash {script} > {log} 2>&1')}")
+    run = f"{_capped(cfg)} bash {script} > {log} 2>&1"  # an overrun kills our run, not the box
+    return ssh(cfg, f"tmux new-session -d -s {name} {shlex.quote(run)}")
 
 
 def stop_cmd(cfg: dict, name: str) -> list[str]:
@@ -185,20 +231,39 @@ def check_cmd(cfg: dict, backend: str) -> list[str]:
         "nvidia-smi topo -m",
         "nvidia-smi topo -p2p r",
         f"cd {root} && PYTHONPATH=src {cfg['python']} -m cli.box_guard check --backend {backend}",
-        f"for e in sglang vllm; do p={root}/home/venvs/$e/bin/python; [ -x $p ] && $p -c "
-        "\"import importlib.metadata as m, sys; print(sys.argv[1], m.version(sys.argv[1]))\" $e; done",
+        f"for e in sglang vllm trtllm; do p={root}/home/venvs/$e/bin/python; [ -x $p ] && $p -c "
+        "\"import importlib.metadata as m, sys; k={'trtllm': 'tensorrt_llm'}.get(sys.argv[1], sys.argv[1]); "
+        "print(k, m.version(k))\" $e; done",
+        "docker --version",  # TRT-LLM fallback: the NGC image, if the pip wheel does not install
+        "ldconfig -p | grep -c libmpi.so || echo 'no libmpi (trtllm pip wheel needs libopenmpi-dev)'",
+        f"df -h {root.rsplit('/', 1)[0]} | tail -1",  # venvs ~8 GB each + model ~5 GB on a shared disk
+        "free -g | head -2",
     ]))  # fmt: skip
+
+
+BOX_MODEL = "Qwen/Qwen3-4B-Instruct-2507-FP8"  # the one model every box plan serves (~5 GB; shared disk)
+
+
+def sysroot(cfg: dict) -> str:
+    """OpenMPI unpacked from Ubuntu debs (src/ops/box/mpi_sysroot.sh), for the TRT-LLM wheel."""
+    return f"{cfg['root']}/home/sysroot"
 
 
 def setup_cmd(cfg: dict, engine: str) -> list[str]:
     root = cfg["root"]
+    mpi = [f"bash src/ops/box/mpi_sysroot.sh {sysroot(cfg)}"] if engine == "trtllm" else []
+    extra = "".join(f"{k}={v} " for k, v in ((cfg.get("setup_env") or {}).get(engine) or {}).items())
     hf = (cfg.get("env") or {}).get("HF_HOME", f"{root}/hf")
     return ssh(cfg, " && ".join([
+        *_path_line(cfg),
         f"cd {root}",
+        resource_check(cfg),
         "mkdir -p home .cache/uv .cache/tmp",
-        f"UV_CACHE_DIR={root}/.cache/uv uv sync --frozen",
+        f"UV_CACHE_DIR={root}/.cache/uv UV_PYTHON_INSTALL_DIR={root}/home/.uv/python uv sync --frozen",
+        *mpi,
         f"HOME={root}/home UV_CACHE_DIR={root}/.cache/uv HF_HOME={hf} ENGINE={engine} "
-        "bash src/ops/lightning/setup_studio.sh",
+        f"MODELS={BOX_MODEL} NO_SUDO=1 NO_ARCHIVE=1 MPI_SYSROOT={sysroot(cfg)} {extra}"
+        f"{_capped(cfg)} bash src/ops/lightning/setup_studio.sh",
     ]))  # fmt: skip
 
 
@@ -217,7 +282,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                     help="print the commands, run nothing")
     sub = ap.add_subparsers(dest="verb", required=True)
     s = sub.add_parser("setup")
-    s.add_argument("--engine", default="sglang", choices=["sglang", "vllm"])
+    s.add_argument("--engine", default="sglang", choices=["sglang", "vllm", "trtllm"])
     sub.add_parser("check")
     sub.add_parser("push")
     se = sub.add_parser("session")
@@ -272,8 +337,9 @@ def main(argv: list[str] | None = None) -> int:
 
     run_id = a.id or time.strftime("%Y%m%d-%H%M")
     commit, dirty = git_state()
-    script = session_script(cfg, a.plan, a.session, run_id, pick_gpus(a.gpus, tuple(cfg["gpus"])), a.hours,
-                            commit, dirty, dry=a.dry_run, backend=a.backend)  # fmt: skip
+    gpus = pick_gpus(a.gpus, tuple(cfg["gpus"]))
+    script = session_script(cfg, a.plan, a.session, run_id, gpus, a.hours, commit, dirty,
+                            dry=a.dry_run, backend=a.backend, mpi=plan_needs_mpi(a.plan))  # fmt: skip
     rc = _do([push_step(cfg), (upload_cmd(cfg, run_id), script), (launch_cmd(cfg, a.plan, run_id), None)],
              a.dry_print)  # fmt: skip
     if rc == 0 and not a.dry_print:

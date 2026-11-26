@@ -18,7 +18,7 @@ every vendor.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, fields, replace
 
 CLEAN, INTERFERENCE, UNCHECKED = "clean", "interference", "unchecked"
@@ -79,14 +79,16 @@ def parse_apps(text: str) -> list[dict]:
     return out
 
 
-def idle_failures(sample: Mapping, rule: GuardRule) -> list[str]:
-    """Why one sample is not idle; [] when it is."""
+def idle_failures(sample: Mapping, rule: GuardRule, gpus: Collection[int] | None = None) -> list[str]:
+    """Why one sample is not idle; [] when it is. `gpus`: only these GPUs (the run's); None = every GPU."""
     out = []
     apps_by_gpu: dict[str, list[dict]] = {}
     for a in sample.get("apps", []):
         apps_by_gpu.setdefault(a["uuid"], []).append(a)
     for g in sample.get("gpus", []):
         i, util, mem = g["gpu_id"], g["util_gpu"], g["mem_used_mib"]
+        if gpus is not None and i not in gpus:
+            continue
         if util is None or mem is None:
             out.append(f"gpu {i} unreadable")
             continue
@@ -108,13 +110,15 @@ def idle_failures(sample: Mapping, rule: GuardRule) -> list[str]:
     return out
 
 
-def idle_window(samples: Sequence[Mapping], rule: GuardRule) -> tuple[bool, list[str]]:
+def idle_window(
+    samples: Sequence[Mapping], rule: GuardRule, gpus: Collection[int] | None = None
+) -> tuple[bool, list[str]]:
     """Idle when the time since the last busy sample (or since the first sample) reaches idle_s."""
     if not samples:
         return False, ["no samples"]
     since, last_busy = samples[0]["t"], []
     for s in samples:
-        why = idle_failures(s, rule)
+        why = idle_failures(s, rule, gpus)
         if why:
             since, last_busy = s["t"], why
     clean_s = samples[-1]["t"] - since
@@ -139,11 +143,15 @@ def _spans(flags: Iterable[tuple[float, bool]]) -> list[tuple[float, float]]:
 
 
 def interference_events(samples: Sequence[Mapping], our_gpus: set[int], rule: GuardRule) -> list[dict]:
+    """foreign_pid: a process outside our tree on one of OUR GPUs. sibling_busy: another GPU above
+    sibling_util_pct for persist_s (a light neighbour there, e.g. an idle embedding server, is allowed).
+    host_busy: host load above load_busy_frac for persist_s."""
     events: dict[tuple, dict] = {}
     for s in samples:
         ours = set(s.get("ours", []))
+        our_uuids = {g["uuid"] for g in s.get("gpus", []) if g["gpu_id"] in our_gpus}
         for a in s.get("apps", []):
-            if a["pid"] in ours:
+            if a["pid"] in ours or a["uuid"] not in our_uuids:
                 continue
             ev = events.setdefault(
                 ("foreign_pid", a["pid"], a["uuid"]),

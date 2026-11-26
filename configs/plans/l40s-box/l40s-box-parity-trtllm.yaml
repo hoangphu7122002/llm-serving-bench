@@ -1,0 +1,25 @@
+# Plan l40s-box-parity-trtllm (E1t) — gate for every TensorRT-LLM box number: one L40S against Modal 30e (budget 2048).
+# Run (box, GPU 0; after `make box ARGS="setup --engine trtllm"` worked — pip wheel 1.3.0rc29, needs libmpi; ASK first):
+#   make box ARGS="session --plan l40s-box-parity-trtllm --session 40g --gpus 0 --hours 1.2"
+# Same engine config as trtllm-l40s-2048 (FP8 + FP8 KV, block reuse, max_num_tokens 2048). Seed 0 at U 1350 / 1518 = the same
+# request stream as 30e (standard 0.950 / 0.933). Smoke first (FP8 only; single-stream TPOT > 50 ms skips the validation).
+# Pass = standard within ±0.02 of 30e at both, box_guard clean, noise clean.
+name: l40s-box-parity-trtllm
+session_no: 40g
+question: Does one L40S of the lab box give the same TensorRT-LLM (budget 2048) standard attainment as Modal 30e at U = 1350 and 1518?
+time_cap_h: 1.2
+steps: [record, smoke, validate, report]
+final_steps: [report]
+dry_skip: [record, smoke]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE: trtllm-default
+  VALIDATE_ENGINE_ARGS: '{"max_num_tokens": 2048}'
+  VALIDATE_USERS: 1350,1518
+  VALIDATION_MEASURE_S: 600
+  SMOKE_MODELS: qwen3-4b-fp8
+  SMOKE_READY_S: 1200
+  SMOKE_MAX_TPOT_S: 0.05
+  ANSWERS_REFERENCE: ""

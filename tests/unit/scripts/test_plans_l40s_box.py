@@ -55,3 +55,49 @@ def test_pd_layout_matches_the_l4_pd_spec():
     assert json.loads(p["VALIDATE_REPLICAS"]) == json.loads(l4["VALIDATE_REPLICAS"])
     s = steps.replica_settings(json.loads(p["VALIDATE_REPLICAS"]))
     assert s["policy"] == "pd" and s["gpus"] == [0, 1]
+
+
+# ---- other engines (Modal L40S: vLLM 9b / 10b, TRT-LLM budget 2048 30e hold U 1518 where SGLang fails) ----
+ENGINE_PLANS = {  # plan -> the Modal plan whose engine config it must copy
+    "l40s-box-parity-vllm": "capacity-l40s-vllm",
+    "l40s-box-length-vllm": "capacity-l40s-vllm",
+    "l40s-box-parity-trtllm": "trtllm-l40s-2048",
+    "l40s-box-length-trtllm": "trtllm-l40s-2048",
+}
+
+
+@pytest.mark.parametrize("name", sorted(ENGINE_PLANS))
+def test_engine_plans_copy_the_modal_engine_config_and_never_push(name):
+    plan, modal = steps.load_plan(name), steps.load_plan(ENGINE_PLANS[name])
+    p, m = plan["params"], modal["params"]
+    assert plan["name"] == name and plan["session_no"].startswith("40")
+    assert "push" not in plan["steps"] + plan["final_steps"]
+    assert plan["deadline_guard"] and plan["time_cap_h"] <= 3.0
+    assert p["VALIDATE_ENGINE"] == m["VALIDATE_ENGINE"]
+    assert json.loads(p["VALIDATE_ENGINE_ARGS"]) == json.loads(m["VALIDATE_ENGINE_ARGS"])
+    assert p["VALIDATE_FROM"] == m["VALIDATE_FROM"] and p["VALIDATION_MEASURE_S"] == 600
+
+
+def test_vllm_parity_measures_levels_modal_measured():
+    p = steps.load_plan("l40s-box-parity-vllm")["params"]
+    levels = json.loads(p["VALIDATE_REPEATS"])["levels"]
+    assert levels == [1350, 1518]  # 9b 0.985, 10b 0.959
+    assert "VALIDATE_REPLICAS" not in p
+    steps.repeat_settings(json.loads(p["VALIDATE_REPEATS"]))
+
+
+def test_trtllm_parity_replays_30e_seed_0_after_a_smoke_gate():
+    plan = steps.load_plan("l40s-box-parity-trtllm")
+    p = plan["params"]
+    assert plan["steps"][:3] == ["record", "smoke", "validate"]
+    assert p["VALIDATE_USERS"] == "1350,1518"  # seed 0 = the same request stream as 30e (0.950 / 0.933)
+    assert p["SMOKE_MODELS"] == "qwen3-4b-fp8" and float(p["SMOKE_MAX_TPOT_S"]) == 0.05
+
+
+@pytest.mark.parametrize("name", ["l40s-box-length-vllm", "l40s-box-length-trtllm"])
+def test_two_gpu_engine_plans_use_the_sglang_length_layout(name):
+    p, sg = steps.load_plan(name)["params"], steps.load_plan("l40s-box-length")["params"]
+    assert json.loads(p["VALIDATE_REPLICAS"]) == json.loads(sg["VALIDATE_REPLICAS"])
+    s = json.loads(p["VALIDATE_SEARCH"])
+    steps.search_settings(s)
+    assert s["start"] >= 2 * 1350 and s["tiers"] == ["standard"]
