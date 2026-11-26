@@ -10,7 +10,9 @@ ROOT = Path(__file__).parents[3]
 
 
 def engine_python(tmp_path: Path, kind: str, **env: str) -> subprocess.CompletedProcess:
-    script = f'source scripts/steps/_lib.sh; engine_python {kind}; echo "PY=$ENGINE_PYTHON GPU=$BENCH_GPU"'
+    script = (
+        f'source scripts/ops/steps/_lib.sh; engine_python {kind}; echo "PY=$ENGINE_PYTHON GPU=$BENCH_GPU"'
+    )
     base = {k: v for k, v in os.environ.items() if not k.startswith("ENGINE_PYTHON")}
     return subprocess.run(
         ["bash", "-c", script],

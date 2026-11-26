@@ -10,7 +10,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-# Source: CHANGELOG.md Steps 169 and 170 (one seed each, noise 0.02 to 0.05).
+# Source: docs/CHANGELOG.md Steps 169 and 170 (one seed each, noise 0.02 to 0.05).
 USERS = ["320 users", "520 users"]
 HIT = {"baseline": [0.233, 0.162], "offload 64 GiB": [0.348, 0.289]}
 STD = {"baseline": [0.904, 0.783], "offload 64 GiB": [0.915, 0.799]}

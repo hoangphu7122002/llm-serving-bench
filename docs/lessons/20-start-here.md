@@ -18,13 +18,13 @@ Standard tier: time to first token (TTFT) at most 1 s for chat, 2 s for rag and 
 
 | Setup | Highest passing level | Standard attainment | Seeds |
 |---|---|---|---|
-| 1 x L4, first baseline (bf16, synthetic, 30 s think) | 16 users | 0.966 | 1 | <!-- src: report/chapters/05-single-gpu-optimisation.tex -->
+| 1 x L4, first baseline (bf16, synthetic, 30 s think) | 16 users | 0.966 | 1 | <!-- src: docs/report/chapters/05-single-gpu-optimisation.tex -->
 | 1 x L4, SGLang | about 225 users, borderline | 0.906 ± 0.017 (one seed: 0.956) | 3 |
 | 1 x L4, vLLM | about 300 users | 0.912 | 1 |
 | 2 x L4, length-aware router | 640 users | 0.931 ± 0.014 | 3 |
 | 4 x L4, length-aware router | 1,200 users | 0.923 ± 0.008 | 2 |
 
-Per card (computed): 640 / 2 = 320 and 1,200 / 4 = 300 users, above the 225 of one SGLang card alone. <!-- calc: 640 / 2 = 320 --> <!-- calc: 1200 / 4 = 300 --> <!-- src: docs/reports/results-slo-table.md --> <!-- src: report/chapters/05-single-gpu-optimisation.tex -->
+Per card (computed): 640 / 2 = 320 and 1,200 / 4 = 300 users, above the 225 of one SGLang card alone. <!-- calc: 640 / 2 = 320 --> <!-- calc: 1200 / 4 = 300 --> <!-- src: docs/reports/results-slo-table.md --> <!-- src: docs/report/chapters/05-single-gpu-optimisation.tex -->
 
 ![Bar chart of users at the standard tier: 16 for the first baseline, 225 for one L4, 640 for two L4s, 1,200 for four L4s.](figures/20_headline_capacity.png)
 
@@ -40,7 +40,7 @@ How many users does a setup carry while 0.90 of requests meet the latency limits
 
 ## 3. What the numbers say
 
-- The first baseline carried 16 users; the final single card about 225. Weights (bf16 to FP8) and workload (30 s to 351.5 s think time) both changed, so the comparison is not like for like. Our reading is that the workload explains most of it: a Little's-law estimate puts the bf16 setup at about 201 users on the final workload (computed, not measured). <!-- src: report/chapters/05-single-gpu-optimisation.tex -->
+- The first baseline carried 16 users; the final single card about 225. Weights (bf16 to FP8) and workload (30 s to 351.5 s think time) both changed, so the comparison is not like for like. Our reading is that the workload explains most of it: a Little's-law estimate puts the bf16 setup at about 201 users on the final workload (computed, not measured). <!-- src: docs/report/chapters/05-single-gpu-optimisation.tex -->
 - One seed overstated the single-card edge: 0.956 at 225 users against 0.906 ± 0.017 over three seeds, below the rule (mean minus sd is 0.889).
 - Two and four cards scale to about 300 to 320 users per card with a router that sends long prompts to their own replica. Splitting prefill and decode across cards scored lower than two replicas behind that router: 0.617 against 0.951 at 520 users on two cards (one seed each).
 - A 30B mixture-of-experts model split across two L4s failed the standard tier at its first level, 160 users (0.669). The 4B model held 640 on the same two cards, but as two replicas behind a router, so the layouts differ.

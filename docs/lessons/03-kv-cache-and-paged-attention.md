@@ -10,7 +10,7 @@ tags: [kv-cache, paged-attention, prefix-cache, offload, l4, sglang, vllm]
 status: approved
 ---
 
-Take one chat request of 2,100 tokens (2,004 prompt, 96 answer) served by Qwen3-4B on one NVIDIA L4, a 24 GB GPU. By the end of its answer the GPU holds about 155 MB (148 MiB) of cached keys and values for it, with an FP8 cache. Below we derive that number, show the layout, and test a bigger cache. <!-- src: report/chapters/04-performance-model.tex --> <!-- calc: 2100 * 73728 / 2**20 = 148 -->
+Take one chat request of 2,100 tokens (2,004 prompt, 96 answer) served by Qwen3-4B on one NVIDIA L4, a 24 GB GPU. By the end of its answer the GPU holds about 155 MB (148 MiB) of cached keys and values for it, with an FP8 cache. Below we derive that number, show the layout, and test a bigger cache. <!-- src: docs/report/chapters/04-performance-model.tex --> <!-- calc: 2100 * 73728 / 2**20 = 148 -->
 
 ## Key results
 
@@ -22,11 +22,11 @@ Take one chat request of 2,100 tokens (2,004 prompt, 96 answer) served by Qwen3-
 | empty space, 2,100-token request | 74 % in an 8,192-token slot, 0.6 % in 16-token blocks | computed |
 | prefix cache on, U = 498 | 14.9 % of prompt tokens hit, standard 0.695 -> 0.777 | measured, 1 seed |
 | host-RAM tier of about 64 GB | hit rate +11.5 to +13.2 points, attainment gain not confirmed | measured, 1 seed |
-<!-- src: report/chapters/04-performance-model.tex --> <!-- calc: 200084 / 2100 = 95 -->
+<!-- src: docs/report/chapters/04-performance-model.tex --> <!-- calc: 200084 / 2100 = 95 -->
 
 ## 1. Bytes per token
 
-Each decode step's attention reads the keys and values of every earlier token. They never change, so the engine stores them: the **KV cache**. On our L4 the prefill of a 2,004-token prompt took 0.395 s and one decode step 21.6 ms (measured), so recomputing the prompt at each step would cost about 18 decode steps per token. <!-- src: report/chapters/02-background.tex --> <!-- calc: 0.395 / 0.0216 = 18 -->
+Each decode step's attention reads the keys and values of every earlier token. They never change, so the engine stores them: the **KV cache**. On our L4 the prefill of a 2,004-token prompt took 0.395 s and one decode step 21.6 ms (measured), so recomputing the prompt at each step would cost about 18 decode steps per token. <!-- src: docs/report/chapters/02-background.tex --> <!-- calc: 0.395 / 0.0216 = 18 -->
 
 Per token it holds one key and one value vector per layer and KV head:
 
@@ -53,19 +53,19 @@ At startup the engine turns most memory left after weights and working space int
 
 ![Bar chart: KV pool on one L4 grows from 52,311 tokens (bf16) to 200,084 (final FP8 config); peak use at 225 users was about 22,000](figures/03_pool_tokens.png)
 
-*KV pool on one L4 from SGLang server logs. The last two blue bars share dtypes; in a probe that changed only the prefill chunk, 4,096 to 256 tokens, the pool grew from 154,343 to 199,770 (measured; a later run logged 200,084). Dark segment: peak use at 225 users.* <!-- src: report/chapters/05-single-gpu-optimisation.tex, report/chapters/04-performance-model.tex -->
+*KV pool on one L4 from SGLang server logs. The last two blue bars share dtypes; in a probe that changed only the prefill chunk, 4,096 to 256 tokens, the pool grew from 154,343 to 199,770 (measured; a later run logged 200,084). Dark segment: peak use at 225 users.* <!-- src: docs/report/chapters/05-single-gpu-optimisation.tex, docs/report/chapters/04-performance-model.tex -->
 
-FP8 weights added about 25,000 tokens; halving the bytes per token then gave 154,343, 2.95 times the bf16 pool. The final pool of 200,084 tokens is 13.7 GiB (14.8 GB) of the 22.5 GiB the card reports (computed). <!-- calc: 200084 * 73728 / 2**30 = 13.7 --> <!-- calc: 200084 * 73728 / 10**9 = 14.8 --> <!-- src: report/chapters/05-single-gpu-optimisation.tex, report/chapters/04-performance-model.tex -->
+FP8 weights added about 25,000 tokens; halving the bytes per token then gave 154,343, 2.95 times the bf16 pool. The final pool of 200,084 tokens is 13.7 GiB (14.8 GB) of the 22.5 GiB the card reports (computed). <!-- calc: 200084 * 73728 / 2**30 = 13.7 --> <!-- calc: 200084 * 73728 / 10**9 = 14.8 --> <!-- src: docs/report/chapters/05-single-gpu-optimisation.tex, docs/report/chapters/04-performance-model.tex -->
 
-That pool was never the limit. At 225 users, our capacity edge, the log showed at most 9 requests running and peak use of 11 % of the pool, while standard attainment was 0.906 ± 0.017 over 3 seeds. Our reading is that prefill compute was the limit. A small pool does hurt: with three models co-hosted on one L4 the LLM's pool shrank to about 28,800 tokens, 98 % in use, and standard attainment fell to 0.508 ± 0.028 (3 seeds). That run could not separate KV pressure from the GPU time the vision model took. <!-- src: report/chapters/08-serving-system.tex, report/chapters/04-performance-model.tex -->
+That pool was never the limit. At 225 users, our capacity edge, the log showed at most 9 requests running and peak use of 11 % of the pool, while standard attainment was 0.906 ± 0.017 over 3 seeds. Our reading is that prefill compute was the limit. A small pool does hurt: with three models co-hosted on one L4 the LLM's pool shrank to about 28,800 tokens, 98 % in use, and standard attainment fell to 0.508 ± 0.028 (3 seeds). That run could not separate KV pressure from the GPU time the vision model took. <!-- src: docs/report/chapters/08-serving-system.tex, docs/report/chapters/04-performance-model.tex -->
 
 ## 3. Paged attention
 
-Early engines gave each request one contiguous slot sized for its longest possible answer. With a round slot of 8,192 tokens, our request leaves (8,192 - 2,100) / 8,192 = 74 % of it reserved and unused. PagedAttention (Kwon et al., 2023) cuts the pool into fixed-size **blocks** instead. Each request's **block table** maps its logical blocks to physical blocks anywhere in the pool, and the attention kernel reads through it. <!-- src: report/chapters/02-background.tex -->
+Early engines gave each request one contiguous slot sized for its longest possible answer. With a round slot of 8,192 tokens, our request leaves (8,192 - 2,100) / 8,192 = 74 % of it reserved and unused. PagedAttention (Kwon et al., 2023) cuts the pool into fixed-size **blocks** instead. Each request's **block table** maps its logical blocks to physical blocks anywhere in the pool, and the attention kernel reads through it. <!-- src: docs/report/chapters/02-background.tex -->
 
 ![Diagram: a 2,100-token request wastes 74 % of an 8,192-token slot, but only 12 slots, 0.6 %, in 132 scattered 16-token blocks](figures/03_block_table.png)
 
-*The same request in a contiguous slot and in 16-token blocks. Physical block ids are illustrative.* <!-- src: report/chapters/02-background.tex -->
+*The same request in a contiguous slot and in 16-token blocks. Physical block ids are illustrative.* <!-- src: docs/report/chapters/02-background.tex -->
 
 A request takes a new block only at a block boundary, so at most 15 slots sit empty. Ours needs ceil(2,100 / 16) = 132 blocks, with 12 slots empty, 0.6 % (computed). One block of Qwen3-4B in FP8 is 16 x 72 KiB = 1,152 KiB. Sixteen is vLLM's default block size; we checked it in the v0.32.0 source while our runs used 0.30.0. The paper reports 2 to 4 times the throughput of FasterTransformer and Orca on its own hardware; we did not reproduce that. <!-- calc: 16 * 72 = 1152 -->
 
@@ -77,7 +77,7 @@ Our load generator re-sends the whole conversation on every chat turn, so 48 to 
 
 Our reading of the low hit rate is that histories are evicted before their owner returns. A CPU simulation of the same request stream, with a pool of about 200,000 tokens, showed that at 520 users the pool holds about 2 minutes of new KV traffic, while think time has a median of 116 s and a mean of 351 s.
 
-A host-RAM tier keeps evicted blocks and copies them back over PCIe on a hit. The simulation says such a tier helps only when it is several times the GPU pool. Our first test broke that rule: an 8 GB host pool holds 108,507 tokens, 0.70 times the on/off run's 154,343-token GPU pool, and gave a 14.6 % hit against 14.9 % without it. A 64 GB host pool is 4.34 times the 200,084-token GPU pool, and SGLang's log counted 868,056 host tokens, which matches 64 x 10^9 / 73,728: its host "GB" is decimal. <!-- src: report/chapters/07-kv-cache-frameworks-offloading.tex --> <!-- calc: 108507 / 154343 = 0.70 --> <!-- calc: 64 * 10**9 / 73728 = 868056 -->
+A host-RAM tier keeps evicted blocks and copies them back over PCIe on a hit. The simulation says such a tier helps only when it is several times the GPU pool. Our first test broke that rule: an 8 GB host pool holds 108,507 tokens, 0.70 times the on/off run's 154,343-token GPU pool, and gave a 14.6 % hit against 14.9 % without it. A 64 GB host pool is 4.34 times the 200,084-token GPU pool, and SGLang's log counted 868,056 host tokens, which matches 64 x 10^9 / 73,728: its host "GB" is decimal. <!-- src: docs/report/chapters/07-kv-cache-frameworks-offloading.tex --> <!-- calc: 108507 / 154343 = 0.70 --> <!-- calc: 64 * 10**9 / 73728 = 868056 -->
 
 ```bash
 # vLLM: FP8 KV, prefix caching, 64 GiB host tier, report cached tokens per request
@@ -145,7 +145,7 @@ Our runs, October 2026, all on one NVIDIA L4 (24 GB) with Qwen3-4B-Instruct-2507
 - TensorRT-LLM KV cache and block reuse: https://nvidia.github.io/TensorRT-LLM/latest/features/kvcache.html.
 - Qwen3-4B-Instruct-2507 model card and config: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507; FP8 checkpoint: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507-FP8.
 - Our runs, October 2026: SGLang and vLLM server logs and per-request records behind every measured number above.
-<!-- src: CHANGELOG.md, docs/notes/07-gpu-session-4-quant-cache.md, docs/notes/20-kv-reuse-offload.md, docs/notes/26-embedding-colocation.md, docs/notes/32-free-log-analysis.md, docs/notes/41-kv-frameworks.md, report/chapters/02-background.tex, report/chapters/04-performance-model.tex, report/chapters/05-single-gpu-optimisation.tex, report/chapters/07-kv-cache-frameworks-offloading.tex, report/chapters/08-serving-system.tex -->
+<!-- src: docs/CHANGELOG.md, docs/notes/07-gpu-session-4-quant-cache.md, docs/notes/20-kv-reuse-offload.md, docs/notes/26-embedding-colocation.md, docs/notes/32-free-log-analysis.md, docs/notes/41-kv-frameworks.md, docs/report/chapters/02-background.tex, docs/report/chapters/04-performance-model.tex, docs/report/chapters/05-single-gpu-optimisation.tex, docs/report/chapters/07-kv-cache-frameworks-offloading.tex, docs/report/chapters/08-serving-system.tex -->
 <!-- runs (stripped on sync): session 4 20261009-1254_session4_quant-cache (radix on/off, 8 GB host tier, Lightning AI); 24a (pool use at 225 users); 29a and 29b (SGLang radix vs 64 GB host tier); 32a, 32b, 33a, 33b (vLLM offload). CHANGELOG Steps 158, 166, 169, 170; note 41 sections 1, 3.1 and 9.1. -->
 
 Written with Claude Code. Numbers checked against the runs under Sources.

@@ -84,7 +84,7 @@ means something when the load used `temperature 0`; the canary always does.
 
 From GPU session #4 the raw files (`quality/raw/*.jsonl`, `*.answers.parquet`, `*.canary.jsonl`) are not in git:
 they are in the HF runs repo `hoangphu7122002ai/llm-serving-bench-runs` under `runs/<name>/`
-(`scripts/data_hub.py push-run`; `<session>/HF.txt` points there). Score without a GPU:
+(`scripts/data/data_hub.py push-run`; `<session>/HF.txt` points there). Score without a GPU:
 
 ```bash
 modal run scripts/vendors/modal/app.py::score --session runs/<name> --reference base   # pull → score → push reports

@@ -1,0 +1,24 @@
+# MOVED: old path -> new path (reorganisation of 2026-11-26)
+
+The repo follows the law-rag layout: the root keeps only entry files, everything to read lives in `docs/`,
+and `scripts/` is grouped by purpose. The first commit is a pure `git mv` (history kept:
+`git log --follow <new path>`); the second fixes references. Historical text (`docs/CHANGELOG.md`, `docs/notes/`,
+`docs/ops/compute-log.md`, `results/`) still mentions the old paths on purpose: use this table.
+
+| old | new |
+|---|---|
+| `GLOSSARY.md` | `docs/GLOSSARY.md` |
+| `CHANGELOG.md` | `docs/CHANGELOG.md` |
+| `notebooks/` | `docs/notebooks/` |
+| `report/` (LaTeX report) | `docs/report/` (`make -C docs/report pdf`) |
+| `slides/` (Marp decks) | `docs/slides/` (`make slides` unchanged) |
+| `docs/slides/` (first HTML intro deck) | `docs/slides/legacy-html/` |
+| `scripts/run_plan.sh` | `scripts/ops/run_plan.sh` |
+| `scripts/steps/` | `scripts/ops/steps/` |
+| `scripts/plan_steps.py` | `scripts/ops/plan_steps.py` |
+| `scripts/spike.py`, `scripts/spike/` | `scripts/ops/spike.py`, `scripts/ops/spike/` |
+| `scripts/data_hub.py` | `scripts/data/data_hub.py` |
+| `scripts/make_random_lora.py` | `scripts/data/make_random_lora.py` |
+
+Not moved: `report/` **inside a run** (`results/runs/<session>/report/`) is the session report, unchanged.
+Sessions already in the HF runs repo keep their old `command.txt` paths; re-running one uses the new paths.

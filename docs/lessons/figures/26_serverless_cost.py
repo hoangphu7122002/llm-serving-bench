@@ -10,7 +10,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-# Source: CHANGELOG.md Step 164 (simulation at 0.80 USD per L4-hour): autoscale 42, 19, 21; static 4 x L4 77 USD per day.
+# Source: docs/CHANGELOG.md Step 164 (simulation at 0.80 USD per L4-hour): autoscale 42, 19, 21; static 4 x L4 77 USD per day.
 PROFILES = ["weekday", "weekend", "spike"]
 AUTOSCALE = [42, 19, 21]
 STATIC = [77, 77, 77]

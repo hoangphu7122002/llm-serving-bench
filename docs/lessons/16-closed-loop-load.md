@@ -105,7 +105,7 @@ Our runs, September and October 2026, one NVIDIA L4, SGLang 0.5.20. Run the Sect
 - Wang et al., "BurstGPT: A Real-world Workload Dataset to Optimize LLM Serving Systems", 2024: https://arxiv.org/abs/2401.17644.
 - Schroeder, Wierman, Harchol-Balter, "Open Versus Closed: A Cautionary Tale", NSDI 2006.
 - Our runs, September and October 2026.
-<!-- src: docs/notes/06-gpu-session-3-assistant-mix.md, docs/notes/07-gpu-session-4-quant-cache.md, docs/notes/32-free-log-analysis.md, docs/notes/13-trace-analysis-rq1-4v.md, CHANGELOG.md -->
+<!-- src: docs/notes/06-gpu-session-3-assistant-mix.md, docs/notes/07-gpu-session-4-quant-cache.md, docs/notes/32-free-log-analysis.md, docs/notes/13-trace-analysis-rq1-4v.md, docs/CHANGELOG.md -->
 <!-- runs (stripped on sync): U=214 validation (session 3), U=498 validation (session 4), 24a edge. -->
 
 Written with Claude Code. Numbers checked against the runs under Sources.

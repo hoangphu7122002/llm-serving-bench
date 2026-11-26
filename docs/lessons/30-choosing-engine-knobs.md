@@ -39,7 +39,7 @@ The symptom rule (item 3) matters most. A knob with no symptom behind it costs a
 
 ## 3. Example: chunk size
 
-On one L4 at 450 users, the default chunking had a longest token gap (p90) of about 620 ms, so we tried a chunk of 256 (the prefill of a long prompt is cut into pieces of at most that many tokens). The gap fell to about 100 ms. Standard attainment read 0.82 (default), 0.84 (256), 0.80 (512) and 0.82 (1,024). All four are within 0.04, which is the noise band plus one point, so none is a winner by attainment. What did move was the kind of miss: at 256, 5 % of requests missed on per-token time and 13 % on first-token time; at the default, 13 % and 6 % (measured, 1 seed). We kept 256 because it removed the stall, and said so as a choice, not a win. <!-- src: CHANGELOG.md -->
+On one L4 at 450 users, the default chunking had a longest token gap (p90) of about 620 ms, so we tried a chunk of 256 (the prefill of a long prompt is cut into pieces of at most that many tokens). The gap fell to about 100 ms. Standard attainment read 0.82 (default), 0.84 (256), 0.80 (512) and 0.82 (1,024). All four are within 0.04, which is the noise band plus one point, so none is a winner by attainment. What did move was the kind of miss: at 256, 5 % of requests missed on per-token time and 13 % on first-token time; at the default, 13 % and 6 % (measured, 1 seed). We kept 256 because it removed the stall, and said so as a choice, not a win. <!-- src: docs/CHANGELOG.md -->
 
 ## 4. Example: token budget
 

@@ -1,0 +1,67 @@
+ch03-engine-compare.csv      = docs/notes/40-engine-compare.md, section 3 "Full 49 M rows" (hand-copied)
+ch03-attainment-by-length.csv = docs/notes/32-free-log-analysis.md, section 2 (hand-copied)
+all other ch03-*.csv          = docs/report/figures/src/ch03_extract.py on data/traces/requests.parquet
+ch05-slo-rows.csv             = docs/reports/results-slo-table.md parsed by docs/report/figures/src/ch05_extract.py (table made by scripts/analysis/slo_table.py from results/runs/**/levels/*.json)
+ch05-capacity-c.csv           = results/runs/20261008-2029_session3_backends/{capacity-baseline,capacity-best}/levels/U=*.json and 20261009-1254_session4_quant-cache/capacity-best/levels (C = requests in flight, think time 0)
+ch05-baseline-synthetic.csv   = results/g2-baseline-qwen3-4b/20260927-151950/levels/U=*.json
+ch05-probe.csv                = results/runs/{20261008-2029_session3_backends,20261009-1254_session4_quant-cache,20261009-1555_session4c_int4}/probe/probe.parquet
+ch05-quality.csv              = results/runs/20261011-2250_session11a_quality-vllm/report/quality.json (bf16, bf16-noise, fp8, vllm-fp8) + results/runs/20261009-1555_session4c_int4/report/quality.json (int4-kvfp8)
+ch05-split.csv                = per-request token times in results/runs/20261008-2029_session3_backends/capacity-baseline/levels/U={1,4,16}.parquet and results/g2-baseline-qwen3-4b/20260927-151950/levels/U={1,16,32}.parquet
+ch05-ttft-length.csv          = results/analysis/report/strict.txt (note 11 section C), block "requests sent into an EMPTY server"
+ch05-best-case.csv            = results/runs/20261013-2312_session20a_best-case-l4/best-case/best-case.json (note 21)
+ch05-fp8-floor.csv            = docs/notes/12 section 2 (paper floor 27.4 / 13.8 ms, measured idle TPOT 33.9 / 21.6 ms) (hand-copied)
+ch05-step-time.csv            = docs/notes/04 section 3 (bf16 engine step ms against running requests) and docs/notes/07 section 10 (FP8 + chunk 256 at 1, 3, 6 running) (hand-copied)
+ch05-u450-variants.csv        = standard / strict / relaxed from the SLO table (sessions 4d-4i, 7a-7c); TTFT / TPOT miss shares and the longest-gap p90 hand-copied from docs/notes/07 sections 7-10 and 09 sections 1 and 7
+ch05-ttft-p90-u.csv           = docs/notes/10 section 1 table (TTFT p90 columns); vLLM U=450 from docs/notes/09 section 7, run 7b (hand-copied)
+ch05-slo-rows.csv             = docs/reports/results-slo-table.md parsed by docs/report/figures/src/ch05_extract.py (table made by scripts/analysis/slo_table.py from results/runs/**/levels/*.json)
+ch05-capacity-c.csv           = results/runs/20261008-2029_session3_backends/{capacity-baseline,capacity-best}/levels/U=*.json and 20261009-1254_session4_quant-cache/capacity-best/levels (C = requests in flight, think time 0)
+ch05-baseline-synthetic.csv   = results/g2-baseline-qwen3-4b/20260927-151950/levels/U=*.json
+ch05-probe.csv                = results/runs/{20261008-2029_session3_backends,20261009-1254_session4_quant-cache,20261009-1555_session4c_int4}/probe/probe.parquet
+ch05-quality.csv              = results/runs/20261011-2250_session11a_quality-vllm/report/quality.json (bf16, bf16-noise, fp8, vllm-fp8) + results/runs/20261009-1555_session4c_int4/report/quality.json (int4-kvfp8)
+ch05-split.csv                = per-request token times in results/runs/20261008-2029_session3_backends/capacity-baseline/levels/U={1,4,16}.parquet and results/g2-baseline-qwen3-4b/20260927-151950/levels/U={1,16,32}.parquet
+ch05-ttft-length.csv          = results/analysis/report/strict.txt (note 11 section C), block "requests sent into an EMPTY server"
+ch05-best-case.csv            = results/runs/20261013-2312_session20a_best-case-l4/best-case/best-case.json (note 21)
+ch05-fp8-floor.csv            = docs/notes/12 section 2 (paper floor 27.4 / 13.8 ms, measured idle TPOT 33.9 / 21.6 ms) (hand-copied)
+ch05-step-time.csv            = docs/notes/04 section 3 (bf16 engine step ms against running requests) and docs/notes/07 section 10 (FP8 + chunk 256 at 1, 3, 6 running) (hand-copied)
+ch05-u450-variants.csv        = standard / strict / relaxed from the SLO table (sessions 4d-4i, 7a-7c); TTFT / TPOT miss shares and the longest-gap p90 hand-copied from docs/notes/07 sections 7-10 and 09 sections 1 and 7
+ch05-ttft-p90-u.csv           = docs/notes/10 section 1 table (TTFT p90 columns); vLLM U=450 from docs/notes/09 section 7, run 7b (hand-copied)
+ch08-s2-inregion.csv         = results/spike/20261016-184853_s2-remote.json (note 36 section 1, Modal spike S2 from a container in the same region), by docs/report/figures/src/ch08_extract.py
+ch08-s7.csv                  = results/spike/20261017-065853_s7.json (run B, GPU in eu-south, direct and via Modal) and 20261017-064944_s7-remote.json (run A, GPU in us-east, via Modal only), note 38
+ch08-autoscale-weekday.csv   = scripts/analysis/autoscale_sim.py weekday profile, minute by minute (same loop as simulate(); the script asserts the cost equals simulate()); note 25 section 4, docs/reports/autoscale-sim.md
+ch08-autoscale-start-time.csv = autoscale_sim.simulate(profile_spike(), start_min=0..10): minutes with U above the ready edge against the replica start time
+ch08-coloc-ladder.csv        = docs/notes/26-embedding-colocation.md "Results (2026-10-16)", embedding rate ladder, seed 1 (hand-copied)
+ch08-coloc-configs.csv       = docs/notes/26 results of 25a, 25c, 26a, 26c and 24a (hand-copied)
+ch08-coldstart.csv           = docs/notes/32 section 1 (220-270 s SGLang, 270-420 s vLLM) and CHANGELOG steps 143, 144 and 148 (hand-copied)
+ch09-curves.csv               = docs/reports/results-slo-table.md parsed by docs/report/figures/src/ch09_extract.py (final layouts; 4xL4 at U=1200 pooled from the level files of 18g and 18m)
+ch09-per-seed.csv             = results/runs/*session{24a,12a,12b,15d,15f,18g,18m}_*/validate/levels/*.json (levels with three seeds)
+ch09-class.csv                = per-class tables of results/runs/*session{12a,12b,15f,18m}_*/report/report.md
+ch09-direct-bf16.csv          = results/runs/20261008-2029_session3_backends/capacity-baseline/levels/U=*.parquet (TTFT, TPOT, attainment; TTFT shifted by 0, 0.13, 0.31, 0.49 s = modelled entry delay)
+ch09-edge-rates.csv           = levels JSON (n, window_s, total_tps) of the edge levels: 24a, 12a, 15f, 18g+18m, 10a, 10b
+ch09-l40s.csv                 = docs/reports/results-slo-table.md, sessions 9a, 9b, 10a, 10b
+ch09-ablation.csv             = docs/reports/results-slo-table.md (standard attainment of a variant against its reference at the same U)
+ch09-mix.csv                  = docs/report/figures/data/ch03-pd-shares.csv and ch03-pd-costs.csv (fp8-calibrated) weighted by the mixes of workloads/specs/assistant-mix{-code0,,-code30}.yaml
+ch09 hand-copied constants    = prices (docs/ops/runbook-gpu-session-modal.md, note 39), best-case 1,122 tok/s (note 21), capacity-search estimates 201 / 214 / 498 (notes 06, 07), gateway run values (CHANGELOG step 152), model values 5,301 / 159 / 19,087 / 1,906 (notes 12, 14; Chapter 4)
+
+ch02-kv-growth.csv, ch02-kv-variants.csv, ch02-batching.csv, ch02-spec.csv = docs/report/figures/src/ch02_figs.py (formulas and the constants listed at the top of the script; no result file is read)
+
+ch04-make-predict.csv        = results/analysis/predict/make-predict.txt (parsed by docs/report/figures/src/ch04_figs.py): paper-model C, limit, TTFT, TPOT, R and users per tier
+ch04-users.csv, ch04-ablation.csv, ch04-replay.csv, ch04-scale.csv
+                             = results/analysis/predict/{users,replay,scale}.txt (note 12), parsed by docs/report/figures/src/ch04_figs.py
+ch04-calibration.csv         = results/analysis/predict/calibration.txt and docs/notes/12-paper-model-vs-measured.md, section 4 (hand-copied; the datasheet column is checked against src/predict by the script)
+ch06-attainment.csv, ch06-edges.csv = docs/report/figures/src/ch06_extract.py on docs/reports/results-slo-table.md (sessions 8a 12a 24a 4e / 15a-15f / 16d 16e / 15b / 23b / 18e 18g 18h 18i 18j 18k 18m 18n 18s; 4xL4 2+2 U=1200 pooled over 3 seeds as in final-capacity-summary.md; edges from final-capacity-summary.md, 1.1 USD per L4-hour is that file's estimate)
+ch06-ttft-groups.csv          = docs/notes/16-two-gpu-design.md, sections 9.3 and 9.5 (hand-copied, router-side TTFT per replica; written by ch06_figs.py)
+ch06-lora-450.csv, ch06-lora-knee.csv = results-slo-table.md sessions 4i 6b-6f and 8a 13a-13d (note 08 sections 2 and 7; written by ch06_figs.py)
+
+ch07-hicache.csv             = docs/report/figures/src/ch07_extract.py on results/runs/20261023-1225_session29{a,b}_one-l4-hicache-{radix,64}/validate/levels (rep1_U=260|520 .json and .parquet; run folders are not in git, they are on the HF dataset); busy = sum(in_tok - cached_tok) x 0.2 ms / window_s, as scripts/analysis/hicache_compare.py
+ch07-kv-bytes.csv, ch07-pools.csv, ch07-sim-offload.csv, ch07-prediction.csv, ch07-pd-budget.csv = docs/report/figures/src/ch07_extract.py: formulas from model configs (docs/notes/41-kv-frameworks.md section 5.2, config/kv_reuse.yaml), pool sizes from server.log of plans 29a / 29b, hand-copied tables of docs/notes/20-kv-reuse-offload.md sections 2, 3a, 3e, and of docs/notes/18-pd-debug.md section 7.2 and docs/notes/19-pd-vllm.md section 10.1 (each row names its source in the script)
+
+ch10-capacity.csv, ch10-evidence.csv, ch10-engines-l40s.csv, ch10-dynamo-a100.csv = docs/report/figures/src/ch10_figs.py: capacity edges and seeds copied from docs/reports/final-capacity-summary.md and results-slo-table.md (L40S: sessions 9a, 9b, 10a, 10b), per GPU and per USD computed at 0.80 USD per L4-hour and 1.95 USD per L40S-hour; evidence map rows each name their source in the script; engine and Dynamo numbers hand-copied from CHANGELOG steps 167 and 168 (branch feat/trtllm-dynamo-results, PR 227)
+
+November update (CHANGELOG step 195), all written by docs/report/figures/src/nov_figs.py:
+ch04-fit.csv                 = per-request TTFT (status ok, >= 2 tokens) of results/runs/20261008-2029_session3_backends/capacity-{baseline,best}/levels/U=1..4.parquet, with the turn number
+ch04-fit-params.csv          = TTFT = a + b x prompt tokens fitted on ch04-fit.csv with scripts/analysis/cost_fit.py (ols, bootstrap_ols 2000 reps seed 0, ceiling): all requests (= CHANGELOG step 186), first turns, later turns
+ch04-ceiling.csv             = results/analysis/report/cost-fit.txt section 2 (parsed; CHANGELOG step 186)
+ch05-trtllm-l4.csv           = "Every repeat" tables of results/runs/2026103*_session34{a,b,c}_*/report/report.md, plus the SGLang rows 8a U150, 24a U225, 12a U260, 4e U300 of ch05-slo-rows.csv
+ch05-tpot-tail.csv           = CHANGELOG step 192 (scripts/analysis/tpot_tail.py on the level parquet of runs 34a, 34c, 34b in the HF run store; hand-copied)
+ch09-length-wait.csv         = results/analysis/report/length-wait.md (CHANGELOG step 188; parsed)
+ch09-soak.csv, ch09-telemetry.csv = CHANGELOG step 190 (run 34b, TTFT p90 per 10-minute window) and step 191 (run 34c, smi sampler per level), hand-copied

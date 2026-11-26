@@ -13,7 +13,7 @@ This file is the entry point for every coding agent. `CLAUDE.md` points here.
 > and record what was learned in `docs/notes/`.
 
 **Status (2026-10-08):** harness, spike and baseline done (Qwen3-4B bf16, 1×L4: 0 / 16 / 30 users). Next: G2 probe
-of engine variants (ADR-0004), trace analysis. Progress: [roadmap §0](docs/plan/roadmap.md) · story: [CHANGELOG.md](CHANGELOG.md).
+of engine variants (ADR-0004), trace analysis. Progress: [roadmap §0](docs/plan/roadmap.md) · story: [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 ---
 
@@ -22,7 +22,7 @@ of engine variants (ADR-0004), trace analysis. Progress: [roadmap §0](docs/plan
 | Doing what | Read |
 |---|---|
 | **Anything** | this file |
-| Naming anything | [`GLOSSARY.md`](GLOSSARY.md) — the vocabulary; if code contradicts it, the code is wrong |
+| Naming anything | [`docs/GLOSSARY.md`](docs/GLOSSARY.md) — the vocabulary; if code contradicts it, the code is wrong |
 | **Adding or moving code** | [`docs/reference/structure.md`](docs/reference/structure.md) — layout, layers, dependency rules, what goes where |
 | Understanding the system and measurement | [`docs/reference/architecture.md`](docs/reference/architecture.md) — diagrams |
 | Planning / "what's next" | [`docs/plan/roadmap.md`](docs/plan/roadmap.md) — scenario, decisions, techniques, schedule G1–G7, extensions |
@@ -44,8 +44,14 @@ src/                     PYTHONPATH=src, not installed — map: src/README.md
 ├─ quality/              ④ quality guardrail    └─ shared/    types (pure) · config · HF
    each feature: domain.py|domain/ (PURE, no I/O libraries) · adapters.py|adapters/ (outside world)
 tests/  unit/<area>/ (pure, fast) · integration/<area>/ (processes, git, network) · fakes/ · test_architecture.py
-config/ (hardware · models · slo · engines · experiments) · workloads/specs/ · scripts/ (ops) · results/ · docs/
+config/   WHAT TO RUN — hardware · models · slo · engines/ · experiments/ · plans/   workloads/specs/
+scripts/  data/ (HF data + runs) · analysis/ (CPU analyses) · ops/ (run_plan.sh · steps/ · plan_steps.py · spike) · vendors/
+results/  run outputs (light files; heavy ones in the HF runs repo)
+docs/     TO READ — GLOSSARY · CHANGELOG · MOVED · ADR/ · plan/ · reference/ · notes/ · ops/ · reports/ ·
+          notebooks/ (explore only) · report/ (LaTeX) · slides/ (Marp) · lessons/
 ```
+
+Moved something? Old → new paths of the 2026-11-26 reorganisation: [`docs/MOVED.md`](docs/MOVED.md).
 
 The dependency rules are **enforced** by `tests/test_architecture.py` (it also proves it still rejects violations).
 
@@ -75,19 +81,22 @@ Code + setup on a Studio's CPU → **L4 on GCP** (`inference-devbox-gcp`, 0.79/h
 ([ADR-0002](docs/ADR/0002-work-mode-studio-cpu-then-gpu-explore-first.md)). Lightning credits first, then Vast.ai,
 RunPod as fallback. AWS Studio `inference-devbox` = free-CPU fallback.
 
-## Non-negotiable rules
+## Hard rules
 
-- **Secrets:** only in `.env` (git-ignored) or platform secrets; read via `os.environ`. Never print, log or commit
+1. **Secrets:** only in `.env` (git-ignored) or platform secrets; read via `os.environ`. Never print, log or commit
   tokens (`measure/adapters/record.py` filters them out of `env.txt`). `.env.example` lists names only.
-- **Lightning automation uses `LIGHTNING_PROJECT_KEY`** — [ADR-0001](docs/ADR/0001-project-key-for-automation.md).
+2. **Lightning automation uses `LIGHTNING_PROJECT_KEY`** — [ADR-0001](docs/ADR/0001-project-key-for-automation.md).
   Never call Lightning's Model API (`/api/v1/chat/...`): it burns credits and is out of scope.
-- **Cost:** stop the Studio at the end of every session. Before any GPU run expected to take > 20 min, state the
+3. **Cost:** stop the Studio at the end of every session. Before any GPU run expected to take > 20 min, state the
   estimate and ask. Log every GPU session. No interruptible/spot machines for benchmarks.
-- **Ask before:** downloading models > ~5 GB, long GPU runs, changing pinned deps, deleting results or remote repos,
+4. **Ask before:** downloading models > ~5 GB, long GPU runs, changing pinned deps, deleting results or remote repos,
   committing/pushing.
-- **Never commit:** model weights, TRT engines, HF cache, large logs, `data/`, secrets.
-- **Explore vs report runs** are separate; only report runs (with `command.txt` + `metadata.json`) go in the report.
-- **During planning discussions, don't write docs until the decision is settled.**
+5. **Never commit:** model weights, TRT engines, HF cache, large logs, `data/`, secrets.
+6. **Explore vs report runs** are separate; only report runs (with `command.txt` + `metadata.json`) go in the report.
+7. **During planning discussions, don't write docs until the decision is settled.**
+8. Every merged change / result / decision adds a step to [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
+9. **Test first.** New code is built with the `tdd` skill: one failing test through the public interface, then the
+   minimal code, repeat; fake only external boundaries (engine, HTTP, GPU, Hub). A new module without tests is not done.
 
 ## Coding conventions
 

@@ -10,7 +10,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-# Source: CHANGELOG.md Step 167 (runs 30a and 30e, one seed each; 30e uses seed 0, the same
+# Source: docs/CHANGELOG.md Step 167 (runs 30a and 30e, one seed each; 30e uses seed 0, the same
 # request stream as the SGLang and vLLM runs). Standard-tier attainment. None = not run.
 USERS = [1350, 1518, 1687]
 ATTAINMENT = {

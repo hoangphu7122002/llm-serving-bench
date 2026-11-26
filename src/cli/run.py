@@ -11,7 +11,7 @@ prompts (corpus | words), slo_tiers | config/slo.yaml, pass_ratio, sampling, sea
 replicas (optional, G3: {n, gpus, policy, long_threshold_tokens, long_replicas, chars_per_token}: n copies of
 the engine, one per GPU, behind the replica router — measure/adapters/replicas.py; logs replica<i>.server.log,
 router.server.log, requests.router.jsonl).
-Optional `search` keys of a find-the-maximum run (plan param VALIDATE_SEARCH, scripts/plan_steps.py):
+Optional `search` keys of a find-the-maximum run (plan param VALIDATE_SEARCH, scripts/ops/plan_steps.py):
   tiers          search only these SLO tiers (every tier is still recorded per level)
   known          {U: {tier: attainment}} of an EARLIER run: reused, never run again (metadata reused_levels)
   deadline_stop  before a NEW level SESSION_DEADLINE - margin must leave room for it, else the search stops:
@@ -226,7 +226,7 @@ def level_done(levels_dir: Path, stem: str) -> bool:
 
 
 def resume_meta(env) -> dict:
-    """metadata.json keys of a run inside a resumable launch (BENCH_RESUME=1, Modal; scripts/run_plan.sh):
+    """metadata.json keys of a run inside a resumable launch (BENCH_RESUME=1, Modal; scripts/ops/run_plan.sh):
     resumed (restarted after a preemption) + restarts. Nothing otherwise: other metadata is unchanged."""
     if env.get("BENCH_RESUME") != "1":
         return {}

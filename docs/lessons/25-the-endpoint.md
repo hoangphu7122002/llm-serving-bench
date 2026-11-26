@@ -99,7 +99,7 @@ Our runs, October 2026: SGLang 0.5.20, Qwen3-4B-Instruct-2507, one L4 per replic
 - RFC 9110, 429 and 503 with `Retry-After`: https://www.rfc-editor.org/rfc/rfc9110.
 - LiteLLM proxy docs: https://docs.litellm.ai.
 - Our runs, October 2026.
-<!-- src: CHANGELOG.md, docs/notes/30-system-design-v1.md, docs/notes/33-system-design-v2-proxy.md, docs/notes/38-s7-results.md -->
+<!-- src: docs/CHANGELOG.md, docs/notes/30-system-design-v1.md, docs/notes/33-system-design-v2-proxy.md, docs/notes/38-s7-results.md -->
 <!-- runs (stripped on sync): 18h, 18n; CHANGELOG Steps 121, 150, 151, 152; notes 30, 33, 36, 38. -->
 
 Written with Claude Code. Numbers checked against the runs under Sources.

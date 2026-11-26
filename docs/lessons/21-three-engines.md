@@ -23,7 +23,7 @@ Standard tier = time to first token (TTFT) at most 1 s and time per output token
 | 1,518 | 0.959 | 0.849 | 0.933 |
 | 1,687 | 0.883 | 0.733 | 0.891 |
 
-<!-- src: docs/reports/results-slo-table.md, CHANGELOG.md -->
+<!-- src: docs/reports/results-slo-table.md, docs/CHANGELOG.md -->
 
 | one L4, users | vLLM | SGLang |
 |---|---|---|
@@ -87,7 +87,7 @@ Our runs, October 2026: vLLM 0.30.0, SGLang 0.5.20, TensorRT-LLM 1.3.0rc29, Qwen
 - PagedAttention (Kwon et al., 2023).
 - Qwen3-4B-Instruct-2507 FP8 model card: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507-FP8.
 - Our runs, October 2026.
-<!-- src: CHANGELOG.md, docs/notes/15-final-1xl4-capacity.md, docs/notes/22-trtllm.md, docs/reports/results-slo-table.md -->
+<!-- src: docs/CHANGELOG.md, docs/notes/15-final-1xl4-capacity.md, docs/notes/22-trtllm.md, docs/reports/results-slo-table.md -->
 <!-- runs (stripped on sync): L4 8a/8b, 12a/12b, 19b; L40S 9a/9b, 10a/10b, 30a, 30c-30e. CHANGELOG Steps 80, 167. -->
 
 Written with Claude Code. Numbers checked against the runs under Sources.

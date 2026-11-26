@@ -1,0 +1,299 @@
+\appendix
+\section{Reproducing the results}\label{sec:appA}
+
+This appendix tells a reader where every number of the report comes from and how to rebuild it. Appendix~\ref{sec:appB} gives the full result tables that the chapters summarise, Appendix~\ref{sec:appC} the terms and symbols, and Appendix~\ref{sec:appD} the repository notes that the chapters cite by number.
+
+\subsection{Repository layout}\label{sec:appA-layout}
+
+The repository holds the code of the study, the configurations of every run, the light outputs of the runs and the notes written along the way. Heavy outputs (answers, engine logs, Parquet files) are stored on Hugging Face in the runs repository \texttt{llm-serving-bench-runs}, under the same path as in \file{results/} (\file{scripts/data/data_hub.py}). Table~\ref{tab:appA-layout} lists the folders a reader needs.
+
+\begin{table}[htbp]
+\centering\small
+\caption[Folders of the repository]{Folders of the repository that the report draws on. Sources: \file{src/README.md}, \file{Makefile}, \file{scripts/data/data_hub.py}.}\label{tab:appA-layout}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.27\linewidth} >{\raggedright\arraybackslash}X@{}}
+\toprule
+Folder & What it holds \\
+\midrule
+\file{src/workload/} & Trace download and normalisation, the seven analysis steps of Chapter~\ref{sec:ch03}, the text corpus, and the workload specification that turns sessions into prompts \\
+\file{src/predict/} & The paper model of Chapter~\ref{sec:ch04}: roofline, KV bytes per token and Little's law \\
+\file{src/measure/} & The load generator (closed-loop users), the capacity search and the per-level records \\
+\file{src/gateway/} & The replica router of Chapter~\ref{sec:ch06} (length-aware, least-loaded, sticky, round robin) \\
+\file{src/quality/}, \file{src/report/} & The quality guardrail of Chapter~\ref{sec:ch05}; the one-page report of a GPU session \\
+\file{config/} & SLO tiers (\file{slo.yaml}), hardware and model constants, engine settings, experiments, and one plan per GPU session (\file{config/plans/}) \\
+\file{workloads/specs/} & The assistant mix (\file{assistant-mix.yaml}) and the variants with 0\,\% and 30\,\% code \\
+\file{results/runs/} & One folder per GPU session, named \texttt{<date-time>\_session<id>\_<plan>} \\
+\file{docs/notes/}, \file{docs/reports/} & The numbered notes of Appendix~\ref{sec:appD}; the cross-run tables \file{results-slo-table.md} and \file{final-capacity-summary.md} \\
+\file{endpoint/} & The serving system of Chapter~\ref{sec:ch08}: gateway, scaler, Batch API, Modal pool and AWS Terraform \\
+\file{report/} & This report; \file{docs/report/figures/src/} holds the figure scripts and \file{docs/report/figures/data/} the tables they draw \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+A session folder keeps everything needed to read a run again. The file \file{validate/metadata.json} records the git commit, the platform and the GPU, \file{validate/config.resolved.yaml} the full configuration, \file{validate/engine\_cmd.txt} the engine command line, and \file{validate/levels/*.json} one record per load level and seed with the attainment of each tier, the request count, the measurement window and the client lag. The report of the session, where one was written, is \file{report/report.md}, which also holds the per-class tables of Section~\ref{sec:ch09-class}.
+
+\subsection{Commands}\label{sec:appA-commands}
+
+All commands run from the root of the repository through \texttt{make}; \texttt{make help} lists them. Table~\ref{tab:appA-make} gives the ones behind the results. The targets marked GPU rent a GPU and cost money. Every other target runs on a laptop.
+
+\begin{table}[htbp]
+\centering\small
+\caption[Make targets used for the report]{Make targets used for the report. Source: \file{Makefile} (the text after \texttt{\#\#} of each target).}\label{tab:appA-make}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.36\linewidth} >{\raggedright\arraybackslash}X@{}}
+\toprule
+Command & What it does \\
+\midrule
+\texttt{make setup}; \texttt{make ci} & Install the dependencies with \texttt{uv}; run lint and every test \\
+\texttt{make data-pull} & Fetch the published corpus and traces (no token needed) \\
+\texttt{make traces}; \texttt{make analysis STEP=\ldots} & Build \file{data/traces/requests.parquet} (49,063,752 requests) and run one trace analysis step (Chapter~\ref{sec:ch03}) \\
+\texttt{make predict ARGS=\ldots} & Paper-model users per tier (Chapter~\ref{sec:ch04}) \\
+\texttt{make kv-reuse ARGS="check|grid"} & The CPU simulation of prefix reuse and offload (Chapter~\ref{sec:ch07}) \\
+\texttt{make dry PLAN=\ldots\ SESSION\_NO=N} & Rehearse a plan with a fake engine, at no cost \\
+\texttt{make session VENDOR=\ldots\ PLAN=\ldots\ SESSION\_NO=N} & Run a plan on a GPU (GPU) \\
+\texttt{make report SESSION=results/runs/\ldots} & Write the one-page report of a session \\
+\texttt{make runs-pull SESSION=runs/\ldots} & Fetch a session's heavy outputs from the runs repository \\
+\texttt{make -C docs/report pdf} & Build this report with XeLaTeX and biber \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The scripts in \file{docs/report/figures/src/} rebuild the figures of each chapter. The script \texttt{chNN\_extract.py}, where it exists, reads the run folders and writes the tables of \file{docs/report/figures/data/}. The script \texttt{chNN\_figs.py} then draws \file{docs/report/figures/fig-chNN-*.png}. The file \file{docs/report/figures/data/SOURCES.txt} names the source of every table, and each caption names its data file and script. The figures added in November (\file{fig-ch04-fit}, \file{fig-ch05-trtllm-l4}, \file{fig-ch09-length-wait}, \file{fig-ch09-soak}) are drawn by \file{docs/report/figures/src/nov\_figs.py}, which also writes their tables.
+
+\subsection{From run folders to chapters}\label{sec:appA-runs}
+
+Table~\ref{tab:appA-runs} lists the runs that decide the headline edges, with the commit and platform recorded in their metadata. Every other attainment of the report is a row of \file{docs/reports/results-slo-table.md}, where the column ``session'' is the \texttt{<id>} of the run folder.
+
+\begin{table}[htbp]
+\centering\small
+\caption[Runs behind the headline edges]{Runs behind the headline edges. Commit: the first seven characters of \texttt{git\_commit} in \file{validate/metadata.json}; every run was started from a clean tree. Sources: \file{results/runs/*/validate/metadata.json}; \file{docs/reports/results-slo-table.md}.}\label{tab:appA-runs}
+\begin{tabular}{@{}l l l l l@{}}
+\toprule
+Result & Session folder & Commit & Platform & Chapters \\
+\midrule
+1~$\times$~L4, 225 users, 3 seeds & \texttt{20261014-2347\_session24a} & \texttt{3d3393e} & Modal & \ref{sec:ch05}, \ref{sec:ch09} \\
+1~$\times$~L4, 260 and 560 users & \texttt{20261012-0003\_session12a} & \texttt{fb1a375} & Lightning & \ref{sec:ch05}, \ref{sec:ch09} \\
+1~$\times$~L4, vLLM, 320 and 615 users & \texttt{20261012-0003\_session12b} & \texttt{fb1a375} & Lightning & \ref{sec:ch05} \\
+1~$\times$~L4, first search & \texttt{20261011-1753\_session8a} & \texttt{0dc2e80} & Lightning & \ref{sec:ch05} \\
+2~$\times$~L4, 520 users, 3 seeds & \texttt{20261013-2351\_session15d} & \texttt{a69791d} & Modal & \ref{sec:ch06} \\
+2~$\times$~L4, 640 and 800 users & \texttt{20261014-0200\_session15f} & \texttt{400cf0d} & Modal & \ref{sec:ch06}, \ref{sec:ch09} \\
+4~$\times$~L4, 1,200 users, seed 1 & \texttt{20261014-1420\_session18g} & \texttt{c3fa090} & Modal & \ref{sec:ch06}, \ref{sec:ch09} \\
+4~$\times$~L4, 1,200 users, seeds 2, 3 & \texttt{20261014-1800\_session18m} & \texttt{cb33ca9} & Modal & \ref{sec:ch06}, \ref{sec:ch09} \\
+4~$\times$~L4, 1,500 to 2,400 users & \texttt{20261014-1442\_session18h} & \texttt{c3fa090} & Modal & \ref{sec:ch06}, \ref{sec:ch09} \\
+1~$\times$~L40S, SGLang & \texttt{20261011-2156\_session10a} & \texttt{f92c580} & Modal & \ref{sec:ch04}, \ref{sec:ch09} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The figure tables follow the chapters: \file{chNN-*.csv} in \file{docs/report/figures/data/} belongs to Chapter NN. Chapter~\ref{sec:ch03} reads the trace Parquet file through \file{ch03\_extract.py}, Chapters~\ref{sec:ch05}, \ref{sec:ch06} and~\ref{sec:ch09} read the level files of the run folders, Chapter~\ref{sec:ch07} reads the KV-reuse simulation and the HiCache runs of sessions 29a and 29b (their level files are not in git), and Chapter~\ref{sec:ch08} reads the Modal spike files of \file{results/spike/} and the scaling simulation \file{scripts/analysis/autoscale\_sim.py}.
+
+\section{Full result tables}\label{sec:appB}
+
+The tables of this appendix copy \file{docs/reports/final-capacity-summary.md} and the rows of \file{docs/reports/results-slo-table.md} for the final configuration: SGLang with FP8 weights and FP8 KV cache, chunked prefill of 256 tokens, FlashInfer attention and mixed chunks, on the assistant mix with a mean think time of 351.5~s. Attainment is the share of all requests that meet both limits of the tier, failures included; rag and code requests get twice the TTFT limit. A level passes when the mean is at least 0.90 for one seed, or the mean minus the sample standard deviation is at least 0.90 for two or more seeds (Section~\ref{sec:ch01-slo}; \file{scripts/analysis/slo\_table.py}). The multi-seed levels have three seeds, except run 18m, which has two.
+
+\subsection{Edges per layout and tier}\label{sec:appB-edges}
+
+Table~\ref{tab:appB-edges} gives the edge of every layout at every tier with the attainment that decides it.
+
+\begin{table}[htbp]
+\centering\small
+\caption[Capacity edges per layout and tier]{Capacity edges in users $U$, with the attainment at the level that holds and at the lowest level that fails. Users per USD per hour at 0.80~USD per L4-hour, GPU only (assumed). One L4 uses the levels with three seeds; its single runs at 300 and 450 users also pass the relaxed tier (Table~\ref{tab:ch09-edges}). Sources: \file{docs/reports/final-capacity-summary.md}; \file{docs/reports/results-slo-table.md}; Table~\ref{tab:ch09-edges}.}\label{tab:appB-edges}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\linewidth}{@{}l l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X r@{}}
+\toprule
+Layout & Tier & Holds at & Fails at & Users per USD/h \\
+\midrule
+1~$\times$~L4 & standard & 225, borderline ($0.906 \pm 0.017$, 3 seeds; 0.956 in one earlier run) & 260 ($0.886 \pm 0.021$, 3 seeds) & 281 \\
+1~$\times$~L4 & relaxed & 260 ($0.973 \pm 0.020$, 3 seeds) & 560 ($0.804 \pm 0.125$, 3 seeds) & 325 \\
+1~$\times$~L4 & strict & no level & 0.752 at 150 users, the best value (1 run) & -- \\
+2~$\times$~L4 & standard & 640 ($0.931 \pm 0.014$, 3 seeds) & 800 ($0.894 \pm 0.009$, 3 seeds) & 400 \\
+2~$\times$~L4 & relaxed & 800 ($0.981 \pm 0.006$, 3 seeds) & 1,100 (0.844, 1 run) & 500 \\
+2~$\times$~L4 & strict & no level & 0.724 at 520 users, the best value (1 run) & -- \\
+4~$\times$~L4 & standard & 1,200 ($0.924 \pm 0.006$, 3 seeds) & 1,500 (0.838, 1 run) & 375 \\
+4~$\times$~L4 & relaxed & 1,800 (0.930, 1 run) & 2,400 (0.787, 1 run) & 563 \\
+4~$\times$~L4 & strict & no level & 0.770 at 800 users, the best value (1 run) & -- \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Every load level of the final configuration}\label{sec:appB-levels}
+
+Tables~\ref{tab:appB-1l4} to~\ref{tab:appB-l40s} list every level that was run with the final configuration, one table per layout. ``Run'' is the session of the run folder; ``P'' marks the tiers that pass, in the order strict, standard, relaxed. Multi-seed cells are mean $\pm$ sample standard deviation. Requests are the mean over seeds.
+
+\begin{table}[htbp]
+\centering\small
+\caption[Every level of one L4, SGLang]{One L4, SGLang, final configuration. Source: \file{docs/reports/results-slo-table.md}.}\label{tab:appB-1l4}
+\begin{tabular}{@{}r l r l l l l r@{}}
+\toprule
+$U$ & Run & Seeds & strict & standard & relaxed & P & Requests \\
+\midrule
+150 & 8a & 1 & 0.752 & 0.898 & 0.952 & n n y & 294 \\
+225 & 8a & 1 & 0.717 & 0.956 & 1.000 & n y y & 343 \\
+225 & 24a & 3 & $0.647 \pm 0.008$ & $0.906 \pm 0.017$ & $0.986 \pm 0.012$ & n n y & 373 \\
+260 & 12a & 3 & $0.599 \pm 0.009$ & $0.886 \pm 0.021$ & $0.973 \pm 0.020$ & n n y & 468 \\
+300 & 4e & 1 & 0.587 & 0.860 & 0.931 & n n y & 523 \\
+450 & 4e & 1 & 0.459 & 0.842 & 0.982 & n n y & 710 \\
+560 & 12a & 3 & $0.186 \pm 0.056$ & $0.506 \pm 0.149$ & $0.804 \pm 0.125$ & n n n & 962 \\
+600 & 8a & 1 & 0.198 & 0.521 & 0.872 & n n n & 943 \\
+750 & 8a & 1 & 0.045 & 0.140 & 0.327 & n n n & 1,188 \\
+900 & 8a & 1 & 0.001 & 0.009 & 0.042 & n n n & 1,305 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\caption[Every level of one L4, vLLM]{One L4, vLLM with FP8 weights, token budget 256 and Triton linear kernels, for comparison with Table~\ref{tab:appB-1l4}. Source: \file{docs/reports/results-slo-table.md}.}\label{tab:appB-1l4-vllm}
+\begin{tabular}{@{}r l r l l l l r@{}}
+\toprule
+$U$ & Run & Seeds & strict & standard & relaxed & P & Requests \\
+\midrule
+150 & 8b & 1 & 0.724 & 0.901 & 0.949 & n y y & 294 \\
+225 & 8b & 1 & 0.665 & 0.953 & 1.000 & n y y & 343 \\
+300 & 8b & 1 & 0.575 & 0.912 & 0.988 & n y y & 501 \\
+320 & 12b & 3 & $0.535 \pm 0.069$ & $0.861 \pm 0.045$ & $0.961 \pm 0.039$ & n n y & 549 \\
+450 & 7b & 1 & 0.435 & 0.825 & 0.915 & n n y & 741 \\
+600 & 8b & 1 & 0.229 & 0.706 & 0.935 & n n y & 950 \\
+615 & 12b & 3 & $0.169 \pm 0.085$ & $0.565 \pm 0.144$ & $0.802 \pm 0.101$ & n n n & 1,020 \\
+750 & 8b & 1 & 0.092 & 0.367 & 0.574 & n n n & 1,215 \\
+900 & 8b & 1 & 0.006 & 0.037 & 0.111 & n n n & 1,421 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\caption[Every level of two L4]{Two L4, two SGLang replicas behind the length-aware router (threshold 3,000 tokens). Source: \file{docs/reports/results-slo-table.md}.}\label{tab:appB-2l4}
+\begin{tabular}{@{}r l r l l l l r@{}}
+\toprule
+$U$ & Run & Seeds & strict & standard & relaxed & P & Requests \\
+\midrule
+400 & 15c & 1 & 0.722 & 0.916 & 0.946 & n y y & 760 \\
+520 & 15c & 1 & 0.724 & 0.951 & 0.994 & n y y & 889 \\
+520 & 15d & 3 & $0.693 \pm 0.038$ & $0.931 \pm 0.027$ & $0.981 \pm 0.022$ & n y y & 875 \\
+640 & 15f & 3 & $0.632 \pm 0.056$ & $0.931 \pm 0.014$ & $0.991 \pm 0.006$ & n y y & 1,062 \\
+800 & 15c & 1 & 0.502 & 0.882 & 0.977 & n n y & 1,318 \\
+800 & 15f & 3 & $0.546 \pm 0.050$ & $0.894 \pm 0.009$ & $0.981 \pm 0.006$ & n n y & 1,311 \\
+1,100 & 15c & 1 & 0.257 & 0.709 & 0.844 & n n n & 1,826 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\caption[Every level of four L4]{Four L4, two long and two short SGLang replicas, threshold 3,000 tokens, least-loaded inside a group. The level of 1,200 users pools seed 1 of 18g with seeds 2 and 3 of 18m. Sources: \file{docs/reports/results-slo-table.md}; \file{docs/reports/final-capacity-summary.md}; Table~\ref{tab:ch06-summary}.}\label{tab:appB-4l4}
+\begin{tabular}{@{}r l r l l l l r@{}}
+\toprule
+$U$ & Run & Seeds & strict & standard & relaxed & P & Requests \\
+\midrule
+800 & 18e & 1 & 0.770 & 0.956 & 0.990 & n y y & 1,355 \\
+1,200 & 18g, 18m & 3 & 0.669 & $0.924 \pm 0.006$ & 0.974 & n y y & 1,992 \\
+1,500 & 18h & 1 & 0.514 & 0.838 & 0.925 & n n y & 2,627 \\
+1,800 & 18h & 1 & 0.406 & 0.844 & 0.930 & n n y & 3,103 \\
+2,400 & 18h & 1 & 0.191 & 0.636 & 0.787 & n n n & 4,072 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The pooled strict and relaxed values at 1,200 users are the means of the three seeds (Table~\ref{tab:ch06-summary}); the summary file gives only the standard deviation of the standard tier. The variants of four L4 that differ from this layout (one long and three short replicas, sticky routing, a threshold of 4,000 tokens, admission control, and the prefill/decode split) are in Table~\ref{tab:ch06-summary}.
+
+\begin{table}[htbp]
+\centering\small
+\caption[Every level of one L40S]{One L40S, FP8 weights and KV cache, single runs, stopped by hand after about an hour (note 14). SGLang uses chunk 256, vLLM a token budget of 256. The level of 2,700 users (0.000 on every tier, both engines) is left out because the client's event loop lagged by 12 to 15~s. Sources: \file{docs/reports/results-slo-table.md}; \file{docs/report/figures/data/ch09-l40s.csv}.}\label{tab:appB-l40s}
+\begin{tabular}{@{}r l l l l l l r@{}}
+\toprule
+$U$ & Engine & Run & strict & standard & relaxed & P & Requests \\
+\midrule
+450 & SGLang & 9a & 0.988 & 1.000 & 1.000 & y y y & 722 \\
+900 & SGLang & 9a & 0.956 & 0.999 & 1.000 & y y y & 1,500 \\
+1,350 & SGLang & 9a & 0.886 & 0.982 & 1.000 & n y y & 2,204 \\
+1,434 & SGLang & 10a & 0.696 & 0.914 & 0.990 & n y y & 2,371 \\
+1,518 & SGLang & 10a & 0.617 & 0.849 & 0.964 & n n y & 2,574 \\
+1,687 & SGLang & 10a & 0.473 & 0.733 & 0.918 & n n y & 2,818 \\
+2,025 & SGLang & 10a & 0.000 & 0.000 & 0.000 & n n n & 3,148 \\
+\midrule
+450 & vLLM & 9b & 0.983 & 1.000 & 1.000 & y y y & 721 \\
+900 & vLLM & 9b & 0.945 & 0.998 & 1.000 & y y y & 1,499 \\
+1,350 & vLLM & 9b & 0.881 & 0.985 & 1.000 & n y y & 2,203 \\
+1,518 & vLLM & 10b & 0.801 & 0.959 & 0.998 & n y y & 2,579 \\
+1,602 & vLLM & 10b & 0.773 & 0.934 & 0.991 & n y y & 2,659 \\
+1,687 & vLLM & 10b & 0.649 & 0.883 & 0.982 & n n y & 2,823 \\
+2,025 & vLLM & 10b & 0.428 & 0.667 & 0.896 & n n n & 3,428 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Glossary of terms and symbols}\label{sec:appC}
+
+Table~\ref{tab:appC-glossary} collects the terms and symbols that the chapters use, with the section that defines each one.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption[Terms and symbols]{Terms and symbols. Sources: Section~\ref{sec:ch01-slo}; \file{config/slo.yaml}; \file{docs/GLOSSARY.md}.}\label{tab:appC-glossary}
+\renewcommand{\arraystretch}{1.0}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.22\linewidth} >{\raggedright\arraybackslash}X@{}}
+\toprule
+Term or symbol & Meaning \\
+\midrule
+$U$, users & The number of closed-loop users that the load generator runs. Each user sends a turn, waits for the streamed answer, thinks, and sends the next turn with the whole conversation as its prompt (Section~\ref{sec:ch01-slo}). \\
+$C$ & Requests in flight inside the engine at one time; what the GPU sees. \\
+$R$ & Mean response time of a request: queue wait, prefill and the generation of the answer. \\
+$Z$ & Mean think time between the end of an answer and the next turn; 351.5~s in every capacity run (median 103~s), modelled from BurstGPT (Chapter~\ref{sec:ch03}). \\
+$U = C(R+Z)/R$ & Little's law for a closed loop, Eq.~(\ref{eq:ch01-little}); it converts requests in flight into users. \\
+Prefill, decode & The pass that reads the whole prompt and builds the KV cache, and the steps that then generate one token each (Chapter~\ref{sec:ch02}). \\
+TTFT & Time to first token: queue wait plus prefill. \\
+TPOT & Time per output token after the first: the time from the first to the last token divided by the number of output tokens minus one. \\
+SLO tiers & Strict: TTFT 0.5~s and TPOT 30~ms. Standard: 1~s and 50~ms. Relaxed: 2~s and 100~ms. Rag and code requests get twice the TTFT limit (Table~\ref{tab:ch01-tiers}). \\
+Attainment & The share of all requests at a load level that meet both limits of a tier; failed requests count as misses. \\
+Pass rule & A level passes a tier when the attainment is at least 0.90 with one seed, or when the mean minus the sample standard deviation is at least 0.90 with two or more seeds. \\
+Edge & The highest measured level of a layout that passes a tier. It is given with the lowest level above it that fails, because the true edge lies between them. \\
+Borderline & The one-L4 standard cell at 225 users: the mean passes (0.906) but the mean minus the standard deviation (0.889) is just under 0.90. \\
+Load generator & The program that runs the closed-loop users against an engine or the gateway and scores every request. \\
+Simulator & The queue model of Chapter~\ref{sec:ch04}, calibrated with the prefill speed and decode overhead measured on an idle L4. \\
+Scaling simulation & The minute-by-minute cost model of the autoscaler in Chapter~\ref{sec:ch08}; it has no queue. \\
+Paper model & Roofline, KV bytes per token and Little's law with datasheet speeds (Chapter~\ref{sec:ch04}). \\
+Layout & A set of GPUs and the way they serve: one replica per GPU behind a router, tensor parallelism, or a prefill/decode split. \\
+Length-aware routing & Prompts with 3,000 or more estimated tokens go to the long replicas, the others to the short ones (Chapter~\ref{sec:ch06}). \\
+Users per USD per hour & $U_{\mathrm{edge}} / (n\,p)$ with $n$ GPUs at a price $p$ per GPU-hour, Eq.~(\ref{eq:ch09-per-dollar}); $p = 0.80$~USD for an L4, GPU only. \\
+Session & One GPU run of a plan, stored in \file{results/runs/<date-time>\_session<id>\_<plan>}; chapters cite it by its id, for example 24a. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Source notes}\label{sec:appD}
+
+The chapters cite the numbered notes of \file{docs/notes/} as ``note NN''. Each note was written when its work was done, so later notes and the CHANGELOG correct some earlier statements; the chapters use the corrected values. Table~\ref{tab:appD-notes} gives the subject of each note, shortened from its title.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption[Notes of the repository by number]{Notes of \file{docs/notes/}, by number. Source: the first heading of each file.}\label{tab:appD-notes}
+\renewcommand{\arraystretch}{1.0}
+\begin{tabularx}{\linewidth}{@{}r >{\raggedright\arraybackslash}X r >{\raggedright\arraybackslash}X@{}}
+\toprule
+Note & Subject & Note & Subject \\
+\midrule
+01 & Environment setup: Lightning Studios and SGLang & 22 & TensorRT-LLM on one L4: research, design, decision gate \\
+02 & verl, RL post-training and rollout as a serving problem & 23 & Mixture-of-experts spike: Qwen3-30B-A3B FP8 on 2~$\times$~L4 \\
+03 & GPU session 1: feasibility spike and first capacity run & 24 & Serverless GPUs (Modal) for a serving endpoint \\
+04 & GPU session 2: steady-state measurement and the first baseline & 25 & Design of an autoscaling endpoint on Modal L4 \\
+05 & The optimisation techniques, one picture each & 26 & Embedding sidecar on the LLM's L4 \\
+06 & GPU session 3: the assistant mix and the attention backends & 27 & Model selection: Qwen3-4B-Instruct-2507 and Qwen3-Embedding-0.6B \\
+07 & GPU sessions 4 and 4c: FP8, INT4 and the prefix cache & 28 & Vision-language pool: users sending images on one L4 \\
+08 & GPU session 6: multi-LoRA on the FP8 configuration & 29 & Embedding model alone on one L4: maximum load \\
+09 & Sessions 4j, 6g and 7a: pdmux, LoRA backend, vLLM & 30 & System design v1: a fixed fleet of $K$ L4 \\
+10 & Sessions 8 and 9: validating users on the L4 and the L40S & 31 & System design v1: diagrams \\
+11 & Analysis of sessions 8 and 9: the L4 knee and the strict tier & 32 & Free analyses of existing run logs \\
+12 & Paper model against measurement (RQ2) & 33 & System design v2: stateless proxy, shared queue, Batch API \\
+13 & Trace analysis: RQ1 and the 4V table & 34 & Plan of the Modal spike for the proxy design \\
+14 & Sessions 10a and 10b: rough capacity of the L40S & 35 & Results of the Modal spike \\
+15 & Sessions 12a and 12b: final one-L4 capacity with three seeds & 36 & Modal spike in one region; scale-down time \\
+16 & Two L4: three layouts to compare & 37 & Plan of S7, the real engine behind a Modal endpoint \\
+17 & Prefill/decode split on 2~$\times$~L4 over PCIe: design & 38 & Results of S7 \\
+18 & Why the KV transfer of the split failed on 2~$\times$~L4 & 39 & A MacBook with llama.cpp as a serving pool \\
+19 & Prefill/decode split with vLLM on 2~$\times$~L4 & 40 & DuckDB, Polars and PySpark on the trace queries \\
+20 & CPU simulation of KV offload, a shared pool and the split & 41 & How serving frameworks hold, reuse and offload KV \\
+21 & Best-case throughput on one L4 & 42 & AWS serverless endpoint: results of the real-pool cases \\
+43 & Prefill roofline, cost fit and ceiling check & 44 & Built-in limits of SGLang and vLLM as launched \\
+\bottomrule
+\end{tabularx}
+\end{table}

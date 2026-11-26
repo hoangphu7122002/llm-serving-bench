@@ -16,9 +16,10 @@ status / stop act on every account.
 
 Outputs: command output; `session` leaves results in Volume bench-results under runs/<id>_session<N>_<plan>
 and prints the `modal volume get` line. `-n` prints the commands instead of running them. `session` runs
-`bash scripts/run_plan.sh <plan>` in the container (function timeout = hard stop of billing).
+`bash scripts/ops/run_plan.sh <plan>` in the container (function timeout = hard stop of billing).
 The image holds both engine venvs; a plan with VALIDATE_ENGINE=vllm-default uses /opt/vllm
-(scripts/steps/_lib.sh engine_python). TensorRT-LLM (note 22) has its own NGC image: `check --engine trtllm`
+(scripts/ops/steps/_lib.sh engine_python).
+TensorRT-LLM (note 22) has its own NGC image: `check --engine trtllm`
 and `session --image trtllm` run `modal` with BENCH_TRTLLM=1, the only way app.py defines that image.
 NVIDIA Dynamo (plan dynamo-a100): the same with `--engine dynamo` / `--image dynamo` and BENCH_DYNAMO=1.
 --gpu takes any Modal GPU name (L4, L40S, A10G, …; ":N" = N of them).
@@ -146,7 +147,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     r.add_argument("--id", default=time.strftime("%Y%m%d-%H%M"), help="run id (default: now)")
     r.add_argument("--gpu", default="L4", help="e.g. L4, L4:2, L40S (default: %(default)s)")
     r.add_argument("--hours", type=float, default=3.0, help="hard cap (default: %(default)s)")
-    r.add_argument("--driver", help="plan driver (default: scripts/run_plan.sh)")
+    r.add_argument("--driver", help="plan driver (default: scripts/ops/run_plan.sh)")
     r.add_argument(
         "--image",
         choices=["trtllm", "dynamo"],

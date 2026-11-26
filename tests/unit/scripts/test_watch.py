@@ -190,7 +190,8 @@ S4 = watch.Session("4", "quant-cache")
 
 
 def test_session_names_driver_env_log_and_results_from_plan_and_number(tmp_path):
-    assert S4.driver == "scripts/run_plan.sh" and S4.log == "~/session4.log" and S4.results == "results/runs"
+    assert S4.driver == "scripts/ops/run_plan.sh" and S4.log == "~/session4.log"
+    assert S4.results == "results/runs"
     env = S4.env("s1", 1234.5)
     assert env == {
         "SESSION_ID": "s1",
@@ -202,7 +203,8 @@ def test_session_names_driver_env_log_and_results_from_plan_and_number(tmp_path)
     w, _, _ = make(tmp_path, session=S4)
     assert w.marker_dir.endswith("results/runs/s1_session4_quant-cache")
     a = watch.parse_args(["--plan", "quant-cache", "--session", "4"])
-    assert a.hours is None and a.driver == "scripts/run_plan.sh" and not a.dry_run  # None → the plans' caps
+    # None → the plans' caps
+    assert a.hours is None and a.driver == "scripts/ops/run_plan.sh" and not a.dry_run
 
 
 def test_ssh_launch_runs_the_chain_in_tmux_with_a_self_stop_and_a_deadman(monkeypatch):
@@ -211,7 +213,7 @@ def test_ssh_launch_runs_the_chain_in_tmux_with_a_self_stop_and_a_deadman(monkey
     monkeypatch.setattr(remote, "run_full", lambda cmd, timeout: (sent.append(cmd), (0, "", ""))[1])
     remote.launch("abc", 1234.0)
     assert "cat > ~/chain_abc.sh" in sent[0] and "tmux new -d -s session4 'bash ~/chain_abc.sh'" in sent[0]
-    assert "bash scripts/run_plan.sh quant-cache" in sent[0] and "SESSION_NO=4" in sent[0]
+    assert "bash scripts/ops/run_plan.sh quant-cache" in sent[0] and "SESSION_NO=4" in sent[0]
     assert "SESSION_DEADLINE=$(( $(date +%s) + 3600 ))" in sent[0]  # each plan: its own start + its cap
     assert sent[0].count("Studio().stop()") == 2  # the chain's own stop + the deadman's
     assert "tmux new -d -s deadman_abc" in sent[0] and "sleep 5100" in sent[0]  # 3600 + 300 + grace 300 + 900
@@ -223,7 +225,7 @@ S4C = watch.Session("4c", "int4")
 def test_chain_runs_each_plan_in_order_with_its_own_env_cap_and_timeout_then_stops():
     script = watch.chain_script([S4, S4C], "id1", [7200, 3600], stop_cmd="STOP", grace_s=300)
     lines = script.splitlines()
-    runs = [ln for ln in lines if "bash scripts/run_plan.sh" in ln]
+    runs = [ln for ln in lines if "bash scripts/ops/run_plan.sh" in ln]
     assert len(runs) == 2 and "quant-cache" in runs[0] and "int4" in runs[1]
     assert "SESSION_DIR=results/runs/id1_session4_quant-cache" in runs[0] and "+ 7200 ))" in runs[0]
     assert (

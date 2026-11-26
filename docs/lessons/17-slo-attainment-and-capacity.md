@@ -78,7 +78,7 @@ Our runs, September and October 2026: closed-loop users with a lognormal think t
 - Zheng et al., "SGLang: Efficient Execution of Structured Language Model Programs", NeurIPS 2024: https://arxiv.org/abs/2312.07104.
 - Kwon et al., "Efficient Memory Management for Large Language Model Serving with PagedAttention", SOSP 2023: https://arxiv.org/abs/2309.06180.
 - Our runs, September and October 2026: per-request records behind every measured number above.
-<!-- src: docs/reports/results-slo-table.md, docs/lessons/01-anatomy-of-one-l4.md, docs/lessons/08-admission-control.md, docs/notes/15-final-1xl4-capacity.md, CHANGELOG.md, config/slo.yaml -->
+<!-- src: docs/reports/results-slo-table.md, docs/lessons/01-anatomy-of-one-l4.md, docs/lessons/08-admission-control.md, docs/notes/15-final-1xl4-capacity.md, docs/CHANGELOG.md, config/slo.yaml -->
 <!-- runs (stripped on sync): 24a (225, 3 seeds), 8a (225, 1 seed), 12a (260, 560), 18h / 18n (1,500 users on 4 x L4). Prompt-length split 0.92 / 0.94 / 0.79: CHANGELOG 24a line. Late requests scored on latency: in-flight tasks are awaited after the window closes. -->
 
 Written with Claude Code. Numbers checked against the runs under Sources.

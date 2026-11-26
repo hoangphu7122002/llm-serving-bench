@@ -18,7 +18,7 @@ from script_loader import load_script
 
 from measure.adapters.engine import build_command
 
-steps = load_script("plan_steps")
+steps = load_script("ops/plan_steps")
 acc = load_script("vendors/modal/accounts")
 cmp = load_script("analysis/dynamo_compare")
 
@@ -80,7 +80,7 @@ def test_trtllm_smoke_gate_is_the_standard_tpot_limit():
         "record",
         "smoke",
     ]
-    assert "--max-tpot-s" in (ROOT / "scripts/steps/smoke.sh").read_text()
+    assert "--max-tpot-s" in (ROOT / "scripts/ops/steps/smoke.sh").read_text()
 
 
 def test_host_twin_differs_only_in_the_host_tier_ram_and_levels():
@@ -224,9 +224,9 @@ def test_dynamo_plan_checks_nvlink_first_and_runs_three_variants_in_priority_ord
     ]
     assert p["VALIDATE_MODEL"] == "qwen3-4b" and steps.engine_kind(p["VALIDATE_ENGINE"]) == "dynamo"
     assert users(DYN) == [1500, 2250, 3000] and float(p["VALIDATION_MEASURE_S"]) == 300
-    validate = (ROOT / "scripts/steps/validate.sh").read_text()
+    validate = (ROOT / "scripts/ops/steps/validate.sh").read_text()
     assert 'steps topo-ok "$SESSION_DIR/topo.json"' in validate  # no NVLink → no measurement
-    assert 'steps topo-ok "$SESSION_DIR/topo.json"' in (ROOT / "scripts/steps/dynamo-matrix.sh").read_text()
+    assert 'steps topo-ok "$SESSION_DIR/topo.json"' in (ROOT / "scripts/ops/steps/dynamo-matrix.sh").read_text()
 
 
 def test_matrix_variants_rejects_bad_specs():

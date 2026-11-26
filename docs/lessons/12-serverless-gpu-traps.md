@@ -73,7 +73,7 @@ Our runs, October 2026: Modal SDK 1.6.1, L4 GPU, SGLang 0.5.20 and vLLM 0.30.0.
 
 - Modal docs: GPU guide https://modal.com/docs/guide/gpu, preemption https://modal.com/docs/guide/preemption, "truly serverless GPUs" https://modal.com/blog/truly-serverless-gpus.
 - Our runs, October 2026: session logs, a CPU probe and L4 checks behind every number above.
-<!-- src: CHANGELOG.md, docs/notes/24-serverless.md, docs/notes/35-modal-spike-results.md, docs/notes/36-modal-spike-in-region.md -->
+<!-- src: docs/CHANGELOG.md, docs/notes/24-serverless.md, docs/notes/35-modal-spike-results.md, docs/notes/36-modal-spike-in-region.md -->
 <!-- runs (stripped on sync): CHANGELOG Steps 86, 87, 97, 98, 105, 115, 120, 122, 124, 144, 148; sessions 18e, 24a, 25c -->
 
 Written with Claude Code. Numbers checked against the runs under Sources.

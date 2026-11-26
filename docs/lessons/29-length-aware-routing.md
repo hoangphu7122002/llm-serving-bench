@@ -23,7 +23,7 @@ Standard attainment (share of requests meeting the standard SLO tier: first toke
 | 800 | 0.828 | 0.882 | measured, 1 seed |
 
 3 seeds, length-aware: 0.931 mean at 520 and 640 users, 0.894 at 800. Edge about 640 users (measured). On 4 x L4 with 2 long and 2 short replicas: 0.924 +- 0.006 at 1,200 users (3 seeds, measured).
-<!-- src: CHANGELOG.md -->
+<!-- src: docs/CHANGELOG.md -->
 
 ## 1. Head-of-line blocking, with round numbers
 
@@ -84,7 +84,7 @@ Our runs, October 2026: Qwen3-4B-Instruct-2507 FP8 weights and FP8 KV cache, SGL
 - Sarathi-Serve (Agrawal et al., OSDI 2024), chunked prefill and head-of-line interference: https://arxiv.org/abs/2403.02310.
 - DistServe (Zhong et al., OSDI 2024): https://arxiv.org/abs/2401.09670.
 - Our runs, October 2026.
-<!-- src: CHANGELOG.md, docs/notes/16-two-gpu-design.md, docs/notes/11-analysis-l4-knee-gpu-strict-answers.md -->
+<!-- src: docs/CHANGELOG.md, docs/notes/16-two-gpu-design.md, docs/notes/11-analysis-l4-knee-gpu-strict-answers.md -->
 <!-- runs (stripped on sync): CHANGELOG Steps 67, 77, 80, 84, 87, 91; note 16 sections 8, 9. -->
 
 Written with Claude Code. Numbers checked against the runs under Sources.

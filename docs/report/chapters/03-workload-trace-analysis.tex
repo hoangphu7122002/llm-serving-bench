@@ -1,0 +1,353 @@
+\section{Workload: Trace Analysis}\label{sec:ch03}
+
+% \chref{label}{fallback}: \ref to a label of another chapter, or the fallback text while that chapter is a stub
+\makeatletter
+\providecommand{\chref}[2]{\@ifundefined{r@#1}{#2}{\ref{#1}}}
+\makeatother
+
+A capacity study can say how many users one GPU serves only for a stated workload. If every test request has 1,000 prompt tokens and 250 output tokens, the answer holds for that one shape, and a real service never sends one shape. This chapter therefore starts from data: three public request traces with 49.1 million requests in total. We measure how long real requests are, how often they arrive, in what mix and in which conversations, and we turn the result into the workload specification that every later chapter uses. A side result compares DuckDB, Polars and PySpark on the same queries (Section~\ref{sec:ch03-engines}).
+
+\subsection{What a trace is and what we need from it}\label{sec:ch03-what}
+
+A \emph{request trace} is a log of the requests that a real LLM service received. Each row says when a request arrived and how many tokens went in and came out; the traces we use do not contain the text. The cost of a request has two parts (Chapter~\ref{sec:ch01}): the prefill, whose work grows with the number of prompt tokens, and the decode, whose work grows with the number of output tokens. A trace therefore tells us how many prompt and output tokens real users send, and so which phase costs most. We ask five questions:
+
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item How long are prompts and outputs, and how much do requests differ?
+\item Is real traffic prefill-heavy or decode-heavy, and does that change over the day? This is research question~1 of the project.
+\item How fast and how evenly do requests arrive, and how high is the peak?
+\item How much of a prompt repeats the previous turn of the same conversation, so that a cache could reuse it?
+\item How long does a user wait between two requests? This \emph{think time} sets how many users one stream of requests stands for.
+\end{enumerate}
+
+The answers are collected in the \emph{4V} table of Section~\ref{sec:ch03-4v} (volume, variety, velocity and veracity).
+
+\subsection{The three sources}\label{sec:ch03-sources}
+
+Table~\ref{tab:ch03-sources} lists the sources. Two are the Azure LLM inference traces of 2024, one week of a conversation service and one week of a code service~\cite{stojkovic2025dynamollm}. The third is BurstGPT~\cite{wang2024burstgpt}, 110 days of requests to a hosted GPT-3.5 and GPT-4 service. All three are released under the CC-BY-4.0 licence.\footnote{\file{src/workload/README.md}, section ``Request traces''; licence and file sizes as recorded in \file{src/workload/traces/domain.py}.} None of them is the company's own traffic (Section~\ref{sec:ch03-limits}).
+
+\begin{table}[tbp]
+\centering\small
+\caption{The three request traces. ``Kept'' is after the cleaning of Step~0. Rows: \file{data/traces/raw/*.csv} without the header line, and \file{results/traces/lengths.csv}.}\label{tab:ch03-sources}
+\begin{tabularx}{\linewidth}{@{}l r r r l X@{}}
+\toprule
+Source & Data rows & Kept rows & Span & CSV size & What it adds \\
+\midrule
+azure-conv & 27,303,999 & 27,303,999 & 7 days & 1.1~GB & chat-like service, very high volume \\
+azure-code & 16,803,695 & 16,803,695 & 7 days & 0.7~GB & code assistant, long prompts, short answers \\
+burstgpt & 5,344,021 & 4,956,058 & 110 days & 0.23~GB & bursty arrivals, conversation id \\
+\midrule
+pooled & & 49,063,752 & & & 353~MB as one Parquet file \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+BurstGPT loses 387,963 rows (7.3\,\%) because they have zero prompt or zero output tokens. BurstGPT marks a failed request with zero response tokens, and a failed request says nothing about serving cost. ShareGPT, a corpus of chat text, builds the prompts of the load generator elsewhere in the project but is not used here: it has no timestamps and no per-turn token counts (note 13, section 3).
+
+\subsection{Seven steps from CSV files to a workload specification}\label{sec:ch03-pipeline}
+
+The analysis is a fixed pipeline of seven steps (Figure~\ref{fig:ch03-pipeline}). Each step is a small program under \file{src/workload/analysis/} that reads one Parquet file and writes one CSV and one figure into \file{results/traces/}.
+
+\fig{fig-ch03-pipeline.png}{0.8\linewidth}{The seven-step trace pipeline. Step 0 turns three CSV files with different columns into one Parquet file of 49,063,752 rows (353~MB); steps 1 to 6 each read it and write a table and a figure; step 7 exports a workload specification and checks it against the traces.}{fig:ch03-pipeline}
+
+Step~0 maps the three files to one schema of seven columns: \texttt{ts} (seconds since 00:00 of the first day of the trace), \texttt{source}, \texttt{kind} (the label of the trace), \texttt{in\_tok}, \texttt{out\_tok}, and, for BurstGPT only, \texttt{session\_id} and \texttt{elapsed\_s}. It drops the failed rows and stores the result as Parquet, a compressed column format. The 49.1 million rows take 353~MB on disk,\footnote{\file{data/traces/requests.parquet}, 352,774,677 bytes (note 40, section 2).} so the whole trace fits in the memory of a laptop. Steps 1 to 6 are the subject of the next sections. Step~7 exports the numbers as a YAML specification, draws samples from it and compares them with the trace (Section~\ref{sec:ch03-spec}).
+
+\subsection{How long are requests? (Step 1)}\label{sec:ch03-lengths}
+
+The \emph{$p$th percentile} of a quantity is the value that $p\,\%$ of the requests do not exceed: the median (p50) is the typical request, and p90 and p99 describe the long tail. Table~\ref{tab:ch03-lengths} gives them for prompt and output lengths.
+
+\begin{table}[tbp]
+\centering\small
+\caption{Prompt and output lengths in tokens, exact percentiles over all kept rows. Source: \file{results/traces/lengths.csv}.}\label{tab:ch03-lengths}
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+ & Source & Requests & Mean & p50 & p90 & p99 & Max \\
+\midrule
+\multirow{3}{*}{Prompt}
+ & azure-conv & 27,303,999 & 1,631.6 & 928 & 3,830 & 6,683 & 7,999 \\
+ & azure-code & 16,803,695 & 2,511.3 & 1,930 & 6,251 & 7,685 & 7,743 \\
+ & burstgpt   & 4,956,058  & 515.6   & 340   & 884   & 3,482 & 125,591 \\
+\midrule
+\multirow{3}{*}{Output}
+ & azure-conv & 27,303,999 & 105.5 & 41 & 342 & 694 & 1,500 \\
+ & azure-code & 16,803,695 & 22.7  & 8  & 43  & 271 & 5,000 \\
+ & burstgpt   & 4,956,058  & 83.9  & 14 & 144 & 912 & 5,383 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Outputs are one to two orders of magnitude shorter than prompts: the median code request produces 8 tokens and the median conversation request 41, against median prompts of 1,930 and 928 tokens. The old synthetic workload of the project, 1,000 prompt and 250 output tokens, sits near the median of the prompt axis but above the 90th percentile of the output axis for two of the three sources. It was much more decode-heavy than any trace (note 13, section 1). The Azure maxima of 7,999 and 7,743 prompt tokens may reflect a context limit of the services; this is our reading, and the traces do not say. BurstGPT reaches 125,591.
+
+\fig{fig-ch03-lengths-cdf.png}{0.85\linewidth}{Cumulative distribution (CDF) of prompt tokens (left) and output tokens (right): for every length $x$, the share of requests with length $\le x$. Log scale; the dash-dot lines mark the old synthetic workload (1,000 in, 250 out). Source: \file{docs/report/figures/data/ch03-cdf.csv}.}{fig:ch03-lengths-cdf}
+
+Figure~\ref{fig:ch03-lengths-cdf} shows the same distributions as curves. The three prompt curves lie far apart, with BurstGPT shortest and azure-code longest, so no single average describes the pooled trace. The steps in the output curves are real: short outputs take few distinct values (1, 2, 3, \dots\ tokens), and each value holds a visible share of the requests.
+
+\fig{fig-ch03-lengths-heatmap.png}{0.9\linewidth}{Requests in the plane of prompt and output length, per source. Colour is the number of requests per bin on a log scale; bin edges are integers, so a white cell is truly empty. The red star is the old synthetic workload of 1,000 prompt and 250 output tokens. Source: \file{docs/report/figures/data/ch03-hist2d.csv}.}{fig:ch03-lengths-heatmap}
+
+Figure~\ref{fig:ch03-lengths-heatmap} adds the joint view. Most requests (80.4\,\%) have between 100 and 8,000 prompt tokens and fewer than 100 output tokens. Only 9.7\,\% of all requests have 250 or more output tokens, so the old workload sits in the upper tail of the output axis.
+
+Long prompts are few but expensive, because the prefill work grows with the prompt. Figure~\ref{fig:ch03-long-tail} orders the requests from the longest prompt to the shortest and plots the share of all prompt tokens held by the longest $x\,\%$. On the pooled trace the longest 10\,\% of the requests carry 33.7\,\% of the prompt tokens; per source the share is 31.6\,\% (azure-conv), 29.7\,\% (azure-code) and 42.8\,\% (BurstGPT). One request in ten thus carries a third of the prompt tokens, which is why Chapter~\ref{sec:ch06} routes requests by prompt length.
+
+\fig{fig-ch03-long-tail.png}{0.75\linewidth}{Share of all prompt tokens carried by the longest $x\,\%$ of requests (log-log). Requests of equal length share the tokens of their group evenly. The grey diagonal is a trace in which every request has the same length. Source: \file{docs/report/figures/data/ch03-lorenz.csv}.}{fig:ch03-long-tail}
+
+\subsection{Three request classes (Step 2)}\label{sec:ch03-classes}
+
+A serving system is easier to reason about with a few classes than with 49 million shapes. Step~2 labels every request by a fixed rule. Every azure-code request is \textbf{code}. A request with at least 2,048 prompt tokens and at most 100 output tokens is \textbf{rag}, named after retrieval-augmented generation, whose prompts are long and answers short; the traces cannot show whether documents were retrieved. Everything else is \textbf{chat}. The thresholds are our modelling choice.\footnote{\file{src/workload/analysis/s2_classes/domain.py}, \texttt{RAG\_MIN\_PROMPT = 2048} and \texttt{RAG\_MAX\_OUT = 100}.} Table~\ref{tab:ch03-classes} gives the result: rag has the longest prompts and short answers, chat the shortest prompts and the longest answers.
+
+\begin{table}[tbp]
+\centering\small
+\caption{Request classes on the pooled trace, lengths in tokens. Sources: \file{results/traces/classes.csv} and \file{class_lengths.csv}.}\label{tab:ch03-classes}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Class & Requests & Share & Prompt p50 & Prompt p90 & Output p50 & Output p90 \\
+\midrule
+chat & 28,162,804 & 57.4\,\% & 588 & 2,668 & 43 & 353 \\
+rag  & 4,097,253  & 8.4\,\%  & 3,348 & 6,004 & 15 & 61 \\
+code & 16,803,695 & 34.2\,\% & 1,930 & 6,251 & 8 & 43 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The class shares move with the threshold: at 1,024, 2,048 and 4,096 prompt tokens rag is 15.7\,\%, 8.4\,\% and 3.0\,\% of the pooled requests.\footnote{\file{docs/report/figures/data/ch03-class-threshold.csv}: 7,690,129, 4,097,253 and 1,480,052 of 49,063,752.} A $k$-means clustering with $k = 3$ on log prompt and log output length (1 million sampled rows) agrees with the rule on only 61.8\,\% of the rows (note 13, section 6). Part of the disagreement is built in: code is defined by its source, so no clustering on shape can recover it. We did not repeat the comparison on chat against rag alone. Either way, Figure~\ref{fig:ch03-classes} shows the classes as regions of one continuous cloud, which we use as labels.
+
+\fig{fig-ch03-classes.png}{0.85\linewidth}{Left: class shares per source. Azure-code is entirely code by definition; BurstGPT is 99.2\,\% chat and 0.8\,\% rag. Right: the rule drawn on 14,000 sampled requests. Sources: \file{results/traces/classes.csv}, \file{docs/report/figures/data/ch03-class-sample.csv}.}{fig:ch03-classes}
+
+\subsection{Prefill-heavy or decode-heavy? (Step 3)}\label{sec:ch03-pd}
+
+Research question~1 can be answered by counting tokens or by estimating GPU time, and the two counts disagree.
+
+By tokens the answer is clear. The pooled trace has 89,302,855,806 prompt tokens and 3,677,987,442 output tokens, a ratio of 24.3 to 1, so 96.0\,\% of all tokens are prompt tokens (\file{results/traces/prefill_decode.csv}). Every class is prefill-heavy by this count (Table~\ref{tab:ch03-pd}).
+
+A prompt token and an output token do not cost the same GPU time, however, and that cost has to come from a model. Step~3 uses the paper model of Chapter~\ref{sec:ch04}, a roofline of Qwen3-4B on one L4, applied to the typical request of each class. The prefill cost per token is the prefill time of the class-median prompt divided by its tokens. The decode cost per token is one decode step of 16 requests at the class-median context, divided by 16.\footnote{\texttt{token\_cost} in \file{src/workload/analysis/s3_prefill_decode/domain.py}; the batch of 16 is the 16-user baseline of the project.} We evaluate this model in two versions:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt,label=(\alph*)]
+\item \emph{Datasheet}: bf16 weights and KV cache at the peak FLOP/s and bandwidth of the L4 datasheet. This is what Step~3 and note 13 report.
+\item \emph{Calibrated}: FP8 weights and KV cache, the configuration of the capacity runs, corrected by the two numbers that note 12 (section 4) measured on an idle L4 (SGLang, chunked prefill of 256 tokens, run 8a, 167 requests). Prefill ran at 0.197~ms per prompt token (checked on first turns, Section~\ref{sec:ch04-fit}), which is 16.9\,\% of the FP8 peak. A lone request decoded at a TPOT of 21.6~ms at a context of 1,486 tokens, 7.8~ms more per step than the roofline. We apply both with \file{src/predict/domain/calibration.py}.
+\end{enumerate}
+The script \file{docs/report/figures/src/ch03_calibrated.py} recomputes both versions from the per-class sums of Step~3 and writes \file{docs/report/figures/data/ch03-pd-*.csv}. An FP8 model at datasheet speeds gives exactly the shares of the bf16 one, because FP8 halves the time of both phases; the difference between (a) and (b) comes from the calibration alone.
+
+\begin{table}[tbp]
+\centering\small
+\caption{Per-token GPU cost and prefill share on one L4, by class. GPU time is modelled with the paper model at a decode batch of 16 and the class-median lengths: (a) bf16 at datasheet speeds, (b) FP8 calibrated with note 12. ``Pooled'' sums the whole trace; ``sent mix'' weights the class means of the trace with the request mix of our specification (76.6\,\% chat, 13.4\,\% rag, 10\,\% code). Sources: \file{results/traces/prefill_decode.csv}, \file{docs/report/figures/data/ch03-pd-costs.csv} and \file{ch03-pd-shares.csv}.}\label{tab:ch03-pd}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+ & chat & rag & code & pooled & sent mix \\
+\midrule
+Prefill cost (ms per token), (a) & 0.066 & 0.066 & 0.066 & & \\
+Decode cost (ms per token), (a)  & 1.975 & 3.325 & 2.627 & & \\
+Prefill cost (ms per token), (b) & 0.197 & 0.197 & 0.197 & & \\
+Decode cost (ms per token), (b)  & 1.477 & 2.152 & 1.803 & & \\
+\midrule
+Prefill share of tokens          & 90.8\,\% & 99.4\,\% & 99.1\,\% & 96.0\,\% & 94.6\,\% \\
+Prefill share of GPU time, (a)   & 25.0\,\% & 76.3\,\% & 73.7\,\% & 43.7\,\% & 36.3\,\% \\
+Prefill share of GPU time, (b)   & 56.9\,\% & 93.6\,\% & 92.4\,\% & 75.8\,\% & 69.6\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A median chat request shows how the two versions differ. It has 588 prompt and 43 output tokens. At datasheet speeds its prefill takes $588 \times 0.066 = 39$~ms and its decode $43 \times 1.975 = 85$~ms, so prefill is 31\,\% of its GPU time although 93\,\% of its tokens are prompt tokens. With the calibrated speeds prefill takes $588 \times 0.197 = 116$~ms and decode $43 \times 1.477 = 64$~ms, and prefill becomes 65\,\% of the time. Prefill is 5.9 times slower than its datasheet roofline, decode only 1.5 times at this batch, so calibration shifts the whole split toward prefill.
+
+Table~\ref{tab:ch03-pd} and Figure~\ref{fig:ch03-prefill-decode} give the class totals. With datasheet speeds the pooled trace spends 43.7\,\% of its GPU time in prefill, chat is decode-bound (75\,\% of its time) and rag and code are prefill-bound. With the calibrated speeds prefill takes three quarters of the GPU time (75.8\,\%); rag and code are above 90\,\% and chat is close to even (56.9\,\%). The mix that our load generator sends, with only 10\,\% code, has a lower prefill share in both versions (36.3\,\% and 69.6\,\%).
+
+\fig{fig-ch03-prefill-decode.png}{0.8\linewidth}{Prefill share per class, counted three ways: by tokens, by modelled GPU time at datasheet speeds (bf16), and by modelled GPU time calibrated with the measured prefill speed and decode overhead of note 12 (FP8). Decode batch 16. Source: \file{docs/report/figures/data/ch03-pd-shares.csv}.}{fig:ch03-prefill-decode}
+
+We take the calibrated version as the better estimate for the engine we ran: with the same two numbers and nothing refitted, it predicted the prefill speed on the L40S to within 3\,\% (note 12, section 4). Two assumptions of Step~3 remain. The class-median lengths stand for every request of a class. The decode batch of 16 matters more: a larger batch shares each decode step among more requests and makes decode cheaper per token. With calibration the pooled prefill share is 46.5\,\% at a batch of 4, 62.6\,\% at 8 and 84.7\,\% at 32; at datasheet speeds it is 18.5\,\%, 30.1\,\% and 56.6\,\% (\file{docs/report/figures/data/ch03-pd-batch.csv}). The answer to research question~1 is therefore: prefill-heavy by tokens (24 to 1); by GPU time about half and half with datasheet speeds and about three quarters prefill with the measured speeds, at a batch of 16.
+
+The second half of the question asks whether the split changes over the day. Figure~\ref{fig:ch03-hour-mix} folds all days onto 24 hours of the trace clock. The token share barely moves (94.4\,\% to 97.2\,\%). The GPU-time share moves from 35.6\,\% (hours 08 to 10) to 51.8\,\% (hours 19 and 20) at datasheet speeds, and from 68.9\,\% to 81.4\,\% calibrated (\file{docs/report/figures/data/ch03-pd-hourly.csv}). Within a class the share hardly changes; chat stays between 24.2\,\% and 25.7\,\% (datasheet) or 55.9\,\% and 57.9\,\% (calibrated) all day. The swing comes from the mix of classes: code requests rise from 11\,\% of the requests at 08:00--09:00 to 51\,\% at 19:00--20:00. The hours mix three services, the Azure traces over 7 days and BurstGPT over 110 days, so this is a property of the pooled data and not the daily rhythm of one company.
+
+\fig{fig-ch03-hour-mix.png}{0.9\linewidth}{Hour of day, all days folded. Left: requests per hour by class (bars) and the share of code requests (line). Right: pooled prefill share by tokens and by modelled GPU time in the two versions of Table~\ref{tab:ch03-pd}. Sources: \file{results/traces/prefill_decode.csv}, \file{docs/report/figures/data/ch03-pd-hourly.csv}.}{fig:ch03-hour-mix}
+
+For the design this means that work on prefill pays under either model for rag and code, and under the calibrated model for every class: chunked prefill, routing by prompt length and a prefix cache all reduce prefill work or its stalls. Decode speed matters mainly for chat and for the TPOT limit, where FP8 weights and KV cache and a larger batch help. Chapters~\ref{sec:ch05} to~\ref{sec:ch07} test these techniques.
+
+\subsection{How requests arrive (Step 4)}\label{sec:ch03-arrivals}
+
+Step~4 measures the arrival rate in requests per minute (rpm) and two peak factors: the busiest minute and the busiest hour, each divided by the mean. It also measures how even the arrivals are. If requests arrived independently at a constant average rate (a \emph{Poisson process}), the gaps between them would follow an exponential distribution, whose \emph{coefficient of variation} (CV, the standard deviation of the gaps divided by their mean) is exactly 1. A CV above 1 means that requests come in clumps with quiet stretches between them. A clump fills the queue even when the average load is low.
+
+\begin{table}[tbp]
+\centering\small
+\caption{Arrival statistics per source. Source: \file{results/traces/arrivals.csv}.}\label{tab:ch03-arrivals}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Source & Hours & Mean rpm & Peak rpm & Peak min.\ $\div$ mean & Peak hour $\div$ mean & Gap CV \\
+\midrule
+azure-conv & 168   & 2,709 & 5,112 & 1.89  & 1.66  & 1.69 \\
+azure-code & 168   & 1,667 & 5,884 & 3.53  & 3.01  & 1.96 \\
+burstgpt   & 2,640 & 31    & 918   & 29.34 & 19.87 & 17.23 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Every source in Table~\ref{tab:ch03-arrivals} has a CV above 1, so none is Poisson. In the busiest minute the code service received 5,884 requests, 3.5 times its mean of 1,667 rpm. Over an hour the Azure services peak at 1.7 to 3.0 times their mean. Our capacity is counted in users, not requests per minute. A user sends about one request per $R + Z$ seconds, so an hour with 1.7 to 3.0 times the mean request rate holds 1.7 to 3.0 times as many active users. This assumes that think time does not change over the day, which the traces cannot show. BurstGPT is a small service (31 rpm) with a peak hour 19.9 times its mean. A small service has larger relative peaks, so we do not use the BurstGPT factor for the company.
+
+BurstGPT timestamps are whole seconds. As a result 66.3\,\% of its gaps are exactly zero, against 0.002\,\% and 0.0007\,\% for the two Azure traces, whose timestamps have sub-second resolution (\file{docs/report/figures/data/ch03-gaps-stats.csv}). Part of its CV of 17.2 is therefore the resolution of the clock. The peak factors count requests per minute and are not affected.
+
+\fig{fig-ch03-arrivals-long.png}{0.85\linewidth}{Request rate over the whole trace. Top: the two Azure traces over 7 days, hourly mean. Bottom: BurstGPT over 110 days, log scale, hours without requests not drawn. Source: \file{docs/report/figures/data/ch03-hourly.csv}.}{fig:ch03-arrivals-long}
+
+Figures~\ref{fig:ch03-arrivals-long} and~\ref{fig:ch03-arrivals-day} show the rate over the week and over one day. The code service has a strong daily cycle, from a trough of 151 rpm to a peak hour of 5,018 rpm, while the conversation service is flatter. BurstGPT has no regular rhythm: it alternates between quiet stretches and bursts more than a hundred times the median hour.
+
+\fig{fig-ch03-arrivals-day.png}{0.85\linewidth}{Left: day 3 of each trace, minute by minute (log scale). Right: the daily profile, the load of each hour of day divided by the mean load, all days folded. Sources: \file{docs/report/figures/data/ch03-minutely-day3.csv}, \file{ch03-hourly.csv}.}{fig:ch03-arrivals-day}
+
+Our load generator is closed-loop: a fixed number of simulated users, each sending a request after a think time (Section~\chref{sec:ch01-slo}{1.2}). It does not replay the timestamps of the trace, so the measured capacity holds for a load less bursty than the Azure traces. The runs still see chance clusters of independent users. On one L4 the 150-user level scores below the 225-user level because of one such cluster, with a median of 5 requests in flight; replaying the measured arrivals in the simulator reproduces this dip (notes 11, section A, and 12, section 3).
+
+Figure~\ref{fig:ch03-bursts} looks at the scale of seconds. For the Azure traces the rate per second stays near its mean with visible waves, and the gap histogram has many more very short gaps than a Poisson process: requests arrive in tight groups. For BurstGPT the tall bar on the left holds the zero gaps, and the second bar at one second is the next whole-second tick.
+
+\fig{fig-ch03-bursts.png}{0.85\linewidth}{Left: requests per second in the first 10 minutes of the busiest hour. Right: histogram of the gaps between consecutive requests, with the exponential gaps of a Poisson process of the same mean; gaps below $10^{-4}$~s, including zero gaps, are counted in the first bin. Sources: \file{docs/report/figures/data/ch03-persecond-window.csv}, \file{ch03-gaps.csv}.}{fig:ch03-bursts}
+
+\subsection{Sessions and prefix-cache potential (Step 5)}\label{sec:ch03-sessions}
+
+Chat users hold conversations. If each new turn re-sends the earlier turns as part of its prompt, a prefix cache (Section~\ref{sec:ch02-prefix}) can skip most of the prefill. Only BurstGPT carries a conversation identifier, so Step~5 uses its 55,295 sessions with 231,761 requests (Table~\ref{tab:ch03-sessions}, Figure~\ref{fig:ch03-sessions}). Of the sessions, 35.1\,\% have one turn, 80.4\,\% at most five and 92.2\,\% at most ten; 1,434 sessions (2.6\,\%) have twenty or more.
+
+\begin{table}[tbp]
+\centering\small
+\caption{Conversation length, prompt growth and the share of the prompt already present in the previous turn, BurstGPT. Source: \file{results/traces/sessions.csv}.}\label{tab:ch03-sessions}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Turn & 1 & 2 & 3 & 4 & 5 & 6 and later \\
+\midrule
+Sessions at this turn & 55,295 & 35,891 & 24,584 & 17,916 & 13,675 & 10,822 (turn 6) \\
+Mean prompt tokens & 178 & 534 & 899 & 1,262 & 1,610 & about 1,580 \\
+Prompt seen in turn before & 0\,\% & 81.1\,\% & 88.7\,\% & 92.0\,\% & 93.9\,\% & about 98\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The share in the last row is computed from token counts alone, as $\min(\mathit{in}_{k-1} + \mathit{out}_{k-1},\ \mathit{in}_k)$ divided by $\mathit{in}_k$ for turn $k$.\footnote{\file{src/workload/analysis/s5_sessions/domain.py}.} It assumes that each prompt extends the previous turn unchanged. Over all requests it gives 90.4\,\% of the prompt tokens as re-sent history. A third turn, for example, has a mean prompt of 899 tokens, of which $899 \times 0.887 \approx 797$ were in the previous turn, so a perfect prefix cache would run prefill on 102 tokens instead of 899. Without the text we cannot check the assumption. The mean prompt grows by about 350 tokens per turn until turn 5 and then stays near 1,580 tokens. This flat length could be a length cut of the logging system or a client that drops the oldest turns (a sliding window). In the second case the prefix changes every turn and the true reuse is far below 98\,\%. The 90.4\,\% is therefore an upper bound on the saving of a prefix cache.
+
+\fig{fig-ch03-sessions.png}{0.85\linewidth}{Left: number of sessions with a given number of turns (bars, log scale) and the cumulative share (line). Right: mean prompt length by turn (blue) and the share of that prompt already present in the previous turn (red). Source: \file{results/traces/sessions.csv}.}{fig:ch03-sessions}
+
+The prefix hit rates measured in our own capacity runs are much lower, 13 to 15\,\% in levels of 10 minutes (notes 07, section 4, and 09) and 16 to 23\,\% after a warm-up of 20 minutes (Chapter~\ref{sec:ch07}). Several causes are possible. A level is short against a mean think time of almost 6 minutes, so few users return for a second turn. The chat sessions of our specification have a median of 2 turns. Rag and code requests, 23.4\,\% of the requests we send, have a single turn. The length of a follow-up message is a placeholder (Section~\ref{sec:ch03-spec}). We did not measure which of these dominates.
+
+\subsection{Think time (Step 6)}\label{sec:ch03-think}
+
+The \emph{think time} $Z$ is the time between receiving an answer and sending the next request. No trace records it. We approximate it by the gap between the end of one answer and the next request of the same BurstGPT session. Of 176,466 gaps we keep 162,957. We drop 60 negative gaps and 13,449 gaps longer than one hour (7.7\,\% together), because a gap longer than an hour is a new visit rather than a pause (note 13, section 4).
+
+\begin{table}[tbp]
+\centering\small
+\caption{Think time between consecutive requests of a session, in seconds. The rows group the gaps by the turn they end at. Source: \file{results/traces/think_time.csv}.}\label{tab:ch03-think}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Gaps & Kept & Median & p90 & Mean \\
+\midrule
+all              & 162,957 & 103 & 1,032 & 351.5 \\
+ending at turn 2 & 33,521  & 78  & 955   & 318.7 \\
+turns 3 to 5     & 51,558  & 118 & 1,142 & 382.7 \\
+turns 6 and later & 77,878 & 105 & 998   & 345.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The typical pause is 103~s but the mean is 351.5~s, because a few very long pauses pull the mean up (Table~\ref{tab:ch03-think}, Figure~\ref{fig:ch03-think-time}). The gap includes the time to read the answer, so it overstates pure thinking, and it comes from the API and bot users of BurstGPT, who are not necessarily staff of a company. Think time enters the user count through Eq.~(\chref{eq:ch01-little}{1}) of Chapter~\ref{sec:ch01}: when $Z$ is much larger than the response time $R$, the number of users grows almost in proportion to $Z$.
+
+\fig{fig-ch03-think-time.png}{0.75\linewidth}{Think time of the 162,957 kept gaps: share of gaps per decade of $Z$ (bars, log scale) and the cumulative share (red line). Bin edges lie half-way between whole seconds, since BurstGPT records whole seconds; a gap of 0~s is counted with 1~s. Source: \file{docs/report/figures/data/ch03-think-hist.csv}.}{fig:ch03-think-time}
+
+\subsection{From traces to a workload specification (Step 7)}\label{sec:ch03-spec}
+
+Step~7 writes the specification \file{workloads/specs/assistant-mix.yaml}, from which every capacity run draws its requests. For each class it stores the median, p90 and maximum of the first prompt and of the output, each drawn from a lognormal clipped to its maximum. Chat and rag lengths are fitted on azure-conv, code lengths on azure-code. The \texttt{share} of a class is a share of \emph{sessions}: chat 0.4673, rag 0.3048 and code 0.2279. Chat sessions have a median of 2 turns and a mean of 3.74, rag and code sessions one turn, so the request mix is 76.6\,\% chat, 13.4\,\% rag and 10\,\% code. The ratio of chat to rag comes from azure-conv; \emph{the code share of 10\,\% is an assumption}, because no trace says how much code an internal assistant receives. The length of a follow-up message (a median of 60 tokens for chat) is a placeholder, since the traces carry no turn text. Think time is one truncated lognormal with a median of 116~s, a p90 of 1,567~s and a cap of 3,600~s, chosen so that the truncated distribution has the median of 103~s and the p90 of 1,032~s of the trace.\footnote{Header and values of \file{workloads/specs/assistant-mix.yaml}; note 13, section 4.}
+
+As sent by the load generator, with the history of multi-turn chats included, the mean request has 2,004 prompt tokens and 96 output tokens (note 12). Chat prompts in the runs have a median of about 855 tokens, against 631 for the first turn of the specification, because the history is part of the prompt (note 13, section 6). With the class means of the trace, this mix is 94.6\,\% prompt tokens, and prefill takes 36.3\,\% of the GPU time at datasheet speeds and 69.6\,\% calibrated (Table~\ref{tab:ch03-pd}).
+
+To check the fit, Step~7 compares 200,000 draws from the specification with 200,000 trace rows per class. The test is the \emph{Kolmogorov--Smirnov (KS) statistic}, the largest vertical gap between two CDFs, between 0 (identical) and 1 (disjoint).
+
+\begin{table}[tbp]
+\centering\small
+\caption{Specification against the traces, 200,000 samples each, lengths in tokens. Source: \file{results/traces/validation.csv}.}\label{tab:ch03-ks}
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+Class & Quantity & KS & Trace p50 & Spec p50 & Trace p90 & Spec p90 \\
+\midrule
+chat & prompt & 0.161 & 631 & 631 & 2,828 & 2,819 \\
+chat & output & 0.051 & 46 & 46 & 371 & 369 \\
+rag  & prompt & 0.139 & 3,354 & 3,355 & 5,991 & 5,992 \\
+rag  & output & 0.217 & 15 & 15 & 60 & 60 \\
+code & prompt & 0.077 & 1,936 & 1,931 & 6,258 & 6,256 \\
+code & output & 0.057 & 8 & 8 & 43 & 43 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Median and p90 match in Table~\ref{tab:ch03-ks} by construction, since the lognormal is fitted to them; only the KS statistic tests the shape. The chat trace median is 631 tokens here and 588 in Table~\ref{tab:ch03-classes}, because the specification fits chat on azure-conv rows only. The KS values of 0.05 to 0.22 come from the clipped lognormal, which is not the exact shape of the data. The largest gaps are the short rag outputs (0.217, where many requests have exactly three tokens) and the chat prompts (0.161), as Figure~\ref{fig:ch03-spec-vs-trace} shows. The lognormal also draws 13.7\,\% of rag first prompts below 2,048 tokens, which the class rule would label chat.\footnote{200,000 draws from the specification with \file{src/workload/spec/domain/spec.py}, seed 0.} We report these mismatches and do not refit, so that earlier runs stay reproducible (note 13, section 6).
+
+\fig{fig-ch03-spec-vs-trace.png}{0.85\linewidth}{CDF of the trace (solid) and of the specification (dashed) for each class (columns) and quantity (rows), log axes; the KS value is in each title. Sources: \file{docs/report/figures/data/ch03-spec-trace-sample.csv}, \file{results/traces/validation.csv}.}{fig:ch03-spec-vs-trace}
+
+\subsection{DuckDB, Polars and PySpark on the same queries}\label{sec:ch03-engines}
+
+The project belongs to a big-data course, so we asked which tool suits an analysis of 49 million rows (353~MB as Parquet). \emph{Polars} is a DataFrame library written in Rust, in-process and multi-threaded, with a lazy API that plans a query before running it. \emph{DuckDB}~\cite{raasveldt2019duckdb} is an embedded columnar SQL database that reads Parquet directly. \emph{Apache Spark}~\cite{zaharia2012rdd} is a distributed engine on the Java virtual machine; we ran it in local mode, with threads instead of executors on one machine, which is not the setting it is built for.
+
+We ran three queries (note 40, sections 1 to 3).\footnote{Harness: \file{scripts/analysis/engine_compare.py}.} Q1 computes the exact p50, p90 and p99 of prompt and output tokens per source. Q2 counts requests per minute per source and reports the peak, the mean and their ratio. Q3 computes the prefill share by tokens per source and hour of day. Each pair of engine and query ran three times, each time in a fresh process, and we kept the median wall time and the peak memory of the process tree. All three tools returned the same numbers on every query (relative tolerance $10^{-6}$).
+
+\begin{table}[tbp]
+\centering\small
+\caption{Wall time of three runs and peak memory on 49,063,752 rows. One Apple M1 Pro with 16~GB, DuckDB 2.0.0, Polars 1.44.2, PySpark in local mode on Java 17, warm file cache; the Spark start-up of 3.5 to 4.7~s is not included. Source: note 40, section 3.}\label{tab:ch03-engines}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Query & Engine & Run 1 (s) & Median (s) & Best (s) & Peak memory (MB) \\
+\midrule
+Q1 percentiles & DuckDB & 8.40  & 4.95 & 4.50 & 2,481 \\
+               & Polars & 2.46  & 3.00 & 2.46 & 2,834 \\
+               & Spark  & 18.25 & 5.25 & 4.36 & 1,320 \\
+\midrule
+Q2 per minute  & DuckDB & 0.32 & 0.28 & 0.26 & 212 \\
+               & Polars & 1.19 & 0.55 & 0.52 & 1,910 \\
+               & Spark  & 4.56 & 1.22 & 1.12 & 1,389 \\
+\midrule
+Q3 per hour of day & DuckDB & 0.36 & 0.33 & 0.28 & 273 \\
+                   & Polars & 4.00 & 4.00 & 2.76 & 3,653 \\
+                   & Spark  & 4.38 & 1.62 & 1.21 & 1,590 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On the two grouping queries DuckDB was fastest, with medians of 0.28 and 0.33~s against 0.55 and 4.00~s for Polars and 1.22 and 1.62~s for Spark, and it used the least memory: 212~MB on Q2 against 1,910~MB for Polars (Table~\ref{tab:ch03-engines}, Figure~\ref{fig:ch03-engines}). We did not profile why. On exact percentiles the three were close, 3.00 to 5.25~s; DuckDB and Polars used 2.5 to 2.8~GB there and Spark 1.3~GB. The first run was the slowest of the three for Spark (2.7 to 3.7 times its median, 18~s on Q1) and for DuckDB (up to 1.7 times, on Q1), but not always for Polars. Every run starts a fresh process, so the cause must lie outside it, for example in operating-system or file caches; we did not isolate it. Spark on one machine was not faster than the single-node tools and adds 3.5 to 4.7~s of start-up. For the project we used DuckDB for grouping queries and Polars for step-by-step pipelines, and no cluster. The order of the tools was the same in all three runs. The decimals carry less weight, because the laptop was not idle, there were only three runs, the file cache was warm and Spark used its default partitioning.
+
+\fig{fig-ch03-engines.png}{0.8\linewidth}{Median wall time (left, log scale) and peak memory (right) of the three engines on the three queries. Source: \file{docs/report/figures/data/ch03-engine-compare.csv}, copied from note 40, section 3.}{fig:ch03-engines}
+
+\subsection{Attainment by prompt length in a real run}\label{sec:ch03-attain}
+
+One more result links the long tail of the trace to a measurement. The SLO tiers, attainment and the pass rule are defined in Section~\chref{sec:ch01-slo}{1.2}; rag and code requests get twice the TTFT limit of chat (1~s, 2~s and 4~s for strict, standard and relaxed). Table~\ref{tab:ch03-attain} splits run 24a on 1~$\times$~L4 at 225 users, three seeds with 1,120 requests in all, by prompt length.
+
+\begin{table}[tbp]
+\centering\small
+\caption{Median TTFT and share of requests meeting each tier, by prompt length; 1~$\times$~L4, 225 users, run 24a, 3 seeds pooled. Source: note 32, section 2.}\label{tab:ch03-attain}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Prompt tokens & Requests & TTFT p50 (s) & Strict & Standard & Relaxed \\
+\midrule
+under 1,000     & 443   & 0.13 & 0.76 & 0.92  & 0.98 \\
+1,000 to 2,999  & 411   & 0.42 & 0.69 & 0.94  & 0.99 \\
+3,000 and more  & 266   & 1.02 & 0.32 & 0.79  & 0.99 \\
+all             & 1,120 & 0.40 & 0.63 & 0.896\rlap{\footnotemark} & 0.985 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\footnotetext{Pooled over the 1,120 requests and recomputed from the logs; the mean of the three seeds is $0.906 \pm 0.017$. Note 32 attributes the gap to a small difference in the TPOT calculation.}
+
+The 266 requests with 3,000 or more prompt tokens, 24\,\% of the run, meet the standard tier in 79\,\% of cases, while shorter prompts pass it (0.92 and 0.94). Their median TTFT of 1.02~s is above the 1~s limit of chat yet compatible with 79\,\% attainment, because many of these requests are rag or code requests with a limit of 2~s. In the specification, 8.0\,\% of all requests are rag and 3.1\,\% are code requests with 3,000 or more prompt tokens, about half of this group; the run logs we hold do not record the class.\footnote{Shares of first prompts of 3,000 tokens or more in 200,000 draws: rag 59.6\,\%, code 31.4\,\%; times the request shares 13.4\,\% and 10\,\%.} The long tail of Figure~\ref{fig:ch03-long-tail} thus has a measured cost, which the split of long and short prompts in Chapter~\ref{sec:ch06} addresses.
+
+\subsection{Summary: the 4V view and what it means for the design}\label{sec:ch03-4v}
+
+Table~\ref{tab:ch03-4v} collects the answers in the 4V view of the course.
+
+\begin{table}[tbp]
+\centering\small
+\caption{The four Vs of the pooled trace. Sources: Tables~\ref{tab:ch03-sources} to~\ref{tab:ch03-arrivals} and note 13, section 5.}\label{tab:ch03-4v}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Volume & 49,063,752 requests (27.3 million azure-conv, 16.8 million azure-code, 5.0 million BurstGPT); 93.0 billion tokens (89.3 billion prompt, 3.7 billion output); 353~MB as Parquet; 7 days (Azure) and 110 days (BurstGPT) \\
+Variety & median prompt 340 (BurstGPT), 928 (azure-conv) and 1,930 (azure-code) tokens; p99 3,482 to 7,685, maximum 125,591; median output 8 to 41, p99 271 to 912; classes chat 57.4\,\%, code 34.2\,\%, rag 8.4\,\% \\
+Velocity & mean 31 to 2,709 requests per minute; peak hour 1.7, 3.0 and 19.9 times the mean; gap CV 1.7, 2.0 and 17 (BurstGPT whole-second timestamps) \\
+Veracity & no think time in any trace (modelled from BurstGPT gaps); a session id only in BurstGPT; token counts, no text \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+What the traces tell the serving design:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item Real traffic is prefill-heavy by tokens (24 to 1). By modelled GPU time prefill takes 43.7\,\% at datasheet speeds and 75.8\,\% with the measured speeds (decode batch 16). A workload of 1,000 prompt and 250 output tokens was far too decode-heavy, so the capacity numbers of this report use the trace-derived mix.
+\item The longest 10\,\% of the prompts carry 33.7\,\% of the prompt tokens, and in a real run the requests with 3,000 or more prompt tokens are the ones that miss the standard tier. Routing by length (Chapter~\ref{sec:ch06}) addresses them.
+\item In BurstGPT conversations, 90.4\,\% of the prompt tokens repeat the previous turn. This is an upper bound on prefix reuse, which our short runs reach only in small part (Chapters~\ref{sec:ch05} and~\ref{sec:ch07}).
+\item Think time sets the user count. With a median of 103~s and a mean of 351.5~s, 225 users kept only 1.7 to 2.2 requests in flight on average at the one-L4 edge, about 100 to 130 users per request in flight (note 32, section 3; Eq.~\chref{eq:ch01-little}{1}).
+\end{enumerate}
+
+\subsection{Limits of this analysis}\label{sec:ch03-limits}
+
+The GPU-time shares of Step~3 are modelled and were not measured per class on a GPU, so they move with the speeds (datasheet or calibrated) and with the assumed decode batch of 16. No trace comes from an internal assistant: the Azure traces are cloud services for conversation and code, and BurstGPT is an API and bot service. The code share, the class thresholds and the follow-up lengths of our specification are therefore our choices. Sessions and think time come from BurstGPT alone, and the re-sent history is computed from token counts under the assumption that each prompt extends the previous turn. Finally, the load generator does not replay arrival times, and the longest prompt of our runs has about 8,200 tokens (note 11, section E), while BurstGPT holds requests of up to 125,591 tokens, so long context is not tested.
+
+The numbers of this chapter feed the performance model (Chapter~\ref{sec:ch04}), the load of every capacity run (Chapter~\ref{sec:ch05}) and the comparison with the real traffic of the endpoint (Chapter~\ref{sec:ch09}).

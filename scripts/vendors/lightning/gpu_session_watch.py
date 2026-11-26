@@ -1,6 +1,6 @@
 """TEMPORARY shim — deleted by the refactor-cleanup task together with scripts/session3|4.
 
-The watcher moved to watch.py (plans, `scripts/run_plan.sh`). The old session-3 dry-run integration tests
+The watcher moved to watch.py (plans, `scripts/ops/run_plan.sh`). The old session-3 dry-run integration tests
 (tests/integration/scripts/test_dry_run.py) still build their fake-engine configs from here until the
 refactor-plans PR replaces them.
 """

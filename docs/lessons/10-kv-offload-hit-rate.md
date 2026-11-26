@@ -47,7 +47,7 @@ vllm serve Qwen/Qwen3-4B-Instruct-2507-FP8 \
   --kv-offloading-size 64 --kv-offloading-backend native   # the two new flags
 ```
 
-We ran each load twice, with and without the flags, 20 min warm-up and a 10 min window. <!-- src: CHANGELOG.md -->
+We ran each load twice, with and without the flags, 20 min warm-up and a 10 min window. <!-- src: docs/CHANGELOG.md -->
 
 ![Two bar panels on one L4: prefix hit rate rises from 0.162 to 0.289 at 520 users with host offload, while standard attainment moves from 0.783 to 0.799.](figures/10_offload_hit_rate.png)
 
@@ -94,7 +94,7 @@ Our runs, October 2026: vLLM 0.30.0, Qwen3-4B-Instruct-2507 FP8 weights, FP8 KV 
 - SGLang docs, HiCache design: https://docs.sglang.io/advanced_features/hicache_design.html.
 - PagedAttention (Kwon et al., 2023); RadixAttention/SGLang (Zheng et al., 2023).
 - Our runs, October 2026: per-request records behind every measured number above.
-<!-- src: CHANGELOG.md -->
+<!-- src: docs/CHANGELOG.md -->
 <!-- runs (stripped on sync): runs 32a, 32b (320 users), 33a, 33b (520 users); CHANGELOG Steps 169 and 170; HiCache test 29a/29b = Step 158; plans config/plans/one-l4-vllm-offload-*.yaml (vLLM 0.30.0, memory_gb 96); engine flags from results/runs/20261012-0003_session12b_final-l4-vllm/validate/engine_cmd.txt; think time workloads/specs/assistant-mix.yaml; pass_ratio config/slo.yaml. -->
 
 Written with Claude Code. Numbers checked against the runs under Sources.

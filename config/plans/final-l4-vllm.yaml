@@ -6,7 +6,7 @@
 #     standard edge  U = 320  (standard >= 0.90 up to ~320 in note 11; just above, it fails)
 #     relaxed  edge  U = 615  (relaxed  >= 0.90 up to ~615)
 #     strict never reaches 0.90 on one L4: it is still measured and shown (every level records all 3 tiers), but no edge is claimed for it.
-# What "repeats" mean (VALIDATE_REPEATS, scripts/plan_steps.py repeat_settings; src/cli/run.py): the SAME load (same U, 10 min, real think time,
+# What "repeats" mean (VALIDATE_REPEATS, scripts/ops/plan_steps.py repeat_settings; src/cli/run.py): the SAME load (same U, 10 min, real think time,
 #   users start mid-think) with another seed = another request stream (other prompts, think times, order). One engine start; levels ascending, the
 #   3 seeds of a level one after the other; files levels/rep<seed>_U=<n>.* (never levels/U=*). 6 level-runs x ~12.5 min = ~75 min + engine start ~9 min.
 # Report (cli.report, "Final configuration"): per level and tier mean +- sd, min / max; per class mean +- sd; verdict "capacity edge holds / fails"

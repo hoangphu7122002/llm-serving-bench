@@ -1,5 +1,5 @@
 """make pd-vllm-matrix — the vLLM PD debug matrix (plan pd-debug-vllm, note 19): which KV transfer variant
-works between two L4 in one container, and how well. Run by scripts/steps/pd-vllm-matrix.sh; alone:
+works between two L4 in one container, and how well. Run by scripts/ops/steps/pd-vllm-matrix.sh; alone:
 
     PYTHONPATH=src python -m cli.pd_vllm_matrix \\
         --experiment <run>/configs/capacity-best.yaml --engine vllm-default \\

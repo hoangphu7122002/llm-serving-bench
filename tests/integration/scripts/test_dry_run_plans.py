@@ -1,4 +1,4 @@
-"""Dry runs of both plans on the fake engine, through `bash scripts/run_plan.sh <plan>`.
+"""Dry runs of both plans on the fake engine, through `bash scripts/ops/run_plan.sh <plan>`.
 
 backends: probe → winner → quality → capacity → validate.
 quant-cache: preflight → quality pack + gate → probe → winner → capacity → validate → cache runs → report.
@@ -18,7 +18,7 @@ import yaml
 from script_loader import load_script
 
 ROOT = Path(__file__).parents[3]
-qc = load_script("plan_steps")
+qc = load_script("ops/plan_steps")
 
 
 def steps_status(session: Path) -> dict[str, str]:
@@ -32,7 +32,7 @@ def test_backends_dry_run_produces_probe_winner_and_capacity(tmp_path):
     env = watch.write_dry_run_configs(tmp_path / "cfg")
     session = tmp_path / "session"
     p = subprocess.run(
-        ["bash", str(ROOT / "scripts" / "run_plan.sh"), "backends"],
+        ["bash", str(ROOT / "scripts" / "ops" / "run_plan.sh"), "backends"],
         env={
             **os.environ,
             **env,
@@ -70,7 +70,7 @@ def test_backends_deadline_skips_fp8_capacity_and_validation(tmp_path):
     env = watch.write_dry_run_configs(tmp_path / "cfg")
     session = tmp_path / "session"
     p = subprocess.run(
-        ["bash", str(ROOT / "scripts" / "run_plan.sh"), "backends"],
+        ["bash", str(ROOT / "scripts" / "ops" / "run_plan.sh"), "backends"],
         env={
             **os.environ,
             **env,
@@ -97,7 +97,7 @@ def test_backends_failing_quality_step_does_not_stop_the_session(tmp_path):
     env = watch.write_dry_run_configs(tmp_path / "cfg")
     session = tmp_path / "session"
     p = subprocess.run(
-        ["bash", str(ROOT / "scripts" / "run_plan.sh"), "backends"],
+        ["bash", str(ROOT / "scripts" / "ops" / "run_plan.sh"), "backends"],
         env={
             **os.environ,
             **env,
@@ -123,7 +123,7 @@ def test_backends_failing_quality_step_does_not_stop_the_session(tmp_path):
 def test_backends_a_failing_step_is_logged_and_the_plan_goes_on(tmp_path):
     session = tmp_path / "session"
     p = subprocess.run(
-        ["bash", str(ROOT / "scripts" / "run_plan.sh"), "backends"],
+        ["bash", str(ROOT / "scripts" / "ops" / "run_plan.sh"), "backends"],
         env={
             **os.environ,
             "DRY": "1",
@@ -159,7 +159,7 @@ def test_backends_a_single_step_runs_alone_and_is_skipped_on_rerun(tmp_path):
             {**row, "variant": "fast", "tpot_p90_ms": 10.0},
         ]
     ).write_parquet(session / "probe" / "probe.parquet")
-    step = ["bash", str(ROOT / "scripts" / "steps" / "winner.sh")]
+    step = ["bash", str(ROOT / "scripts" / "ops" / "steps" / "winner.sh")]
     run_env = {
         **os.environ,
         **env,
@@ -191,7 +191,7 @@ def run_quant_cache(tmp_path: Path, edit=None, **extra: str) -> tuple[subprocess
         edit(env)
     session = tmp_path / "session"
     p = subprocess.run(
-        ["bash", str(ROOT / "scripts" / "run_plan.sh"), "quant-cache"],
+        ["bash", str(ROOT / "scripts" / "ops" / "run_plan.sh"), "quant-cache"],
         env={
             **os.environ,
             **env,
@@ -327,7 +327,7 @@ def test_default_session_dir_is_runs_id_session_n_plan():
             [
                 "bash",
                 "-c",
-                'source scripts/steps/_lib.sh && echo "$SESSION_DIR $(cat "$SESSION_DIR/PLAN.txt")"',
+                'source scripts/ops/steps/_lib.sh && echo "$SESSION_DIR $(cat "$SESSION_DIR/PLAN.txt")"',
             ],
             cwd=ROOT,
             env={
@@ -355,7 +355,7 @@ def run_quality_vllm(
     env = qc.write_dry_configs(tmp_path / f"cfg-{name}")
     session = tmp_path / name
     p = subprocess.run(
-        ["bash", str(ROOT / "scripts" / "run_plan.sh"), "quality-vllm"],
+        ["bash", str(ROOT / "scripts" / "ops" / "run_plan.sh"), "quality-vllm"],
         env={
             **os.environ,
             **env,
@@ -443,7 +443,7 @@ def test_pd_debug_matrix_runs_every_variant_and_a_broken_one_does_not_stop_it(tm
         ],
     }
     p = subprocess.run(
-        ["bash", str(ROOT / "scripts" / "run_plan.sh"), "pd-debug"],
+        ["bash", str(ROOT / "scripts" / "ops" / "run_plan.sh"), "pd-debug"],
         env={
             **os.environ,
             **env,
@@ -478,7 +478,7 @@ def test_best_case_dry_run_measures_every_engine_entry_and_writes_the_report(tmp
     env = qc.write_dry_configs(tmp_path / "cfg")
     session = tmp_path / "session"
     p = subprocess.run(
-        ["bash", str(ROOT / "scripts" / "run_plan.sh"), "best-case-l4"],
+        ["bash", str(ROOT / "scripts" / "ops" / "run_plan.sh"), "best-case-l4"],
         env={
             **os.environ,
             **env,
@@ -521,7 +521,7 @@ def _preempted_session(tmp_path: Path) -> Path:
 def _run_plan(tmp_path: Path, session: Path, **extra: str) -> subprocess.CompletedProcess:
     env = {k: v for k, v in os.environ.items() if not k.startswith("BENCH_RESUME")}
     return subprocess.run(
-        ["bash", str(ROOT / "scripts" / "run_plan.sh"), "two-l4-length"],
+        ["bash", str(ROOT / "scripts" / "ops" / "run_plan.sh"), "two-l4-length"],
         env={
             **env,
             "DRY": "1",
@@ -577,7 +577,7 @@ def test_embed_capacity_plans_dry_run_the_embedding_ladder_and_report_it(tmp_pat
     for plan in ("one-l4-embed-capacity-sglang", "one-l4-embed-capacity-vllm"):
         session = tmp_path / plan
         p = subprocess.run(
-            ["bash", str(ROOT / "scripts" / "run_plan.sh"), plan],
+            ["bash", str(ROOT / "scripts" / "ops" / "run_plan.sh"), plan],
             env={
                 **os.environ,
                 **env,

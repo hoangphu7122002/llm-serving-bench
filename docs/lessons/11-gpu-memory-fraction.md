@@ -45,7 +45,7 @@ Pool size against headroom. The two-process setup (embedding at 0.12, LLM at 0.7
 
 *Reserve computed from the 10.5 GiB free logged at the failed start, assumed the same at 0.60; 52k tokens from that log, 28.8k measured.*
 
-Our earlier runs at 225 users peaked at 15k to 28k tokens of KV, 11 to 15 % of their 137k to 200k pools (from the logs). <!-- src: CHANGELOG.md --> A 28.8k pool sits at that peak. The log showed it 98 % used with a queue of 11 requests, so the pool was the bound. We first claimed the peak was about 1.4k tokens; that was wrong, and we corrected it.
+Our earlier runs at 225 users peaked at 15k to 28k tokens of KV, 11 to 15 % of their 137k to 200k pools (from the logs). <!-- src: docs/CHANGELOG.md --> A 28.8k pool sits at that peak. The log showed it 98 % used with a queue of 11 requests, so the pool was the bound. We first claimed the peak was about 1.4k tokens; that was wrong, and we corrected it.
 
 The VLM also took GPU time: about one VLM request was decoding at any moment (computed: 0.05 requests per second x about 15 s each). The processes share the GPU by time-slicing, and this run cannot separate the two causes. We dropped a rerun at 0.70.
 
@@ -73,7 +73,7 @@ Our runs, October 2026: SGLang 0.5.20, one L4 24 GB, Qwen3-4B-Instruct-2507 FP8 
 - Qwen3-4B-Instruct-2507 FP8 model card: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507-FP8.
 - Qwen3-VL-4B-Instruct model card: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct.
 - Our runs, October 2026: server logs and per-request records behind every measured number.
-<!-- src: CHANGELOG.md, docs/notes/26-embedding-colocation.md -->
+<!-- src: docs/CHANGELOG.md, docs/notes/26-embedding-colocation.md -->
 <!-- runs (stripped on sync): CHANGELOG Steps 101, 103 and 108; note 26 sections "Memory split, three processes", "First 25c attempts" and "Results (2026-10-16)" (10.5 GiB free, weights 4.3 GB, pool 3.56 GB / 52k, 2.1 GiB overhead, 15 s per VLM request, costs); runs 25a, 25c; LLM flags results/runs/20261015-2235_session25c_one-l4-embed-vlm-sidecar/validate/engine_cmd.txt; 72 KiB/token config/kv_reuse.yaml. Free memory at the 0.60 start is not in the notes (server log on HF only). -->
 
 Written with Claude Code. Numbers checked against the runs under Sources.

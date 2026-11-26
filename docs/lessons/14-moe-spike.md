@@ -78,7 +78,7 @@ Load: closed-loop streams, concurrency 1/4/8/16, zero think time, 15 s warm-up, 
 - Qwen3-30B-A3B-Instruct-2507 model card: https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507.
 - SGLang server arguments: https://docs.sglang.io/advanced_features/server_arguments.html.
 - Our runs, October 2026: per-request records behind every measured number above.
-<!-- src: CHANGELOG.md, docs/notes/23-moe.md, docs/reports/results-slo-table.md -->
+<!-- src: docs/CHANGELOG.md, docs/notes/23-moe.md, docs/reports/results-slo-table.md -->
 <!-- runs (stripped on sync): probe 23a, capacity 23b. CHANGELOG Steps 93, 94, 95; note 23. -->
 
 Written with Claude Code. Numbers checked against the runs under Sources.

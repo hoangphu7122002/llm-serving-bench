@@ -1,6 +1,6 @@
 # Writing style for lessons
 
-Base: [`report/STYLE.md`](../../report/STYLE.md). Read it first. Its rules on claims, sentences, structure and numbers apply here. This file changes or adds the following.
+Base: [`docs/report/STYLE.md`](../report/STYLE.md). Read it first. Its rules on claims, sentences, structure and numbers apply here. This file changes or adds the following.
 
 ## Differences from the report
 

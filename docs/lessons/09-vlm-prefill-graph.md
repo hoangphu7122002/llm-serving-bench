@@ -82,7 +82,7 @@ Our runs, October 2026: SGLang 0.5.20 and vLLM 0.30.0 on one L4, Qwen3-4B-Instru
 - vLLM multimodal inputs (`--limit-mm-per-prompt`): https://docs.vllm.ai/en/latest/features/multimodal_inputs/.
 - Qwen3-VL model card: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct.
 - Our runs, October 2026: per-request records and server logs behind every measured number above.
-<!-- src: CHANGELOG.md, docs/notes/26-embedding-colocation.md, docs/notes/28-vlm-pool-capacity.md, docs/reports/results-slo-table.md -->
+<!-- src: docs/CHANGELOG.md, docs/notes/26-embedding-colocation.md, docs/notes/28-vlm-pool-capacity.md, docs/reports/results-slo-table.md -->
 <!-- runs (stripped on sync): 26a, 26b, 26c, 27a-27e; CHANGELOG Steps 108 to 114, 116, 117. -->
 
 Written with Claude Code. Numbers checked against the runs under Sources.

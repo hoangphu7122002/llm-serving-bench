@@ -1,0 +1,323 @@
+\section{Performance Model}\label{sec:ch04}
+% \figch: as \fig, but placed with [!tbp] so that a figure does not end up alone on a half-empty float page
+\newcommand{\figch}[4]{\begin{figure}[!tbp]\centering\includegraphics[width=#2]{#1}\caption{#3}\label{#4}\end{figure}}
+
+Before a GPU is rented, a few datasheet numbers already say a good deal about how many users it can serve: how fast it reads memory, how fast it multiplies, and how many bytes the model needs per token. This chapter builds the \emph{paper model} that turns those numbers into a prediction of the users $U$ per SLO tier, with $U$, the tiers, the edge and the pass rule as defined in Section~\ref{sec:ch01-slo}. It then measures how far the prediction is from the runs. Research question RQ2 (Table~\ref{tab:ch01-rq}) asks exactly this: how many users does Qwen3-4B serve at each tier on one L4, and how close does the paper model get?
+
+Three names are used throughout. The \emph{paper model} is the calculation of Sections~\ref{sec:ch04-roofline} to~\ref{sec:ch04-pred}: datasheet peaks, the model's architecture, the means of the workload and Little's law, with no queue and no measurement. The \emph{calibrated} paper model replaces two of its speeds by values measured on an idle L4 (Section~\ref{sec:ch04-calib}). The \emph{simulator} is the queue model of Section~\ref{sec:ch04-sim}; the load generator of Chapter~\ref{sec:ch01} is a different tool. Every number says which kind it is: \emph{datasheet} (a vendor figure taken as given), \emph{modelled} (computed by the paper model or the simulator), \emph{measured} (from a run) or \emph{assumed} (a choice of ours).
+
+A paper model costs minutes on a laptop, and a GPU hour costs money, so we use it for three things. It ranks what is worth measuring: a technique that cannot help on paper may be tested last. It is a tripwire: a measurement far from the prediction means that the run has a defect or the model misses an effect. And the gap itself is a result, because every effect the model leaves out shows up as a factor between prediction and measurement. The model needs four kinds of input (Table~\ref{tab:ch04-inputs}) and produces the largest number of requests in flight $C$ that the GPU can hold while meeting a tier, and from it $U$ through Eq.~(\ref{eq:ch01-little}). The code is in \file{src/predict/domain} (\file{capacity.py} for the formulas, \file{calibration.py} and \file{engine_sim.py} for Section~\ref{sec:ch04-gap}) and runs as \texttt{make predict}.
+
+\begin{table}[!tbp]
+\centering\small
+\caption{Inputs of the paper model.}\label{tab:ch04-inputs}
+\begin{tabular}{@{}l >{\raggedright\arraybackslash}p{0.42\linewidth} >{\raggedright\arraybackslash}p{0.36\linewidth}@{}}
+\toprule
+Input & Value & Kind and source \\
+\midrule
+GPU & memory, bandwidth, peak speed in bf16 and FP8 (Table~\ref{tab:ch04-gpu}) & datasheet, \file{config/hardware.yaml} \\
+Model & 4,022,468,096 parameters; 36 layers, 32 query heads, 8 KV heads, head dimension 128 & parameter count from the safetensors metadata (\file{config/models.yaml}); layers and heads from the cached \texttt{config.json} \\
+Workload & 2,004 prompt and 96 answer tokens per request & measured: means of the requests the load generator sent in the validation runs (note 12) \\
+Think time & $Z = 351.5$~s & assumed: mean of the workload specification (Chapter~\ref{sec:ch03}) \\
+SLO tier & TTFT and TPOT limits, doubled TTFT for rag and code (Table~\ref{tab:ch01-tiers}) & assumed, \file{config/slo.yaml} \\
+Memory share & 90\,\% of the GPU memory for weights and KV cache & assumed, option of \texttt{make predict} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The roofline}\label{sec:ch04-roofline}
+
+A GPU spends time on two things: it moves bytes between its memory and its compute units, and it does arithmetic on them. Each step of a language model needs both, and the step takes as long as the slower of the two. The \emph{roofline model}~\cite{williams2009roofline} makes this precise with one number per piece of work, its \emph{arithmetic intensity} $I$, the floating-point operations (FLOP) done per byte read from memory. With a peak arithmetic speed $F$ (FLOP per second) and a memory bandwidth $\mathrm{BW}$ (bytes per second), work of intensity $I$ runs at most at
+\begin{equation}\label{eq:ch04-roof}
+  S(I) = \min\bigl(F,\; \mathrm{BW} \cdot I\bigr).
+\end{equation}
+For small $I$ the memory sets the speed and the work is \emph{memory-bound}; for large $I$ the arithmetic sets it and the work is \emph{compute-bound}. The two regimes meet at the \emph{ridge point} $I^{*} = F/\mathrm{BW}$.
+
+Table~\ref{tab:ch04-gpu} gives the datasheet values of the L4, the GPU of the study, and of the L40S, on which we test the model in Section~\ref{sec:ch04-oos}. On the L4 the ridge lies at $121 \cdot 10^{12} / (300 \cdot 10^{9}) = 403$~FLOP per byte for bf16 and at 807 for FP8, whose tensor cores have twice the peak. A piece of work must do about 400 FLOP for every byte it reads before the L4 can use its bf16 arithmetic fully.
+
+\begin{table}[!tbp]
+\centering\small
+\caption{Datasheet values of the two GPUs (dense tensor-core peaks, no sparsity). The ridge point is the peak divided by the bandwidth, in FLOP per byte. Source: \file{config/hardware.yaml}.}\label{tab:ch04-gpu}
+\begin{tabular}{@{}l r r r r r r@{}}
+\toprule
+GPU & GB & GB/s & bf16 TFLOPS & FP8 TFLOPS & Ridge bf16 & Ridge FP8 \\
+\midrule
+L4   & 24 & 300 & 121 & 242 & 403 & 807 \\
+L40S & 48 & 864 & 362 & 733 & 419 & 848 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Decode.} A decode step produces one token for each of the $B$ requests in the batch. Every weight must be read once per step, whatever $B$, and a token costs about 2~FLOP per parameter (one multiply, one add). Qwen3-4B has $P = 4.02 \cdot 10^{9}$ parameters, so a token costs $8.04 \cdot 10^{9}$~FLOP, and the weights are $W = 8.04$~GB in bf16 and 4.02~GB in FP8. A step for one request therefore has an intensity of about 1~FLOP per byte in bf16 and 2 in FP8, far to the left of the ridge. Its time is the weight read, $8.04 / 300 = 26.8$~ms in bf16 and $4.02/300 = 13.4$~ms in FP8, plus the read of every request's KV cache. With $c$ tokens of context per request and $k$ bytes of KV cache per token (Section~\ref{sec:ch04-kv}), \file{capacity.py} computes
+\begin{equation}\label{eq:ch04-decode}
+  t_{\mathrm{dec}}(B) = \max\!\left(\frac{W + B\,c\,k}{\mathrm{BW}},\; \frac{2\,P\,B}{F}\right) + \delta ,
+\end{equation}
+where $\delta$ is a fixed cost per step, zero on paper and 7.8~ms after calibration. Take FP8 weights and cache and $c = 2{,}052$ tokens, the mean prompt plus half the mean answer. One request's cache is $2{,}052 \times 73{,}728 = 151$~MB, which takes 0.50~ms to read at 300~GB/s, so the paper step is $13.4 + 0.50\,B$~ms (Figure~\ref{fig:ch04-decode-prefill}a): 29.5~ms at $B = 32$ and 49.7~ms at $B = 72$. The intensity of a batch, $2PB/(W + Bck)$, rises with $B$ but never above $2P/(ck) = 53$~FLOP per byte at this context, a fifteenth of the FP8 ridge. Decode on the L4 is memory-bound at every batch size. The 2~FLOP per parameter leave out attention, which costs $4 \cdot 36 \cdot 32 \cdot 128 \cdot c = 1.2 \cdot 10^{9}$~FLOP per token at $c = 2{,}052$, 15\,\% on top; attention reads one KV byte for every 8~FLOP, so it is memory-bound too and the conclusion stands.
+
+\figch{fig-ch04-roofline.png}{0.74\linewidth}{Roofline of the L4 (datasheet, \file{config/hardware.yaml}): the slanted line is the 300~GB/s of memory, the flat lines the bf16 and FP8 peaks. Black dots: work of Qwen3-4B with FP8 weights and KV cache at its intensity (modelled). Red stars, measured on an idle L4 (SGLang, run 8a): a decode step of one request takes 21.6~ms against 13.8~ms on the roofline, and prefill in chunks of 256 tokens reaches 40.8~TFLOPS, 16.9\,\% of the FP8 peak. Script: \file{docs/report/figures/src/ch04_figs.py}.}{fig:ch04-roofline}
+
+\paragraph{Prefill.} Prefill processes $T$ prompt tokens in one pass. The weights are read once for the pass, and the arithmetic grows with $T$, so the intensity is $2PT/W$: $T$ for bf16 weights and $2T$ for FP8. In both formats the pass becomes compute-bound at $T = 403$ tokens, because FP8 halves the bytes and doubles the peak. A 2,004-token prompt in one pass is well to the right of the ridge (Figure~\ref{fig:ch04-roofline}). Its paper time is $2{,}004 \times 0.0332 = 67$~ms in FP8, with $8.04 \cdot 10^{9} / 242 \cdot 10^{12} = 0.0332$~ms per token (0.0665 in bf16).
+
+The engines of this study split a long prompt into chunks and mix each chunk with the decode steps of the running requests (chunked prefill, Chapter~\ref{sec:ch05}). A chunk of 256 tokens has intensity 512 in FP8, left of the ridge. On paper it takes $\max(256 \times 0.0332,\ 4.02/300) = \max(8.5,\ 13.4) = 13.4$~ms, because it reads all weights for only 256 tokens of arithmetic: 0.0524~ms per token, 1.6 times the one-pass value. Figure~\ref{fig:ch04-decode-prefill}b shows the time per token falling with the chunk size up to the ridge and flat beyond it.
+
+\figch{fig-ch04-decode-prefill.png}{0.86\linewidth}{(a) Time of one decode step against the batch, FP8 on the L4, context 2,052 tokens (modelled). Circles (datasheet) and squares (calibrated) mark the largest batch $C$ that meets the TPOT limit of the strict and the standard tier; the green line is the batch whose KV cache fills the paper pool (Section~\ref{sec:ch04-kv}). (b) Prefill time per token against the tokens processed in one pass: datasheet roofline (solid) and roofline with the compute peak cut to 16.9\,\% (dashed). Stars: measured on an idle L4 and an idle L40S with chunks of 256 tokens. Script: \file{docs/report/figures/src/ch04_figs.py}.}{fig:ch04-decode-prefill}
+
+The calibration of Section~\ref{sec:ch04-calib} changes this picture, and the change marks a limit of the model. Prefill measured at 16.9\,\% of the FP8 peak moves the effective ridge to $0.169 \times 807 = 136$~FLOP per byte, which a chunk reaches at $T = 68$ tokens. In the calibrated model a chunk of 256 tokens is therefore compute-bound and costs 0.197~ms per token (run 8a; checked on first turns, Section~\ref{sec:ch04-fit}), the same as any larger chunk (the dashed lines of Figure~\ref{fig:ch04-decode-prefill}b). The calibrated model thus predicts no gain from larger chunks, while the L40S measured one: SGLang's default chunking prefilled at 0.0414~ms per token and chunks of 256 tokens at 0.0634 (Section~\ref{sec:ch04-oos}). The model has one prefill efficiency for every chunk size, and the measurement shows that the efficiency depends on it.
+
+The roofline leaves out three more things that matter later. It assumes that the GPU reaches its peak when the work allows it, which Section~\ref{sec:ch04-steps} shows it does not. It describes one batch in isolation, with no request waiting. And its decode step ignores the prefill chunks that share the GPU with it.
+
+\subsection{KV cache bytes per token and the pool}\label{sec:ch04-kv}
+
+The KV cache (Chapter~\ref{sec:ch02}) keeps one key and one value vector per layer and KV head for every token already in a request. Qwen3-4B uses grouped-query attention, with 32 query heads sharing 8 KV heads of dimension 128, in 36 layers. With $L$ layers, $h$ KV heads, head dimension $d$ and $b$ bytes per stored number, one token needs
+\begin{equation}\label{eq:ch04-kv}
+  k = 2 \cdot L \cdot h \cdot d \cdot b
+\end{equation}
+bytes, the factor 2 counting keys and values. For Qwen3-4B in bf16 ($b = 2$) this is $2 \times 36 \times 8 \times 128 \times 2 = 147{,}456$ bytes (144~KiB), and with an FP8 cache ($b = 1$) 73,728 bytes (72~KiB). \texttt{make predict} prints the same values; \file{config/models.yaml} does not store them, because the cache precision is an engine option. Table~\ref{tab:ch04-kv} lists the models of Section~\ref{sec:ch04-scale}.
+
+\begin{table}[!tbp]
+\centering\small
+\caption{KV cache per token with FP8 storage, Eq.~(\ref{eq:ch04-kv}), and FP8 weights. Qwen3-4B and Qwen3-30B-A3B: cached \texttt{config.json} (\file{src/shared/hf.py}). Qwen3-8B, 14B and 32B: assumed, values from the Qwen model cards typed into \file{scripts/analysis/predict_vs_measured.py}; their \texttt{config.json} was never fetched (note 12, last section).}\label{tab:ch04-kv}
+\begin{tabular}{@{}l r r r r@{}}
+\toprule
+Model & Layers & KV heads & KV bytes per token & Weights (GB) \\
+\midrule
+Qwen3-4B       & 36 & 8 & 73,728  & 4.0 \\
+Qwen3-8B       & 36 & 8 & 73,728  & 8.2 \\
+Qwen3-14B      & 40 & 8 & 81,920  & 14.8 \\
+Qwen3-32B      & 64 & 8 & 131,072 & 32.8 \\
+Qwen3-30B-A3B  & 48 & 4 & 49,152  & 30.5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A request of the mean size, 2,004 prompt and 96 answer tokens, holds $2{,}100 \times 73{,}728 = 155$~MB of FP8 cache, or 310~MB in bf16. Figure~\ref{fig:ch04-kv-memory}a divides the 24~GB of one L4 into three parts. The FP8 weights take 4.0~GB. SGLang logged a KV pool of 200,067 tokens in run 24a (measured, note 32, section 4), which is $200{,}067 \times 73{,}728 = 14.8$~GB.\footnote{Note 20 quotes 199,770 tokens from the log of another run with the same configuration.} The remaining 5.2~GB hold activations, CUDA graphs and the engine's reserve; we did not break them down. The paper model, with 90\,\% of the memory for weights and cache, predicts $(0.9 \times 24 - 4.02) \cdot 10^{9} / 73{,}728 = 238{,}410$ tokens, 19\,\% more than the engine allocated. The pool holds $200{,}067 / 2{,}100 = 95$ requests of the mean size, and 113 on paper.
+
+\figch{fig-ch04-kv-memory.png}{0.8\linewidth}{(a) The 24~GB of one L4 in the final configuration: FP8 weights (modelled from the parameter count), the KV pool SGLang allocated (measured: 200,067 tokens of 73,728 bytes) and the rest. (b) KV cache of $n$ requests of 2,100 tokens with bf16 and FP8 storage (modelled), the measured pool, and the measured peak at 225 users (run 24a: 9 requests running, 11\,\% of the pool, about 22,000 tokens). Source: note 32, section 4; script \file{docs/report/figures/src/ch04_figs.py}.}{fig:ch04-kv-memory}
+
+The pool did not limit one L4 in the final configuration. In run 24a at 225 users the server never ran more than 9 requests at once, with up to 12 waiting, and used 11\,\% of the pool at its peak (measured, note 32, section 4); the misses at that load are first-token misses (Section~\ref{sec:ch04-sim}). The pool binds on paper for the relaxed tier, where $C$ is the number of requests that fill it (Table~\ref{tab:ch04-users}), and in practice when the GPU is shared: in run 25c, with an embedding model and a vision model on the same L4, the language model's pool was 28,800 tokens, 98\,\% used, with up to 11 requests waiting (note 26).
+
+The engine has limits of its own, and note 44 reads them from the stored SGLang start-up logs (CHANGELOG step 186). SGLang computes a limit of 2,048 running requests, with at most 16,384 prompt tokens per prefill batch and a default chunk of 4,096 tokens on this L4. The pool binds long before the request limit: 52,311 tokens in bf16 hold $52{,}311 / 2{,}100 = 25$ requests of the mean size, 154,342 tokens with FP8 weights and cache 73, and the largest number of running requests in any stored log of the 4B model is 30 (at 32 users of the bf16 baseline). The queue has no bound (\texttt{max\_queued\_requests} is unset), so the engine refuses nothing; when the pool is full it preempts running requests and queues them again, which the logs show only for the 0.6B model of the first tests. For vLLM no start-up log is in git, so its default number of sequences and its pool size for our final runs are not known (note 44, section 3).
+
+\subsection{From requests in flight to users}\label{sec:ch04-little}
+
+Equation~(\ref{eq:ch01-little}), $U = C\,(R+Z)/R$, is Little's law applied to the closed loop of Section~\ref{sec:ch01-slo}. It says that one request in flight stands for $1 + Z/R$ users. With $Z = 351.5$~s and the paper response time of the standard tier, $R = 4.84$~s (below), one request in flight stands for 74 users, so any error in $C$ reaches $U$ multiplied by 74.
+
+The paper model finds $C$ as the largest batch that meets a tier. Two things bound it: the decode step must stay within the TPOT limit, and the KV cache of all requests must fit in the pool. With the memory share $m = 0.9$, the GPU memory $M$, the mean prompt and answer lengths $n_{\mathrm{in}}$ and $n_{\mathrm{out}}$, and $t_{\mathrm{dec}}$ from Eq.~(\ref{eq:ch04-decode}) at the context $n_{\mathrm{in}} + n_{\mathrm{out}}/2$,
+\begin{equation}\label{eq:ch04-cap}
+  C = \min\bigl(C_{\mathrm{tpot}},\, C_{\mathrm{kv}}\bigr), \quad
+  C_{\mathrm{tpot}} = \max\{B : t_{\mathrm{dec}}(B) \le \mathrm{TPOT}\}, \quad
+  C_{\mathrm{kv}} = \left\lfloor \frac{(mM - W)/k}{n_{\mathrm{in}} + n_{\mathrm{out}}} \right\rfloor .
+\end{equation}
+If the prefill of the mean prompt alone exceeds the TTFT limit, $C = 0$. The response time is the prefill of the prompt plus one decode step per answer token at batch $C$, $R = t_{\mathrm{pre}}(n_{\mathrm{in}}) + n_{\mathrm{out}}\, t_{\mathrm{dec}}(C)$.
+
+For the standard tier on one L4 with FP8 weights and cache, $13.4 + 0.504\,B \le 50$ gives $C_{\mathrm{tpot}} = 72$ ($t_{\mathrm{dec}}(72) = 49.7$~ms, and 50.2~ms at 73). The pool holds $C_{\mathrm{kv}} = 113$ requests, so TPOT binds and $C = 72$. The prefill takes 67~ms, so $R = 0.067 + 96 \times 0.0497 = 4.84$~s and $U = 72 \times (4.84 + 351.5)/4.84 = 5{,}301$ (modelled, \file{results/analysis/predict/make-predict.txt}).
+
+The step from $C$ to $U$ hides an assumption that turns out to be the largest error of the model. In Little's law $C$ is the \emph{average} number in flight. The paper model inserts the \emph{largest} batch that still meets TPOT, as if 72 requests were decoding together all the time and no request ever had to be prefilled. Section~\ref{sec:ch04-gap} measures the cost of both simplifications.
+
+\subsection{Predicted users per SLO tier}\label{sec:ch04-pred}
+
+Table~\ref{tab:ch04-users} gives the paper prediction for Qwen3-4B on the L4 and the L40S, each in bf16 (weights and cache) and in FP8 (weights and cache).
+
+\begin{table}[!tbp]
+\centering\small
+\caption{Users $U$ predicted by the datasheet paper model for the assistant mix (2,004 prompt tokens, 96 answer tokens, $Z = 351.5$~s), with the batch $C$ and the limit that bounds it in brackets. All values modelled. Source: \file{results/analysis/predict/make-predict.txt} (\texttt{make predict}, note 12).}\label{tab:ch04-users}
+\begin{tabular}{@{}l r r r@{}}
+\toprule
+Setup & strict & standard & relaxed \\
+\midrule
+1~$\times$~L4, bf16    & 355 (3, TPOT)     & 1,620 (22, TPOT)  & 2,243 (43, KV) \\
+1~$\times$~L4, FP8     & 3,907 (32, TPOT)  & 5,301 (72, TPOT)  & 5,933 (113, KV) \\
+1~$\times$~L40S, bf16  & 7,156 (59, TPOT)  & 8,497 (113, KV)   & 8,497 (113, KV) \\
+1~$\times$~L40S, FP8   & 17,661 (144, TPOT) & 19,087 (253, KV) & 19,087 (253, KV) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+FP8 raises the standard-tier prediction on the L4 from 1,620 to 5,301 users, a factor of 3.3, because it halves both the weight read of every step and the KV read per request. The strict tier shows the weight read most sharply. A bf16 step cannot be shorter than $8.04/300 = 26.8$~ms, which leaves 3.2~ms of the 30~ms limit for the KV reads, enough for $C = 3$. On the L40S, with 2.9 times the bandwidth and twice the memory, the FP8 prediction is 3.6 times that of the L4 at the standard tier, and from the standard tier on the pool binds instead of TPOT. The same model gave 25, 140 and 203 users for the strict, standard and relaxed tier of the first bf16 baseline (session 2, note 4), a synthetic load of 1,000 prompt and 250 answer tokens with a think time of 30~s.
+
+\subsection{Model against measurement}\label{sec:ch04-gap}
+
+\subsubsection{The paper model overestimates every measured edge}\label{sec:ch04-gap-size}
+
+Table~\ref{tab:ch04-gap} sets the predictions against the measured edges: for each tier the highest load level that passed and the lowest that failed under the pass rule of Section~\ref{sec:ch01-slo}, on one L4 and one L40S with FP8 weights and cache and chunks of 256 tokens.
+
+\begin{table}[!tbp]
+\centering\small
+\caption{Paper model against measurement, in users $U$. ``Holds, fails'': highest passing and lowest failing measured level. The first two rows are the bf16 baseline of note 4 (synthetic requests, $Z = 30$~s); all others use the assistant mix with FP8 weights and cache and chunks of 256 tokens. Sources: \file{results/analysis/predict/users.txt}, \file{docs/reports/results-slo-table.md}, notes 4, 10 and 14; the relaxed baseline from the level files of Section~\ref{sec:ch05-baseline} (0.948 at 28 users, 0.897 at 30).}\label{tab:ch04-gap}
+\begin{tabularx}{\linewidth}{@{}l l r >{\raggedright\arraybackslash}X r@{}}
+\toprule
+Setup & Tier & Paper & Measured: holds, fails & Paper / measured \\
+\midrule
+1~$\times$~L4, bf16, synthetic & standard & 140 & 16, 17 & 8 to 9 \\
+1~$\times$~L4, bf16, synthetic & relaxed  & 203 & 28, 30 & 7 \\
+\midrule
+1~$\times$~L4 & strict   & 3,907  & no level passes (best 0.752 at 150) & --- \\
+1~$\times$~L4 & standard & 5,301  & SGLang 225 (borderline), 260; vLLM 300, 320 & 17 to 24 \\
+1~$\times$~L4 & relaxed  & 5,933  & SGLang 450 (one seed; 260 with three), 560; vLLM 600, 615 & 10 to 13 \\
+\midrule
+1~$\times$~L40S & strict   & 17,661 & 900, 1,350 (both engines) & 13 to 20 \\
+1~$\times$~L40S & standard & 19,087 & SGLang 1,434, 1,518; vLLM 1,602, 1,687 & 11 to 13 \\
+1~$\times$~L40S & relaxed  & 19,087 & 1,687, 2,025 (both engines) & 9 to 11 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The prediction is larger than the measurement in every row, by a factor of 7 to 9 for the bf16 baseline and 9 to 24 for the FP8 rows. For the standard tier of one L4, the headline of the study, the factor is 17 to 24, the range Section~\ref{sec:ch01-slo} quotes; on one L40S it is 11 to 13. The model gets the order right (strict below standard below relaxed, L40S far above L4) and the size wrong. Figure~\ref{fig:ch04-paper-vs-measured} shows the gap on the L4 together with the two corrections of the next sections.
+
+The error sits in $C$ and in the step from $C$ to $U$. The paper puts $C = 72$ at the standard tier; a capacity search that held a fixed number of requests in flight passed only up to $C = 5$ (note 7, section 3). Even this measured $C$ overstates $U$: Eq.~(\ref{eq:ch01-little}) turned it into 498 users, and a run at 498 users reached a standard attainment of 0.76 (note 7, section 3). Real users do not keep a fixed number in flight. At 225 users the server held 1.7 to 2.2 requests in flight on average, with peaks of 9 running and 12 waiting (note 32, sections 3 and 4). A limit that holds for a fixed batch therefore says little about the average that Little's law needs.
+
+\figch{fig-ch04-paper-vs-measured.png}{0.76\linewidth}{Users on one L4 at each tier: the datasheet paper model, the paper model with the two calibration numbers of Section~\ref{sec:ch04-calib} (still Little's law), the queue simulator of Section~\ref{sec:ch04-sim} and the measured edge of SGLang. The black bar ends at the highest level that passed, the hatched part at the lowest level that failed; the relaxed 450 users passed at one seed, and the highest relaxed level with three seeds is 260. Strict: no level passes, and the simulator is already below the lowest level it tried (50). Log scale. Sources: \file{results/analysis/predict/users.txt}, \file{docs/reports/results-slo-table.md}; script \file{docs/report/figures/src/ch04_figs.py}.}{fig:ch04-paper-vs-measured}
+
+\subsubsection{Where the speed is lost}\label{sec:ch04-steps}
+
+Part of the error is in the per-step speeds. Table~\ref{tab:ch04-steps} compares the datasheet speed of one step with the speed measured on requests that arrived at an empty server.
+
+\begin{table}[!tbp]
+\centering\small
+\caption{Datasheet speed against speed measured on an idle server, FP8 unless noted, chunks of 256 tokens; prefill as time per prompt token. L4: run 8a (SGLang); L40S: runs 9a (SGLang) and 9b (vLLM). Source: note 12, sections 2 and 4.}\label{tab:ch04-steps}
+\begin{tabular}{@{}l l r r r@{}}
+\toprule
+GPU & Quantity & Paper & Measured & Paper is faster by \\
+\midrule
+L4   & idle TPOT, FP8 (ms)       & 13.8  & 21.6          & 1.6 times \\
+L4   & idle TPOT, bf16 (ms)      & 27.4  & 33.9          & 1.2 times \\
+L4   & prefill (ms per token)    & 0.033 & 0.197         & 5.9 times \\
+L40S & idle TPOT, FP8 (ms)       & 4.8   & 9.9 to 12.1   & 2.1 to 2.5 times \\
+L40S & prefill (ms per token)    & 0.011 & 0.063         & 5.8 times \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The decode step of a lone request is the closest number. The prefill speed is the worst, and its ratio is nearly the same on both GPUs (5.8 and 5.9). The measured 0.197~ms per token means $8.04 \cdot 10^{9}$~FLOP per token at 40.8~TFLOPS, 16.9\,\% of the FP8 peak (the red star of Figure~\ref{fig:ch04-roofline}). Against the paper time of a 256-token chunk (0.0524~ms per token) the gap is smaller but still 3.8 times. We did not isolate why the GPU reaches only this fraction; kernel efficiency, attention, the scheduler and launch overheads are candidates, and none was tested. One more candidate was measured later: the L4 does not hold its maximum clock under load. In a 60-minute run at 200 users the SM clock averaged 1,503~MHz against a maximum of 2,040~MHz, and the power-cap flag was set in 85\,\% of the samples (CHANGELOG step 190; Section~\ref{sec:ch09-soak}). If the peak scales with the clock, the throttled chip offers about 74\,\% of the datasheet peak, and 16.9\,\% of the datasheet is about 23\,\% of what it can reach (our arithmetic). The datasheet share is therefore a lower bound; clocks were not recorded in run 8a itself.
+
+\subsubsection{Two calibration numbers}\label{sec:ch04-calib}
+
+The two measured speeds become the only two numbers the paper model takes from a run. They come from the 167 requests of run 8a that arrived while the server was idle: SGLang, FP8 weights and cache, chunks of 256 tokens (note 12, section 4; \file{results/analysis/predict/calibration.txt}).
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{Prefill efficiency.} The slope of the TTFT against the prompt length, fitted through the origin, is 0.197~ms per token (run 8a; checked on first turns, Section~\ref{sec:ch04-fit}). The one-pass roofline gives 0.0332~ms per token, so prefill runs at 0.169 of the datasheet peak, and the model divides the compute time of every prefill by 0.169.
+\item \emph{Fixed cost per decode step.} The median TPOT of these requests is 21.6~ms at a context near 1,486 tokens, and Eq.~(\ref{eq:ch04-decode}) gives 13.8~ms. The model charges the difference, 7.8~ms, as $\delta$ in every decode step. We read it as the scheduler, the sampling and the kernel launches, which the roofline does not contain; we did not profile it.
+\end{itemize}
+A second measurement on the same L4 checks the decode number in the other format: for bf16 and one request the calibrated model predicts a TPOT of 35.2~ms, and 33.9~ms was measured (note 12, section 4). With both numbers the strict tier on the L4 falls from 3,907 to 1,854 users and the standard tier from 5,301 to 3,918, with $C = 57$ in place of 72 (\file{make-predict.txt}). The bf16 strict tier fails altogether, because the calibrated prefill of the mean prompt takes 788~ms against a limit of 500~ms.
+
+Still, 3,918 users are 15 to 17 times the measured SGLang edge, so the slow steps explain only a small part of the gap. What Little's law never charges is the prefill. Each request of the mix needs $2{,}004 \times 0.197 = 395$~ms of GPU time for its prompt, whatever the batch. A user sends a request every $Z$ plus a few seconds of waiting; with 3~s, the value the simulator assumes, every 354.5~s. The prefills alone would then occupy the GPU completely at $354.5 / 0.395 = 897$ users (modelled). At 260 users they occupy $260 \times 0.395/354.5 = 29\,\%$ of it, and the standard tier already fails there.
+
+\subsubsection{A fit of fixed and per-token cost, and the prefill ceiling}\label{sec:ch04-fit}
+
+Two calibration numbers fold every cost of a request into a slope and an offset. A fit of the form
+\begin{equation}\label{eq:ch04-fit}
+  \mathrm{TTFT} = a + b \cdot P_{\mathrm{in}}, \qquad \mathrm{TPOT} = c + d \cdot n_{\mathrm{dec}},
+\end{equation}
+with $P_{\mathrm{in}}$ the prompt tokens and $n_{\mathrm{dec}}$ the sequences decoding at the same time, separates a fixed cost per request ($a$, $c$) from a cost per unit ($b$, $d$). CHANGELOG step 186 fitted it on a laptop (note 43, section 4; \file{scripts/analysis/cost\_fit.py}) to the only per-request files of light load in git: the two bf16 configurations of run 3 on SGLang with the default chunk of 4,096 tokens, levels of 1 to 4 users for TTFT and up to 16 for TPOT. Table~\ref{tab:ch04-fit} gives the result in its first rows. The decode terms are plain: one stream costs 34.1 and 33.5~ms per token, the 33.9~ms measured on an idle server, and each further sequence adds 3.2~ms on the mix, against 1.2~ms on the synthetic workload of 1,000 prompt tokens, where no long prompt stretches the steps. For one stream that is 246~GB/s of the 300~GB/s datasheet bandwidth in bf16 (82\,\%) and, with the FP8 step of 21.6~ms, 193~GB/s (64\,\%) in FP8 (note 43, section 3; modelled bytes over a measured time).
+
+\begin{table}[!tbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Fit of Eq.~(\ref{eq:ch04-fit}) to the TTFT of run 3 at 1 to 4 users (bf16, SGLang default chunk; ``Triton'': Triton attention and PyTorch sampler; ``FlashInfer'': FlashInfer and mixed chunk), with 95\,\% bootstrap intervals (2,000 resamples over requests, seed 0; requests of one user are correlated, so the intervals are a little narrow). ``All'' is the fit of CHANGELOG step 186; the split by turn is ours, on the same files. Share of peak: the bf16 compute floor of 0.0665~ms per token over $b$. Ceiling: users at which prefill alone fills the L4, $(1{,}000/b)/2{,}004$ requests per second times $351.5~\mathrm{s}$ plus the turn time $a + 2{,}004\,b + 95\,c$ (modelled, as \file{cost\_fit.py}). The ``all'' rows mix first and later turns, so their $b$, share and ceiling do not describe prefill speed (see text). The last two rows are the calibration of Section~\ref{sec:ch04-calib}, all idle requests and first turns only (step 198, \file{results/analysis/predict/calibration-first-turn.txt}). Sources: \file{results/analysis/report/cost-fit.txt}; \file{docs/report/figures/data/ch04-fit-params.csv}, written by \file{docs/report/figures/src/nov\_figs.py} from \file{results/runs/20261008-2029\_session3\_backends/capacity-{baseline,best}/levels/U=1..4.parquet}.}\label{tab:ch04-fit}
+\begin{tabular}{@{}l l r r r r r@{}}
+\toprule
+Configuration & Requests & $n$ & $a$ (ms) & $b$ (ms/token) & Share of peak & Ceiling (users) \\
+\midrule
+Triton & all         & 538 & 61 [17, 109]  & 0.127 [0.099, 0.154] & 52\,\% & 1,397 \\
+FlashInfer & all         & 554 & 73 [33, 112]  & 0.115 [0.090, 0.139] & 58\,\% & 1,545 \\
+\midrule
+Triton & first turn  & 250 & 43 [$-2$, 87] & 0.231 [0.218, 0.250] & 29\,\% & 768 \\
+Triton & later turns & 288 & 122 [108, 138] & 0.008 [0.003, 0.016] & -- & -- \\
+FlashInfer & first turn  & 259 & 61 [26, 89]   & 0.206 [0.196, 0.224] & 32\,\% & 859 \\
+FlashInfer & later turns & 295 & 124 [111, 138] & 0.009 [0.003, 0.017] & -- & -- \\
+\midrule
+FP8, chunk 256 (run 8a) & idle server & 167 & -- & 0.197 & 17\,\% of FP8 & 897 \\
+FP8, chunk 256 (run 8a) & first turn  & 124 & -- & 0.216 & 15\,\% of FP8 & 817 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The prefill terms need care. Figure~\ref{fig:ch04-fit}a plots the requests behind the fit: they fall into two groups. First turns of a conversation rise with the prompt at 0.21 to 0.23~ms per token. Later turns take about 122~ms whatever their length, because their prompt is mostly the earlier conversation, which SGLang's radix cache, on by default, already holds (our reading; these files do not record cached tokens). The pooled fit of step 186 draws one line through both groups, so its $b$ of 0.115 to 0.127~ms per token, 52 to 58\,\% of the bf16 peak, is not a prefill speed. Fitted on first turns only, prefill with the default chunk runs at 0.206 to 0.231~ms per token, 29 to 32\,\% of the bf16 peak. Note 43 read the pooled share as a sign that the 256-token chunk explains part of the gap to the datasheet; the split by turn does not support that reading, since the first turns in bf16 with large chunks (0.206 to 0.231~ms per token) are no faster than FP8 with chunks of 256 in run 8a (0.197~ms). The 167 idle requests of run 8a behind the 0.197 mix turns as well: 124 first turns and 43 later turns. Fitted on the first turns alone the slope is 0.216~ms per token, 10\,\% above the 0.197, and the later turns give 0.052 (step 198, \file{scripts/analysis/calib\_first\_turn.py} on the request files of the run store, \file{results/analysis/predict/calibration-first-turn.txt}). The report keeps 0.197. With 0.216 the calibrated model gives 3,890 instead of 3,918 users, the simulator 130 instead of 159 on the L4 and 1,694 instead of 1,906 on the L40S, the ceiling below 817 instead of 897 users, and the predicted L40S prefill 0.0713 instead of 0.0651~ms per token (13 instead of 3\,\% above the measured slope, itself pooled over turns). No conclusion of this chapter changes: the calibrated model stays 15 to 17 times above the edge, the simulator stays below it, and the ceiling stays inside the range of 768 to 897 users.
+
+\figch{fig-ch04-fit.png}{0.98\linewidth}{(a) TTFT against prompt tokens at 1 to 4 users, bf16, SGLang default chunk (run 3, Triton and PyTorch sampler, 538 requests), with the fits of Table~\ref{tab:ch04-fit}: all requests (black), first turns (orange), later turns (blue); dashed: the FP8 calibration of 0.197~ms per token, a line through the origin. (b) Users at which prefill alone would keep one L4 busy, for each prefill speed (log scale; the pooled ``all'' fits mix turns and are shown for comparison only), against the measured edge of 225 users and the simulator's 159. Sources: \file{docs/report/figures/data/ch04-fit.csv}, \file{ch04-fit-params.csv}, \file{ch04-ceiling.csv} (from \file{results/analysis/report/cost-fit.txt}); script \file{docs/report/figures/src/nov\_figs.py}.}{fig:ch04-fit}
+
+The fit also tests one explanation of the edge (note 43, section 5): that prefill throughput is saturated at 225 users. If it were, the users at which prefill alone fills the GPU would equal the edge. With 0.197~ms per token that ceiling is 897 users, 4.0 times the edge, and the GPU would spend 25\,\% of its time on prefill at 225 users; the first-turn speeds of Table~\ref{tab:ch04-fit} give ceilings of 768 and 859 users and a prefill share of 29 and 26\,\% (Figure~\ref{fig:ch04-fit}b; the pooled fits, which mix turns, give 1,397 and 1,545 users). The arithmetic does not support saturated prefill. It does fit waiting behind long prefills, which the simulator below models and which the per-request records of Section~\ref{sec:ch09-wait} show as a correlation. All values in this subsection are modelled from measured times, the fits are bf16 and not the final FP8 configuration, and the edge of 225 users is borderline.
+
+\subsubsection{The queue simulator}\label{sec:ch04-sim}
+
+To see why a GPU that is 29\,\% busy with prefill misses the standard tier, we wrote a step-by-step simulator of one engine on the calibrated step times (\file{src/predict/domain/engine_sim.py}). Figure~\ref{fig:ch04-simulator} shows one iteration. Requests wait in a first-in-first-out queue for their prompt to be prefilled. Each iteration takes up to 256 prompt tokens from the front of the queue, as chunked prefill does, and gives one new token to every request that is already running. A chunk takes the calibrated prefill time plus the KV reads of the running requests, and an iteration with no prompt waiting is one calibrated decode step. A request's first token appears when the last chunk of its prompt is done. The simulator records each request's TTFT and TPOT and applies the tier limits of Section~\ref{sec:ch01-slo}, with the doubled TTFT for rag and code.
+
+\figch{fig-ch04-simulator.png}{0.7\linewidth}{One iteration of the queue simulator. The simulator has no KV-cache limit, no prefix cache, no limit on the running batch and one engine without tensor parallelism; requests are served first come, first served. Source: \file{src/predict/domain/engine_sim.py}.}{fig:ch04-simulator}
+
+For capacity the simulator needs arrivals. We give it Poisson arrivals at the rate $U/(Z + 3\,\mathrm{s})$, with prompt and answer lengths drawn from the requests the load generator sent, two seeds of 1,800~s each with the first 300~s discarded. The capacity is the largest $U$ with an attainment of at least 0.90, found by doubling and then bisecting. The simulator thus receives an arrival \emph{rate} equal to the average of $U$ closed-loop users; for the replays of Section~\ref{sec:ch04-replay} it receives the real send times of a run.
+
+Table~\ref{tab:ch04-ablation} switches the two calibration numbers on one at a time, for the standard tier. Charging only the 7.8~ms per step changes almost nothing (1,919 to 1,894 users on the L4). Charging only the slower prefill collapses the L4 from 1,919 to 160 users. With both, the simulator gives 159 users on the L4 and 1,906 on the L40S. The prefill speed decides the standard tier, and it acts through the queue: a prompt of 4,000 to 8,000 tokens takes 0.8 to 1.6~s at 0.197~ms per token, and every request behind it waits that long.
+
+\begin{table}[!tbp]
+\centering\small
+\caption{Standard-tier users in the simulator with each calibration term switched on (modelled). The last row removes 15\,\% of the prefill time on top of both terms (efficiency $0.169/0.85 = 0.20$). Source: \file{results/analysis/predict/users.txt}, section E.}\label{tab:ch04-ablation}
+\begin{tabular}{@{}l r r r@{}}
+\toprule
+Prefill efficiency & Cost per decode step & L4 users & L40S users \\
+\midrule
+1.00 (datasheet) & 0.0~ms (datasheet) & 1,919 & 6,388 \\
+0.17             & 0.0~ms             & 160   & 1,931 \\
+1.00             & 7.8~ms             & 1,894 & 6,362 \\
+0.17 (calibrated) & 7.8~ms (calibrated) & 159 & 1,906 \\
+0.20 (15\,\% less prefill) & 7.8~ms & 377 & 2,294 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The edge is very sensitive to the prefill speed. With 15\,\% less prefill time, for instance because the prefix cache removes 15\,\% of the prompt tokens (the hit rate measured in note 7, section 4), the L4 value rises from 159 to 377 users, 2.4 times. We did not simulate a prefill that is 15\,\% slower, so we know the size of this effect in one direction only.
+
+The simulator also reproduces the rise of the decode time with load. Every chunk stretches the decode steps of the running requests, and the median TPOT measured on one L4 rose from 22~ms at 150 users to 39~ms at 600 and 53~ms at 750; the simulator, replaying the same arrivals, gives 23, 40 and 54~ms (\file{replay.txt}). The misses at the edge are first-token misses: 74 to 94\,\% of the misses at up to 300 users were TTFT-only, and requests sent while a prompt of 3,000 tokens or more was still waiting for its first token missed 16 to 58\,\% of the time, against 2 to 6\,\% otherwise (note 11, section A). This is a correlation in the measured runs, consistent with the head-of-line waiting of the simulator; no run isolated it.
+
+\subsubsection{Replaying the real arrivals}\label{sec:ch04-replay}
+
+A second test removes the arrival model. The send times and lengths of every load level of runs 8a, 8b, 9a and 9b go through the calibrated simulator, and the simulated attainment is compared with the measured one. No level of any run was used to fit the simulator. Figure~\ref{fig:ch04-replay} shows the standard tier of one L4 and one L40S, and in panel (c) every run, level and tier.
+
+\figch{fig-ch04-replay.png}{0.86\linewidth}{Replay of measured arrivals through the calibrated simulator. (a) Standard attainment on one L4 against users: measured (run 8a), the simulator on the same arrivals, the simulator on Poisson arrivals, and other measured runs (24a, 12a). (b) The same on one L40S (run 9a); open circles are run 10a, which the simulator did not see; the dash-dot line is the simulated capacity of 1,906 users. (c) Replayed against measured attainment for 17 runs and levels and three tiers; the diagonal is a perfect match. Sources: \file{results/analysis/predict/replay.txt}, \file{docs/reports/results-slo-table.md}; script \file{docs/report/figures/src/ch04_figs.py}.}{fig:ch04-replay}
+
+On the L4 the replay follows the shape of the curve: the measured attainment falls from 0.956 at 225 users to 0.009 at 900, and the simulator falls with it (Figure~\ref{fig:ch04-replay}a). It also reproduces a feature that looked like noise. The measured standard attainment at 150 users (0.898) lies below that at 225 users (0.956), and the replay gives the same order (0.850 against 0.921). The simulator has no model of bursts, but the replay contains the real ones, which supports the reading of note 11 that the dip at 150 users comes from a burst in the arrivals. The agreement is loose, though. Over the 33 points of the L4 (runs, levels, tiers) the replayed attainment differs from the measured one by 6.3 points on average and by up to 38 points, for the relaxed tier at 900 users, where the simulated queue is far less congested than the real one. At 300 users on vLLM the replay gives 0.814 for the standard tier against 0.912 measured.
+
+The Poisson simulator puts the standard capacity of one L4 at 159 users, against measured edges of 225 to 260 (SGLang) and 300 to 320 (vLLM), so it is 1.4 to 2 times too \emph{pessimistic}. For the relaxed tier it gives 511 users, between the single-seed pass at 450 and the three-seed failure at 560 of SGLang. Note 12 lists likely causes of the standard-tier error and does not isolate them: the prefix cache, which the simulator lacks; a linear TTFT model whose empty-server intercept is $-28$~ms; first-come first-served order; and Poisson in place of closed-loop arrivals.
+
+\subsubsection{The out-of-sample test on the L40S}\label{sec:ch04-oos}
+
+A model fitted on one GPU and checked on the same data proves little. We therefore kept the two calibration numbers of the L4 and applied them without any refit to the L40S, which has 2.9 times the bandwidth and 3.0 times the FP8 peak (Table~\ref{tab:ch04-gpu}). Table~\ref{tab:ch04-l40s} compares the predictions with the L40S runs.
+
+\begin{table}[!tbp]
+\centering\small
+\caption{Calibrated model on one L40S, with the two numbers fitted on the L4 and nothing refitted, against measurement. Speeds: idle server, FP8, runs 9a (SGLang, chunk 256), 9b (vLLM, chunk 256) and 9c (SGLang, default chunking). Replay: measured arrivals of three load levels (450, 900 and 1,350 users) and two engines. Capacity: Poisson simulator against the measured brackets of Table~\ref{tab:ch04-gap}. Sources: \file{results/analysis/predict/calibration.txt}, \file{replay.txt}, \file{users.txt}; notes 12 and 14.}\label{tab:ch04-l40s}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.33\linewidth} r >{\raggedright\arraybackslash}p{0.28\linewidth} r@{}}
+\toprule
+Quantity & Predicted & Measured & Error \\
+\midrule
+Prefill (ms per token), 9a / 9b      & 0.0651 & 0.0634 / 0.0629 & +3\,\% \\
+Prefill (ms per token), 9c           & 0.0651 & 0.0414 & +57\,\% \\
+Idle TPOT (ms), 9a / 9b              & 12.6   & 9.9 / 12.1      & +27\,\% / +4\,\% \\
+TTFT p90 (s), SGLang, 3 levels       & 0.34, 0.48, 0.66 & 0.34, 0.49, 0.69 & $\le$ 0.03~s \\
+Attainment, 18 cells of replay       & --- & --- & $\le$ 1.5 points \\
+Capacity, strict (users)             & 1,278  & 900 holds, 1,350 fails (about 1,260 interpolated) & +1\,\% \\
+Capacity, standard (users)           & 1,906  & SGLang 1,434 to 1,518; vLLM 1,602 to 1,687 & +13 to +33\,\% \\
+Capacity, relaxed (users)            & 2,181  & 1,687 to 2,025 & +8 to +29\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The prefill speed transfers well (+3\,\% against runs 9a and 9b) and the decode step less well (+4 to +27\,\%). The replay of the measured arrivals passes: the attainment of all 18 cells (three levels, two engines, three tiers) is within 1.5 points of the measurement, and the TTFT p90 of SGLang within 0.03~s. The median TPOT of the replay is 41 to 49\,\% above the measured one for SGLang (12.9 to 15.1~ms against 8.8 to 10.7~ms) and 12 to 15\,\% for vLLM, so the 7.8~ms of the L4 does not carry over to this machine; we did not test whether it is host overhead, as we suspect. For run 9c, with the engine's default chunking, the model overstates the prefill time by 57\,\%, the chunk-size limit of Section~\ref{sec:ch04-roofline}.
+
+The capacity prediction is weaker. Note 12, written before any L40S level had failed, judged it consistent with the data, since the standard tier still held 0.98 at 1,350 users. Runs 10a and 10b (note 14) later found the edge: SGLang fell below 0.90 between 1,434 and 1,518 users, vLLM between 1,602 and 1,687. The simulated 1,906 users are 13 to 33\,\% above these brackets, while the strict tier agrees (1,278 against about 1,260). One measured fact points to a cause. The simulator's prefill speed of 0.0651~ms per token corresponds to 15,400 prompt tokens per second, but the server log of run 10a shows SGLang processing at most 9,800 to 10,400 new prompt tokens per second at saturation, and vLLM 12,300 to 13,200 (note 14, section 3). Note 14 puts the offered load at 2,025 users near 10,500 prompt tokens per second; scaled to 1,906 users it is about 9,900, at the ceiling SGLang reached, whereas the simulator then uses only 64\,\% of its own ceiling. A speed measured on an idle server may therefore overstate the speed at saturation; we did not test this on the L4 or in the simulator.
+
+The error does not have the same sign on both GPUs. The simulator is too pessimistic on the L4 (159 against 225 to 320 users) and too optimistic on the L40S (1,906 against 1,434 to 1,687). It explains the prefill bottleneck and its steepness, but it places the edge only to within a factor of about 1.5 in either direction.
+
+\subsubsection{Other model sizes}\label{sec:ch04-scale}
+
+The calibrated simulator can also be asked about models we did not run. Note 12 (section 5) computes the standard-tier users for dense Qwen3 models of 4B to 32B parameters and for the mixture-of-experts model Qwen3-30B-A3B on the L4 and the L40S, with FP8 weights and cache, chunks of 256 tokens and the calibration of the L4. Figure~\ref{fig:ch04-scaling} shows the three quantities that decide the result.
+
+\figch{fig-ch04-scaling.png}{0.82\linewidth}{Modelled standard-tier behaviour of Qwen3 models on one L4 and one L40S (FP8 weights and cache, chunks of 256 tokens, calibration of the L4). (a) Idle TPOT at a context of 1,000 tokens, limit 50~ms. (b) Time to prefill a 4,096-token prompt alone in chunks of 256 tokens, limit 2~s for rag and code. (c) Simulated users. Hatched: the weights plus 20,000 tokens of KV cache do not fit in 90\,\% of the memory. Only 4B was measured. Its 158 users on the L4 and 1,819 on the L40S differ from the 159 and 1,906 of Section~\ref{sec:ch04-sim} because this run drew requests from one run and simulated 1,200~s, that one from two runs and 1,800~s. Source: \file{results/analysis/predict/scale.txt}; script \file{docs/report/figures/src/ch04_figs.py}.}{fig:ch04-scaling}
+
+Two limits explain most of the figure. The first is the weight read. A decode step cannot be shorter than the weights divided by the bandwidth, so the TPOT limit of 50~ms bounds the weights at $0.05 \times 300 = 15$~GB on the L4 and $0.05 \times 864 = 43$~GB on the L40S. The 14B model (14.8~GB in FP8) misses the standard tier on the L4 with an idle TPOT of 57~ms, and on the L40S the 32B model (32.8~GB) still decodes in 46~ms. The second is the prefill: at the calibrated speed a 4,096-token prompt takes 2.2~s on the L40S with the 32B model, over the 2~s limit of rag and code. On the L40S the users fall by a factor of 2.7 from 4B to 8B (1,819 to 680) and by a further 8.4 to 14B (81). The mixture-of-experts model decodes about as fast as the 4B model (11.7~ms against 12.5~ms), because a decode step reads only the experts its batch touches. A chunk of 256 tokens touches nearly all experts, so it reads all 30.5~GB of weights (35~ms on the L40S), and the simulator gives 620 users, close to the 8B model. The model assumes uniform routing, which maximises the experts a batch touches.
+
+These counts are predictions with one measured anchor, the 4B model. The architectures of the 8B to 32B models are assumptions (Table~\ref{tab:ch04-kv}), and the prefill efficiency of the 4B model is applied to every size; larger matrices may run closer to the peak, which would raise the counts of the larger models, but we did not test this. We did not measure the efficiency of mixture-of-experts kernels and assume that it equals the dense one. We use the figure for the two limits and the ordering of the models. Chapter~\ref{sec:ch06} measures the 30B-A3B model on two L4, since it does not fit on one.
+
+\subsection{What the model is good for, and where it fails}\label{sec:ch04-use}
+
+The paper model did three jobs in this study. It ranked setups: the bf16 decode floor of 26.8~ms leaves 3~ms of the 30~ms strict limit, so the strict tier needs FP8 weights, and a lone bf16 request measured 33.9~ms. FP8 is necessary, though not sufficient, since no FP8 level passed the strict tier on one L4 either. It sized memory: the pool holds 113 mean-size requests on paper and 95 in the engine, both above the 72 requests at which TPOT binds, and the measured peak was 11\,\% of the pool. And the calibrated simulator located the bottleneck: the ablation of Table~\ref{tab:ch04-ablation} shows that the prefill speed decides the standard tier, which is the part that chunked prefill and the prefix cache of Chapter~\ref{sec:ch05} act on.
+
+The model fails in four ways. It does not give an absolute number of users: the datasheet version is 17 to 24 times too high at the standard tier of one L4, the calibrated version still 15 to 17 times, and the simulator is 1.4 to 2 times too low on the L4 and up to 1.3 times too high on the L40S. The edge reacts strongly to the prefill speed: 15\,\% less prefill time moves the simulated L4 edge by a factor of 2.4, so a speed that is known to 15\,\% leaves the user count uncertain by about a factor of two in that direction. It omits what it does not model: bursts (except in replay), the prefix cache, the order of service, the KV limit, the dependence of prefill efficiency on the chunk size, and the difference between closed-loop and Poisson arrivals. And its speeds come from an idle server; the L40S logs suggest that they may not hold at saturation. We therefore use the model to decide what to measure and to explain the measurements, and every user count we report comes from Chapter~\ref{sec:ch05} and the later chapters. Chapter~\ref{sec:ch10} collects the limits of the study.

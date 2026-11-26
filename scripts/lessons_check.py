@@ -3,7 +3,7 @@
 Three checks per post (`docs/lessons/NN-slug.md`; README, TEMPLATE and STYLE are not posts):
 
 1. numbers  every decimal, percentage and user count in the text must also appear in
-            docs/reports/results-slo-table.md, a note under docs/notes/ or CHANGELOG.md.
+            docs/reports/results-slo-table.md, a note under docs/notes/ or docs/CHANGELOG.md.
             Two per-line escapes, both mechanical:
               <!-- src: path/to/file -->     also search that file (it must exist)
               <!-- calc: 600 / 9 = 67 -->    accept 67 if the arithmetic holds to the shown decimals
@@ -37,7 +37,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 LESSONS = ROOT / "docs" / "lessons"
-SOURCES = ("docs/reports/results-slo-table.md", "docs/notes/*.md", "CHANGELOG.md")
+SOURCES = ("docs/reports/results-slo-table.md", "docs/notes/*.md", "docs/CHANGELOG.md")
 
 KINDS = {"series", "concept", "fieldnote", "method"}
 STATUSES = {"draft", "review", "approved"}

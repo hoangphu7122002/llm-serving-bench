@@ -11,7 +11,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-# Source: CHANGELOG.md Step 144 (cold start, one L4) and Step 122 (scale-down window, CPU probe).
+# Source: docs/CHANGELOG.md Step 144 (cold start, one L4) and Step 122 (scale-down window, CPU probe).
 COLD = [("first start\n(writes snapshot)", 291), ("restore 1", 26), ("restore 2", 14)]  # seconds, measured
 WINDOW = [60, 300, 600, 1200]  # configured idle window, s
 GONE = [126, 354, 662, 1268]  # container gone after, s (measured)

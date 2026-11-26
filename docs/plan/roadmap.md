@@ -27,7 +27,7 @@ diagrams: [architecture.md](../reference/architecture.md) · course context: [pr
 - **TensorRT-LLM:** dropped 2026-10-11, then run once on 2026-10-14 (plan 19b, 1 x L4, 1 seed): standard 0.667 / 0.672 at U 260 / 320, gate not met, stopped (note 22).
 - Remaining: 1×L4 final matrix with repeats · paper-vs-measured · G3 (2×L4: TP vs replicas, PD, length-aware routing,
   MoE) · G4–G5 (4×L4) · slides 08/11
-- Story so far: [CHANGELOG.md](../../CHANGELOG.md) · technique pictures: [note 05](../notes/05-techniques.md)
+- Story so far: [docs/CHANGELOG.md](../CHANGELOG.md) · technique pictures: [note 05](../notes/05-techniques.md)
 
 ## 1. The scenario
 

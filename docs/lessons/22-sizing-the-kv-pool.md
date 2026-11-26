@@ -60,7 +60,7 @@ A request holds KV for its prompt plus the tokens it has generated. Our assistan
 
 Users spend most of their time thinking. With a mean think time of 351.5 s and a response of about 3 s, a closed-loop user has a request in flight under 1 % of the time (computed: 3.2 / (3.2 + 351.5)). Little's law gave about 2 requests in flight at 225 users, so the pool needs room for a handful of requests, not for 225 histories. <!-- calc: 3.2 / (3.2 + 351.5) = 0.009 -->
 
-The measured peak agrees: 11 % of 200,084 is about 22,000 tokens, roughly 98 tokens per user across 225 users (computed). Earlier runs with a 137k-token pool and the 200k pool peaked at 15,000 to 28,000 tokens. The pool was never the limit there; the limit was first-token latency under prefill queueing (our reading, see part 3 of this series). <!-- calc: 22009 / 225 = 98 --> <!-- src: CHANGELOG.md -->
+The measured peak agrees: 11 % of 200,084 is about 22,000 tokens, roughly 98 tokens per user across 225 users (computed). Earlier runs with a 137k-token pool and the 200k pool peaked at 15,000 to 28,000 tokens. The pool was never the limit there; the limit was first-token latency under prefill queueing (our reading, see part 3 of this series). <!-- calc: 22009 / 225 = 98 --> <!-- src: docs/CHANGELOG.md -->
 
 ### 2.3 What the pool does keep
 
@@ -110,7 +110,7 @@ Our runs, October 2026: SGLang 0.5.20, one L4 24 GB, Qwen3-4B-Instruct-2507 FP8.
 - Qwen3-4B-Instruct-2507 FP8 model card: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507-FP8.
 - Little, "A Proof for the Queuing Formula: L = λW", Operations Research 9(3), 1961.
 - Our runs, October 2026: SGLang start-up logs and per-request records behind every measured number.
-<!-- src: CHANGELOG.md, docs/notes/20-kv-reuse-offload.md, docs/notes/18-pd-debug.md, docs/notes/26-embedding-colocation.md, docs/lessons/01-anatomy-of-one-l4.md -->
+<!-- src: docs/CHANGELOG.md, docs/notes/20-kv-reuse-offload.md, docs/notes/18-pd-debug.md, docs/notes/26-embedding-colocation.md, docs/lessons/01-anatomy-of-one-l4.md -->
 <!-- runs (stripped on sync): memory log 29a; fraction 0.75/0.60 runs 25c (Steps 103, 108); 0.80 OOM 4l (Step 46); PD 16d (note 18); offload 32a/32b/33a/33b (Steps 169-170); pool 200,084 / 225 users 24a. -->
 
 Written with Claude Code. Numbers checked against the runs under Sources.

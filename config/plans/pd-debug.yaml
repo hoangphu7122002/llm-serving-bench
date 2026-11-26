@@ -5,7 +5,7 @@
 #   "TCP lane queue-full rejection count: 1 … 512" (5 ms), "Session 172.20.8.79:15047 failed." and from then on every
 #   transfer short-circuited ("Decode instance could be dead … not alive", 448 times): SGLang marks a session failed after
 #   ONE failed batch and never retries it (sglang #13054). Ranked hypotheses + evidence: note 18 §2.
-# What runs: scripts/steps/pd-debug.sh → cli.pd_debug: per variant a fresh prefill (GPU0) + decode (GPU1) pair behind the
+# What runs: scripts/ops/steps/pd-debug.sh → cli.pd_debug: per variant a fresh prefill (GPU0) + decode (GPU1) pair behind the
 #   router (policy pd), engines ready?, 3 sequential requests (the 3rd ~3.2k tokens), waves of 2 / 4 / 8 / 16 / 64
 #   concurrent requests (25 % ~3.2k-token prompts), 60 s open loop at 4 req/s (sglang #23272 failed at ~4 req/s); then stop
 #   + kill leftovers + wait for free GPU memory. tcp-base only: after a failure, restart the decode alone (re-registration)

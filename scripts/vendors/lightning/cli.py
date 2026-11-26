@@ -9,7 +9,7 @@
     python scripts/vendors/lightning/cli.py score --run NAME            CPU scoring (HF runs repo, on Modal)
 
 Outputs: command output on stdout; `session` copies the run to results/runs-back/. `-n` prints the
-commands instead of running them. `session` needs scripts/run_plan.sh (the plan driver); real runs start a
+commands instead of running them. `session` needs scripts/ops/run_plan.sh (the plan driver); real runs start a
 GPU Studio — costs credits, ask the human first (docs/ops/runbook-gpu-session.md).
 """
 
@@ -84,7 +84,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     s.add_argument("--gpu", default="L4", help="machine (only L4 is wired; default: %(default)s)")
     s.add_argument("--hours", type=float, help="wall-clock cap (default: sum of the plans' time_cap_h)")
-    s.add_argument("--driver", help="plan driver (default: scripts/run_plan.sh; tests pass a stub)")
+    s.add_argument("--driver", help="plan driver (default: scripts/ops/run_plan.sh; tests pass a stub)")
     s.add_argument("--dry-run", action="store_true", help="driver locally with DRY=1, no Studio, no cost")
     sub.add_parser("status", help="Studio state")
     sub.add_parser("stop", help="stop the Studio (ALWAYS at the end)")
