@@ -4,7 +4,7 @@
 # 4B reference (2 x L4, note 15/16): 1 replica ~ 43-46 tok/s single stream; 2 x L4 length-aware holds standard at U = 640.
 name: moe-probe
 model: qwen3-30b-a3b-fp8
-workload: workloads/specs/assistant-mix.yaml   # probe forces Z = 0
+workload: configs/workloads/assistant-mix.yaml   # probe forces Z = 0
 sampling: {temperature: 0.7, top_p: 0.8, top_k: 20}
 probe: {concurrency: [1, 4, 8, 16], warmup_s: 15, measure_s: 60, start_spread_s: 2.0, min_requests: 100}
 variants:

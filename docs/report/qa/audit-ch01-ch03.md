@@ -8,9 +8,9 @@ Files audited:
 
 Checked against:
 - docs/notes 04, 10, 11, 12, 13, 14, 15, 20, 26, 32, 39 and 40
-- `docs/reports/results-slo-table.md` and `final-capacity-summary.md`
+- `docs/results/results-slo-table.md` and `final-capacity-summary.md`
 - `docs/CHANGELOG.md`
-- `config/slo.yaml` and `workloads/specs/assistant-mix.yaml`
+- `configs/slo.yaml` and `configs/workloads/assistant-mix.yaml`
 - the step 3 and step 5 code under `src/workload/analysis/`
 - `docs/report/figures/src/ch03_extract.py` and `ch03_figs.py`
 - the 23 figure PNGs, and both rendered PDFs (`build/main.pdf`, pages 9-24 for Chapter 1 and pages 9-30 for Chapter 3)
@@ -98,7 +98,7 @@ Severity scale:
 
 **1.5 (S), line 115.**
 - Quote: "About 29 % of the prompts have 3,000 or more tokens and their prefill alone takes more than the 0.5 s limit, so no scheduling can fix it".
-- Problem 1: rag and code have a strict TTFT limit of 1.0 s (`config/slo.yaml`). A prompt of 3,000 tokens takes 0.59 s, so only prompts above about 5,100 tokens exceed 1 s on their own.
+- Problem 1: rag and code have a strict TTFT limit of 1.0 s (`configs/slo.yaml`). A prompt of 3,000 tokens takes 0.59 s, so only prompts above about 5,100 tokens exceed 1 s on their own.
 - Problem 2: the 29 % has no source here, and Chapter 3 Table 10 shows 24 % (266 of 1,120) in run 24a.
 - Fix: "Chat prompts of 2,500 tokens or more (0.5 s at 0.197 ms per token), and rag or code prompts of 5,100 tokens or more (1 s), miss strict on their prefill alone; in run 24a, 24 % of the requests had 3,000 or more prompt tokens and only 0.32 of them met strict (Chapter 3)."
 
@@ -235,7 +235,7 @@ Layout: the rendered PDF of Chapter 1 has no overfull boxes, but two pages have 
 
 **3.1 (B), lines 142-162 and 375; Table 4; Figure 6.**
 - Quote: "Step 3 uses the paper model of Chapter 4 ... a decode token costs 0.001975 s for chat ... chat is decode-bound (75 % of its time) ... the whole trace spends 43.7 % of its GPU time in prefill".
-- Problem: the costs come from the **bf16 datasheet** roofline. Step 3 loads `qwen3-4b` (bf16; `s3_prefill_decode/adapters.py` line 25), and 0.066 ms is 8.04 GFLOP at 121 TFLOPS. The chapter does not say so. Chapter 1 and note 12 show this model is 5.9 times too fast for prefill but only 1.2 to 1.6 times too fast for decode.
+- Problem: the costs come from the **bf16 datasheet** roofline. Step 3 loads `qwen3-4b` (bf16; `s3_prefill_decode_io.py` line 25), and 0.066 ms is 8.04 GFLOP at 121 TFLOPS. The chapter does not say so. Chapter 1 and note 12 show this model is 5.9 times too fast for prefill but only 1.2 to 1.6 times too fast for decode.
 - I re-ran `token_cost` with the FP8 model and the two calibrated numbers of note 12 (prefill efficiency 0.169, +7.8 ms per decode step). The prefill share of GPU time becomes:
 
   | | chat | rag | code | all |
@@ -254,7 +254,7 @@ Layout: the rendered PDF of Chapter 1 has no overfull boxes, but two pages have 
 
 **3.2 (B), line 328 and Table 10.**
 - Quote: "strict 0.5 s and 30 ms, standard 1 s and 50 ms, relaxed 2 s and 100 ms; a configuration passes a tier when at least 90 % of requests meet it".
-- Problem 1: the per-class doubling for rag and code is missing (`config/slo.yaml`; Chapter 1 Table 3). This omission is why the fact-check (`qa/03-factcheck.md`, "Needs human check") wrongly concluded that a TTFT p50 of 1.02 s cannot go with 79 % meeting standard. Most requests of 3,000 tokens or more are rag or code with a 2 s limit, so the numbers are consistent.
+- Problem 1: the per-class doubling for rag and code is missing (`configs/slo.yaml`; Chapter 1 Table 3). This omission is why the fact-check (`qa/03-factcheck.md`, "Needs human check") wrongly concluded that a TTFT p50 of 1.02 s cannot go with 79 % meeting standard. Most requests of 3,000 tokens or more are rag or code with a 2 s limit, so the numbers are consistent.
 - Problem 2: the pass rule is for a *load level* under mean minus sd, not for a "configuration".
 - Fix: "The tiers and the pass rule are defined in Section 1.2 (rag and code get twice the TTFT limit)." Restore the TTFT p50 column of note 32, since it is correct.
 
@@ -271,7 +271,7 @@ Layout: the rendered PDF of Chapter 1 has no overfull boxes, but two pages have 
 
 **3.5 (S), lines 221 and 230 (re-sent history).**
 - Quote: "Over all requests, 90.4 % of prompt tokens are re-sent history".
-- Problem: the value is computed from token counts alone, as $\min(\text{in}_{k-1} + \text{out}_{k-1},\ \text{in}_k)$ (`s5_sessions/domain.py` lines 32-33). It assumes the prompt *extends* the previous turn.
+- Problem: the value is computed from token counts alone, as $\min(\text{in}_{k-1} + \text{out}_{k-1},\ \text{in}_k)$ (`s5_sessions.py` lines 32-33). It assumes the prompt *extends* the previous turn.
   - From turn 6 the mean prompt stays at about 1,580 tokens while the share reads 98 %, which is what a client that drops the oldest turns (a sliding window) produces.
   - With a sliding window the prefix changes every turn, and a prefix cache gains nearly nothing.
 - Fix: "Without the text we cannot check that the history is re-sent unchanged; the share assumes so. From turn 6 the flat length suggests the client cuts old turns, and then the true reuse would be far lower than 98 %."

@@ -2,7 +2,7 @@
 
 Date: 2026-10-23. Skeptical read of `docs/report/chapters/05-single-gpu-optimisation.tex` as it stood before the revision (414 lines, PDF pages 33-59, 27 pages), against the five systematic problems of `report-ch01/report/qa/audit-ch01-ch03.md` and `docs/report/STYLE.md`.
 
-Checked against: docs/notes 04, 06, 07, 09, 10, 11, 12, 14, 15; `config/slo.yaml`; `docs/reports/final-capacity-summary.md`; `docs/report/figures/data/ch05-*.csv`; the 11 figure PNGs; the rendered PDF. The fact-check (`05-factcheck.md`) had already verified the numbers; this audit looks at definitions, mechanisms, duplication, template and figures.
+Checked against: docs/notes 04, 06, 07, 09, 10, 11, 12, 14, 15; `configs/slo.yaml`; `docs/results/final-capacity-summary.md`; `docs/report/figures/data/ch05-*.csv`; the 11 figure PNGs; the rendered PDF. The fact-check (`05-factcheck.md`) had already verified the numbers; this audit looks at definitions, mechanisms, duplication, template and figures.
 
 Severity: **B** = wrong on a number, definition or mechanism the chapter rests on; **S** = should fix; **N** = nit (listed only when repeated).
 
@@ -70,7 +70,7 @@ Severity: **B** = wrong on a number, definition or mechanism the chapter rests o
 
 ## Should fix: duplicated teaching (belongs to Chapters 1, 2, 4)
 
-**S10, lines 39-57.** TTFT, TPOT, the tier table (Table 5.2), attainment and the pass rule are restated. Home: Chapter 1, Section 1.2 and `config/slo.yaml`. Fix: one paragraph that cites them; only the three-seed rule and the inter-token gap stay, because the chapter's results depend on them.
+**S10, lines 39-57.** TTFT, TPOT, the tier table (Table 5.2), attainment and the pass rule are restated. Home: Chapter 1, Section 1.2 and `configs/slo.yaml`. Fix: one paragraph that cites them; only the three-seed rule and the inter-token gap stay, because the chapter's results depend on them.
 
 **S11, lines 69-73.** Little's law displayed and re-derived. Fix: cite Section 1.2; keep the one worked number (201 users) inline.
 
@@ -102,7 +102,7 @@ Severity: **B** = wrong on a number, definition or mechanism the chapter rests o
 
 **S23, Figure split (a).** Labels say "% prefill" but the hatched bar is the whole time to first token, queue included (C = 16). Fix: "% before 1st token".
 
-**S24, Figure engines.** (c) "public claim" label sits on the curves; (d) the vLLM L40S line runs off the axis toward the invalid U = 2,700 level; log axes in 10^n notation. Also Figure probe: legend over the EAGLE3 curve, ticks "6 × 10^1"; Figure method: "User simulator", "1 x L4", and an edge box with the chat limits only. Fix: legends moved below or to empty corners, invalid levels dropped, plain tick labels, method box renamed and pointed to Chapter 1 / `config/slo.yaml`; heat map removed (S15).
+**S24, Figure engines.** (c) "public claim" label sits on the curves; (d) the vLLM L40S line runs off the axis toward the invalid U = 2,700 level; log axes in 10^n notation. Also Figure probe: legend over the EAGLE3 curve, ticks "6 × 10^1"; Figure method: "User simulator", "1 x L4", and an edge box with the chat limits only. Fix: legends moved below or to empty corners, invalid levels dropped, plain tick labels, method box renamed and pointed to Chapter 1 / `configs/slo.yaml`; heat map removed (S15).
 
 ## Nits (repeated)
 

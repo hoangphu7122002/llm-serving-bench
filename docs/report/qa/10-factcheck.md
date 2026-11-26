@@ -1,6 +1,6 @@
 # Chapter 10 fact-check (2026-10-24)
 
-Sources: chapters 1, 3, 4, 5, 6, 7, 8, 9 of this branch and their qa files, `docs/reports/final-capacity-summary.md` (FCS), `results-slo-table.md` (SLO), CHANGELOG steps 152, 158, 166, 167, 168 (steps 167 and 168 read with `git show origin/feat/trtllm-dynamo-results:docs/CHANGELOG.md`; PR 227, not on main yet), `docs/report/figures/data/ch09-*.csv`, `docs/report/qa/reprice.md`. No new measurement; every number below is copied from a chapter or a source file, or is a division of such numbers (marked "ours").
+Sources: chapters 1, 3, 4, 5, 6, 7, 8, 9 of this branch and their qa files, `docs/results/final-capacity-summary.md` (FCS), `results-slo-table.md` (SLO), CHANGELOG steps 152, 158, 166, 167, 168 (steps 167 and 168 read with `git show origin/feat/trtllm-dynamo-results:docs/CHANGELOG.md`; PR 227, not on main yet), `docs/report/figures/data/ch09-*.csv`, `docs/report/qa/reprice.md`. No new measurement; every number below is copied from a chapter or a source file, or is a division of such numbers (marked "ours").
 
 | Claim | Source | Result |
 |---|---|---|

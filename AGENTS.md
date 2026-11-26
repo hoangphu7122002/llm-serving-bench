@@ -49,14 +49,14 @@ src/                     PYTHONPATH=src, not installed — map: src/README.md
    flat, one concept per module; pure (PURE) vs I/O (IO, twin of X.py = X_io.py): tests/test_architecture.py
 tests/  unit/<area>/ (pure, fast) · integration/<area>/ (processes, git, network) · fakes/ · test_architecture.py ·
         serve/ (make serve-test, skipped by the root pytest)
-configs/  WHAT TO RUN — base.yaml (experiment defaults) · experiments/ (diff-only) · plans/ · engines/ · hardware ·
-          models · slo · serve/ (endpoint operator configs)     workloads/specs/
+configs/  WHAT TO RUN — base.yaml (experiment defaults) · experiments/ (diff-only) · plans/<family>/ · engines/ ·
+          workloads/ (what users send) · hardware · models · slo · serve/ (endpoint operator configs)
 docker/   Dockerfile.serve (+ .dockerignore) · compose.serve.yml · compose.serve-serverless.yml · serve.mk (make serve-*)
 scripts/  data/ (HF data + runs) · analysis/ (CPU analyses) · ops/ (run_plan.sh · steps/ · plan_steps.py · spike) ·
           serve/ (endpoint smoke, chaos, Modal checks)
 results/  run outputs (light files; heavy ones in the HF runs repo)
-docs/     TO READ — GLOSSARY · CHANGELOG · MOVED · ADR/ · plan/ · reference/ · notes/ · ops/ · reports/ · serve/ ·
-          notebooks/ (explore only) · report/ (LaTeX) · slides/ (Marp) · lessons/
+docs/     TO READ — GLOSSARY · CHANGELOG · MOVED · ADR/ · plan/ · reference/ · notes/ · ops/ · results/ (result tables) · serve/ ·
+          notebooks/ (explore only) · report/ (LaTeX report) · slides/ (Marp) · lessons/
 ```
 
 Moved something? Old → new paths of the 2026-11-26 reorganisation: [`docs/MOVED.md`](docs/MOVED.md).

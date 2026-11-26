@@ -15,7 +15,7 @@ engine_args:
   enable-hierarchical-cache: true
   hicache-size: 64
   hicache-write-policy: write_through
-workload: workloads/specs/assistant-mix.yaml
+workload: configs/workloads/assistant-mix.yaml
 sampling:
   temperature: 0
 canary:

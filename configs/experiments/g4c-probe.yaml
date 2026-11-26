@@ -3,7 +3,7 @@
 # Variants on weights / KV dtypes that failed the preflight are dropped; only quality-gate passers can win.
 name: g4c-probe
 engine_args: {attention-backend: flashinfer, sampling-backend: flashinfer, enable-mixed-chunk: true}
-workload: workloads/specs/assistant-mix.yaml   # probe forces Z = 0
+workload: configs/workloads/assistant-mix.yaml   # probe forces Z = 0
 sampling: {temperature: 0}
 canary: {every_s: 30}
 probe: {concurrency: [4, 8, 16, 32], warmup_s: 20, measure_s: 60, min_requests: 100, max_measure_s: 180}

@@ -100,7 +100,7 @@ def _trace(seed: int, n_sends: int = 60) -> tuple[str, int]:
     """Digest of what one user sends and every wait it makes, on the real mix, with a server that never fails.
 
     asyncio.wait_for is replaced by a recorder (no real sleeping) so the trace is exact."""
-    workload = WorkloadSpec.from_yaml((ROOT / "workloads/specs/assistant-mix.yaml").read_text())
+    workload = WorkloadSpec.from_yaml((ROOT / "configs/workloads/assistant-mix.yaml").read_text())
     waits: list[float] = []
     out: list[RequestRecord] = []
     stop = asyncio.Event()

@@ -1,7 +1,7 @@
 """Chapter 5 figures. Re-draw with:  python3 docs/report/figures/src/ch05_figs.py   (after ch05_extract.py)
 
 Inputs : docs/report/figures/data/ch05-*.csv (made by ch05_extract.py from results/runs/**, results/analysis/report/strict.txt and
-         docs/reports/results-slo-table.md; hand-copied note numbers are listed in data/SOURCES.txt)
+         docs/results/results-slo-table.md; hand-copied note numbers are listed in data/SOURCES.txt)
 Outputs: docs/report/figures/fig-ch05-*.png
 """
 from __future__ import annotations

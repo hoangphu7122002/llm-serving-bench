@@ -1,14 +1,14 @@
 # TensorRT-LLM on one L40S (plan trtllm-l40s, session 30a; runbook docs/ops/plans/trtllm-l40s.md). The plan builds exactly this
 # experiment from session 4's capacity-best.yaml + its params; tests/unit/scripts/test_trtllm_l40s_dynamo.py keeps the two equal.
 # Engine preset configs/engines/trtllm-default.yaml: FP8 KV, block reuse on, chunked prefill, max_seq_len 32768, served name default.
-# Seed 0 + these levels = the same request stream as the SGLang / vLLM L40S levels 9a / 9b / 10a / 10b (docs/reports/results-slo-table.md).
+# Seed 0 + these levels = the same request stream as the SGLang / vLLM L40S levels 9a / 9b / 10a / 10b (docs/results/results-slo-table.md).
 # Twin with a 64 GiB host KV tier: trtllm-l40s-host.yaml.
 name: l40s-trtllm
 model: qwen3-4b-fp8
 engine: trtllm-default
 engine_args:
   max_num_tokens: 256
-workload: workloads/specs/assistant-mix.yaml
+workload: configs/workloads/assistant-mix.yaml
 sampling:
   temperature: 0
 canary:

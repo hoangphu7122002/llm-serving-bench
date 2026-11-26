@@ -92,7 +92,7 @@ def test_lognormal_think_time_needs_both_median_and_p90():
 def test_vlm_images_spec_is_one_single_turn_image_class_with_the_trace_think_time():
     from pathlib import Path
 
-    root = Path(__file__).parents[3] / "workloads" / "specs"
+    root = Path(__file__).parents[3] / "configs" / "workloads"
     vlm = WorkloadSpec.from_yaml((root / "vlm-images.yaml").read_text())
     mix = WorkloadSpec.from_yaml((root / "assistant-mix.yaml").read_text())
     (c,) = vlm.classes

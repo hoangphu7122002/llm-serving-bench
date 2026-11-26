@@ -4,7 +4,7 @@
 # Pass: TPOT p50 and TTFT p50 within ±5 % at C = 1 and C = 4 → results from both platforms can be combined.
 name: modal-parity
 engine: sglang-default             # Triton attention + PyTorch sampling (the G2 baseline)
-workload: workloads/specs/assistant-mix.yaml   # probe forces Z = 0
+workload: configs/workloads/assistant-mix.yaml   # probe forces Z = 0
 sampling: {temperature: 0.7, top_p: 0.8, top_k: 20}
 probe: {concurrency: [1, 4], warmup_s: 20, measure_s: 120, min_requests: 100, max_measure_s: 300, start_spread_s: 2.0}
 variants:

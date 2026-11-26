@@ -1610,7 +1610,7 @@ def test_vlm_capacity_plans_search_the_image_workload_on_sglang_and_vllm():
         assert plan["steps"] == ["record", "validate", "report", "push"]
         p = plan["params"]
         assert p["VALIDATE_MODEL"] == "qwen3-vl-4b-fp8"
-        assert p["VALIDATE_WORKLOAD"] == "workloads/specs/vlm-images.yaml"
+        assert p["VALIDATE_WORKLOAD"] == "configs/workloads/vlm-images.yaml"
         assert not {"VALIDATE_USERS", "VALIDATE_REPEATS", "VALIDATE_SIDECAR", "VALIDATE_REPLICAS"} & set(p)
         cfg = steps.search_settings(json.loads(p["VALIDATE_SEARCH"]), None)
         assert (cfg["start"], cfg["max_users"], cfg["rel_tol"], cfg["tiers"]) == (
@@ -1637,21 +1637,21 @@ def test_below_start_reaches_the_experiment_only_when_false():
 
 
 def test_validate_workload_replaces_the_experiment_workload_and_is_checked():
-    lit = {**TEMPLATE, "workload": "workloads/specs/assistant-mix.yaml"}
+    lit = {**TEMPLATE, "workload": "configs/workloads/assistant-mix.yaml"}
     search = {"start": 50, "max_users": 1600, "below_start": False}
     exp, levels = steps.build_validation(
-        lit, CAP450, search=search, model="qwen3-vl-4b-fp8", workload="workloads/specs/vlm-images.yaml"
+        lit, CAP450, search=search, model="qwen3-vl-4b-fp8", workload="configs/workloads/vlm-images.yaml"
     )
-    assert exp["workload"] == "workloads/specs/vlm-images.yaml" and exp["model"] == "qwen3-vl-4b-fp8"
+    assert exp["workload"] == "configs/workloads/vlm-images.yaml" and exp["model"] == "qwen3-vl-4b-fp8"
     assert levels == [50] and exp["search"]["below_start"] is False
     assert steps.build_validation(lit, CAP450, search=search)[0]["workload"] == lit["workload"]  # unset
     with pytest.raises(ValueError, match="VALIDATE_WORKLOAD"):
-        steps.build_validation(lit, CAP450, search=search, workload="workloads/specs/missing.yaml")
+        steps.build_validation(lit, CAP450, search=search, workload="configs/workloads/missing.yaml")
 
 
 def test_dry_workload_keeps_the_classes_and_fixes_a_short_think_time():
     root = Path(__file__).parents[3]
-    dry = steps.dry_workload((root / "workloads/specs/vlm-images.yaml").read_text())
+    dry = steps.dry_workload((root / "configs/workloads/vlm-images.yaml").read_text())
     assert dry["think"] == {"fixed_s": steps.DRY_THINK_S} and list(dry["classes"]) == ["vlm"]
     assert dry["classes"]["vlm"]["out_tok"] == steps.DRY_OUT_TOK and dry["classes"]["vlm"]["first_tok"] == 200
 

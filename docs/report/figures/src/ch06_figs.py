@@ -1,7 +1,7 @@
 """Chapter 6 figures. Re-draw with (from docs/report/figures/src):
     python ch06_extract.py && python ch06_figs.py
 
-Inputs : docs/report/figures/data/ch06-attainment.csv and ch06-edges.csv (ch06_extract.py, from docs/reports/results-slo-table.md),
+Inputs : docs/report/figures/data/ch06-attainment.csv and ch06-edges.csv (ch06_extract.py, from docs/results/results-slo-table.md),
          and the constants below, each with its note and section. Sketches use only the numbers named in the comments.
 Outputs: docs/report/figures/fig-ch06-*.png
 """

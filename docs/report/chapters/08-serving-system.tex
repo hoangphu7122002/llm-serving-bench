@@ -10,7 +10,7 @@ The measured edges fix what the system can promise and what it must do around th
 
 \begin{table}[tbp]
 \centering\small
-\caption{Requirements of the serving system, the measured evidence behind each, and the design decision it led to. Sources: Chapter~\ref{sec:ch01}; notes 25, 26, 29, 30, 32 and 36; \file{docs/reports/final-capacity-summary.md}; note 16, section 9.7.}\label{tab:ch08-req}
+\caption{Requirements of the serving system, the measured evidence behind each, and the design decision it led to. Sources: Chapter~\ref{sec:ch01}; notes 25, 26, 29, 30, 32 and 36; \file{docs/results/final-capacity-summary.md}; note 16, section 9.7.}\label{tab:ch08-req}
 \renewcommand{\arraystretch}{1.1}
 \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.25\linewidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{0.30\linewidth}@{}}
 \toprule
@@ -116,11 +116,11 @@ Figure~\ref{fig:ch08-flow-scaler} also shows why the loop is slow. A new replica
 
 One difference between design and build matters for sizing. The design triggers at 70\,\% of the edge, a number of users. The scaler as built triggers at 70\,\% of the slots, 5.6 of 8. At the one-L4 edge of 225 users about 2 requests are in flight on average (1.7 to 2.2 measured on the FP8 pool, note 32), with a peak of 9 running requests in the server log of the same run. If the mean grows in proportion to $U$, the in-flight rule would hold for a minute only far above the edge; the queue-age rule and short peaks may fire earlier. We did not test either on a pool at its edge, so this is our reading of the code. The 8 slots are a ceiling set for the checks, not derived from the edge, and choosing slots and trigger so that scaling starts before the edge is open work.
 
-\paragraph{Simulation.} Before building the scaler we simulated its design on three synthetic days with the script \file{scripts/analysis/autoscale\_sim.py} (note 25). We call it the scaling simulation, to keep it apart from the queue simulator of Chapter~\ref{sec:ch04}: it has no queue and counts a minute as a violation when $U$ is above the standard edge of the replicas that are ready. Its inputs are assumed. The edges are 225, 640 and 1,200 users for 1, 2 and 4 replicas, a replica takes 4 minutes to start and is billed while it starts, and a GPU costs 0.80~USD per hour (the Modal list price of an L4, GPU only). The script has a price constant of 1.1~USD without a source, which is not used here. Its cost is the GPU-minutes times the price, so we ran its code with the constant set to 0.80; the cost columns of \file{docs/reports/autoscale-sim.md}, which was written at 1.1, are 1.375 times higher than ours, and the other columns are the same. The weekday has 50 users at night, a ramp from 08:00 to 10:00 to 1,200 users, a dip to 600 at lunch, and a ramp down from 16:00 to 18:00. The weekend stays at 50. The spike goes from 100 to 1,200 users in 5 minutes. Table~\ref{tab:ch08-sim} gives the result.
+\paragraph{Simulation.} Before building the scaler we simulated its design on three synthetic days with the script \file{scripts/analysis/autoscale\_sim.py} (note 25). We call it the scaling simulation, to keep it apart from the queue simulator of Chapter~\ref{sec:ch04}: it has no queue and counts a minute as a violation when $U$ is above the standard edge of the replicas that are ready. Its inputs are assumed. The edges are 225, 640 and 1,200 users for 1, 2 and 4 replicas, a replica takes 4 minutes to start and is billed while it starts, and a GPU costs 0.80~USD per hour (the Modal list price of an L4, GPU only). The script has a price constant of 1.1~USD without a source, which is not used here. Its cost is the GPU-minutes times the price, so we ran its code with the constant set to 0.80; the cost columns of \file{docs/results/autoscale-sim.md}, which was written at 1.1, are 1.375 times higher than ours, and the other columns are the same. The weekday has 50 users at night, a ramp from 08:00 to 10:00 to 1,200 users, a dip to 600 at lunch, and a ramp down from 16:00 to 18:00. The weekend stays at 50. The spike goes from 100 to 1,200 users in 5 minutes. Table~\ref{tab:ch08-sim} gives the result.
 
 \begin{table}[tbp]
 \centering\small
-\caption{Scaling simulation: modelled cost per day and minutes with $U$ above the edge of the ready replicas. Start time 4 minutes, price 0.80~USD per L4-hour (assumed). Savings are against a static 4~$\times$~L4 at 76.8~USD per day. Sources: \file{scripts/analysis/autoscale\_sim.py} with the price constant set to 0.80; \file{docs/reports/autoscale-sim.md} (written at 1.1~USD).}\label{tab:ch08-sim}
+\caption{Scaling simulation: modelled cost per day and minutes with $U$ above the edge of the ready replicas. Start time 4 minutes, price 0.80~USD per L4-hour (assumed). Savings are against a static 4~$\times$~L4 at 76.8~USD per day. Sources: \file{scripts/analysis/autoscale\_sim.py} with the price constant set to 0.80; \file{docs/results/autoscale-sim.md} (written at 1.1~USD).}\label{tab:ch08-sim}
 \begin{tabular}{@{}l r r r r r@{}}
 \toprule
 Profile & Autoscale (USD) & Static 4~$\times$~L4 (USD) & Saving & Minutes over edge & Worst $U$ / edge \\
@@ -267,7 +267,7 @@ In the path of Figure~\ref{fig:ch08-flow-bench} a request is judged only by its 
 
 \begin{table}[tbp]
 \centering\small
-\caption{Price of a user at the standard edge. The price per GPU-hour, 0.80~USD (GPU only), is an assumption. The first row is borderline (Chapter~\ref{sec:ch01}). Sources: \file{docs/reports/final-capacity-summary.md}; our division.}\label{tab:ch08-cost}
+\caption{Price of a user at the standard edge. The price per GPU-hour, 0.80~USD (GPU only), is an assumption. The first row is borderline (Chapter~\ref{sec:ch01}). Sources: \file{docs/results/final-capacity-summary.md}; our division.}\label{tab:ch08-cost}
 \begin{tabular}{@{}l r r r r@{}}
 \toprule
 Layout & Users at the edge & Users per GPU & Users per USD per hour & USD per 1,000 user-hours \\

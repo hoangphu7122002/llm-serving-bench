@@ -1,6 +1,6 @@
 # Fact-check: docs/report/chapters/04-performance-model.tex
 
-Recomputed from `config/hardware.yaml`, `config/models.yaml`, the cached `config.json` of Qwen3-4B-Instruct-2507 and Qwen3-30B-A3B-Instruct-2507 (`~/.cache/llm-serving-bench/hf`, via `src/shared/hf.py`) and the formulas of `src/predict/domain/{capacity,model_spec,engine_sim,calibration}.py`; simulator outputs are parsed, not re-run (the level parquets are on HF). "HW" = hardware.yaml, "MS" = models.yaml + config.json, "MP" = `results/analysis/predict/make-predict.txt`, "CAL" = `calibration.txt`, "USR" = `users.txt`, "RP" = `replay.txt`, "SC" = `scale.txt`, "SLO" = `docs/reports/results-slo-table.md`, "N04/N07/N10/N11/N12/N14/N20/N26/N32" = docs/notes, "SCR" = `scripts/analysis/predict_vs_measured.py`, "FIG" = `docs/report/figures/src/ch04_figs.py` and `docs/report/figures/data/ch04-*.csv`.
+Recomputed from `configs/hardware.yaml`, `configs/models.yaml`, the cached `config.json` of Qwen3-4B-Instruct-2507 and Qwen3-30B-A3B-Instruct-2507 (`~/.cache/llm-serving-bench/hf`, via `src/shared/hf.py`) and the formulas of `src/predict/{capacity,model_spec,engine_sim,calibration}.py`; simulator outputs are parsed, not re-run (the level parquets are on HF). "HW" = hardware.yaml, "MS" = models.yaml + config.json, "MP" = `results/analysis/predict/make-predict.txt`, "CAL" = `calibration.txt`, "USR" = `users.txt`, "RP" = `replay.txt`, "SC" = `scale.txt`, "SLO" = `docs/results/results-slo-table.md`, "N04/N07/N10/N11/N12/N14/N20/N26/N32" = docs/notes, "SCR" = `scripts/analysis/predict_vs_measured.py`, "FIG" = `docs/report/figures/src/ch04_figs.py` and `docs/report/figures/data/ch04-*.csv`.
 
 | # | claim (short) | value in text | source | verdict |
 |---|---|---|---|---|
@@ -37,7 +37,7 @@ Recomputed from `config/hardware.yaml`, `config/models.yaml`, the cached `config
 | 31 | run 25c: pool 28,800 tokens, 98 % used, queue up to 11 | text | N26 results 2026-10-16 | ok |
 | 32 | workload 2,004 / 96 "measured on the mix (Chapter 3)" | input table | N12 line 7: means of the requests as sent | fixed (source) |
 | 33 | Z = 351.5 s as "measured" | input table | SCR line 39: mean of the spec's truncated lognormal (N06) | fixed (assumed, workload spec) |
-| 34 | tier limits 0.5/1/2 s, 30/50/100 ms; rag/code x2 | text | `config/slo.yaml` | ok (cited, not restated) |
+| 34 | tier limits 0.5/1/2 s, 30/50/100 ms; rag/code x2 | text | `configs/slo.yaml` | ok (cited, not restated) |
 | 35 | one request in flight = 74 users "with R near 5 s" | text | 1 + 351.5/5 = 71.3; with R = 4.84 s: 73.6 | fixed (R = 4.84 s) |
 | 36 | Little's law re-derived (lambda = U/(R+Z), C = lambda R) | text | already in Ch01 section 1.2 | removed (cited) |
 | 37 | C = min(C_tpot, C_kv), C_kv = floor(((mM - W)/k)/(n_in + n_out)); C = 0 if prefill > TTFT; R = t_pre + n_out t_dec(C) | Eq. 5 | capacity.max_concurrency, predict_users | ok |

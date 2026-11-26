@@ -1,6 +1,6 @@
 # Chapter 2 fact check and audit (2026-10-23)
 
-Sources: repo notes (`docs/notes/NN`), `config/`, chapters 1, 3, 4, 5 of this branch; literature from arXiv abstract pages, USENIX pages and vendor docs (fetched 2026-10-23).
+Sources: repo notes (`docs/notes/NN`), `configs/`, chapters 1, 3, 4, 5 of this branch; literature from arXiv abstract pages, USENIX pages and vendor docs (fetched 2026-10-23).
 Status: ok = matches source; fixed = text changed; UNVERIFIED = could not confirm, softened or kept only at abstract level.
 
 ## 1. Repository numbers
@@ -8,7 +8,7 @@ Status: ok = matches source; fixed = text changed; UNVERIFIED = could not confir
 | Claim | Source | Status |
 |---|---|---|
 | 36 layers, 32 query / 8 KV heads, head dim 128 | ch04 Table 1 (`config.json`) | ok |
-| 4,022,468,096 parameters | `config/models.yaml` | ok |
+| 4,022,468,096 parameters | `configs/models.yaml` | ok |
 | mean request 2,004 prompt / 96 answer tokens | note 12, header | ok |
 | 8.04 GFLOP per token; ridge 403 FLOP/B | ch04 Sec 4.1 | ok |
 | decode intensity "about one" | ch04: 1 in bf16, 2 in FP8 (one request) | fixed (both given) |
@@ -17,7 +17,7 @@ Status: ok = matches source; fixed = text changed; UNVERIFIED = could not confir
 | 147,456 / 73,728 B per token; 310 / 155 MB; 0.395 s; 0.05 % | ch04 Eq. kv; arithmetic | ok |
 | pool 200,067 tokens, 9 running, 11 % at 225 users | note 32 section 4, ch04 | ok |
 | 14.8 GB pool | arithmetic 200,067 x 73,728 (no measured GB) | fixed (marked as computed) |
-| vLLM blocks 16, SGLang page 1 | note 20 header, `config/kv_reuse.yaml` | ok |
+| vLLM blocks 16, SGLang page 1 | note 20 header, `configs/kv_reuse.yaml` | ok |
 | "paging was not what separated the engines" | no evidence | fixed: replaced by note 20 result (page 1 vs 16 changes hit by <= 0.3 points) |
 | chunk 256, 8 steps, ~50 ms | arithmetic, ch05 | ok |
 | "best chunk size depends on the load" | not shown | fixed: replaced with ch05 finding (misses move TPOT<->TTFT, no gain beyond spread) |
@@ -30,7 +30,7 @@ Status: ok = matches source; fixed = text changed; UNVERIFIED = could not confir
 | our stream ~half resent history | note 20 section 2 (~53 %, 48-53 % steady) | added |
 | split 0.000 vs 0.894 +- 0.009 at 800 users | ch01 contributions | ok |
 | 300 GB/s, 13.4 vs 26.8 ms | ch04 | ok |
-| INT4 3.4 GB, group 128; FP8 E4M3 block scales | `config/models.yaml`, ch05 | ok |
+| INT4 3.4 GB, group 128; FP8 E4M3 block scales | `configs/models.yaml`, ch05 | ok |
 | 242 vs 121 TFLOPS | ch04 Table gpu | ok |
 | EAGLE-3 TPOT 33.9 -> 41.2 ms | ch05 sd | ok |
 | answer medians "8 to 46" | ch03: 8 to 41 by source (46 only in KS table) | fixed (8 to 41) |

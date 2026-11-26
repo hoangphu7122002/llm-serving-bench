@@ -1,6 +1,6 @@
 # Final audit, group B: Chapters 5, 6, 7
 
-Date: 2026-10-24. Scope: `docs/report/chapters/05-single-gpu-optimisation.tex`, `06-multi-gpu.tex`, `07-kv-cache-frameworks-offloading.tex`, their figures (`docs/report/figures/src/ch0{5,6,7}_figs.py`, 29 PNGs viewed) and this file. Checked against `docs/report/STYLE.md`, `docs/report/qa/audit-ch05.md`, `docs/reports/final-capacity-summary.md`, `docs/reports/results-slo-table.md`, notes 08, 16, 20, 22, 41 (incl. section 9), CHANGELOG steps 156 to 168. No GPU, Modal or AWS command was run.
+Date: 2026-10-24. Scope: `docs/report/chapters/05-single-gpu-optimisation.tex`, `06-multi-gpu.tex`, `07-kv-cache-frameworks-offloading.tex`, their figures (`docs/report/figures/src/ch0{5,6,7}_figs.py`, 29 PNGs viewed) and this file. Checked against `docs/report/STYLE.md`, `docs/report/qa/audit-ch05.md`, `docs/results/final-capacity-summary.md`, `docs/results/results-slo-table.md`, notes 08, 16, 20, 22, 41 (incl. section 9), CHANGELOG steps 156 to 168. No GPU, Modal or AWS command was run.
 
 Final truth used: 1 x L4 standard about 225 (borderline, 0.906 +- 0.017), bf16 baseline 0 / 16 / 28 users, 2 x L4 640, 4 x L4 1,200, 0.80 USD per L4-hour (GPU only; 1.1 all-in only as sensitivity), TensorRT-LLM: L4 screen failed at budget 256, L40S budget 2,048 holds 1,518 (Step 167), HiCache 8 GB no gain, 64 GB gain at one seed.
 

@@ -418,7 +418,7 @@ def fig_attainment():
 
 # ------------------------------------------------------------------ multi-GPU (slides 18 to 20)
 def fig_capacity():
-    """Slide 18: users at the standard edge per layout (docs/reports/final-capacity-summary.md)."""
+    """Slide 18: users at the standard edge per layout (docs/results/final-capacity-summary.md)."""
     labels = ["1 x L4", "2 x L4\nlength-aware", "4 x L4\n2 long + 2 short"]
     holds = [225, 640, 1200]
     fails = [260, 800, 1500]
@@ -710,7 +710,7 @@ def fig_gateway_slo():
 
 def fig_cost():
     """Slide 32: dollars per hour for 1,000 users at the standard edge = 1000 / (users per dollar-hour)
-    (users per dollar-hour from docs/reports/final-capacity-summary.md: 281, 400, 375 = edge / (GPUs x 0.80); $0.80 per L4-hour, GPU only)."""
+    (users per dollar-hour from docs/results/final-capacity-summary.md: 281, 400, 375 = edge / (GPUs x 0.80); $0.80 per L4-hour, GPU only)."""
     labels = ["1 x L4", "2 x L4", "4 x L4"]
     per_dollar = [281, 400, 375]
     cost = [1000 / u for u in per_dollar]

@@ -2,7 +2,7 @@
 
 Date: 2026-11-01. Worktree `Triton-wt-factcheck`, branch `docs/report-factcheck-final` (from `origin/main` at `e3dcdfe`). No GPU, Modal, AWS or HF call. Four checkers (abstract + Ch1-3, Ch4-5, Ch6-7, Ch8-10 + appendix) traced each number to the repo; the lead merged the results, applied the source corrections and built the PDF.
 
-Sources: CHANGELOG steps (up to 195), `docs/notes/` 04-44, `docs/reports/` (final-capacity-summary, results-slo-table, cost-per-user, autoscale-sim), `results/runs/*/` light reports, level and metadata JSON, `results/analysis/report/` (cost-fit, length-wait, calibration, replay, users, strict), `docs/report/figures/data/*.csv` with `SOURCES.txt` and `figures/src/*.py`, `config/` (slo, models, hardware, plans), `configs/serve/`, the Makefile, and the trace parquet (read-only from the main checkout).
+Sources: CHANGELOG steps (up to 195), `docs/notes/` 04-44, `docs/results/` (final-capacity-summary, results-slo-table, cost-per-user, autoscale-sim), `results/runs/*/` light reports, level and metadata JSON, `results/analysis/report/` (cost-fit, length-wait, calibration, replay, users, strict), `docs/report/figures/data/*.csv` with `SOURCES.txt` and `figures/src/*.py`, `configs/` (slo, models, hardware, plans), `configs/serve/`, the Makefile, and the trace parquet (read-only from the main checkout).
 
 ## Totals
 
@@ -86,8 +86,8 @@ Sources: CHANGELOG steps (up to 195), `docs/notes/` 04-44, `docs/reports/` (fina
 - `docs/notes/43-prefill-roofline.md` §2: pooled fit mixes turns; first turns 29-32 %; "part of the gap is the 256 chunk" not supported.
 - `docs/notes/12-paper-model-vs-measured.md`: §2 relaxed bf16 baseline 28, not 30; §4 the 0.197 was not checked for the turn mix.
 - `docs/notes/16-two-gpu-design.md` §3: "~15x" was against 260; 15 to 17 times against 225.
-- `docs/reports/final-capacity-summary.md`: 4 x L4 relaxed holds at 1,800 (0.930); price base 0.80 → 281 / 400 / 375.
-- `docs/reports/cost-per-user.md`: strict never passes on an L4 layout; one L40S holds it at 900 (1 seed).
+- `docs/results/final-capacity-summary.md`: 4 x L4 relaxed holds at 1,800 (0.930); price base 0.80 → 281 / 400 / 375.
+- `docs/results/cost-per-user.md`: strict never passes on an L4 layout; one L40S holds it at 900 (1 seed).
 - `docs/CHANGELOG.md`: correction lines under steps 169 (GPU pool "2 %"), 186 (52-58 %), 188 (78-92 %), 190 (24a has no power file) and a fix of "7 data files" (8) in step 195.
 
 Not applied (outside the report's sources or not checked here): `docs/ops/runbook-gpu-session-modal.md` 2 / 4 x L4 CPU and RAM rows; note 26 "peak use ~1.4k tokens"; step 141 sweeper interval.
@@ -106,7 +106,7 @@ Not applied (outside the report's sources or not checked here): `docs/ops/runboo
 The student approved one resolution per item; each was applied as follows.
 
 1. **0.197 refit on first turns: checked, kept.** Run 8a's level files (`runs/20261011-1753_session8a_validate-u-chunk256/validate/levels/U=*.parquet`) were read from the HF runs repo. Same selection as `predict_vs_measured.py` section A (status ok, nothing in flight at send, all five levels): 167 requests, 0.1971 ms/token (reproduced). First turns (`turn == 0`): 124 requests, 0.2161 ms/token (+9.6 %); later turns: 43, 0.052. Within 10 %, so 0.197 is kept and the 11 "not checked" caveats became "checked on first turns" (Ch1, 2, 3, 4 twice, 5, 6, 7, 9) or a stated sensitivity (Ch4 inheritance sentence, Ch10 limits). Sensitivity rerun with the repo's code on run 8a + 8b (`--l4-vllm`): calibrated Little 3,890 (was 3,918), simulator L4 standard 130 (159), L40S 1,694 (1,906), prefill ceiling 817 (897), L40S predicted prefill 0.0713 ms/token, +13 % against 9a (was +3 %); written into Ch4 and Table ch04-fit (new first-turn row). Ablation rows other than "both terms" were not rerun. Script `scripts/analysis/calib_first_turn.py`, result `results/analysis/predict/calibration-first-turn.txt`; dated lines in notes 12 and 43 and CHANGELOG step 186.
-2. **Price 1.12 USD exactly.** Ch1, Ch7, Ch8, Ch9 (text, Table ch09-cost "with CPU, RAM" column: 0.50 / 0.35 / 0.37 standard and 0.43 / 0.28 / 0.25 relaxed, Figure ch09-sensitivity and ch09-cost redrawn from `ch09_figs.py` with `PRICE_L4_ALLIN = 1.12`) and Ch10 (0.80 / 1.12 = 0.71, about 29 %): 201 / 286 / 268 users per USD-hour. Ch8's "constant of 1.1 USD" of `autoscale_sim.py` stays (it describes the script). Update line in `docs/reports/final-capacity-summary.md`.
+2. **Price 1.12 USD exactly.** Ch1, Ch7, Ch8, Ch9 (text, Table ch09-cost "with CPU, RAM" column: 0.50 / 0.35 / 0.37 standard and 0.43 / 0.28 / 0.25 relaxed, Figure ch09-sensitivity and ch09-cost redrawn from `ch09_figs.py` with `PRICE_L4_ALLIN = 1.12`) and Ch10 (0.80 / 1.12 = 0.71, about 29 %): 201 / 286 / 268 users per USD-hour. Ch8's "constant of 1.1 USD" of `autoscale_sim.py` stays (it describes the script). Update line in `docs/results/final-capacity-summary.md`.
 3. **Pass rule = code.** `slo_table.py` `passes()`: one seed, mean >= 0.90; two or more seeds, mean − sample sd >= 0.90 (rounded to 6 digits). Appendix (rule paragraph and glossary) and Ch1 now say "two or more seeds"; the appendix names run 18m as the only two-seed level (`results-slo-table.md`).
 4. **`batch_reserve` of the AWS run: not determinable.** No log, config or note in git records the deployed value (tfvars git-ignored, not read); Ch8 and note 42 now both say note 42 reports 8, the deployed value is not recorded, and the example configuration uses 1.
 5. **Figure ch04-fit (b): no change.** The pooled bars stay, labelled as mixed in the caption.

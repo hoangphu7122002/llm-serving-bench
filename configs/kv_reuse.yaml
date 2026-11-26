@@ -1,5 +1,5 @@
 # KV-reuse simulation (note 20): `make kv-reuse`. CPU only, deterministic (seeded). Every number has its source.
-workload: workloads/specs/assistant-mix.yaml
+workload: configs/workloads/assistant-mix.yaml
 seeds: [0, 1, 2]
 kv_bytes_per_token: 73728  # Qwen3-4B FP8 KV: 2 (K, V) x 36 layers x 8 KV heads x 128 dims x 1 byte = 72 KiB
 

@@ -1,4 +1,4 @@
-"""F3 step 7 — write workloads/specs/assistant-mix.yaml from the step outputs; validate against the traces."""
+"""F3 step 7 — write configs/workloads/assistant-mix.yaml from the step outputs; check it on the traces."""
 
 from __future__ import annotations
 

@@ -38,7 +38,7 @@ from workload.analysis.s3_prefill_decode import token_cost  # noqa: E402
 OUT = REPO / "report" / "figures" / "data"
 TRACES = REPO / "results" / "traces"
 CLASSES = ("chat", "rag", "code")
-SPEC_MIX = {"chat": 0.766, "rag": 0.134, "code": 0.10}  # request shares of workloads/specs/assistant-mix.yaml
+SPEC_MIX = {"chat": 0.766, "rag": 0.134, "code": 0.10}  # request shares of configs/workloads/assistant-mix.yaml
 
 # note 12, section 4 (results/analysis/predict/calibration.txt): measured on an idle L4, run 8a
 PREFILL_S_PER_TOK = 0.197e-3

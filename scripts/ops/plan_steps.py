@@ -485,7 +485,7 @@ def build_validation(
     `sidecar` = VALIDATE_SIDECAR (one object or a list; note 26): other models on the same GPU, each with its
     own load during every level → experiment `sidecars:` (see sidecar_settings). Unset = nothing changes.
 
-    `workload` = VALIDATE_WORKLOAD (a workload spec path, e.g. workloads/specs/vlm-images.yaml, note 28):
+    `workload` = VALIDATE_WORKLOAD (a workload spec path, e.g. configs/workloads/vlm-images.yaml, note 28):
     replaces the reused experiment's `workload:` (class `vlm` = image requests). Unset = unchanged.
 
     `warmup_s` = VALIDATE_WARMUP_S: seconds of load before each level's measured window (search key

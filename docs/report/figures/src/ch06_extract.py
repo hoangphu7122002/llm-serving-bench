@@ -1,7 +1,7 @@
-"""Chapter 6 data: attainment per layout and load level, parsed from docs/reports/results-slo-table.md.
+"""Chapter 6 data: attainment per layout and load level, parsed from docs/results/results-slo-table.md.
 
 Writes docs/report/figures/data/ch06-attainment.csv (one row per layout and load level, all three tiers) and
-ch06-edges.csv (edge table, from docs/reports/final-capacity-summary.md). Run (from docs/report/figures/src):
+ch06-edges.csv (edge table, from docs/results/final-capacity-summary.md). Run (from docs/report/figures/src):
     python ch06_extract.py
 The hand-copied tables of the other figures (TTFT per replica group, LoRA, MoE probe) are written by ch06_figs.py
 from the constants in that file, each with its note and section.

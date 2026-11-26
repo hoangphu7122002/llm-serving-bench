@@ -67,3 +67,16 @@ def test_shipped_experiments_load():
     for path in sorted((CONFIG_DIR / "experiments").glob("*.yaml")):
         exp = load_experiment(path)
         assert exp["name"] and exp["model"] and exp["engine"], path
+
+
+def test_an_old_run_config_finds_its_workload_in_configs_workloads(tmp_path):
+    """Run folders before 2026-11-26 say workloads/specs/<x>.yaml; the spec is now in configs/workloads/."""
+    from pathlib import Path
+
+    from shared.config import load_experiment
+
+    old = tmp_path / "config.yaml"
+    old.write_text("name: x\nworkload: workloads/specs/assistant-mix.yaml\n")
+    exp = load_experiment(old)
+    assert exp["workload"] == "configs/workloads/assistant-mix.yaml"
+    assert (Path(__file__).parents[3] / exp["workload"]).is_file()

@@ -10,7 +10,7 @@ engine_args:
   llm_api_options:
     kv_cache_config:
       host_cache_size: 68719476736
-workload: workloads/specs/assistant-mix.yaml
+workload: configs/workloads/assistant-mix.yaml
 sampling:
   temperature: 0
 canary:

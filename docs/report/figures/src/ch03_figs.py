@@ -452,7 +452,7 @@ def fig_spec():
     sys.path.insert(0, str(REPO / "src"))
     from workload.spec.spec import WorkloadSpec  # noqa: E402
 
-    spec = WorkloadSpec.from_yaml((REPO / "workloads/specs/assistant-mix.yaml").read_text())
+    spec = WorkloadSpec.from_yaml((REPO / "configs/workloads/assistant-mix.yaml").read_text())
     tr = pd.read_csv(DATA / "ch03-spec-trace-sample.csv")
     ks = pd.read_csv(TRACES / "validation.csv")
     fig, axs = plt.subplots(2, 3, figsize=(6.9, 4.4), sharey=True)

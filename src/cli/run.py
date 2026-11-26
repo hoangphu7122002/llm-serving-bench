@@ -31,7 +31,7 @@ after it; logs sidecar<i>.server.log. During every measured level each sidecar g
 levels/sidecar/<stem>.embed.json; kind vlm = open-loop Poisson streamed chat requests with one image →
 levels/sidecar/<stem>.vlm.json (the k-th sidecar of a kind, k > 0: <stem>.embed<k>.json / <stem>.vlm<k>.json).
 Without `sidecars` nothing of this runs (every earlier experiment).
-A workload with class `vlm` (workloads/specs/vlm-images.yaml, note 28): the users themselves send image
+A workload with class `vlm` (configs/workloads/vlm-images.yaml, note 28): the users themselves send image
 requests (one seeded synthetic image + the class's text each, measure/vlm.py ImagePrompts); in_tok of
 those records counts the text tokens only (+ ~1024 image tokens each). Other workloads: unchanged.
 Every level json also has client_lag_p99_ms / client_lag_max_ms (event-loop lag of this load generator).

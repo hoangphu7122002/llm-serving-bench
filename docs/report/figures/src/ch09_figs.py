@@ -23,7 +23,7 @@ TIERS = ("strict", "standard", "relaxed")
 PRICE_L4_GPU = 0.80      # GPU only: 0.000222 USD/s x 3600 (note 39; docs/ops/runbook-gpu-session-modal.md; src/ops/modal/accounts.py)
 PRICE_L40S_GPU = 1.95    # GPU only (runbook-gpu-session-modal.md; accounts.py)
 # Sensitivity only: the runbook adds 0.32 USD/h for the 4 CPU cores and 16 GiB of each container (0.80 + 0.32 = 1.12, exact since
-# CHANGELOG step 198; L40S about 2.3). The 1.1 of docs/reports/final-capacity-summary.md is the same number rounded, there without a basis.
+# CHANGELOG step 198; L40S about 2.3). The 1.1 of docs/results/final-capacity-summary.md is the same number rounded, there without a basis.
 PRICE_L4_ALLIN = 1.12
 PRICE_L40S_ALLIN = 2.3
 BEST_CASE_TPS = 1122     # SGLang, 1 x L4, 32 streams, 100-200 token prompts, no think time (note 21, session 20a)

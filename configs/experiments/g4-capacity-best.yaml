@@ -2,7 +2,7 @@
 # fills `engine_args` (base flags + the winner's) and `model` (the winner's weights) → configs/capacity-best.yaml.
 # Same search as session 3 (g3-capacity-*), but greedy + canary so the answers can be checked (cli.answers).
 name: g4-capacity-best
-workload: workloads/specs/assistant-mix.yaml
+workload: configs/workloads/assistant-mix.yaml
 sampling: {temperature: 0}
 canary: {every_s: 30}
 search: {start: 4, max_users: 256, warmup_s: 30, measure_s: 90, min_requests: 300, max_measure_s: 300, rel_tol: 0.05}

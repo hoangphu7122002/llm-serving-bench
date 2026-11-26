@@ -9,7 +9,7 @@ flags (>= 0.90), client-side peak concurrency, the gateway's max pool_in_flight 
 TTFT = time to the first content chunk. TPOT = (t_last - t_first) / (content_chunks - 1); a one-chunk answer has
 no TPOT and is judged on TTFT alone (same rule as core/slo/tier.py, which this script imports).
 
-Workload: lengths come from the fitted spec (workloads/specs/assistant-mix.yaml): per request pick a class by
+Workload: lengths come from the fitted spec (configs/workloads/assistant-mix.yaml): per request pick a class by
 `share`, draw in_tok / out_tok from a lognormal fitted to {median, p90} clipped to max. Prompts are FILLER
 (a repeated word, about one token each), not real text; max_tokens = out_tok capped by --max-out-tok. in_tok is
 capped by --max-in-tok. Think time is EXPONENTIAL with mean --think-s (a memoryless gap; --think-fixed makes it
@@ -36,7 +36,7 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from serve.core.slo.tier import PASS_RATIO, TIERS  # noqa: E402
 
-SPEC = Path(__file__).resolve().parents[2] / "workloads" / "specs" / "assistant-mix.yaml"
+SPEC = Path(__file__).resolve().parents[2] / "configs" / "workloads" / "assistant-mix.yaml"
 Z90 = 1.2815515655446004  # standard normal 90th percentile
 
 

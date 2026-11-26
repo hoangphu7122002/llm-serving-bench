@@ -163,7 +163,7 @@ python scripts/analysis/dynamo_compare.py results/runs/${ID}_session31a_dynamo-a
 - **Question 2 (routing)**: the KV router pays if agg-kv >= agg-rr + 0.05 at a level, or its per-worker prefix hit is clearly higher (+5 points) at the
   same attainment. Our own sticky prefix-hash routing gave no measurable gain on 4 x L4 (note 16, run 18i: standard 0.834 vs 0.838): a null result fits.
 - Frontend TTFT mean vs the client's TTFT: a gap = time in the frontend / router / network, not in the engines.
-- The rows also enter `docs/reports/results-slo-table.md` via `python scripts/analysis/slo_table.py` (one group per `validate-<variant>/`).
+- The rows also enter `docs/results/results-slo-table.md` via `python scripts/analysis/slo_table.py` (one group per `validate-<variant>/`).
 
 ## 11. What this run cannot show
 

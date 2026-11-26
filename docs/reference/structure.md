@@ -106,6 +106,8 @@ llm-serving-bench/
 │   ├── serve/                  #   the endpoint's operator configs: example · scaler.example · batch.example · compose/ · modal/ ·
 │   │                           #     serverless/ · prometheus/ (alert rules + tests)
 │   ├── engines/                #   sglang-default.yaml · vllm-default.yaml · trtllm-default.yaml (TensorRT-LLM trial, note 22)
+│   ├── workloads/              #   what users send: synthetic-1000x250.yaml (matches make predict) · assistant-mix*.yaml ·
+│   │                           #     vlm-images.yaml (was workloads/specs/; old run configs still load, shared.config)
 │   ├── experiments/            #   diff-only on base.yaml: g1-dev-qwen3-0.6b · g2-baseline-qwen3-4b · g3-probe-backends (probe)
 │   └── plans/                  #   one folder per family, a plan is found by name (shared.config.plan_path):
 │                               #   early/ (backends · quant-cache · int4 · best-case-l4 · quality-vllm · dynamo-a100) ·
@@ -113,8 +115,6 @@ llm-serving-bench/
 │                               #   pd-debug/ (note 18) · trtllm/ (TRT-LLM on L4 / L40S) · moe/ · l40s/ · final/;
 │                               #   a plan = steps, params, time cap, the question; optional `memory_gb:` = Modal container
 │                               #   RAM (host-KV-pool plans; runbooks in docs/ops/plans/)
-│
-├── workloads/specs/            # synthetic-1000x250.yaml (matches make predict) · assistant-mix.yaml (placeholder)
 │
 ├── scripts/                    # ops, not library code; grouped by purpose like law-rag (docs/MOVED.md: old → new)
 │   ├── data/                   #   data_hub.py: push / pull data/corpus ↔ public HF dataset (tag = data version);
@@ -158,7 +158,7 @@ llm-serving-bench/
     ├── ADR/                    # decisions: 0001 project key · 0002 work mode · 0003 capacity planning first · 0004 optimization order
     ├── serve/                  # the serving endpoint: AGENTS.md (rules) · GLOSSARY.md · structure.md · adr/ (0001–0005)
     ├── reference/              # structure.md (this) · architecture.md (diagrams) · project-brief.md (course context)
-    ├── reports/                # generated result tables: results-slo-table.md (scripts/analysis/slo_table.py) · session3-overview.md
+    ├── results/                # (was reports/) generated result tables: results-slo-table.md (scripts/analysis/slo_table.py) · session3-overview.md
     ├── ops/                    # runbook-gpu-session.md · plans/<plan>.md · compute-log.md
     └── notes/                  # learning journal: 01 env · 02 verl · 03 spike · 04 baseline · 05 techniques · 06 GPU #3 · 07 GPU #4/#4c ·
                                 #   … · 15 final 1xL4 · 16 two-L4 design (+ img/) · … · 27 model selection method · 28 VLM pool capacity · 29 embedding capacity · 30 system design v1 · 31 system design diagrams · 32 free log analysis · 33 system design v2 (proxy + queue) · 34 Modal spike plan · 35 Modal spike results · 36 spike in region · 37 S7 plan · 38 S7 results
@@ -201,7 +201,7 @@ In practice:
 | A new command | `src/cli/<command>.py` + a `make` target |
 | Engine flags for a preset | `configs/engines/<name>.yaml` |
 | One experiment (model, engine, GPUs, workload, SLO, search) | `configs/experiments/<name>.yaml` |
-| A workload | `workloads/specs/<name>.yaml` |
+| A workload | `configs/workloads/<name>.yaml` |
 | An ops / setup utility | `scripts/` |
 | Output of a run | `results/<exp>/<run_id>/` (small files only; heavy ones → HF runs repo, `make runs-push`) |
 | Model weights, TRT engines, HF cache, `data/`, big logs | **nowhere in git** — re-downloaded / rebuilt / HF dataset |

@@ -2,7 +2,7 @@
 
 One L4 serves about 225 users at the standard tier, a borderline result under the three-seed rule (Chapter~\ref{sec:ch05}). A company with more staff needs more GPUs, and the first question is how many users each added GPU buys. Chapter~\ref{sec:ch05} tuned a single GPU; this chapter asks what changes when the model runs on two or four L4, and what one adapter per department costs on top. We measured replica, tensor-parallel and prefill/decode layouts on two and on four GPUs, a mixture-of-experts model on two, and several multi-LoRA configurations on one.
 
-Load is always a number of users $U$, and a level \emph{holds} when it passes the rule of Section~\ref{sec:ch01-slo}; the standard tier is the headline. All runs use the final configuration of Chapter~\ref{sec:ch05} (SGLang, FP8 weights and KV cache, chunked prefill of 256 tokens) unless a section says otherwise. The 2~$\times$~L4 and 4~$\times$~L4 runs were done on Modal, where the GPUs of one container share a host (Chapter~\ref{sec:ch10} lists the limits of that platform), and the multi-LoRA runs on a Lightning L4. Most levels were run once; the text says where three seeds exist. Session numbers refer to \file{docs/reports/results-slo-table.md}.
+Load is always a number of users $U$, and a level \emph{holds} when it passes the rule of Section~\ref{sec:ch01-slo}; the standard tier is the headline. All runs use the final configuration of Chapter~\ref{sec:ch05} (SGLang, FP8 weights and KV cache, chunked prefill of 256 tokens) unless a section says otherwise. The 2~$\times$~L4 and 4~$\times$~L4 runs were done on Modal, where the GPUs of one container share a host (Chapter~\ref{sec:ch10} lists the limits of that platform), and the multi-LoRA runs on a Lightning L4. Most levels were run once; the text says where three seeds exist. Session numbers refer to \file{docs/results/results-slo-table.md}.
 
 \subsection{Why more than one GPU, and what can be split}\label{sec:ch06-split}
 
@@ -40,7 +40,7 @@ Figure~\ref{fig:ch06-layouts} (left) shows the length-aware layout. Table~\ref{t
 
 \begin{table}[tbp]
 \centering\small
-\caption{Standard attainment on 2~$\times$~L4. ``$a \pm s$'' is the mean and standard deviation of three seeds; other cells are one seed; ``--'' was not run. The layouts below the line did not work. Sources: \file{docs/reports/results-slo-table.md}, sessions 15a to 15f, 16d, 16e; \file{docs/report/figures/data/ch06-attainment.csv}.}\label{tab:ch06-two-l4}
+\caption{Standard attainment on 2~$\times$~L4. ``$a \pm s$'' is the mean and standard deviation of three seeds; other cells are one seed; ``--'' was not run. The layouts below the line did not work. Sources: \file{docs/results/results-slo-table.md}, sessions 15a to 15f, 16d, 16e; \file{docs/report/figures/data/ch06-attainment.csv}.}\label{tab:ch06-two-l4}
 \begin{tabular}{@{}l c c c c c@{}}
 \toprule
 Layout & 400 & 520 & 640 & 800 & 1,100 \\
@@ -70,7 +70,7 @@ On four GPUs the question is how to divide them between the long and the short g
 
 \begin{table}[tbp]
 \centering\small
-\caption{Four L4, SGLang, threshold 3,000 tokens unless stated. ``Failed'' counts requests (of 1,355 to 4,072 per run) that returned an error or were rejected; they count as misses. At 1,200 users the three seeds are 18g (seed 1) and 18m (seeds 2 and 3), and every tier is a mean of the three. Sources: \file{docs/reports/results-slo-table.md}; note 16, sections 9.3 to 9.7.}\label{tab:ch06-four-l4}
+\caption{Four L4, SGLang, threshold 3,000 tokens unless stated. ``Failed'' counts requests (of 1,355 to 4,072 per run) that returned an error or were rejected; they count as misses. At 1,200 users the three seeds are 18g (seed 1) and 18m (seeds 2 and 3), and every tier is a mean of the three. Sources: \file{docs/results/results-slo-table.md}; note 16, sections 9.3 to 9.7.}\label{tab:ch06-four-l4}
 \begin{tabular}{@{}l r r r r r r@{}}
 \toprule
 Layout (session) & Users & Seeds & Strict & Standard & Relaxed & Failed \\
@@ -106,11 +106,11 @@ Sticky routing sends the later turns of a conversation to the same GPU, so that 
 
 Figure~\ref{fig:ch06-per-gpu} turns the edges into users per GPU and per dollar of GPU rent: $225 / 0.80 = 281$ users per USD per hour for one L4, $640 / (2 \times 0.80) = 400$ for two and $1{,}200 / (4 \times 0.80) = 375$ for four. The price, 0.80~USD per L4-hour, is the Modal list price of the GPU alone (assumed; \file{docs/ops/runbook-gpu-session-modal.md}); CPU and memory, which Modal bills separately, are not included (Chapter~\ref{sec:ch09} gives the sensitivity).
 
-\fig{fig-ch06-per-gpu.png}{0.62\linewidth}{Users per GPU (left) and per USD of GPU rent per hour (right) at the standard edge. Solid: the highest level that holds; hatched: up to the lowest level that fails. The true edge lies in the hatched part. Source: \file{docs/report/figures/data/ch06-edges.csv}, from \file{docs/reports/final-capacity-summary.md}; 0.80~USD per L4-hour (GPU only).}{fig:ch06-per-gpu}
+\fig{fig-ch06-per-gpu.png}{0.62\linewidth}{Users per GPU (left) and per USD of GPU rent per hour (right) at the standard edge. Solid: the highest level that holds; hatched: up to the lowest level that fails. The true edge lies in the hatched part. Source: \file{docs/report/figures/data/ch06-edges.csv}, from \file{docs/results/final-capacity-summary.md}; 0.80~USD per L4-hour (GPU only).}{fig:ch06-per-gpu}
 
 The second GPU adds the most per GPU (225 to 320). Four L4 give 300 per GPU, a little below, but all three values are brackets: 225 to 260 for one L4 (240 users was never measured), 320 to 400 for two and 300 to 375 for four. Four GPUs are not better per GPU than two, and a user is not cheaper on four than on two; the brackets do not let us say that four are worse.
 
-\paragraph{The strict tier.} No layout passes the strict tier (TTFT 0.5~s, TPOT 30~ms). The best single level is 0.770 at 800 users on four L4; at the standard edges strict reaches $0.632 \pm 0.056$ on two L4 and $0.669 \pm 0.032$ on four, three seeds each. On one L4, and so on every replica, a chat prompt of about 2,550 tokens or more needs over 0.5~s of prefill alone, and a rag or code prompt about 5,100 tokens for its 1~s limit (Section~\ref{sec:ch01-slo}). \file{docs/reports/final-capacity-summary.md} derives a ceiling of about 0.71 from the 29\,\% of prompts with 3,000 tokens or more. Run 18e, at 0.770, lies above it, so we read the ceiling as a rough bound that ignores the doubled limit of rag and code. A strict tier that holds would need a limit per length class.
+\paragraph{The strict tier.} No layout passes the strict tier (TTFT 0.5~s, TPOT 30~ms). The best single level is 0.770 at 800 users on four L4; at the standard edges strict reaches $0.632 \pm 0.056$ on two L4 and $0.669 \pm 0.032$ on four, three seeds each. On one L4, and so on every replica, a chat prompt of about 2,550 tokens or more needs over 0.5~s of prefill alone, and a rag or code prompt about 5,100 tokens for its 1~s limit (Section~\ref{sec:ch01-slo}). \file{docs/results/final-capacity-summary.md} derives a ceiling of about 0.71 from the 29\,\% of prompts with 3,000 tokens or more. Run 18e, at 0.770, lies above it, so we read the ceiling as a rough bound that ignores the doubled limit of rag and code. A strict tier that holds would need a limit per length class.
 
 The relaxed tier (TTFT 2~s, TPOT 100~ms) holds further out: $0.981 \pm 0.006$ at 800 users on two L4 and 0.930 at 1,800 users on four (one seed). It fails at 1,100 users on two L4 (0.844) and 2,400 on four (0.787), one seed each.
 
@@ -140,7 +140,7 @@ Table~\ref{tab:ch06-pd-history} lists the attempts in order. The first run (16a)
 
 \begin{table}[tbp]
 \centering\small
-\caption{Attempts at prefill/decode disaggregation. Sources: notes 17, 18, 19 and 16 (section 8); \file{docs/reports/results-slo-table.md}.}\label{tab:ch06-pd-history}
+\caption{Attempts at prefill/decode disaggregation. Sources: notes 17, 18, 19 and 16 (section 8); \file{docs/results/results-slo-table.md}.}\label{tab:ch06-pd-history}
 \begin{tabularx}{\linewidth}{@{}l >{\raggedright\arraybackslash}p{0.3\linewidth} X@{}}
 \toprule
 Session & Setup & Outcome \\
@@ -216,7 +216,7 @@ The first study ran at 450 users, far above the one-L4 edge, one run per configu
 
 \begin{table}[tbp]
 \centering\small
-\caption{Multi-LoRA on one L4 at 450 users, one seed each: standard attainment, share of requests missing the TTFT limit, p90 TTFT, and share missing the TPOT limit. Kernels \texttt{csgmv}; the Triton kernels (6g) gave 0.621 in the 6c setting. Source: note 08, section 2; standard values from \file{docs/reports/results-slo-table.md}.}\label{tab:ch06-lora-450}
+\caption{Multi-LoRA on one L4 at 450 users, one seed each: standard attainment, share of requests missing the TTFT limit, p90 TTFT, and share missing the TPOT limit. Kernels \texttt{csgmv}; the Triton kernels (6g) gave 0.621 in the 6c setting. Source: note 08, section 2; standard values from \file{docs/results/results-slo-table.md}.}\label{tab:ch06-lora-450}
 \begin{tabular}{@{}l l r r r r@{}}
 \toprule
 Session & Adapters & Standard & TTFT miss & TTFT p90 (s) & TPOT miss \\
@@ -239,7 +239,7 @@ Sessions 13a to 13d repeated the main configurations at 150 and 225 users (Table
 
 \begin{table}[tbp]
 \centering\small
-\caption{Standard attainment with LoRA near the one-L4 edge, one seed each, and the difference in points from the no-LoRA run 8a (0.898 at 150 users, 0.956 at 225). Slots: adapters that can be active in one batch. Source: note 08, section 7; \file{docs/reports/results-slo-table.md}; \file{docs/report/figures/data/ch06-lora-knee.csv}.}\label{tab:ch06-lora-knee}
+\caption{Standard attainment with LoRA near the one-L4 edge, one seed each, and the difference in points from the no-LoRA run 8a (0.898 at 150 users, 0.956 at 225). Slots: adapters that can be active in one batch. Source: note 08, section 7; \file{docs/results/results-slo-table.md}; \file{docs/report/figures/data/ch06-lora-knee.csv}.}\label{tab:ch06-lora-knee}
 \begin{tabular}{@{}l l r r r r@{}}
 \toprule
 Session & Adapters (slots) & 150 users & Difference & 225 users & Difference \\
@@ -266,7 +266,7 @@ Table~\ref{tab:ch06-summary} collects the edge of every layout, and Figure~\ref{
 
 \begin{table}[tbp]
 \centering\small
-\caption{All layouts at the standard tier. ``Holds at'' is the highest level that holds (Section~\ref{sec:ch01-slo}); ``fails at'' is the lowest measured level above it, or the lowest level measured if none holds (``none''). Seeds: at the level that holds. Per GPU and per USD per hour use the level that holds, at 0.80~USD per L4-hour (GPU only). Sources: \file{docs/reports/final-capacity-summary.md}, \file{docs/reports/results-slo-table.md}.}\label{tab:ch06-summary}
+\caption{All layouts at the standard tier. ``Holds at'' is the highest level that holds (Section~\ref{sec:ch01-slo}); ``fails at'' is the lowest measured level above it, or the lowest level measured if none holds (``none''). Seeds: at the level that holds. Per GPU and per USD per hour use the level that holds, at 0.80~USD per L4-hour (GPU only). Sources: \file{docs/results/final-capacity-summary.md}, \file{docs/results/results-slo-table.md}.}\label{tab:ch06-summary}
 \begin{tabularx}{\linewidth}{@{}X r r r r r@{}}
 \toprule
 Layout & Holds at & Fails at & Seeds & Per GPU & Per USD/h \\

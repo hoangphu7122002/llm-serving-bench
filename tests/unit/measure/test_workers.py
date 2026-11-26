@@ -25,7 +25,7 @@ from shared.types import RequestRecord
 from workload.spec.spec import WorkloadSpec
 
 ROOT = Path(__file__).parents[3]
-MIX = WorkloadSpec.from_yaml((ROOT / "workloads/specs/assistant-mix.yaml").read_text())
+MIX = WorkloadSpec.from_yaml((ROOT / "configs/workloads/assistant-mix.yaml").read_text())
 LORA = {"n": 16, "dist": "zipf", "s": 1.0}
 MAIN_DIGEST = {"lora-seed7": ("df8a9101d8856c4a", 72), "stationary-seed3": ("b1676ba1eb7ccda6", 60)}
 CASES = {"lora-seed7": (6, 7, False, LORA), "stationary-seed3": (5, 3, True, None)}
