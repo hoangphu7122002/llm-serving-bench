@@ -220,21 +220,38 @@ class NetSampler:
         self._thread.join(timeout=10)
 
 
+def _environ(pid: int) -> bytes:
+    try:
+        return Path(f"/proc/{pid}/environ").read_bytes()
+    except OSError:
+        return b""
+
+
 def leftovers(pattern: str = LEFTOVER_PATTERN) -> list[str]:
-    """Processes still matching pattern (`pgrep -af`, Linux: "<pid> <command line>"), this process and its
-    parent excluded."""
+    """This session's processes still matching pattern (`pgrep -af`, Linux: "<pid> <command line>"), this
+    process and its parent excluded. Only processes whose environment carries our SESSION_ID count (like
+    _lib.sh kill_own): on a shared box (2026-11-27) a box-wide match killed another team's vLLM.
+    No SESSION_ID: nothing is ours."""
+    sid = os.environ.get("SESSION_ID")
+    if not sid:
+        return []
     try:
         r = subprocess.run(["pgrep", "-af", pattern], capture_output=True, text=True, timeout=10)
     except (OSError, subprocess.SubprocessError):
         return []
     mine = {str(os.getpid()), str(os.getppid())}
-    return [ln for ln in r.stdout.splitlines() if ln and ln.split()[0] not in mine and "pgrep" not in ln]
+    tag = f"SESSION_ID={sid}".encode()
+    lines = [ln for ln in r.stdout.splitlines() if ln and ln.split()[0] not in mine and "pgrep" not in ln]
+    return [ln for ln in lines if tag in _environ(int(ln.split()[0])).split(b"\0")]
 
 
-def kill_leftovers(wait_gpu: Callable[[], list[dict]] | None = None, timeout_s: float = 60) -> dict:
-    """Between variants (real runs only): kill whatever the ReplicaSet left (like _lib.sh cleanup_engines),
-    then wait until every GPU's used memory is below 1 GB. Returns what was found and the GPU memory."""
-    before = leftovers()
+def kill_leftovers(
+    wait_gpu: Callable[[], list[dict]] | None = None, timeout_s: float = 60, pattern: str = LEFTOVER_PATTERN
+) -> dict:
+    """Between variants (real runs only): kill what this session's ReplicaSet left (like _lib.sh
+    cleanup_engines), then wait until every GPU's used memory is below 1 GB. Returns what was found and the
+    GPU memory."""
+    before = leftovers(pattern)
     for (
         line
     ) in before:  # by pid (not pkill -f): never this process or its parents, whatever their command line
@@ -242,7 +259,7 @@ def kill_leftovers(wait_gpu: Callable[[], list[dict]] | None = None, timeout_s: 
             os.kill(int(line.split()[0]), signal.SIGKILL)
     if before:
         time.sleep(2)
-    out: dict = {"killed": before, "left": leftovers()}
+    out: dict = {"killed": before, "left": leftovers(pattern)}
     if wait_gpu is not None:
         end = time.monotonic() + timeout_s
         while True:

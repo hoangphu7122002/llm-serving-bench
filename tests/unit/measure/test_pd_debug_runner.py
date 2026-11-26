@@ -200,3 +200,25 @@ def test_kill_leftovers_kills_by_pid_and_waits_for_free_gpu_memory(monkeypatch):
     out = run.kill_leftovers(lambda: next(mem), timeout_s=60)
     assert killed == [(4242, run.signal.SIGKILL), (4243, run.signal.SIGKILL)]
     assert out["left"] == [] and out["gpu_mem_gb"] == [0.4, 0.3] and len(out["killed"]) == 2
+
+
+def _pgrep(monkeypatch, lines):
+    out = type("R", (), {"stdout": "\n".join(lines) + "\n"})()
+    monkeypatch.setattr(run.subprocess, "run", lambda *a, **k: out)
+
+
+def test_leftovers_only_lists_this_sessions_processes(monkeypatch):
+    # 2026-11-27 shared L40S box: a pattern kill took out another team's vLLM. Only our SESSION_ID counts.
+    lines = ["10 python -m vllm.entrypoints ours", "11 python -m vllm.entrypoints theirs", "12 VLLM::x"]
+    _pgrep(monkeypatch, lines)
+    env = {10: b"A=1\0SESSION_ID=run-ours\0", 11: b"SESSION_ID=run-other\0", 12: b""}
+    monkeypatch.setattr(run, "_environ", lambda pid: env[pid])
+    monkeypatch.setenv("SESSION_ID", "run-ours")
+    assert run.leftovers("vllm.entrypoints|VLLM::") == ["10 python -m vllm.entrypoints ours"]
+
+
+def test_leftovers_without_a_session_id_lists_nothing(monkeypatch):
+    _pgrep(monkeypatch, ["10 python -m sglang.launch_server"])
+    monkeypatch.setattr(run, "_environ", lambda pid: b"")
+    monkeypatch.delenv("SESSION_ID", raising=False)
+    assert run.leftovers() == []

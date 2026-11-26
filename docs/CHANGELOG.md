@@ -2139,3 +2139,8 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - **40g (TRT-LLM 1.3.0rc29, run 0427, seed 0, budget 2048):** smoke ok; standard 0.929 at U 1350 (Modal 30e 0.950, −0.021) and 0.931 at U 1518 (Modal 0.933, −0.002). U 1350 ran first and cold (minute-0 TTFT p90 5.3 s, then 0.42 s); whether Modal 30e was cold too is not checked yet (its levels are on HF, not local).
 - **box_guard:** 40g's verdict was `interference` from 2 `foreign_pid` samples on GPU0 (722 MiB) exactly at engine start and stop: TRT-LLM's MPI worker, re-parented to init, so outside our process tree. `BoxReader` now also counts any process whose environ carries the session's `SESSION_ID` (`box_guard watch` passes it). Test with a fake /proc.
+
+## Step 221 — Python engine cleanups scoped to the session too (2026-11-27)
+
+- **Why:** Step 215 fixed `_lib.sh`, but two Python cleanups still matched box-wide: `pd_vllm_matrix_io.cleanup` ran `pkill -f vllm.entrypoints|VLLM::|cli.route`, and `pd_debug_io.leftovers` SIGKILLed every `pgrep -af` match. Both were Modal-only so far, but they would kill another team's engines on a shared box.
+- **Did:** `leftovers` keeps only processes whose `/proc/<pid>/environ` carries our `SESSION_ID` (no SESSION_ID → nothing); `kill_leftovers` takes the pattern; `pd_vllm_matrix_io.cleanup` uses it (no `pkill`). Tests with fake pgrep / environ. Unit 1005 passed.
