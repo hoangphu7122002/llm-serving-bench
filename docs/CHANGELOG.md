@@ -2096,3 +2096,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **Why:** session 40a (SGLang parity, GPU0) died at server start: FlashInfer compiles attention kernels at first use and found no `nvcc` (`/usr/local/cuda` missing on the box; no root).
 - **Did:** `src/ops/box/cuda_home.sh` builds `root/home/cuda`, a symlink overlay of the `nvidia-cuda-*` pip wheels already in the SGLang venv (bin, include, nvvm, cccl, lib64), plus `libcudart.so` and `lib64/stubs/libcuda.so` → the driver's `libcuda.so.1`, and links `ninja` into `root/home/tools`. `setup --engine sglang` runs it; the backend exports `CUDA_HOME` and puts `home/tools` on PATH for every session.
 - **Checked:** on the box, CPU only: FlashInfer `silu_and_mul` builds (nvcc 13.5, sm_89) in 8.7 s; before the overlay it failed on `-lcudart`. Box unit tests 33 passed; ruff clean in the touched files.
+
+## Step 214 — L40S box: FlashInfer JIT pinned to CUDA 13.0 compiler wheels (2026-11-27)
+
+- **Why:** with Step 213 the 40a rerun found nvcc, but the engine venvs carry `nvidia-cuda-nvcc` 13.5 next to runtime headers 13.0, and cccl stops with "CUDA compiler and CUDA toolkit headers are incompatible".
+- **Did:** `cuda_home.sh` now `uv pip install --target`s the CUDA 13.0 compiler wheels (nvcc, crt, nvvm, runtime, cccl; 271 MB) into `root/home/cuda-13.0-wheels` and points the `root/home/cuda` overlay at them (13.0 = what torch cu130 and the Modal image use). Engine venvs are untouched.
+- **Checked:** on the box, CPU only: the exact FlashInfer `batch_prefill` module that failed in 40a builds (11/11 ninja steps, sm_89).
