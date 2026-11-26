@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-SCRIPTS = Path(__file__).parents[3] / "scripts" / "vendors"
+SCRIPTS = Path(__file__).parents[3] / "src" / "ops"
 VERBS = ["setup", "check", "session", "status", "stop", "score"]
 
 

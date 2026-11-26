@@ -8,7 +8,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-HERE = Path(__file__).parents[3] / "scripts" / "vendors" / "modal"
+HERE = Path(__file__).parents[3] / "src" / "ops" / "modal"
 
 
 @pytest.fixture()

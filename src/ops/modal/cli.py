@@ -1,15 +1,15 @@
-"""Modal vendor CLI — the same six verbs as scripts/vendors/lightning/cli.py.
+"""Modal vendor CLI — the same six verbs as src/ops/lightning/cli.py.
 
-    python scripts/vendors/modal/cli.py setup [--models qwen3-4b,qwen3-4b-fp8]   models → Volume (CPU, once)
-    python scripts/vendors/modal/cli.py check [--gpu L4] [--engine sglang|vllm|all|trtllm|dynamo]
+    python src/ops/modal/cli.py setup [--models qwen3-4b,qwen3-4b-fp8]   models → Volume (CPU, once)
+    python src/ops/modal/cli.py check [--gpu L4] [--engine sglang|vllm|all|trtllm|dynamo]
                                              [--memory-gb N]
-    python scripts/vendors/modal/cli.py session --plan P --session N [--id ID] [--gpu L4:2] [--hours H]
+    python src/ops/modal/cli.py session --plan P --session N [--id ID] [--gpu L4:2] [--hours H]
                                              [--env KEY=VALUE …] [--image trtllm|dynamo] [--memory-gb N]
-    python scripts/vendors/modal/cli.py status                                   running Modal apps
-    python scripts/vendors/modal/cli.py stop                                     stop the app (ends billing)
-    python scripts/vendors/modal/cli.py score --run NAME [--reference base]   CPU scoring
+    python src/ops/modal/cli.py status                                   running Modal apps
+    python src/ops/modal/cli.py stop                                     stop the app (ends billing)
+    python src/ops/modal/cli.py score --run NAME [--reference base]   CPU scoring
 
-Accounts: several Modal accounts in .env (MODAL_ACCOUNTS=main,backup; scripts/vendors/modal/accounts.py) are
+Accounts: several Modal accounts in .env (MODAL_ACCOUNTS=main,backup; src/ops/modal/accounts.py) are
 used in order — the next one takes over when this month's credit would not cover the run; `--account NAME`
 forces one.
 status / stop act on every account.
@@ -42,7 +42,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import accounts  # noqa: E402  (scripts/vendors/modal/accounts.py)
+import accounts  # noqa: E402  (src/ops/modal/accounts.py)
 
 ROOT = HERE.parents[2]
 APP = str(HERE / "app.py")

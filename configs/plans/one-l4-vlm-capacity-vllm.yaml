@@ -3,7 +3,7 @@
 #   image workload (workloads/specs/vlm-images.yaml: one 1024 x 1024 image + 200 text tokens, 300 answer tokens, trace think time), same search.
 # BEFORE the run: the VL weights are already in the backup account's models Volume (25c / 26a downloaded them); nothing to download.
 # Run (Modal, 1 x L4, backup account, spawned):
-#   python scripts/vendors/modal/cli.py --account backup session --plan one-l4-vlm-capacity-vllm --session 27b --gpu L4 --hours 1.2
+#   python src/ops/modal/cli.py --account backup session --plan one-l4-vlm-capacity-vllm --session 27b --gpu L4 --hours 1.2
 # Criteria: as 27a: SLO class vlm, standard = TTFT <= 2 s AND TPOT <= 50 ms, pass at >= 0.90; answer = the largest passing U (rel_tol 0.25), 1 seed.
 # Search: ramp 50, 100, 200, 400, 800, 1600, then bisect; standard only; "below_start": false (a failing U=50 ends the run: "capacity < 50").
 # Engine: preset vllm-default (served-model-name default, FP8 KV fp8_e4m3, gpu-memory-utilization 0.90 = alone on the GPU, prefix caching on:

@@ -4,7 +4,7 @@
 #   (policy pd, pd_protocol vllm) in front.
 # Run (Modal, 2 x L4 in ONE container; DO NOT start before the owner says so; ONLY after pd-debug-vllm (#17b) shows "works" for push;
 #   needs the image with nixl (note 19 §6: image build + `cli.py check --engine vllm` prints "vllm nixl ok"); ~1 h of GPU, cap 1.6 h):
-#   python scripts/vendors/modal/cli.py session --plan two-l4-pd-vllm --session 17a --gpu L4:2 --hours 1.6
+#   python src/ops/modal/cli.py session --plan two-l4-pd-vllm --session 17a --gpu L4:2 --hours 1.6
 #   another variant from the matrix (e.g. host staging):  --env 'VALIDATE_REPLICAS={"n": 2, "policy": "pd", "pd_protocol": "vllm",
 #     "kv_connector": "NixlPushConnector", "kv_buffer_device": "cpu"}'
 # Why: SGLang PD with Mooncake TCP failed under load on Modal 2 x L4 (#16a, note 18). vLLM's push connector moved KV at ~49 GB/s on

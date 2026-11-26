@@ -1,9 +1,9 @@
 """The watcher must stop the Studio on EVERY exit path, and copy results back before stopping."""
 
 import pytest
-from script_loader import load_script
+from script_loader import load_ops
 
-watch = load_script("vendors/lightning/watch")
+watch = load_ops("lightning/watch")
 
 
 class FakeClock:

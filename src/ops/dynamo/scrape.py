@@ -1,9 +1,9 @@
 """Scrape Prometheus /metrics of the Dynamo frontend and workers every N seconds (plan dynamo-a100).
 
-    python scripts/vendors/dynamo/scrape.py --every-s 5 --out run/dynamo-metrics.jsonl \
+    python src/ops/dynamo/scrape.py --every-s 5 --out run/dynamo-metrics.jsonl \
         frontend=http://127.0.0.1:8000/metrics gpu0=http://127.0.0.1:8001/metrics gpu1=http://127.0.0.1:8002/metrics
 
-Started by scripts/vendors/dynamo/launch.sh next to the frontend and the workers; stopped with them. Stdlib only (runs
+Started by src/ops/dynamo/launch.sh next to the frontend and the workers; stopped with them. Stdlib only (runs
 in any venv). Output: one JSON line per source and tick, {"t": epoch s, "src": name, "lines": [kept sample lines]} or
 {"t", "src", "error"} while a source is not up yet. Kept: the series named in KEEP (histogram sums / counts, counters,
 gauges; buckets dropped), so a 30-min run stays a few MB. scripts/analysis/dynamo_compare.py cuts them by the

@@ -15,7 +15,7 @@ from pathlib import Path
 
 import polars as pl
 import yaml
-from script_loader import load_script
+from script_loader import load_ops, load_script
 
 ROOT = Path(__file__).parents[3]
 qc = load_script("ops/plan_steps")
@@ -28,7 +28,7 @@ def steps_status(session: Path) -> dict[str, str]:
 
 # ---- plan backends --------------------------------------------------------------------------------------
 def test_backends_dry_run_produces_probe_winner_and_capacity(tmp_path):
-    watch = load_script("vendors/lightning/gpu_session_watch")
+    watch = load_ops("lightning/gpu_session_watch")
     env = watch.write_dry_run_configs(tmp_path / "cfg")
     session = tmp_path / "session"
     p = subprocess.run(
@@ -66,7 +66,7 @@ def test_backends_dry_run_produces_probe_winner_and_capacity(tmp_path):
 
 
 def test_backends_deadline_skips_fp8_capacity_and_validation(tmp_path):
-    watch = load_script("vendors/lightning/gpu_session_watch")
+    watch = load_ops("lightning/gpu_session_watch")
     env = watch.write_dry_run_configs(tmp_path / "cfg")
     session = tmp_path / "session"
     p = subprocess.run(
@@ -93,7 +93,7 @@ def test_backends_deadline_skips_fp8_capacity_and_validation(tmp_path):
 
 
 def test_backends_failing_quality_step_does_not_stop_the_session(tmp_path):
-    watch = load_script("vendors/lightning/gpu_session_watch")
+    watch = load_ops("lightning/gpu_session_watch")
     env = watch.write_dry_run_configs(tmp_path / "cfg")
     session = tmp_path / "session"
     p = subprocess.run(
@@ -148,7 +148,7 @@ def test_backends_a_single_step_runs_alone_and_is_skipped_on_rerun(tmp_path):
     """winner on a fixture probe.parquet: no engine, no earlier steps."""
     import polars as pl
 
-    watch = load_script("vendors/lightning/gpu_session_watch")
+    watch = load_ops("lightning/gpu_session_watch")
     env = watch.write_dry_run_configs(tmp_path / "cfg")
     session = tmp_path / "session"
     (session / "probe").mkdir(parents=True)
@@ -572,7 +572,7 @@ def test_without_the_resume_flag_the_driver_behaves_as_before(tmp_path):
 
 # ---- plans one-l4-embed-capacity-sglang / -vllm (PROBE_MODE embedding, note 29) -----------------------
 def test_embed_capacity_plans_dry_run_the_embedding_ladder_and_report_it(tmp_path):
-    watch = load_script("vendors/lightning/gpu_session_watch")
+    watch = load_ops("lightning/gpu_session_watch")
     env = watch.write_dry_run_configs(tmp_path / "cfg")
     for plan in ("one-l4-embed-capacity-sglang", "one-l4-embed-capacity-vllm"):
         session = tmp_path / plan

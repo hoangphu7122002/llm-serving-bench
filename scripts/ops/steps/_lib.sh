@@ -55,10 +55,10 @@ engine_python() {  # the staged venv's python (KIND = sglang | vllm); not needed
     [ -x "${!var}" ] || { log "FATAL: $var=${!var} is not executable"; exit 1; }
     export ENGINE_PYTHON="${!var}"
   elif [ "$kind" = sglang ]; then
-    export ENGINE_PYTHON="${ENGINE_PYTHON:-$(ENGINE=sglang bash scripts/vendors/lightning/stage_env.sh)}"
+    export ENGINE_PYTHON="${ENGINE_PYTHON:-$(ENGINE=sglang bash src/ops/lightning/stage_env.sh)}"
   else  # another engine's venv: no archive = fail this step now (not an empty python minutes later)
-    py="$(ENGINE="$kind" bash scripts/vendors/lightning/stage_env.sh)" || {
-      log "FATAL: no $kind venv: on the Studio (CPU) run  ENGINE=$kind SLIM=1 bash scripts/vendors/lightning/setup_studio.sh"; exit 1; }
+    py="$(ENGINE="$kind" bash src/ops/lightning/stage_env.sh)" || {
+      log "FATAL: no $kind venv: on the Studio (CPU) run  ENGINE=$kind SLIM=1 bash src/ops/lightning/setup_studio.sh"; exit 1; }
     export ENGINE_PYTHON="${ENGINE_PYTHON:-$py}"
   fi
   export BENCH_GPU="${BENCH_GPU:-L4}" BENCH_PLATFORM="${BENCH_PLATFORM:-lightning-gcp}"
@@ -94,5 +94,5 @@ cleanup_engines() {  # a step killed by its time bound leaves its engine (own pr
   pkill -f "tensorrt_llm.commands.serve|trtllm-serve" 2>/dev/null && log "killed a leftover TensorRT-LLM server" || true
   pkill -f "cli.route" 2>/dev/null && log "killed a leftover replica router" || true
   # NVIDIA Dynamo (plan dynamo-a100): the launcher, its frontend, its vLLM workers and the metrics scraper
-  pkill -f "dynamo.frontend|dynamo.vllm|scripts/vendors/dynamo/" 2>/dev/null && log "killed a leftover Dynamo process" || true
+  pkill -f "dynamo.frontend|dynamo.vllm|src/ops/dynamo/" 2>/dev/null && log "killed a leftover Dynamo process" || true
 }

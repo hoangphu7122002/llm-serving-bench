@@ -11,7 +11,7 @@
 #   log in $SESSION_DIR/push.log; never blocks or fails a step; off in a dry run unless PUSH_CMD is set).
 # Outputs: $SESSION_DIR/{steps.txt, PLAN.txt, DONE | FAILED, HF.txt after a push}; DONE = the end was reached,
 #   FAILED = the driver itself died. Re-running with the same SESSION_ID resumes (finished steps are skipped).
-# BENCH_RESUME=1 (set by the Modal session entry, scripts/vendors/modal/app.py; unset = all of the above unchanged):
+# BENCH_RESUME=1 (set by the Modal session entry, src/ops/modal/app.py; unset = all of the above unchanged):
 #   a restart of the SAME launch (BENCH_LAUNCH_ID) after a preemption — $SESSION_DIR/resume.json says so — keeps the
 #   cost cap of the FIRST start (SESSION_DEADLINE = first start + BENCH_HOURS), skips the non-final steps already
 #   `ok` in steps.txt, logs "RESUMED after preemption" and adds a `resume restart=N left_min=M` line to steps.txt;

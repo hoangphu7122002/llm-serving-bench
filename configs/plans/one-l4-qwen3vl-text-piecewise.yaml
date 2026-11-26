@@ -4,7 +4,7 @@
 # This run: the same, but `--cuda-graph-backend-prefill tc_piecewise` (the flag has the choices full | breakable | tc_piecewise | disabled in this SGLang). Does another prefill graph backend
 #   start with the VL model, and does it bring prefill / TTFT back to the 4B's? Seed 1 only (24a seed 1: standard 0.889; 26a seed 1: 0.605).
 # Run (Modal, 1 x L4, backup account; the VL weights are in its Volume; spawned, the laptop may sleep):
-#   python scripts/vendors/modal/cli.py --account backup session --plan one-l4-qwen3vl-text-piecewise --session 26b --gpu L4 --hours 0.8
+#   python src/ops/modal/cli.py --account backup session --plan one-l4-qwen3vl-text-piecewise --session 26b --gpu L4 --hours 0.8
 # Reading: server.log must NOT say "disabling prefill CUDA graph" and must capture a prefill graph; then compare standard, TTFT p50, prefill tok/s with 24a / 26a seed 1.
 # Cost (estimate): engine start (+ torch.compile for tc_piecewise, a few min) + 1 level ~12.5 min ~ 0.4 h x $1.1/h ~ $0.45; cap 0.8 h.
 # Risks: tc_piecewise may not support the multimodal model class (the start then fails in minutes, ~$0.1; the answer is "no"); a long compile.

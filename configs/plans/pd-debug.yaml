@@ -1,6 +1,6 @@
 # Plan pd-debug — WHY did the prefill → decode KV transfer of 16a (two-l4-pd) fail on 2 x L4, and which setting works?
 # Run (Modal, 2 x L4 in ONE container; DO NOT start before the owner says so; ~45 min, cap 0.9 h ~ $2):
-#   python scripts/vendors/modal/cli.py session --plan pd-debug --session 16b --gpu L4:2 --hours 0.9
+#   python src/ops/modal/cli.py session --plan pd-debug --session 16b --gpu L4:2 --hours 0.9
 # Why (docs/notes/18): 16a served 257 requests through PD, then at 11:05:05 the prefill's Mooncake TCP transport logged
 #   "TCP lane queue-full rejection count: 1 … 512" (5 ms), "Session 172.20.8.79:15047 failed." and from then on every
 #   transfer short-circuited ("Decode instance could be dead … not alive", 448 times): SGLang marks a session failed after

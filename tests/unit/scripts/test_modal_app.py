@@ -1,4 +1,4 @@
-"""scripts/vendors/modal/app.py with `modal` stubbed: engine venvs, caches, check command."""
+"""src/ops/modal/app.py with `modal` stubbed: engine venvs, caches, check command."""
 
 import importlib.util
 import sys
@@ -7,7 +7,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-HERE = Path(__file__).parents[3] / "scripts" / "vendors" / "modal"
+HERE = Path(__file__).parents[3] / "src" / "ops" / "modal"
 
 
 @pytest.fixture()

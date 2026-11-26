@@ -2,7 +2,7 @@
 # G3 on 4 x L4, 2 long + 2 short (the best layout, note 16 §9.5) + ADMISSION CONTROL: a cap on the requests in flight of each group; over the cap the
 #   router answers 503 + Retry-After (no engine call). Design, hypothesis, DROP rule: docs/notes/16 §9.2.
 # Run (Modal, 4 x L4 in ONE container; ~0.4 h of GPU, cap 1.0 h):
-#   python scripts/vendors/modal/cli.py session --plan four-l4-length-admit --session 18n --gpu L4:4 --hours 1.0 --env VALIDATE_WORKERS=4
+#   python src/ops/modal/cli.py session --plan four-l4-length-admit --session 18n --gpu L4:4 --hours 1.0 --env VALIDATE_WORKERS=4
 # Caps (fixed BEFORE the run, from the router logs of the 2+2 levels that PASSED, U=1200, 18g + 18m; in flight per group at pick time, status 200):
 #   long group (2 replicas): p95 7 (18m) / 14 (18g) -> cap 12 ; short group (2 replicas): p95 15 (18m) / 17 (18g) -> cap 16. (U=1500 log of 18i: long p95 18, short p95 30.)
 #   Not tuned on this run's results.

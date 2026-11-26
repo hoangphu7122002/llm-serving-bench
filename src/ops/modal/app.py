@@ -1,13 +1,13 @@
 """GPU sessions on Modal: the same plan driver and CLIs as on the Lightning Studio, in a container.
 
-Internals behind `python scripts/vendors/modal/cli.py <verb>` (README.md); direct use:
-    modal run scripts/vendors/modal/app.py::setup --models qwen3-4b,qwen3-4b-fp8        # CPU: models → Volume
-    modal run scripts/vendors/modal/app.py::check [--gpu L40S|L4:2] [--engine vllm|all]  # ~1 min
-    modal run scripts/vendors/modal/app.py::bench --args "probe configs/experiments/modal-parity.yaml"
-    modal run scripts/vendors/modal/app.py::session --plan quant-cache --session-no 4 \\
+Internals behind `python src/ops/modal/cli.py <verb>` (README.md); direct use:
+    modal run src/ops/modal/app.py::setup --models qwen3-4b,qwen3-4b-fp8        # CPU: models → Volume
+    modal run src/ops/modal/app.py::check [--gpu L40S|L4:2] [--engine vllm|all]  # ~1 min
+    modal run src/ops/modal/app.py::bench --args "probe configs/experiments/modal-parity.yaml"
+    modal run src/ops/modal/app.py::session --plan quant-cache --session-no 4 \\
         --session-id 20261010-0900 [--gpu L4:2] [--hours 3]
     modal volume get bench-results runs/<name> results/runs/                       # results → laptop
-    modal run scripts/vendors/modal/app.py::score --session runs/<name> [--reference base]  # CPU scoring
+    modal run src/ops/modal/app.py::score --session runs/<name> [--reference base]  # CPU scoring
 
 Mapping from the Studio (docs/ops/runbook-gpu-session-modal.md):
     venv archive + stage_env.sh  → image: SGLang venv /opt/sglang (sglang-requirements.txt = Studio freeze)
@@ -413,13 +413,13 @@ def _remote(gpu: str, image_name: str = "", memory_gb: float = 0.0):
     if image_name == "trtllm":
         if not TRTLLM_ON:
             raise SystemExit(
-                "--image trtllm needs BENCH_TRTLLM=1 (python scripts/vendors/modal/cli.py sets it)"
+                "--image trtllm needs BENCH_TRTLLM=1 (python src/ops/modal/cli.py sets it)"
             )
         fn = globals()["gpu_run_trtllm"]
     elif image_name == "dynamo":
         if not DYNAMO_ON:
             raise SystemExit(
-                "--image dynamo needs BENCH_DYNAMO=1 (python scripts/vendors/modal/cli.py sets it)"
+                "--image dynamo needs BENCH_DYNAMO=1 (python src/ops/modal/cli.py sets it)"
             )
         fn = globals()["gpu_run_dynamo"]
     elif image_name:
@@ -543,7 +543,7 @@ def _dynamo_check_cmd() -> str:
     return (
         "nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader; "
         "nvidia-smi topo -m 2>&1 | tee /tmp/topo.txt; nvidia-smi nvlink -s 2>&1 | tee /tmp/nvlink.txt; "
-        f"timeout 300 {DYNAMO_PY} scripts/vendors/dynamo/link_probe.py --nixl 2>&1 | tee {probe}; "
+        f"timeout 300 {DYNAMO_PY} src/ops/dynamo/link_probe.py --nixl 2>&1 | tee {probe}; "
         f"PYTHONPATH=src {BENCH_PY} scripts/ops/plan_steps.py topo"
         " --topo /tmp/topo.txt --nvlink /tmp/nvlink.txt"
         f" --probe {probe} --out /tmp/topo.json | sed 's/^/NVLINK VERDICT /'; "

@@ -95,18 +95,18 @@ MACHINE ?= L4
 STUDIO ?= inference-devbox-gcp
 
 studio-status:  ## Studio state (STUDIO=inference-devbox-gcp)
-	uv run python scripts/vendors/lightning/studio.py --studio $(STUDIO) status
+	uv run python src/ops/lightning/studio.py --studio $(STUDIO) status
 
 studio-start:  ## start the Studio on MACHINE (default L4 — costs credits)
-	uv run python scripts/vendors/lightning/studio.py --studio $(STUDIO) start --machine $(MACHINE)
+	uv run python src/ops/lightning/studio.py --studio $(STUDIO) start --machine $(MACHINE)
 
 studio-switch:  ## switch a running Studio to MACHINE
-	uv run python scripts/vendors/lightning/studio.py --studio $(STUDIO) switch $(MACHINE)
+	uv run python src/ops/lightning/studio.py --studio $(STUDIO) switch $(MACHINE)
 
 studio-stop:  ## stop the Studio (ALWAYS at the end of a session)
-	uv run python scripts/vendors/lightning/studio.py --studio $(STUDIO) stop
+	uv run python src/ops/lightning/studio.py --studio $(STUDIO) stop
 
-# --- GPU sessions: one set of verbs for every vendor (scripts/vendors/<vendor>/cli.py) ---
+# --- GPU sessions: one set of verbs for every vendor (src/ops/<vendor>/cli.py) ---
 VENDOR ?= lightning
 PLAN ?= quant-cache
 SESSION_NO ?= 4
@@ -114,13 +114,13 @@ ID ?= $(shell date +%Y%m%d-%H%M)
 HOURS ?=
 
 session:  ## run plan(s) on a GPU (costs credits — ask first): VENDOR=… PLAN=a[,b] SESSION_NO=N[,M] ID=… [HOURS=…]; resume = same ID
-	uv run python scripts/vendors/$(VENDOR)/cli.py session --plan $(PLAN) --session $(SESSION_NO) --id $(ID) $(if $(HOURS),--hours $(HOURS)) $(ARGS)
+	uv run python src/ops/$(VENDOR)/cli.py session --plan $(PLAN) --session $(SESSION_NO) --id $(ID) $(if $(HOURS),--hours $(HOURS)) $(ARGS)
 
 dry:  ## rehearse a plan on the laptop: fake engine, no Studio, no cost: PLAN=… SESSION_NO=N
-	uv run python scripts/vendors/lightning/cli.py session --plan $(PLAN) --session $(SESSION_NO) --id dry-$(ID) --dry-run $(ARGS)
+	uv run python src/ops/lightning/cli.py session --plan $(PLAN) --session $(SESSION_NO) --id dry-$(ID) --dry-run $(ARGS)
 
 score:  ## CPU scoring of a pushed run from the HF runs repo: VENDOR=… SESSION_NO=N PLAN=… ID=… (ARGS="--reference base")
-	uv run python scripts/vendors/$(VENDOR)/cli.py score --session $(SESSION_NO) --id $(ID) --plan $(PLAN) $(ARGS)
+	uv run python src/ops/$(VENDOR)/cli.py score --session $(SESSION_NO) --id $(ID) --plan $(PLAN) $(ARGS)
 
 # --- slides (Markdown -> PDF / HTML / PPTX with Marp; guide: docs/slides/README.md) ---------------------
 slides:  ## build every deck in docs/slides/ to docs/slides/build/<deck>.pdf .html .pptx (needs Node, Chrome)

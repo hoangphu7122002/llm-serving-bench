@@ -1,7 +1,7 @@
 # Plan lora-vllm-preflight — does vLLM 0.30.0 serve LoRA adapters on the FP8 checkpoint (FP8 weights + FP8 KV, --linear-backend triton, budget 256)?
 # Run (GPU session #14a, then #14b in the same start; both plans share the session ID, so lora-cap-vllm reads this plan's verdict):
 #   make session VENDOR=lightning PLAN=lora-vllm-preflight,lora-cap-vllm SESSION_NO=14a,14b      (~1.3 h, ~1.0 credit)
-# ONE-TIME setup first (as validate-vllm): the vLLM venv on the Studio (ENGINE=vllm SLIM=1 bash scripts/vendors/lightning/setup_studio.sh).
+# ONE-TIME setup first (as validate-vllm): the vLLM venv on the Studio (ENGINE=vllm SLIM=1 bash src/ops/lightning/setup_studio.sh).
 # Why: LoRA on vLLM was never tried here, and FP8 weights + LoRA is the open question. From the v0.30.0 source: the LoRA wrapper calls the
 # FP8 layer's own quant_method.apply on the bf16 activation and adds the bf16 adapter product (layers/base_linear.py; quantized-input
 # fusion is switched off for LoRA layers), the KV cache is not touched, prefix-cache blocks are keyed per adapter name. So it is expected to

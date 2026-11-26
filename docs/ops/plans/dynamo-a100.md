@@ -58,14 +58,14 @@ Legend: **UNVERIFIED** = not confirmed in a primary source for the version used 
 
 ```
  cli.run (load generator, unchanged)  ──HTTP──▶  {port} dynamo.frontend  ──tcp──▶  dynamo.vllm GPU0  /  dynamo.vllm GPU1
-                                                      ▲ engine = scripts/vendors/dynamo/launch.sh (one process group; any child exits → all stop)
+                                                      ▲ engine = src/ops/dynamo/launch.sh (one process group; any child exits → all stop)
  scrape.py: /metrics of frontend, GPU0, GPU1 every 5 s → validate-<variant>/dynamo-metrics.jsonl
  levels/U=<n>.json now carries window_epoch [start, end] (epoch s) → dynamo_compare.py cuts the metrics by it
 ```
 
 - Engine kind `dynamo` (`measure/adapters/engine.py`): the preset's `command` formatted with `{python} {port} {model_path}` + flags; preset key
   `ready_chat: true` = ready only when a 1-token chat is answered (the frontend answers `/health` before the workers register).
-- `scripts/vendors/dynamo/launch.sh` (ports from the frontend port P: workers P+1 / P+2, KV events P+11 / P+12, NIXL side channel P+21 / P+22),
+- `src/ops/dynamo/launch.sh` (ports from the frontend port P: workers P+1 / P+2, KV events P+11 / P+12, NIXL side channel P+21 / P+22),
   `scrape.py` (stdlib), `link_probe.py` (torch copy GB/s both ways, peer access, one NIXL / UCX WRITE GPU1 -> GPU0).
 - Steps: `topo` (NVLink gate: `nvidia-smi topo -m` NV<n>, else `nvidia-smi nvlink -s` active links, else copy >= 80 GB/s both ways; unknown = no;
   writes `topo.json`; validate and dynamo-matrix skip themselves without it), `dynamo-matrix` (validate once per variant, `VALIDATE_DIR=validate-<name>`),
@@ -107,9 +107,9 @@ Rate: 2 x 0.000694444 + 8 x 0.0000131 + 32 x 0.00000222 = 0.00156473 USD/s = **5
 
 1. Laptop, free: `make lint` · `make test` · `make dry PLAN=dynamo-a100 SESSION_NO=31a` (fake engine for every variant; produces `report/dynamo-compare.md`)
    · `uv run pytest tests/integration/measure/test_dynamo_launcher.py` (the PR did these; repeat after any edit).
-2. Credit: >= 9.5 USD left on the account that will run (`python scripts/vendors/modal/accounts.py status`); `cli.py status` shows nothing running.
+2. Credit: >= 9.5 USD left on the account that will run (`python src/ops/modal/accounts.py status`); `cli.py status` shows nothing running.
 3. **NVLink + NIXL + image + flags, before the plan** (~3 min of 2 x A100, ~0.3 USD; the first call builds the image):
-   `python scripts/vendors/modal/cli.py check --engine dynamo --gpu A100-80GB:2` — read, in order:
+   `python src/ops/modal/cli.py check --engine dynamo --gpu A100-80GB:2` — read, in order:
    - `nvidia-smi topo -m`: `NV<n>` between GPU0 and GPU1 (A100 SXM: NV12). Under gVisor the matrix may fail ("Failed to run topology matrix", note 19):
      then `nvidia-smi nvlink -s` and the probe's `p2p_gbps` decide.
    - `NVLINK VERDICT {"ok": true, "nvlink": true, …}`. **ok false or nvlink null = STOP**: no NVLink, the plan would measure nothing (the topo step would
@@ -125,8 +125,8 @@ Rate: 2 x 0.000694444 + 8 x 0.0000131 + 32 x 0.00000222 = 0.00156473 USD/s = **5
 
 ```bash
 ID=$(date +%Y%m%d-%H%M)
-python scripts/vendors/modal/cli.py session --plan dynamo-a100 --session 31a --id $ID --gpu A100-80GB:2 --image dynamo --hours 1.5
-python scripts/vendors/modal/cli.py status        # `stop` ends everything
+python src/ops/modal/cli.py session --plan dynamo-a100 --session 31a --id $ID --gpu A100-80GB:2 --image dynamo --hours 1.5
+python src/ops/modal/cli.py status        # `stop` ends everything
 ```
 
 First 15 minutes (Modal log / `session.log`): `topo ok` and `topo.json` `"ok": true`; `record ok`; `variant agg-kv: {"layout": "agg", "router": "kv"}`;
@@ -136,7 +136,7 @@ Output lengths: our client fixes them with `ignore_eos` / `min_tokens`; whether 
 level, the level parquet's output token counts against the asked lengths show it. If not honoured, the three variants still share the same
 frontend (the comparison between them holds) but the levels are not comparable with the L4 / L40S runs: write that next to the result.
 
-## 9. Stop rules (any one = `python scripts/vendors/modal/cli.py stop` now, then diagnose; never re-run the same id blindly)
+## 9. Stop rules (any one = `python src/ops/modal/cli.py stop` now, then diagnose; never re-run the same id blindly)
 
 1. **No NVLink** (automatic): `topo` fails, validate / dynamo-matrix skip themselves, the run ends with the reports (~5 min). Nothing to stop by hand.
 2. **A variant does not start** (automatic per variant): its engine error is in `validate-<name>/server.log`, the next variant runs. If **agg-kv** does not

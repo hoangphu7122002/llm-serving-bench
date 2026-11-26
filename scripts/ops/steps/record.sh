@@ -32,7 +32,7 @@ if [ "$KIND" = trtllm ]; then
   finish_step
   exit 0
 fi
-if [ "$KIND" = dynamo ]; then  # plan dynamo-a100: versions + the flags scripts/vendors/dynamo/launch.sh passes
+if [ "$KIND" = dynamo ]; then  # plan dynamo-a100: versions + the flags src/ops/dynamo/launch.sh passes
   "$ENGINE_PYTHON" -c "import importlib.metadata as m; print(*[f'{p} {m.version(p)}' for p in ('ai-dynamo', 'vllm', 'nixl', 'torch')])" \
     2>&1 | tee "$SESSION_DIR/dynamo-versions.txt" || true
   "$ENGINE_PYTHON" -m dynamo.frontend --help >"$SESSION_DIR/dynamo-frontend-help.txt" 2>&1 || true

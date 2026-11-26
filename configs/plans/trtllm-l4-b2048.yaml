@@ -13,7 +13,7 @@
 # VALIDATE_TELEMETRY=1 (Step 187): per-second SM clock, power, throttle reasons, engine / client CPU, noise label in metadata.json.
 # Run (ngocle Modal profile; plain shell without .env tokens exported: MODAL_TOKEN_* in the env beat the profile):
 #   ID=$(date +%Y%m%d-%H%M); env -u MODAL_TOKEN_ID -u MODAL_TOKEN_SECRET MODAL_PROFILE=ngocle-31211022553 BENCH_TRTLLM=1 \
-#     modal run --detach scripts/vendors/modal/app.py::session --plan trtllm-l4-b2048 --session-no 34a --session-id $ID \
+#     modal run --detach src/ops/modal/app.py::session --plan trtllm-l4-b2048 --session-no 34a --session-id $ID \
 #     --gpu L4 --hours 1.2 --image trtllm --env-json '{}'
 # Cost (Modal L4 0.80 USD/h + 4 CPU + 16 GiB = ~1.12 USD/h; 19b took ~0.5 h for 2 levels: smoke 249 s, validate 1425 s):
 #   container + image ~3 min + record ~1 + smoke ~4-8 + validate (cold start ~4 + 3 x ~10.5) ~36 + report / push ~2 = ~0.75 h

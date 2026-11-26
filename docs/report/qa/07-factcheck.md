@@ -24,7 +24,7 @@ Checked against the repo, not copied from memory. "N07/N18/N19/N20/N22/N41" = do
 | 18 | Ch6 sticky measurement | 0.834 vs 0.838, one seed | Ch6 text (N16 section 9.6) | ok |
 | 19 | RUN29a/b settings | U 260 and 520, seed 1, warm-up 1,200 s, window 600 s, write_through, hicache-size 64, chunk 256, fp8_e4m3 | configs/validation.yaml, engine_cmd.txt | ok |
 | 20 | container RAM | 16 GiB (29a), 128 GiB (29b) | docs/ops/plans/hicache-offload.md; CH step 158 | ok |
-| 21 | SGLang version of RUN29 | "pinned to 0.5.20 in the Modal requirements file; the log does not print a version" | scripts/vendors/modal/sglang-requirements.txt line 164; server.log has no version line | ok (stated with that limit; see "Needs human check") |
+| 21 | SGLang version of RUN29 | "pinned to 0.5.20 in the Modal requirements file; the log does not print a version" | src/ops/modal/sglang-requirements.txt line 164; server.log has no version line | ok (stated with that limit; see "Needs human check") |
 | 22 | hit, busy, attainment of the four cells | 23.1/34.6, 16.0/29.2 %; busy 0.210/0.179, 0.489/0.414; standard 0.914/0.927, 0.582/0.770; relaxed 0.992/0.992, 0.869/0.951; strict 0.643/0.720, 0.248/0.359; n 395/396/833/836 | level JSONs of RUN29a/b; hicache_compare.py output; CH step 158 | ok (CSV recomputed with duckdb; busy = sum(in_tok - cached_tok) x 0.2 ms / window) |
 | 23 | hit gain, busy change | +11.5 and +13.2 points; -14.8 % and -15.3 % ("15 % at both") | hicache_compare.py | ok |
 | 24 | decision rule | supported if hit gain >= 6.5 points and busy change <= -8 %; falsified below +3 points; written before the run | hicache_compare.py docstring and constants; commit bdc2c92 at 2026-10-23 11:55 +0700; run started 05:30 UTC = 12:30 +0700 | ok |

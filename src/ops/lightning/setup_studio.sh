@@ -2,15 +2,15 @@
 # Set up the Lightning Studio for serving experiments. Idempotent: safe to re-run after a restart.
 #
 # Runs on the Studio (free CPU-4 is enough — nothing here needs a GPU):
-#   bash scripts/vendors/lightning/setup_studio.sh            # venv + SGLang + study models
-#   MODELS="Qwen/Qwen2.5-7B-Instruct" bash scripts/vendors/lightning/setup_studio.sh   # add a model later (ask first: > 5 GB)
-#   MODELS="RedHatAI/Qwen3-4B-Instruct-2507-quantized.w4a16" bash scripts/vendors/lightning/setup_studio.sh
+#   bash src/ops/lightning/setup_studio.sh            # venv + SGLang + study models
+#   MODELS="Qwen/Qwen2.5-7B-Instruct" bash src/ops/lightning/setup_studio.sh   # add a model later (ask first: > 5 GB)
+#   MODELS="RedHatAI/Qwen3-4B-Instruct-2507-quantized.w4a16" bash src/ops/lightning/setup_studio.sh
 #                                    # GPU session 4: INT4 weights only (3.4 GB) → ~/models/qwen3-4b-instruct-2507-quantized.w4a16
-#   SLIM=1 bash scripts/vendors/lightning/setup_studio.sh     # also delete ~/venvs/sglang after packing (archive is enough)
-#   ENGINE=vllm SLIM=1 bash scripts/vendors/lightning/setup_studio.sh
+#   SLIM=1 bash src/ops/lightning/setup_studio.sh     # also delete ~/venvs/sglang after packing (archive is enough)
+#   ENGINE=vllm SLIM=1 bash src/ops/lightning/setup_studio.sh
 #                                    # GPU session 7a: the vLLM venv instead (VLLM_VERSION, default 0.30.0; own archive;
 #                                    # models: only the FP8 one unless MODELS is set). The SGLang venv is not touched.
-#   ENGINE=trtllm SLIM=1 bash scripts/vendors/lightning/setup_studio.sh
+#   ENGINE=trtllm SLIM=1 bash src/ops/lightning/setup_studio.sh
 #                                    # TensorRT-LLM trial (note 22, plan trtllm-l4-screen): own venv + archive, pip wheel
 #                                    # (TRTLLM_VERSION, default 1.3.0rc29; torch 2.10.0 cu130 first; needs libopenmpi-dev,
 #                                    # installed with sudo apt if missing). NON-failing for the others: a failed install
@@ -122,7 +122,7 @@ for entry in $MODELS; do
 done
 
 # Pack the venv into one archive. On a freshly switched GPU machine, reading ~70k small files from the synced
-# Studio disk takes minutes (lazy fetch); one sequential archive → local disk is much faster (scripts/vendors/lightning/stage_env.sh).
+# Studio disk takes minutes (lazy fetch); one sequential archive → local disk is much faster (src/ops/lightning/stage_env.sh).
 mkdir -p "$(dirname "$ARCHIVE")"
 if [ ! -f "$ARCHIVE" ] || [ -n "$(find "$VENV" -newer "$ARCHIVE" -print -quit)" ]; then
   log "packing venv -> $ARCHIVE"

@@ -5,6 +5,8 @@
                                        no adapters, no shared I/O (config, hf), no I/O libraries, no cli
     adapters                           may import domain + shared, any library — not cli
     cli/                               the entrypoints (one per make command) wire everything
+    ops/                               GPU-vendor scripts (lightning, modal, dynamo): may import anything;
+                                       nothing else may import ops (science never depends on a vendor)
 
 The second test proves the checker still REJECTS violations, so a broken rule can't pass silently.
 """
@@ -13,7 +15,7 @@ import ast
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[1] / "src"
-FIRST_PARTY = {"shared", "cli", "workload", "predict", "measure", "quality", "report", "gateway"}
+FIRST_PARTY = {"shared", "cli", "workload", "predict", "measure", "quality", "report", "gateway", "ops"}
 SHARED_IO = {"shared.config", "shared.hf"}
 IO_LIBS = {
     "httpx",
@@ -51,6 +53,8 @@ def violations(source: str, rel_path: str) -> list[str]:
         top = mod.split(".")[0]
         if rel_path == "shared/types.py" and top in FIRST_PARTY:
             out.append(f"{rel_path}: shared types must not import {mod}")
+        if top == "ops" and parts[0] != "ops":
+            out.append(f"{rel_path}: science must not import the vendor layer {mod}")
         if top == "cli" and parts[0] != "cli":
             out.append(f"{rel_path}: only cli/ may import the entrypoint {mod}")
         if is_domain:
@@ -77,6 +81,7 @@ def test_the_checker_rejects_violations():
     assert violations("from shared.config import read_yaml\n", "workload/spec/domain/x.py")
     assert violations("from predict.domain.capacity import prefill_s\n", "shared/types.py")
     assert violations("from cli.run import ROOT\n", "measure/adapters/x.py")
+    assert violations("from ops.modal import accounts\n", "measure/adapters/x.py")
     assert not violations(
         "import asyncio\nfrom shared.types import SLO\nimport yaml\n", "measure/domain/x.py"
     )

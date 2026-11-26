@@ -70,7 +70,7 @@ Sources: chapters 1, 3, 4, 5, 6, 7, 8, 9 of this branch and their qa files, `doc
 ## Audit fixes (2026-10-24, second pass)
 
 Chapter text:
-- Price inputs stated: 1.95 USD per L40S-hour is the Modal list price (`scripts/vendors/modal/accounts.py` line 35, runbook table, via Ch9 sections method and cost); caption of Figure capacity now says 462 and 865 are our division. 27 % is now written as own arithmetic with its inputs: 0.80 / 1.1 = 0.73 (1.1 = 0.80 + 0.32 runbook, as in Ch9; with 1.12 exactly the fall would be 29 %). 2.4 = 0.80 / 0.33, marked as ours.
+- Price inputs stated: 1.95 USD per L40S-hour is the Modal list price (`src/ops/modal/accounts.py` line 35, runbook table, via Ch9 sections method and cost); caption of Figure capacity now says 462 and 865 are our division. 27 % is now written as own arithmetic with its inputs: 0.80 / 1.1 = 0.73 (1.1 = 0.80 + 0.32 runbook, as in Ch9; with 1.12 exactly the fall would be 29 %). 2.4 = 0.80 / 0.33, marked as ours.
 - Users per USD recomputed (GPU only, 0.80): 225/0.8 = 281, 640/1.6 = 400, 1200/3.2 = 375; relaxed 325, 500, 563; L40S 1434/1.95 = 735, 1602/1.95 = 822, 900/1.95 = 462, 1687/1.95 = 865. All match.
 - TensorRT-LLM: "the failure on the L4 was very probably a setting" was stronger than the evidence (L4 single-stream TPOT 80 ms is not a budget effect, our reading). Now: on the L40S the collapse came from the setting; the L4 result stays an untuned build. RQ3 answer says the same.
 - Removed the false claim "Chapter 5 compared budgets of 256 and 512 for vLLM" (no such comparison in Ch5); replaced by "chunk sizes for SGLang only".

@@ -1,12 +1,12 @@
 # Plan trtllm-l40s-diag (30c) — DIAGNOSTIC of 30a: the same engine config, the same seed-0 stream, but the LOW levels U 450 and 900 (baselines 9a / 9b: standard 1.000 / 0.999 and 1.000 / 0.998).
 # 30a: standard 0.001 at U 1350 and 1518 (SGLang 0.98 / 0.85, vLLM 0.99 / 0.96), n_failed 0, 257 output tok/s, KV pool 477,952 tokens (same size as SGLang's), single-stream TPOT 28.6 ms.
 # Reading: 450 and 900 both ~1.0 -> the engine works, it saturates far below SGLang (a capacity result; next: find where, 1100). 450 already low -> broken config or scheduler / CPU limit (4 cores): do NOT call TRT-LLM slower than SGLang from 30a.
-# Run: python scripts/vendors/modal/cli.py session --plan trtllm-l40s-diag --session 30c --gpu L40S --image trtllm --hours 0.8
+# Run: python src/ops/modal/cli.py session --plan trtllm-l40s-diag --session 30c --gpu L40S --image trtllm --hours 0.8
 # Plan trtllm-l40s — TensorRT-LLM (trtllm-serve, PyTorch backend, FP8 + FP8 KV, block reuse ON) on ONE L40S, against the SGLang /
 # vLLM levels already measured on the L40S (9a / 9b / 10a / 10b, same trace, same seed 0, same SLOs). Runbook: docs/ops/plans/trtllm-l40s.md.
 # DO NOT run before the owner says so. Gate first (no GPU plan before it passes):
-#   python scripts/vendors/modal/cli.py check --engine trtllm --gpu L40S   (~2 min of L40S; NGC image pull is CPU time, once per account)
-# Run:  python scripts/vendors/modal/cli.py session --plan trtllm-l40s --session 30a --gpu L40S --image trtllm --hours 1.1
+#   python src/ops/modal/cli.py check --engine trtllm --gpu L40S   (~2 min of L40S; NGC image pull is CPU time, once per account)
+# Run:  python src/ops/modal/cli.py session --plan trtllm-l40s --session 30a --gpu L40S --image trtllm --hours 1.1
 # Why: on ONE L4 TRT-LLM lost clearly (19b: standard 0.667 / 0.672 at U 260 / 320 vs vLLM 0.861; single-stream TPOT 80 ms vs ~23 ms,
 #   cause not found, note 22 section 8). The L40S is the same architecture (Ada, sm89) with 2x the bandwidth and 1.9x the memory:
 #   a third engine on the GPU class with the best users per dollar (note 14) is the question the report still lacks.

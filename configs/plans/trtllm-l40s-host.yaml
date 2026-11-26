@@ -1,7 +1,7 @@
 # Plan trtllm-l40s-host — plan trtllm-l40s (30a) + a 64 GiB host KV tier (kv_cache_config.host_cache_size): do evicted blocks copied to
 # pinned host RAM and back raise the reuse enough to move the standard tier near the edge?  Runbook: docs/ops/plans/trtllm-l40s.md.
 # DO NOT run before the owner says so, and ONLY after 30a passed its gates (smoke ok, standard at U 1350 >= 0.80).
-# Run:  python scripts/vendors/modal/cli.py session --plan trtllm-l40s-host --session 30b --gpu L40S --image trtllm --hours 0.8
+# Run:  python src/ops/modal/cli.py session --plan trtllm-l40s-host --session 30b --gpu L40S --image trtllm --hours 0.8
 #       (RAM 96 GiB from `memory_gb` below; the printed estimate includes it)
 # Only difference to 30a: llm_api_options.kv_cache_config.host_cache_size = 64 GiB in bytes (default 0 = off), container RAM 96 GiB,
 #   levels 1518 and 1687 only (the edge, where a higher hit rate can matter), no smoke step (30a's smoke chose the checkpoint; a host

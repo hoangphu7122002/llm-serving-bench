@@ -1,8 +1,8 @@
 # Runbook — GPU session on Modal
 
 Same plans, steps and CLIs as on the Lightning Studio ([runbook-gpu-session.md](runbook-gpu-session.md)),
-run in a Modal container. Commands: [`scripts/vendors/modal/cli.py`](../../scripts/vendors/modal/cli.py) · internals:
-[`app.py`](../../scripts/vendors/modal/app.py) · [README](../../scripts/vendors/modal/README.md).
+run in a Modal container. Commands: [`src/ops/modal/cli.py`](../../src/ops/modal/cli.py) · internals:
+[`app.py`](../../src/ops/modal/app.py) · [README](../../src/ops/modal/README.md).
 
 ```
  laptop                                   Modal (container, billed per second while it runs)
@@ -22,8 +22,8 @@ run in a Modal container. Commands: [`scripts/vendors/modal/cli.py`](../../scrip
 uv tool install modal                                  # CLI outside the project venv (not a project dependency)
 modal token set --token-id … --token-secret … --profile=<workspace> && modal profile activate <workspace>
 modal secret create hf HF_TOKEN="$HF_TOKEN"            # from .env, never printed
-python scripts/vendors/modal/cli.py setup --models qwen3-4b,qwen3-4b-fp8   # CPU, models → Volume
-python scripts/vendors/modal/cli.py check              # L4 ~1 min: GPU, versions, models, SGLang flags
+python src/ops/modal/cli.py setup --models qwen3-4b,qwen3-4b-fp8   # CPU, models → Volume
+python src/ops/modal/cli.py check              # L4 ~1 min: GPU, versions, models, SGLang flags
 ```
 
 Billing guard (Modal dashboard → Usage & billing): **spend limit $0** = workloads stop when the monthly
@@ -32,9 +32,9 @@ $30 credit is used; the card is never charged (Volumes ≤ 1 TiB are free).
 ## A session
 
 ```bash
-python scripts/vendors/modal/cli.py session --plan quant-cache --session 4 --id $(date +%Y%m%d-%H%M) --gpu L4 --hours 3
-python scripts/vendors/modal/cli.py status                # running apps · `stop` ends them
-modal run scripts/vendors/modal/app.py::bench --args "probe configs/experiments/modal-parity.yaml"
+python src/ops/modal/cli.py session --plan quant-cache --session 4 --id $(date +%Y%m%d-%H%M) --gpu L4 --hours 3
+python src/ops/modal/cli.py status                # running apps · `stop` ends them
+modal run src/ops/modal/app.py::bench --args "probe configs/experiments/modal-parity.yaml"
 modal volume get bench-results runs/<name> results/runs/
 ```
 
@@ -85,18 +85,18 @@ SAME input with the SAME arguments. The session entry sets `BENCH_RESUME=1`, `BE
 ## Both engines on an L40S (SGLang + vLLM)
 
 The image holds both engines in separate venvs (`/opt/sglang`: SGLang 0.5.20 · `/opt/vllm`: vLLM 0.30.0, torch 2.13.0,
-[`vllm-requirements.txt`](../../scripts/vendors/modal/vllm-requirements.txt)). A plan step picks its venv the same way as
+[`vllm-requirements.txt`](../../src/ops/modal/vllm-requirements.txt)). A plan step picks its venv the same way as
 on the Studio — `engine_python <kind>` in `scripts/ops/steps/_lib.sh`, kind from the plan's `VALIDATE_ENGINE` preset
 (`configs/engines/vllm-default.yaml` → `vllm`). On Modal the venvs are ready, so `ENGINE_PYTHON_SGLANG` / `ENGINE_PYTHON_VLLM`
 (set in the image) replace the Studio's `stage_env.sh` archive. No `setup_studio.sh` step, no archive.
 
 ```bash
-python scripts/vendors/modal/cli.py setup --models qwen3-4b-fp8          # once; models on the Volume (the FP8 one is enough)
-python scripts/vendors/modal/cli.py check --gpu L40S --engine all        # ~1 min: GPU, sglang + vllm versions, vllm flags
+python src/ops/modal/cli.py setup --models qwen3-4b-fp8          # once; models on the Volume (the FP8 one is enough)
+python src/ops/modal/cli.py check --gpu L40S --engine all        # ~1 min: GPU, sglang + vllm versions, vllm flags
 ID=$(date +%Y%m%d-%H%M)
-python scripts/vendors/modal/cli.py session --plan validate-chunk --session 4k --id $ID --gpu L40S --hours 1.5 \
+python src/ops/modal/cli.py session --plan validate-chunk --session 4k --id $ID --gpu L40S --hours 1.5 \
   --env VALIDATE_USERS=300,450,600                                       # SGLang, chunked-prefill 256
-python scripts/vendors/modal/cli.py session --plan validate-vllm-triton --session 7b --id $ID --gpu L40S --hours 1.5 \
+python src/ops/modal/cli.py session --plan validate-vllm-triton --session 7b --id $ID --gpu L40S --hours 1.5 \
   --env VALIDATE_USERS=300,450,600                                       # vLLM 0.30.0, --linear-backend triton (real FP8 on sm89)
 modal volume get bench-results runs/ results/runs/                       # or: pulled from the HF runs repo (plans push)
 ```
@@ -125,8 +125,8 @@ call, both in parallel (the container ends with the plan; `--hours` is a ceiling
 
 ```bash
 ID=$(date +%Y%m%d-%H%M)
-modal run --detach scripts/vendors/modal/app.py::session --plan capacity-l40s-sglang --session-no 10a --session-id $ID --gpu L40S --hours 3 --env-json '{}'
-modal run --detach scripts/vendors/modal/app.py::session --plan capacity-l40s-vllm   --session-no 10b --session-id $ID --gpu L40S --hours 3 --env-json '{}'
+modal run --detach src/ops/modal/app.py::session --plan capacity-l40s-sglang --session-no 10a --session-id $ID --gpu L40S --hours 3 --env-json '{}'
+modal run --detach src/ops/modal/app.py::session --plan capacity-l40s-vllm   --session-no 10b --session-id $ID --gpu L40S --hours 3 --env-json '{}'
 ```
 
 ## Where outputs live (from session #4)
@@ -153,7 +153,7 @@ modal run --detach scripts/vendors/modal/app.py::session --plan capacity-l40s-vl
 ## Scoring on CPU (no GPU, cents)
 
 ```bash
-python scripts/vendors/modal/cli.py score --run <name> [--reference base]   # name = <id>_session4_<plan>
+python src/ops/modal/cli.py score --run <name> [--reference base]   # name = <id>_session4_<plan>
 ```
 
 A CPU container (2 vCPU, 4 GiB) pulls the session's `metadata.json`, answers, canary and `quality/raw/` files

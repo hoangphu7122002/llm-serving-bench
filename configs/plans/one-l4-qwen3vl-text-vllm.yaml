@@ -3,7 +3,7 @@
 #   encoder and the multimodal profiling, Qwen3-VL recipe) and our best vLLM text config (FP8 KV, max-num-batched-tokens 256, linear-backend triton), 1 x L4, U=225, seed 1.
 #   Does vLLM serve a VLM's text like the 4B (SGLang: 0.664 ± 0.069 vs 0.906, prefill graph off)? References: vLLM Qwen3-4B on 1 x L4 (8b: U=225 standard 0.953, U=300 0.912; 12b U=320 0.861 ± 0.045).
 # Run (Modal, 1 x L4, backup account; spawned, the laptop may sleep):
-#   python scripts/vendors/modal/cli.py --account backup session --plan one-l4-qwen3vl-text-vllm --session 26c --gpu L4 --hours 1.0
+#   python src/ops/modal/cli.py --account backup session --plan one-l4-qwen3vl-text-vllm --session 26c --gpu L4 --hours 1.0
 # Reading: the server log must show the text-only / language-model-only behaviour (no encoder profiling); compare standard, TTFT p50 with 26a and the vLLM 4B rows (8b).
 # Cost (estimate): vLLM venv + cold start ~7 min + 1 level ~12.5 min + report / push ~5 min ~ 0.45 h x $1.1/h ~ $0.5; cap 1.0 h.
 # Risks: the `limit-mm-per-prompt` flag form (dotted keys, from the recipe) may differ in 0.30.0 (a start failure ends the run in minutes); a reported vLLM bug (issue 38459) says

@@ -1,6 +1,6 @@
 # Plan one-l4-vlm-seeds-vllm — DRAFT, NOT RUN. Do not run before the owner says so.
 # 3 seeds at the single-seed edge of vllm (note 28: 27b). Same engine args and workload as one-l4-vlm-capacity-vllm.
-# Run: python scripts/vendors/modal/cli.py --account backup session --plan one-l4-vlm-seeds-vllm --session 27e --gpu L4 --hours 1.0
+# Run: python src/ops/modal/cli.py --account backup session --plan one-l4-vlm-seeds-vllm --session 27e --gpu L4 --hours 1.0
 # Cost ~3 x 13 min + start ~5 min ~ 0.75 h ~ $0.9. Pass = mean - sd >= 0.90 over the 3 seeds.
 name: one-l4-vlm-seeds-vllm
 session_no: 27e

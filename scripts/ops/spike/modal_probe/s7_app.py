@@ -26,7 +26,7 @@ import modal
 
 LOCAL = modal.is_local()
 ROOT = Path(__file__).resolve().parents[4] if LOCAL else Path("/root/bench")
-spec = importlib.util.spec_from_file_location("bench_modal_app", ROOT / "scripts/vendors/modal/app.py")
+spec = importlib.util.spec_from_file_location("bench_modal_app", ROOT / "src/ops/modal/app.py")
 bench = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bench)  # only its image and volumes are used; its own functions stay on its own app
 

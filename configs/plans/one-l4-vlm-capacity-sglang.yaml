@@ -4,7 +4,7 @@
 #   300 streamed answer tokens; think time = the assistant-mix trace fit (mean ~351 s) -> workloads/specs/vlm-images.yaml (class `vlm`, single turn).
 # BEFORE the run: the VL weights are already in the backup account's models Volume (25c / 26a downloaded them); nothing to download.
 # Run (Modal, 1 x L4, backup account, spawned: the laptop may sleep):
-#   python scripts/vendors/modal/cli.py --account backup session --plan one-l4-vlm-capacity-sglang --session 27a --gpu L4 --hours 1.2
+#   python src/ops/modal/cli.py --account backup session --plan one-l4-vlm-capacity-sglang --session 27a --gpu L4 --hours 1.2
 # Criteria: SLO class vlm (configs/slo.yaml, TTFT x2 like rag / code): standard = TTFT <= 2 s AND TPOT <= 50 ms; a level passes at >= 0.90 of
 #   all its requests (failed = missed). Answer = the largest passing U (rel_tol 0.25: within ~25% below the true edge), 1 seed (+-0.03 noise).
 # Search (VALIDATE_SEARCH): ramp 50, 100, 200, 400, 800, 1600, then bisect; standard only; "below_start": false -> a failing U=50 ends the run

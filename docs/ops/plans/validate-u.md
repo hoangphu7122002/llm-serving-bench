@@ -28,6 +28,6 @@ short answers, not capacity. Follow-up: plan `validate-chunk` (#4e) — same lev
 Follow-up #7a: plan `validate-vllm` — the same config and load on **vLLM 0.30.0** instead of SGLang. `VALIDATE_ENGINE=vllm-default`
 (`configs/engines/vllm-default.yaml`) *replaces* the reused config's engine and flags (SGLang's would stop vLLM), then
 `VALIDATE_ENGINE_ARGS='{"max-num-batched-tokens": 256}'` (vLLM's per-step token budget ~ SGLang's chunk 256) is its only extra
-flag. The step stages `/tmp/venvs/vllm` (archive from `ENGINE=vllm SLIM=1 bash scripts/vendors/lightning/setup_studio.sh`, see
+flag. The step stages `/tmp/venvs/vllm` (archive from `ENGINE=vllm SLIM=1 bash src/ops/lightning/setup_studio.sh`, see
 the runbook §5) and stops with that command in its log when the archive is missing. Compare with #4e (0.84, FCFS: vLLM has no lpm).
 Cap 0.75 h: venv staging ~2 min, first start (FlashInfer JIT + torch.compile + graph capture) up to ~8 min, 10 min window.

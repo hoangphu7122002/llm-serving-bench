@@ -147,7 +147,7 @@ Steps 0–1 are merged (PR #2, #3). Remaining steps, one PR each:
 
 Lesson of #3 (note 06): the L4 is decode-bandwidth-bound (TPOT 34 ms at C = 1 for every backend), so the
 levers are fewer bytes per step (FP8, INT4), shorter prefill stalls (chunking, scheduler) and reuse (prefix
-cache, HiCache). Platform rule: 1×L4 on Lightning, multi-GPU on Modal (`scripts/vendors/`).
+cache, HiCache). Platform rule: 1×L4 on Lightning, multi-GPU on Modal (`src/ops/`).
 
 | session | where | content | question |
 |---|---|---|---|

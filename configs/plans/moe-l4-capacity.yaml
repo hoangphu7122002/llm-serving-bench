@@ -2,7 +2,7 @@
 # M2 of the MoE spike (note 23): coarse capacity search of Qwen3-30B-A3B FP8 on 2 x L4 as ONE server (TP=2; EP=2 if M1, plan moe-l4-probe, says so), standard tier.
 # Compare with the 4B on the same 2 x L4: best layout (length-aware, 15f) holds standard at U = 640, fails at 800; 1 seed here, spread ~ +-0.03.
 # Run (Modal, 2 x L4, detached; only after M1 and the owner's go):
-#   python scripts/vendors/modal/cli.py session --plan moe-l4-capacity --session 23b --gpu L4:2 --hours 1.5
+#   python src/ops/modal/cli.py session --plan moe-l4-capacity --session 23b --gpu L4:2 --hours 1.5
 # Search: start 160, max 640, rel_tol 0.25 (coarse, owner's rule); the level that fails first ends the ramp, then one bisect. Standard tier only.
 #   VALIDATE_WORKERS is not needed below ~500 users; add --env VALIDATE_WORKERS=2 if client lag p99 > 50 ms.
 # Cost (estimate): 2 x L4 ~ $2.2/h -> ~1.0 h ~ $2.2, cap 1.5 h ~ $3.3.

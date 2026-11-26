@@ -7,7 +7,7 @@
 #   Each level: 10 s warm-up + 45-60 s window (>= 200 calls) -> 16 levels ~ 16 min + engine start ~2 min.
 # BEFORE the run: the weights are already in the backup account's models Volume (25a downloaded them); nothing to download.
 # Run (Modal, 1 x L4, backup account, spawned):
-#   python scripts/vendors/modal/cli.py --account backup session --plan one-l4-embed-capacity-sglang --session 28a --gpu L4 --hours 0.6
+#   python src/ops/modal/cli.py --account backup session --plan one-l4-embed-capacity-sglang --session 28a --gpu L4 --hours 0.6
 # How to read (probe/embed-capacity.json + the report's table; probe/probe.json = one row per mode x C):
 #   - at_slo of `single` = the most calls/s (and tokens/s) at a level with p95 <= 100 ms and 0 failures, and its C. Compare with the
 #     query load of the trace mix (one embedding per rag request): ~0.08 calls/s at U=225, ~0.4 calls/s at U=1200.

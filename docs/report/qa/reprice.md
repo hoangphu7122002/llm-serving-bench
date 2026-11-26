@@ -1,6 +1,6 @@
 # Reprice and new evidence (this branch)
 
-Decision (coordinator): cost basis = L4 at 0.80 USD per GPU-hour, GPU only, Modal list price (runbook-gpu-session-modal.md table, `scripts/vendors/modal/accounts.py` GPU_USD_PER_H, note 39). Modal bills CPU and memory separately; the runbook adds 0.32 USD/h for the 4 cores + 16 GiB of an L4 container (0.80 + 0.32 = 1.12, "about 1.1"). That all-in figure is the sensitivity only. The 1.1 of `docs/reports/final-capacity-summary.md` is the same number with no stated basis; it is not used as a base. Rule: users per USD/h = edge / (GPUs x price); cost per 100 users = 100 n p / edge. Rounding: half up.
+Decision (coordinator): cost basis = L4 at 0.80 USD per GPU-hour, GPU only, Modal list price (runbook-gpu-session-modal.md table, `src/ops/modal/accounts.py` GPU_USD_PER_H, note 39). Modal bills CPU and memory separately; the runbook adds 0.32 USD/h for the 4 cores + 16 GiB of an L4 container (0.80 + 0.32 = 1.12, "about 1.1"). That all-in figure is the sensitivity only. The 1.1 of `docs/reports/final-capacity-summary.md` is the same number with no stated basis; it is not used as a base. Rule: users per USD/h = edge / (GPUs x price); cost per 100 users = 100 n p / edge. Rounding: half up.
 
 ## Changed numbers (old -> new; source = edges of final-capacity-summary.md, recomputed)
 

@@ -42,11 +42,12 @@ src/                     PYTHONPATH=src, not installed — map: src/README.md
 ├─ workload/             ① what users send: traces/ · analysis/s1_…/ · corpus/ · spec/
 ├─ predict/              ② paper model          ├─ measure/   ③ real measurement
 ├─ quality/              ④ quality guardrail    └─ shared/    types (pure) · config · HF
+├─ ops/                  GPU vendors (lightning · modal · dynamo), run as scripts; science never imports ops
    each feature: domain.py|domain/ (PURE, no I/O libraries) · adapters.py|adapters/ (outside world)
 tests/  unit/<area>/ (pure, fast) · integration/<area>/ (processes, git, network) · fakes/ · test_architecture.py
 configs/  WHAT TO RUN — base.yaml (experiment defaults) · experiments/ (diff-only) · plans/ · engines/ · hardware ·
           models · slo     workloads/specs/
-scripts/  data/ (HF data + runs) · analysis/ (CPU analyses) · ops/ (run_plan.sh · steps/ · plan_steps.py · spike) · vendors/
+scripts/  data/ (HF data + runs) · analysis/ (CPU analyses) · ops/ (run_plan.sh · steps/ · plan_steps.py · spike)
 results/  run outputs (light files; heavy ones in the HF runs repo)
 docs/     TO READ — GLOSSARY · CHANGELOG · MOVED · ADR/ · plan/ · reference/ · notes/ · ops/ · reports/ ·
           notebooks/ (explore only) · report/ (LaTeX) · slides/ (Marp) · lessons/

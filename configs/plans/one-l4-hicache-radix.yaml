@@ -1,7 +1,7 @@
 # Plan one-l4-hicache-radix — BASELINE of the KV-offload check (note 20 §5 item 3): SGLang radix cache only, ONE L4, U = 260 and 520, 3 seeds, 20 min warm-up.
 # Twin of one-l4-hicache-64 (same load, same flags except HiCache). Run BOTH, this one first (the cheap one: default 16 GiB RAM):
-#   python scripts/vendors/modal/cli.py session --plan one-l4-hicache-radix --session 29a --gpu L4 --hours 3.6
-#   python scripts/vendors/modal/cli.py session --plan one-l4-hicache-64    --session 29b --gpu L4 --hours 3.6     (takes memory_gb: 128 from its own plan)
+#   python src/ops/modal/cli.py session --plan one-l4-hicache-radix --session 29a --gpu L4 --hours 3.6
+#   python src/ops/modal/cli.py session --plan one-l4-hicache-64    --session 29b --gpu L4 --hours 3.6     (takes memory_gb: 128 from its own plan)
 #   one seed only (about a third of the cost): add  --env 'VALIDATE_REPEATS={"levels": [260, 520], "seeds": [1]}'  --hours 1.4  to both
 # Runbook, cost table, pre-paid checks, stop rules: docs/ops/plans/hicache-offload.md. Read the result: scripts/analysis/hicache_compare.py.
 # Why: note 20 simulates that a 64 GB host pool (HiCache, write-through) lifts the prefix hit of the assistant workload on 1 x L4 from 22.9 % to 35.8 %

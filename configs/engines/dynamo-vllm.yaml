@@ -1,16 +1,16 @@
 # NVIDIA Dynamo with the vLLM backend, one node, 2 GPUs — TRIAL, plan dynamo-a100 (runbook docs/ops/plans/dynamo-a100.md).
 # Version: ai-dynamo[vllm]==1.6.0 (release 2026-10-22; its `vllm` extra pins vllm 0.31.0 and nixl[cu13] 1.4.1, pyproject.toml at tag
-# v1.6.0), Modal image `dynamo` (BENCH_DYNAMO=1, scripts/vendors/modal/app.py). Not run yet: the launcher's flags come from the v1.6.0
+# v1.6.0), Modal image `dynamo` (BENCH_DYNAMO=1, src/ops/modal/app.py). Not run yet: the launcher's flags come from the v1.6.0
 # example scripts examples/backends/vllm/launch/{agg_router,disagg}.sh; the record step greps `--help` of both modules and fails in
 # seconds if one is missing.
-# The engine is a LAUNCHER (scripts/vendors/dynamo/launch.sh) in one process group: frontend (OpenAI API on {port}) + 2 vLLM workers
+# The engine is a LAUNCHER (src/ops/dynamo/launch.sh) in one process group: frontend (OpenAI API on {port}) + 2 vLLM workers
 # (GPU0, GPU1) + a /metrics scraper. measure/adapters/engine.py kind `dynamo` = the command below formatted with {python} {port}
 # {model_path}, then `args` as --flag value (experiments override them with `engine_args`, the variants of the plan do).
 # ready_chat: the frontend answers /health before the workers have registered: ready = /health 200 AND one 1-token chat answered.
 kind: dynamo
 health: /health                     # UNVERIFIED path on the v1.6.0 frontend; ready_chat makes readiness independent of it
 ready_chat: true
-command: [bash, scripts/vendors/dynamo/launch.sh, --python, "{python}", --port, "{port}", --model, "{model_path}"]
+command: [bash, src/ops/dynamo/launch.sh, --python, "{python}", --port, "{port}", --model, "{model_path}"]
 args:
   layout: agg                       # agg = 2 identical workers (GPU0, GPU1) | disagg = decode GPU0 + prefill GPU1 (NIXL KV transfer)
   router: kv                        # frontend --router-mode: kv (KV-aware) | round-robin

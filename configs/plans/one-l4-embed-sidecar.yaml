@@ -2,9 +2,9 @@
 # Can a small embedding model (Qwen3-Embedding-0.6B, SGLang --is-embedding) share ONE L4 with the LLM (SGLang FP8 + FP8 KV, chunk 256) without
 #   hurting it? Realistic setting: 0.2 embedding calls/s = one per rag request at U=225 (~0.57 LLM req/s, ~30% rag), 512 input tokens each. Note 26.
 # BEFORE the run (CPU only, ~1.2 GB into the models Volume, ~1 min):
-#   MODAL_TOKEN_ID=... modal run scripts/vendors/modal/app.py::setup --models qwen3-embedding-0.6b
+#   MODAL_TOKEN_ID=... modal run src/ops/modal/app.py::setup --models qwen3-embedding-0.6b
 # Run (Modal, 1 x L4, detached):
-#   python scripts/vendors/modal/cli.py session --plan one-l4-embed-sidecar --session 25a --gpu L4 --hours 1.0
+#   python src/ops/modal/cli.py session --plan one-l4-embed-sidecar --session 25a --gpu L4 --hours 1.0
 # Baseline (NOT re-measured): 24a, plan one-l4-edge-seeds, same config at U=225, 3 seeds: standard 0.906 +- 0.017.
 # Criteria (owner): LLM standard mean drops <= 0.02 vs 24a (>= 0.886) AND embedding p95 <= 100 ms in every repeat (levels/sidecar/rep<seed>_U=225.embed.json).
 # Memory split (L4 ~22.5 GiB usable): SGLang keeps (1 - mem-fraction-static) x total free after its static allocation, counted from what is free at

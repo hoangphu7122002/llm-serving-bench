@@ -3,7 +3,7 @@
 #   U=225, 3 seeds: can a VLM replace the text LLM (one model for text and images, no separate VLM pool)? Compare with Qwen3-4B-Instruct-2507, same config:
 #   24a standard 0.906 +- 0.017, strict 0.647 (seeds 1-3: 0.889 / 0.923 / 0.907).
 # Run (Modal, 1 x L4, backup account: the VL weights are in its Volume; the sidecar plans downloaded them there):
-#   python scripts/vendors/modal/cli.py --account backup session --plan one-l4-qwen3vl-text --session 26a --gpu L4 --hours 1.2
+#   python src/ops/modal/cli.py --account backup session --plan one-l4-qwen3vl-text --session 26a --gpu L4 --hours 1.2
 # Reading: standard mean - sd >= 0.90 -> holds like the 4B; clearly below -> the VLM costs text capacity (6.0 GB of weights instead of 4.5, a vision tower that stays resident,
 #   a different model). Quality of the text answers is NOT measured here (public benchmarks only, note 27).
 # Same load as 24a (text requests only: no images): the harness sends plain chat requests.

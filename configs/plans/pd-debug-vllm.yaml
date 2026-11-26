@@ -2,7 +2,7 @@
 #   the two GPUs, and how fast. Same idea as SGLang's PD matrix (note 18), for vLLM's connectors. Note 19 has the hypotheses.
 # Run (Modal; DO NOT start before the owner says so; needs the image with nixl + mooncake (note 19 §6: image build, then
 #   `cli.py check --engine vllm` must print "vllm nixl ok" and "vllm mooncake ok"); ~35-40 min, cap 0.85 h ~ $1.9):
-#   python scripts/vendors/modal/cli.py session --plan pd-debug-vllm --session 17b --gpu L4:2 --hours 0.85
+#   python src/ops/modal/cli.py session --plan pd-debug-vllm --session 17b --gpu L4:2 --hours 0.85
 #   fewer variants:  --env 'PD_MATRIX_VARIANTS={"push": {}, "pull": {"kv_connector": "NixlConnector"}}'
 # What runs (scripts/ops/steps/pd-vllm-matrix.sh → cli.pd_vllm_matrix): 1) GPU link probe (nvidia-smi topo -m / -p2p r / -p2p w, torch
 #   can_device_access_peer, GPU0->GPU1 and host copy GB/s, CUDA IPC across processes) → pd-matrix/probe.json; 2) per variant, in the

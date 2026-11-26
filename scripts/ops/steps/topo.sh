@@ -18,7 +18,7 @@ nvidia-smi topo -m 2>&1 | tee "$SESSION_DIR/topo.txt" || true
 log "nvidia-smi nvlink -s"
 nvidia-smi nvlink -s 2>&1 | tee "$SESSION_DIR/nvlink.txt" || true
 log "link probe (copy GB/s, peer access, NIXL WRITE)"
-timeout 300 "${ENGINE_PYTHON:-python3}" scripts/vendors/dynamo/link_probe.py --nixl 2>&1 | tee "$SESSION_DIR/link-probe.txt" || true
+timeout 300 "${ENGINE_PYTHON:-python3}" src/ops/dynamo/link_probe.py --nixl 2>&1 | tee "$SESSION_DIR/link-probe.txt" || true
 steps topo --topo "$SESSION_DIR/topo.txt" --nvlink "$SESSION_DIR/nvlink.txt" --probe "$SESSION_DIR/link-probe.txt" \
   --out "$SESSION_DIR/topo.json"
 steps topo-ok "$SESSION_DIR/topo.json" || { log "STOP: no NVLink between GPU0 and GPU1 (topo.json): the plan measures nothing"; exit 1; }

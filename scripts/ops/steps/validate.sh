@@ -8,7 +8,7 @@
 #           VALIDATE_ENGINE_ARGS='{"chunked-prefill-size": 256}': flags merged over that config (JSON).
 #           VALIDATE_ENGINE=vllm-default: another engine preset (configs/engines/): replaces the config's engine AND its
 #           flags (VALIDATE_ENGINE_ARGS are then that engine's own), stages that engine's venv (stage_env.sh
-#           ENGINE=<kind>; setup: ENGINE=vllm SLIM=1 bash scripts/vendors/lightning/setup_studio.sh); a dry run keeps
+#           ENGINE=<kind>; setup: ENGINE=vllm SLIM=1 bash src/ops/lightning/setup_studio.sh); a dry run keeps
 #           the fake engine.
 #           VALIDATE_SEARCH='{"start": 1350, "max_users": 4096, "rel_tol": 0.05, "tiers": ["standard", "relaxed"],
 #           "known": {"450": {...}}, "confirm": true}' (plans capacity-*): find the MAX U instead of fixed levels (ramp from

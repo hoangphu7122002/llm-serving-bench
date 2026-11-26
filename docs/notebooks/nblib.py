@@ -111,10 +111,10 @@ def plot_tails(df: pl.DataFrame, title: str = ""):
 
 
 def engine_python() -> str:
-    """The staged SGLang venv's python on the Studio (scripts/vendors/lightning/stage_env.sh)."""
+    """The staged SGLang venv's python on the Studio (src/ops/lightning/stage_env.sh)."""
     if os.environ.get("ENGINE_PYTHON"):
         return os.environ["ENGINE_PYTHON"]
-    out = subprocess.run(["bash", "scripts/vendors/lightning/stage_env.sh"], cwd=ROOT, check=True,
+    out = subprocess.run(["bash", "src/ops/lightning/stage_env.sh"], cwd=ROOT, check=True,
                          capture_output=True, text=True).stdout.strip().splitlines()[-1]
     os.environ["ENGINE_PYTHON"] = out
     return out
