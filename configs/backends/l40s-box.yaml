@@ -1,0 +1,25 @@
+# 2× L40S 46 GB lab box, PCIe (nvidia-smi topo: PHB, no NVLink), SHARED with other projects (law-rag, datamate, …)
+# that log in as the same Unix user. Driven by src/ops/box/cli.py (`make box ARGS=…`); runbook docs/ops/l40s-box.md.
+# Rules: touch only `root` and tmux sessions named `triton-*`; never start a GPU run on a box that is not idle
+# (guard below, measure/box_guard.py); every run is watched and gets box_guard.json (clean / interference).
+name: l40s-box
+ssh: l40s                                  # ~/.ssh/config alias (Tailscale)
+root: /home/app/phunguyen/triton           # our folder on the box; nothing outside it is written
+python: /home/app/phunguyen/triton/.venv/bin/python   # made by `make box ARGS=setup` (uv sync in root)
+gpus: [0, 1]
+tmux_prefix: triton-
+platform: l40s-box                         # BENCH_PLATFORM in metadata.json (parity against Modal L40S)
+env:                                       # exported before the plan driver
+  HF_HOME: /home/app/phunguyen/hf          # shared Hugging Face cache (law-rag uses the same)
+  TMPDIR: /home/app/phunguyen/triton/.cache/tmp
+  BENCH_PLATFORM: l40s-box
+guard:                                     # measure/box_guard.py GuardRule; research_report.md rules 1-3
+  idle_s: 30                               # idle this long before a run starts
+  util_max_pct: 5
+  mem_max_mib: 1024
+  hidden_mib: 512
+  load_idle_frac: 0.5                      # host load1 below this x cores before a run
+  load_busy_frac: 0.8                      # during the run: host load1 at or above this x cores for persist_s
+  sibling_util_pct: 50                     # during the run: the GPU we do not use above this for persist_s
+  persist_s: 10
+wait_timeout_s: 3600                       # give up (exit 3) if the box is not idle within this

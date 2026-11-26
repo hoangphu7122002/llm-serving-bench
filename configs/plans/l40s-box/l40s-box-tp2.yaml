@@ -1,0 +1,21 @@
+# Plan l40s-box-tp2 (E3) — ONE SGLang server, tensor parallel 2 over PCIe (no NVLink): the contrast to E2.
+# Run after l40s-box-parity passed (box, both GPUs; ASK the owner first):
+#   make box ARGS="session --plan l40s-box-tp2 --session 40c --gpus 0,1 --hours 2"
+# Expected 1.0-1.4x one L40S: ~72 all-reduces per decode step over PCIe (research_report.md, E3). Search from 1434
+# (one L40S's edge) so the bracket shows the gain or loss over one GPU. --enable-p2p-check: SGLang tests P2P itself
+# (E0 `make box ARGS=check` prints `nvidia-smi topo -p2p r` beforehand).
+name: l40s-box-tp2
+session_no: 40c
+question: How many users do two L40S serve at standard >= 0.90 as one SGLang server with tensor parallel 2 over PCIe?
+time_cap_h: 2.0
+steps: [record, validate, report]
+final_steps: [report]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256, "tp-size": 2, "enable-p2p-check": true}'
+  VALIDATE_SEARCH: '{"start": 1434, "max_users": 4096, "rel_tol": 0.1, "tiers": ["standard"]}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""

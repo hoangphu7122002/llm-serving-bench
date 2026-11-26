@@ -1,0 +1,21 @@
+# Plan l40s-box-pd (E4, last, optional) — prefill on GPU 0, decode on GPU 1, KV over TCP (as two-l4-pd).
+# Run only if parity passed AND time is left (box, both GPUs; ASK the owner first):
+#   make box ARGS="session --plan l40s-box-pd --session 40d --gpus 0,1 --hours 1.6"
+# Expected below E2 in users (a 1:1 prefill:decode split and a KV hop; research_report.md, E4); it may only help
+# p99 TPOT. Fixed levels around E2's region instead of a search, one seed: the question is "is it below E2".
+name: l40s-box-pd
+session_no: 40d
+question: Does prefill / decode disaggregation (GPU0 prefill, GPU1 decode, KV over TCP) serve more users at the SLO on two L40S than two replicas?
+time_cap_h: 1.6
+steps: [record, validate, report]
+final_steps: [report]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256}'
+  VALIDATE_REPLICAS: '{"n": 2, "policy": "pd", "roles": ["prefill", "decode"], "transfer_backend": "mooncake_tcp", "bootstrap_port": 8998, "engine_env": {"MC_TCP_ENABLE_CONNECTION_POOL": "true"}}'
+  VALIDATE_REPEATS: '{"levels": [1434, 2000, 2700], "seeds": [1]}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""

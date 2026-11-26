@@ -1,0 +1,288 @@
+"""Box vendor CLI — the shared 2× L40S lab box (ssh + rsync + tmux), same verbs as the Lightning / Modal CLIs.
+
+    python src/ops/box/cli.py setup [--engine sglang|vllm]   uv env + engine venv + models in `root` (CPU)
+    python src/ops/box/cli.py check                           GPUs, topology + P2P, driver, guard sample
+    python src/ops/box/cli.py push                            rsync the code into `root` (no data, runs, .env)
+    python src/ops/box/cli.py session --plan P --session N [--id ID] [--hours H] [--gpus 0|0,1] [--dry-run]
+    python src/ops/box/cli.py status                          GPU memory / use + our tmux sessions
+    python src/ops/box/cli.py stop --name triton-…            kill ONE of our tmux sessions
+    python src/ops/box/cli.py pull --run <run name>           copy results/runs/<run name>/ back
+    python src/ops/box/cli.py score …                         CPU scoring, as Modal does it (delegates)
+
+Settings: configs/backends/<backend>.yaml (default l40s-box). Shared-box rules: only `root` and tmux
+sessions named `tmux_prefix*` are created or killed; a session waits for an idle box (cli.box_guard wait,
+exit 3 = not idle in time, nothing run), is watched while it runs, and ends with RUN/box_guard.json
+(clean / interference). `-n` prints
+the commands instead of running them. A real session uses the box's GPUs: ask the owner first (AGENTS.md).
+"""
+
+from __future__ import annotations
+
+import argparse
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[3]
+BACKENDS = ROOT / "configs" / "backends"
+NEVER_PUSH = (".env", ".modal.toml")  # secrets never leave the laptop, even if one were tracked by mistake
+
+
+def load_backend(name: str) -> dict:
+    path = BACKENDS / f"{name}.yaml"
+    if not path.exists():
+        raise FileNotFoundError(f"no backend file {path}")
+    return yaml.safe_load(path.read_text())
+
+
+def run_name(plan: str, session_no: str, run_id: str) -> str:
+    return f"{run_id}_session{session_no}_{plan}"
+
+
+def pick_gpus(spec: str, allowed: tuple[int, ...] = (0, 1)) -> list[int]:
+    gpus = [int(g) for g in spec.split(",") if g.strip()]
+    bad = [g for g in gpus if g not in allowed]
+    if bad or not gpus:
+        raise ValueError(f"gpus {spec!r}: allowed {list(allowed)}")
+    return gpus
+
+
+def ssh(cfg: dict, remote: str) -> list[str]:
+    return ["ssh", cfg["ssh"], remote]
+
+
+def push_files(tracked: list[str]) -> str:
+    """The files `push` sends (rsync --files-from=-): exactly what git tracks — code, configs, the light run
+    folders a plan reads (VALIDATE_FROM) — never data/, venvs, untracked heavy run files or a secret."""
+    keep = [f for f in tracked if not any(Path(f).name.startswith(s) for s in NEVER_PUSH)]
+    return "".join(f + "\n" for f in keep)
+
+
+def tracked_files() -> list[str]:
+    """Tracked files plus new not-ignored code (not yet committed); untracked run outputs and data stay
+    home."""
+    def ls(*flags: str) -> list[str]:
+        cmd = ["git", "-C", str(ROOT), "ls-files", *flags]
+        return subprocess.run(cmd, capture_output=True, text=True, check=True).stdout.splitlines()
+
+    new = [f for f in ls("--others", "--exclude-standard")
+           if not f.startswith(("results/", "data/", ".venv"))]
+    return [f for f in ls() + new if (ROOT / f).exists()]  # a file deleted but not yet committed is skipped
+
+
+def push_cmd(cfg: dict) -> list[str]:
+    """rsync of the tracked files (stdin: push_files) into root; never deletes on the box."""
+    return ["rsync", "-az", "--files-from=-", f"{ROOT}/", f"{cfg['ssh']}:{cfg['root']}/"]
+
+
+def push_step(cfg: dict) -> tuple[list[str], str]:
+    return push_cmd(cfg), push_files(tracked_files())
+
+
+def pull_cmd(cfg: dict, run: str) -> list[str]:
+    local = ROOT / "results" / "runs" / run
+    return ["rsync", "-az", f"{cfg['ssh']}:{cfg['root']}/results/runs/{run}/", f"{local}/"]
+
+
+def _env_lines(cfg: dict) -> list[str]:
+    root = cfg["root"]
+    env = {
+        "HOME": f"{root}/home",  # engine venvs (~/venvs/<engine>), uv python, caches: all inside our folder
+        "UV_CACHE_DIR": f"{root}/.cache/uv",
+        "PYTHONPATH": "src",
+        "PYTHON_CMD": cfg["python"],
+        "ENGINE_PYTHON_SGLANG": f"{root}/home/venvs/sglang/bin/python",
+        "ENGINE_PYTHON_VLLM": f"{root}/home/venvs/vllm/bin/python",
+        "BENCH_GPU": "L40S",
+        "PUSH_EVERY_STEP": "0",  # results come back with `pull`; the box has no HF token
+        **{k: str(v) for k, v in (cfg.get("env") or {}).items()},
+    }
+    return [f"export {k}={shlex.quote(v)}" for k, v in env.items()]
+
+
+def session_script(
+    cfg: dict,
+    plan: str,
+    session_no: str,
+    run_id: str,
+    gpus: list[int],
+    hours: float,
+    commit: str,
+    dirty: bool,
+    dry: bool = False,
+    backend: str = "l40s-box",
+) -> str:
+    """The bash script one session runs on the box: gate → watch → plan driver → verdict."""
+    run = run_name(plan, session_no, run_id)
+    py = cfg["python"]
+    g = ",".join(map(str, gpus))
+    lines = [
+        "#!/usr/bin/env bash",
+        "set -u",
+        f"cd {shlex.quote(cfg['root'])}",
+        *_env_lines(cfg),
+        f"mkdir -p \"$HOME\" \"$TMPDIR\" 2>/dev/null; export SESSION_ID={run_id} SESSION_NO={session_no}",
+        f"export SESSION_DIR=results/runs/{run} SESSION_LOG=results/runs/{run}/session.log",
+        f"export CUDA_VISIBLE_DEVICES={g} BENCH_GIT_COMMIT={commit} BENCH_GIT_DIRTY={int(dirty)}",
+        f"export SESSION_DEADLINE=$(( $(date +%s) + {int(hours * 3600)} ))",
+        'mkdir -p "$SESSION_DIR"',
+    ]
+    if dry:
+        lines += ["export DRY=1", f"bash scripts/ops/run_plan.sh {plan}; rc=$?"]
+    else:
+        lines += [
+            f"{py} -m cli.box_guard wait --backend {backend} 2>&1 | tee \"$SESSION_DIR/box_wait.log\"",
+            'if [ "${PIPESTATUS[0]}" != 0 ]; then echo "box not idle in time" > "$SESSION_DIR/NOT_IDLE"; '
+            'exit 3; fi',
+            f"{py} -m cli.box_guard watch --root-pid $$ --out \"$SESSION_DIR/box_guard.jsonl\" & WATCH=$!",
+            f"bash scripts/ops/run_plan.sh {plan}; rc=$?",
+            'kill "$WATCH" 2>/dev/null; wait "$WATCH" 2>/dev/null',
+            f"{py} -m cli.box_guard verdict --backend {backend} --samples \"$SESSION_DIR/box_guard.jsonl\""
+            f" --out \"$SESSION_DIR/box_guard.json\" --gpus {g}",
+        ]
+    lines.append("exit $rc")
+    return "\n".join(lines) + "\n"
+
+
+def script_path(cfg: dict, run_id: str) -> str:
+    return f"{cfg['root']}/.box/session-{run_id}.sh"
+
+
+def upload_cmd(cfg: dict, run_id: str) -> list[str]:
+    """ssh that writes stdin (the session script) to script_path."""
+    p = script_path(cfg, run_id)
+    return ssh(cfg, f"mkdir -p {shlex.quote(str(Path(p).parent))} && cat > {shlex.quote(p)}")
+
+
+def launch_cmd(cfg: dict, plan: str, run_id: str) -> list[str]:
+    name = f"{cfg['tmux_prefix']}{plan}-{run_id}"
+    script = script_path(cfg, run_id)
+    log = f"{cfg['root']}/.box/session-{run_id}.log"
+    return ssh(cfg, f"tmux new-session -d -s {name} {shlex.quote(f'bash {script} > {log} 2>&1')}")
+
+
+def stop_cmd(cfg: dict, name: str) -> list[str]:
+    if not name.startswith(cfg["tmux_prefix"]):
+        raise ValueError(f"{name!r} is not ours (prefix {cfg['tmux_prefix']!r}): never touched")
+    return ssh(cfg, f"tmux kill-session -t {shlex.quote(name)}")
+
+
+def status_cmd(cfg: dict) -> list[str]:
+    return ssh(cfg, "nvidia-smi --query-gpu=index,memory.used,memory.total,utilization.gpu --format=csv; "
+                    f"tmux ls 2>/dev/null | grep '^{cfg['tmux_prefix']}' "
+                    f"|| echo 'no {cfg['tmux_prefix']}* sessions'")  # fmt: skip
+
+
+def check_cmd(cfg: dict, backend: str) -> list[str]:
+    root = cfg["root"]
+    return ssh(cfg, " ; ".join([
+        "nvidia-smi --query-gpu=index,name,driver_version,memory.total,"
+        "pcie.link.gen.current,pcie.link.width.current"
+        " --format=csv",
+        "nvidia-smi topo -m",
+        "nvidia-smi topo -p2p r",
+        f"cd {root} && PYTHONPATH=src {cfg['python']} -m cli.box_guard check --backend {backend}",
+        f"for e in sglang vllm; do p={root}/home/venvs/$e/bin/python; [ -x $p ] && $p -c "
+        "\"import importlib.metadata as m, sys; print(sys.argv[1], m.version(sys.argv[1]))\" $e; done",
+    ]))  # fmt: skip
+
+
+def setup_cmd(cfg: dict, engine: str) -> list[str]:
+    root = cfg["root"]
+    hf = (cfg.get("env") or {}).get("HF_HOME", f"{root}/hf")
+    return ssh(cfg, " && ".join([
+        f"cd {root}",
+        "mkdir -p home .cache/uv .cache/tmp",
+        f"UV_CACHE_DIR={root}/.cache/uv uv sync --frozen",
+        f"HOME={root}/home UV_CACHE_DIR={root}/.cache/uv HF_HOME={hf} ENGINE={engine} "
+        "bash src/ops/lightning/setup_studio.sh",
+    ]))  # fmt: skip
+
+
+def git_state() -> tuple[str, bool]:
+    commit = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"],
+                            capture_output=True, text=True).stdout
+    dirty = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"],
+                           capture_output=True, text=True).stdout  # fmt: skip
+    return commit.strip(), bool(dirty.strip())
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--backend", default="l40s-box")
+    ap.add_argument("-n", "--print", dest="dry_print", action="store_true",
+                    help="print the commands, run nothing")
+    sub = ap.add_subparsers(dest="verb", required=True)
+    s = sub.add_parser("setup")
+    s.add_argument("--engine", default="sglang", choices=["sglang", "vllm"])
+    sub.add_parser("check")
+    sub.add_parser("push")
+    se = sub.add_parser("session")
+    se.add_argument("--plan", required=True)
+    se.add_argument("--session", required=True)
+    se.add_argument("--id", default=None)
+    se.add_argument("--hours", type=float, default=3.0)
+    se.add_argument("--gpus", default="0,1", help="CUDA_VISIBLE_DEVICES for the plan: 0, 1 or 0,1")
+    se.add_argument("--dry-run", action="store_true", help="fake engine on the box (DRY=1): no GPU, no gate")
+    sub.add_parser("status")
+    st = sub.add_parser("stop")
+    st.add_argument("--name", required=True)
+    pu = sub.add_parser("pull")
+    pu.add_argument("--run", required=True)
+    sc = sub.add_parser("score")
+    sc.add_argument("rest", nargs=argparse.REMAINDER)
+    return ap.parse_args(argv)
+
+
+def _do(cmds: list[tuple[list[str], str | None]], dry_print: bool) -> int:
+    for cmd, stdin in cmds:
+        if dry_print:
+            shown = stdin if stdin is None or len(stdin) < 4000 else f"<{stdin.count(chr(10))} lines>\n"
+            print(shlex.join(cmd) + (f"   <<'EOF'\n{shown}EOF" if stdin else ""))
+            continue
+        rc = subprocess.run(cmd, input=stdin, text=True).returncode
+        if rc != 0:
+            return rc
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    a = parse_args(argv)
+    cfg = load_backend(a.backend)
+    if a.verb == "setup":
+        return _do([push_step(cfg), (setup_cmd(cfg, a.engine), None)], a.dry_print)
+    if a.verb == "check":
+        return _do([push_step(cfg), (check_cmd(cfg, a.backend), None)], a.dry_print)
+    if a.verb == "push":
+        return _do([push_step(cfg)], a.dry_print)
+    if a.verb == "status":
+        return _do([(status_cmd(cfg), None)], a.dry_print)
+    if a.verb == "stop":
+        return _do([(stop_cmd(cfg, a.name), None)], a.dry_print)
+    if a.verb == "pull":
+        return _do([(pull_cmd(cfg, a.run), None)], a.dry_print)
+    if a.verb == "score":
+        return subprocess.run(
+            [sys.executable, str(ROOT / "src/ops/modal/cli.py"), "score", *a.rest]
+        ).returncode
+    import time
+
+    run_id = a.id or time.strftime("%Y%m%d-%H%M")
+    commit, dirty = git_state()
+    script = session_script(cfg, a.plan, a.session, run_id, pick_gpus(a.gpus, tuple(cfg["gpus"])), a.hours,
+                            commit, dirty, dry=a.dry_run, backend=a.backend)  # fmt: skip
+    rc = _do([push_step(cfg), (upload_cmd(cfg, run_id), script), (launch_cmd(cfg, a.plan, run_id), None)],
+             a.dry_print)  # fmt: skip
+    if rc == 0 and not a.dry_print:
+        run = run_name(a.plan, a.session, run_id)
+        print(f"started {cfg['tmux_prefix']}{a.plan}-{run_id} on {cfg['ssh']}; follow: "
+              f"ssh {cfg['ssh']} tail -f {cfg['root']}/.box/session-{run_id}.log ; "
+              f"back: make box ARGS='pull --run {run}'")  # fmt: skip
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main())

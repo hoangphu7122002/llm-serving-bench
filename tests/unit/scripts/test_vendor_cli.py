@@ -19,7 +19,7 @@ def load(vendor):
     return mod
 
 
-@pytest.mark.parametrize("vendor", ["lightning", "modal"])
+@pytest.mark.parametrize("vendor", ["lightning", "modal", "box"])
 def test_help_lists_the_six_verbs(vendor):
     out = subprocess.run(
         [sys.executable, str(SCRIPTS / vendor / "cli.py"), "--help"],
@@ -30,7 +30,7 @@ def test_help_lists_the_six_verbs(vendor):
     assert all(v in out for v in VERBS)
 
 
-@pytest.mark.parametrize("vendor", ["lightning", "modal"])
+@pytest.mark.parametrize("vendor", ["lightning", "modal", "box"])
 def test_session_requires_plan_and_session_number(vendor):
     cli = load(vendor)
     with pytest.raises(SystemExit):

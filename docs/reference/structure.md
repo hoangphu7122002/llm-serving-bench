@@ -40,6 +40,8 @@ llm-serving-bench/
 │   │                           #     one per GPU, behind the replica router — G3; pd: prefill / decode roles, note 17;
 │   │                           #     pd_debug: the PD debug matrix, one fresh prefill + decode pair per variant, note 18)
 │   │                           #     + pd_vllm_matrix.py · pd_vllm_matrix_io.py (vLLM PD debug matrix, note 19)
+│   │                           #     + box_guard.py · box_guard_io.py (shared box: idle gate before a run, foreign
+│   │                           #       processes / busy sibling GPU / host load during it → clean | interference)
 │   │                           #     + workers.py · workers_io.py: multi-process load generator (search.workers K,
 │   │                           #     user i → process i % K, spawn; off by default; note 16 §9.4)
 │   │                           #     + embed.py · sidecar.py: a sidecar model on the LLM's GPU and its
@@ -75,6 +77,10 @@ llm-serving-bench/
 │       │   ├── setup_studio.sh #       on a Studio (CPU): SGLang venv + models + venv archive; idempotent
 │       │   ├── stage_env.sh    #       on a GPU machine: extract the venv archive to local /tmp
 │       │   └── smoke_test.sh   #       on a GPU machine: preflight + docker GPU + server + bench_serving
+│       ├── box/                #     the shared 2x L40S lab box (ssh + rsync + tmux, no cost, shared with other projects):
+│       │                       #       cli.py (`make box ARGS=…`: setup · check · push · session · status · stop · pull · score);
+│       │                       #       a session waits for an idle box, is watched (cli/box_guard.py, measure/box_guard*.py)
+│       │                       #       and ends with RUN/box_guard.json clean | interference; runbook docs/ops/l40s-box.md
 │       ├── dynamo/             #     NVIDIA Dynamo, any vendor (plan dynamo-a100): launch.sh (frontend + 2 vLLM workers =
 │       │                       #       one engine, kind dynamo) · scrape.py (/metrics → jsonl) · link_probe.py (GPU0↔GPU1, NIXL)
 │       ├── serve/              #     deploy of the serving endpoint: modal/ (pool.py: one SGLang L4 pool · down.py) ·
@@ -103,6 +109,7 @@ llm-serving-bench/
 │   ├── models.yaml             #   qwen3-0.6b · qwen3-4b · qwen3-4b-fp8 (+ extension models as comments)
 │   ├── slo.yaml                #   strict · standard · relaxed + pass_ratio 0.90
 │   ├── kv_reuse.yaml           #   KV-reuse simulation: pool sizes (from server logs), costs, users, topologies (note 20)
+│   ├── backends/               #   machines we drive over ssh: l40s-box.yaml (root, gpus, env, idle / interference guard)
 │   ├── serve/                  #   the endpoint's operator configs: example · scaler.example · batch.example · compose/ · modal/ ·
 │   │                           #     serverless/ · prometheus/ (alert rules + tests)
 │   ├── engines/                #   sglang-default.yaml · vllm-default.yaml · trtllm-default.yaml (TensorRT-LLM trial, note 22)
@@ -112,7 +119,7 @@ llm-serving-bench/
 │   └── plans/                  #   one folder per family, a plan is found by name (shared.config.plan_path):
 │                               #   early/ (backends · quant-cache · int4 · best-case-l4 · quality-vllm · dynamo-a100) ·
 │                               #   one-l4/ · two-l4/ · four-l4/ (2xL4 / 4xL4 layouts, note 16 §9) · lora/ · validate/ ·
-│                               #   pd-debug/ (note 18) · trtllm/ (TRT-LLM on L4 / L40S) · moe/ · l40s/ · final/;
+│                               #   pd-debug/ (note 18) · trtllm/ (TRT-LLM on L4 / L40S) · moe/ · l40s/ · l40s-box/ (2x L40S lab box, E1-E4) · final/;
 │                               #   a plan = steps, params, time cap, the question; optional `memory_gb:` = Modal container
 │                               #   RAM (host-KV-pool plans; runbooks in docs/ops/plans/)
 │

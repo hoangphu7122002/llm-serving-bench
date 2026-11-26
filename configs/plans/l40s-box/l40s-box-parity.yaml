@@ -1,0 +1,22 @@
+# Plan l40s-box-parity (E1) — the GATE for every box number: one L40S of the shared lab box against Modal run 10a.
+# Run (box, GPU 0 only, after `make box ARGS=check`; ASK the owner first):
+#   make box ARGS="session --plan l40s-box-parity --session 40a --gpus 0 --hours 1.2"
+# Same config as capacity-l40s-sglang (SGLang, FP8 weights + KV, chunk 256), two levels Modal measured: U = 1350
+# (standard 0.982) and 1434 (the standard edge of 10a). Pass = standard within ±0.02 of Modal at both levels AND
+# box_guard.json clean AND noise label clean (docs/research/l40s-box/research_report.md, rule 4). Fail → no box
+# number goes into the report; the layouts below are not run.
+name: l40s-box-parity
+session_no: 40a
+question: Does one L40S of the lab box give the same standard attainment as Modal (run 10a) at U = 1350 and 1434?
+time_cap_h: 1.2             # engine start ~3 min + 2 levels x ~12.5 min + report + margin
+steps: [record, validate, report]
+final_steps: [report]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256}'
+  VALIDATE_REPEATS: '{"levels": [1350, 1434], "seeds": [1]}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""
