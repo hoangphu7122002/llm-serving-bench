@@ -2102,3 +2102,10 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **Why:** with Step 213 the 40a rerun found nvcc, but the engine venvs carry `nvidia-cuda-nvcc` 13.5 next to runtime headers 13.0, and cccl stops with "CUDA compiler and CUDA toolkit headers are incompatible".
 - **Did:** `cuda_home.sh` now `uv pip install --target`s the CUDA 13.0 compiler wheels (nvcc, crt, nvvm, runtime, cccl; 271 MB) into `root/home/cuda-13.0-wheels` and points the `root/home/cuda` overlay at them (13.0 = what torch cu130 and the Modal image use). Engine venvs are untouched.
 - **Checked:** on the box, CPU only: the exact FlashInfer `batch_prefill` module that failed in 40a builds (11/11 ninja steps, sm_89).
+
+## Step 215 — INCIDENT: box cleanup killed law-rag's servers; engine cleanup now scoped to the session (2026-11-27)
+
+- **What happened:** session 40a (run 20261127-0217) on the shared L40S box ran `cleanup_engines` between steps. Its box-wide `pkill -f "vllm.entrypoints|VLLM::"` killed law-rag's vLLM servers on GPU1 (embed, rerank, 9B) at 02:17:49 and ruined their 9B thinking job. Pattern kills were safe on Modal/Lightning (one container or Studio is ours alone) but not on a shared Unix user.
+- **Did:** `scripts/ops/steps/_lib.sh` `kill_own <pattern>` kills only processes whose `/proc/<pid>/environ` carries this session's `SESSION_ID` (every vendor exports it, engines inherit it); no SESSION_ID → nothing killed. `cleanup_engines` uses it for every engine pattern. Hot-patched on the box at once; the in-flight 40a rerun (0225, old function already loaded) was stopped by SIGKILL on its own SESSION_ID PIDs. Told law-rag-6c.
+- **Checked:** `tests/unit/scripts/test_cleanup_engines_scope.py` on the box (Linux /proc): own fake engine killed, another session's and an unset one spared (3 passed); law-rag's GPU1 PIDs unchanged before and after. Skipped on macOS.
+- **Open:** `src/measure/pd_vllm_matrix_io.py` still `pkill -f` between variants (Modal-only plan); must be scoped before any box use.

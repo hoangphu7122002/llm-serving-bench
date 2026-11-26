@@ -82,17 +82,29 @@ lora_verdict_file() {  # lora-base.json of this session's LoRA preflight plan ($
 }
 finish_step() { touch "$SESSION_DIR/.done/$STEP_NAME"; log "done $STEP_NAME"; }
 load_env() { [ -f "$SESSION_DIR/configs/best.env" ] && source "$SESSION_DIR/configs/best.env" || true; }
+kill_own() {  # kill_own <pgrep -f pattern>: only processes of THIS session (SESSION_ID in their environment);
+  # never a pattern kill box-wide: on the shared L40S box (2026-11-27) `pkill -f "vllm.entrypoints|VLLM::"` killed
+  # law-rag's vLLM servers on GPU1. Engines inherit SESSION_ID from the session, other users' processes do not.
+  local p pids=""
+  [ -n "${SESSION_ID:-}" ] || { log "kill_own: no SESSION_ID, nothing killed ($1)"; return 1; }
+  for p in $(pgrep -f "$1" 2>/dev/null); do
+    [ "$p" = "$$" ] && continue
+    tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "SESSION_ID=$SESSION_ID" && pids="$pids $p"
+  done
+  [ -n "$pids" ] || return 1
+  kill $pids 2>/dev/null || true
+}
 cleanup_engines() {  # a step killed by its time bound leaves its engine (own process group) on the GPU
   [ "$DRY" = "1" ] && return 0
-  pkill -f "sglang.launch_server" 2>/dev/null && log "killed a leftover SGLang server" || true
+  kill_own "sglang.launch_server" && log "killed a leftover SGLang server" || true
   # its scheduler / detokenizer children are renamed "sglang::…" (setproctitle): a SIGKILLed parent leaves them on the
   # GPU (two engines per container in the PD / replica plans: both must go before the next step loads)
-  pkill -f "sglang::" 2>/dev/null && log "killed leftover SGLang workers" || true
+  kill_own "sglang::" && log "killed leftover SGLang workers" || true
   # vLLM: the API server, and its EngineCore worker (renamed "VLLM::EngineCore" by setproctitle)
-  pkill -f "vllm.entrypoints|VLLM::" 2>/dev/null && log "killed a leftover vLLM server" || true
+  kill_own "vllm.entrypoints|VLLM::" && log "killed a leftover vLLM server" || true
   # TensorRT-LLM (note 22): `python -m tensorrt_llm.commands.serve` (or the trtllm-serve script) and its MPI workers
-  pkill -f "tensorrt_llm.commands.serve|trtllm-serve" 2>/dev/null && log "killed a leftover TensorRT-LLM server" || true
-  pkill -f "cli.route" 2>/dev/null && log "killed a leftover replica router" || true
+  kill_own "tensorrt_llm.commands.serve|trtllm-serve" && log "killed a leftover TensorRT-LLM server" || true
+  kill_own "cli.route" && log "killed a leftover replica router" || true
   # NVIDIA Dynamo (plan dynamo-a100): the launcher, its frontend, its vLLM workers and the metrics scraper
-  pkill -f "dynamo.frontend|dynamo.vllm|src/ops/dynamo/" 2>/dev/null && log "killed a leftover Dynamo process" || true
+  kill_own "dynamo.frontend|dynamo.vllm|src/ops/dynamo/" && log "killed a leftover Dynamo process" || true
 }
