@@ -2128,3 +2128,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **Why:** 40g (TRT-LLM, run 0342) hung 20 min in `worker_initialization_wait`, so smoke failed and validation was skipped. On the box (CPU) `MPIPoolExecutor(1)` hung as well: the spawned rank started but never connected back over the box's docker / tailscale interfaces.
 - **Did:** TRT-LLM sessions also export `OMPI_MCA_btl=self,vader,tcp`, `OMPI_MCA_btl_tcp_if_include=lo` and `OMPI_MCA_oob_tcp_if_include=lo`. PMIx relocation turned out not to be needed.
 - **Checked:** on the box (CPU) with the session's MPI lines: `MPIPoolExecutor` spawn returns (`SPAWN OK`); without the btl lines it still hangs. Box tests 37 passed.
+
+## Step 219 — L40S box: parity plans warm the engine at U 450 first; 40e numbers (2026-11-27)
+
+- **Seen:** the first level after engine start is cold on the box: TTFT p90 10 s (40a, SGLang) and 9 s (40e, vLLM) in minute 0, ~1 s afterwards. Modal 9a / 9b reached U 1350 after 450 and 900 (minute-0 p90 0.54 / 0.61 s).
+- **40e (vLLM, run 0404, seed 1):** standard 0.919 at U 1350 (Modal 0.985, cold first level) and 0.957 at U 1518 (Modal 0.959, −0.002, within ±0.02). box_guard: `interference` (1 × sibling_busy, law-rag SFT on GPU1).
+- **Did:** `l40s-box-parity` and `l40s-box-parity-vllm` measure U 450 first (Modal standard 1.00 there), then their parity levels. TRT-LLM plan unchanged (30e also started cold at 1350).

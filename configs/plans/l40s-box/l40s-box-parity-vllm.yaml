@@ -17,6 +17,8 @@ params:
   VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
   VALIDATE_ENGINE: vllm-default
   VALIDATE_ENGINE_ARGS: '{"max-num-batched-tokens": 256, "linear-backend": "triton"}'
-  VALIDATE_REPEATS: '{"levels": [1350, 1518], "seeds": [1]}'
+  # U 450 first, as Modal 9b (450 -> 900 -> 1350): a cold first level stalls TTFT ~1 min (40e 0404: p90 9 s,
+  # standard 0.919 vs 0.985); 450 is also a parity point (Modal standard 1.00)
+  VALIDATE_REPEATS: '{"levels": [450, 1350, 1518], "seeds": [1]}'
   VALIDATION_MEASURE_S: 600
   ANSWERS_REFERENCE: ""
