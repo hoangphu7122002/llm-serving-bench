@@ -4,7 +4,7 @@
 
 .DEFAULT_GOAL := help
 .PHONY: help setup fmt lint test test-all ci predict run capacity probe winner answers quality corpus traces analysis kv-reuse report slides slides-todo slides-clean data-pull data-push runs-push runs-pull \
-        studio-status studio-start studio-switch studio-stop session dry score pd-debug best-case
+        studio-status studio-start studio-switch studio-stop session dry score box pd-debug best-case
 
 help:  ## list the commands (serve-*: the serving endpoint, docker/serve.mk)
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-17s %s\n", $$1, $$2}'
@@ -118,6 +118,9 @@ session:  ## run plan(s) on a GPU (costs credits — ask first): VENDOR=… PLAN
 
 dry:  ## rehearse a plan on the laptop: fake engine, no Studio, no cost: PLAN=… SESSION_NO=N
 	uv run python src/ops/lightning/cli.py session --plan $(PLAN) --session $(SESSION_NO) --id dry-$(ID) --dry-run $(ARGS)
+
+box:  ## the shared 2x L40S lab box (src/ops/box/cli.py; GPU verbs: ask first): ARGS="check|status|push|pull --run R|session --plan P --session N [--gpus 0]"
+	uv run python src/ops/box/cli.py $(ARGS)
 
 score:  ## CPU scoring of a pushed run from the HF runs repo: VENDOR=… SESSION_NO=N PLAN=… ID=… (ARGS="--reference base")
 	uv run python src/ops/$(VENDOR)/cli.py score --session $(SESSION_NO) --id $(ID) --plan $(PLAN) $(ARGS)

@@ -1,0 +1,109 @@
+"""Box vendor (src/ops/box/cli.py): the commands it would send to the shared 2× L40S box (nothing is run)."""
+
+import importlib.util
+from pathlib import Path
+
+import pytest
+
+CLI = Path(__file__).parents[3] / "src" / "ops" / "box" / "cli.py"
+
+
+@pytest.fixture(scope="module")
+def box():
+    spec = importlib.util.spec_from_file_location("box_cli", CLI)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+@pytest.fixture(scope="module")
+def cfg(box):
+    return box.load_backend("l40s-box")
+
+
+def test_backend_names_a_root_inside_our_folder_and_the_triton_prefix(cfg):
+    assert cfg["root"].rstrip("/").endswith("/triton") and cfg["tmux_prefix"] == "triton-"
+    assert cfg["ssh"] == "l40s" and cfg["gpus"] == [0, 1]
+
+
+def test_push_rsyncs_the_tracked_files_into_root_and_never_deletes(box, cfg):
+    cmd = box.push_cmd(cfg)
+    assert cmd[:3] == ["rsync", "-az", "--files-from=-"] and cmd[-1] == f"l40s:{cfg['root']}/"
+    assert "--delete" not in cmd  # runs written on the box stay until pulled
+
+
+def test_push_sends_what_git_tracks_but_never_a_secret(box):
+    files = box.push_files(
+        ["src/a.py", "results/runs/x/PLAN.txt", ".env.modal", "configs/.env", "x/.modal.toml"]
+    )
+    assert files == "src/a.py\nresults/runs/x/PLAN.txt\n"
+
+
+def test_the_tracked_files_include_the_run_folder_the_plans_validate_from(box):
+    files = box.tracked_files()
+    assert "src/ops/box/cli.py" in files
+    assert any(f.startswith("results/runs/20261009-1254_session4_quant-cache/") for f in files)
+    assert not any(f.startswith(("data/", ".venv")) for f in files)
+
+
+def test_pull_copies_one_run_folder_back(box, cfg):
+    cmd = box.pull_cmd(cfg, "20261127-0900_sessionB1_l40s-box-parity")
+    assert cmd[:2] == ["rsync", "-az"]
+    assert cmd[-2] == f"l40s:{cfg['root']}/results/runs/20261127-0900_sessionB1_l40s-box-parity/"
+    assert cmd[-1].endswith("results/runs/20261127-0900_sessionB1_l40s-box-parity/")
+
+
+def test_session_script_gates_watches_runs_and_judges(box, cfg):
+    s = box.session_script(cfg, plan="l40s-box-parity", session_no="B1", run_id="20261127-0900", gpus=[0],
+                           hours=2.0, commit="abc123", dirty=False)  # fmt: skip
+    lines = s.splitlines()
+    order = [next(i for i, ln in enumerate(lines) if key in ln)
+             for key in ("box_guard wait", "box_guard watch", "run_plan.sh l40s-box-parity",
+                         "box_guard verdict")]  # fmt: skip
+    assert order == sorted(order)  # gate → watch → plan → verdict
+    assert f"cd {cfg['root']}" in s and "export CUDA_VISIBLE_DEVICES=0" in s
+    assert "SESSION_DIR=results/runs/20261127-0900_sessionB1_l40s-box-parity" in s
+    assert "BENCH_GIT_COMMIT=abc123" in s and "BENCH_GIT_DIRTY=0" in s
+    assert f"export HOME={cfg['root']}/home" in s  # engine venvs + uv python stay inside our folder
+    assert "--gpus 0" in s and "--root-pid $$" in s
+    assert "exit 3" in s  # not idle: no run, the reason left in NOT_IDLE
+
+
+def test_session_script_sets_a_deadline_from_hours(box, cfg):
+    s = box.session_script(cfg, "p", "1", "x", [0, 1], hours=1.5, commit="c", dirty=True)
+    assert "SESSION_DEADLINE=$(( $(date +%s) + 5400 ))" in s and "CUDA_VISIBLE_DEVICES=0,1" in s
+    assert "BENCH_GIT_DIRTY=1" in s
+
+
+def test_dry_session_skips_the_gate_and_the_gpus(box, cfg):
+    s = box.session_script(cfg, "p", "1", "x", [0], hours=1, commit="c", dirty=False, dry=True)
+    assert "DRY=1" in s and "box_guard wait" not in s
+
+
+def test_launch_starts_one_named_tmux_session(box, cfg):
+    cmd = box.launch_cmd(cfg, "l40s-box-parity", "20261127-0900")
+    assert cmd[:2] == ["ssh", "l40s"]
+    remote = cmd[2]
+    assert "tmux new-session -d -s triton-l40s-box-parity-20261127-0900" in remote
+    assert f"{cfg['root']}/.box/session-20261127-0900.sh" in remote
+
+
+def test_stop_only_kills_our_own_sessions(box, cfg):
+    assert box.stop_cmd(cfg, "triton-l40s-box-parity-x")[2] == "tmux kill-session -t triton-l40s-box-parity-x"
+    with pytest.raises(ValueError):
+        box.stop_cmd(cfg, "lawrag-llm-g0")
+
+
+def test_status_lists_gpus_and_only_our_sessions(box, cfg):
+    remote = box.status_cmd(cfg)[2]
+    assert "nvidia-smi" in remote and "grep '^triton-'" in remote
+
+
+def test_session_ids_name_the_run_like_the_other_vendors(box):
+    assert box.run_name("l40s-box-parity", "B1", "20261127-0900") == "20261127-0900_sessionB1_l40s-box-parity"
+
+
+def test_a_plan_that_wants_one_gpu_gets_gpu_zero_unless_told(box):
+    assert box.pick_gpus("0") == [0] and box.pick_gpus("0,1") == [0, 1]
+    with pytest.raises(ValueError):
+        box.pick_gpus("2")
