@@ -20,12 +20,12 @@ Folder & What it holds \\
 \file{src/measure/} & The load generator (closed-loop users), the capacity search and the per-level records \\
 \file{src/gateway/} & The replica router of Chapter~\ref{sec:ch06} (length-aware, least-loaded, sticky, round robin) \\
 \file{src/quality/}, \file{src/report/} & The quality guardrail of Chapter~\ref{sec:ch05}; the one-page report of a GPU session \\
-\file{config/} & SLO tiers (\file{slo.yaml}), hardware and model constants, engine settings, experiments, and one plan per GPU session (\file{configs/plans/}) \\
+\file{configs/} & SLO tiers (\file{slo.yaml}), hardware and model constants, engine settings, the base experiment (\file{base.yaml}) with experiments that store only their differences, and one plan per GPU session (\file{configs/plans/}, grouped by family) \\
 \file{configs/workloads/} & The assistant mix (\file{assistant-mix.yaml}) and the variants with 0\,\% and 30\,\% code \\
 \file{results/runs/} & One folder per GPU session, named \texttt{<date-time>\_session<id>\_<plan>} \\
 \file{docs/notes/}, \file{docs/results/} & The numbered notes of Appendix~\ref{sec:appD}; the cross-run tables \file{results-slo-table.md} and \file{final-capacity-summary.md} \\
 \file{src/serve/}, \file{src/ops/serve/} & The serving system of Chapter~\ref{sec:ch08}: gateway, scaler, Batch API; the Modal pool and the AWS Terraform \\
-\file{report/} & This report; \file{docs/report/figures/src/} holds the figure scripts and \file{docs/report/figures/data/} the tables they draw \\
+\file{docs/report/} & This report; \file{docs/report/figures/src/} holds the figure scripts and \file{docs/report/figures/data/} the tables they draw \\
 \bottomrule
 \end{tabularx}
 \end{table}

@@ -1400,7 +1400,7 @@ So, how many users can one L4 serve? About 225 at the standard latency tier, FP8
 
 # Questions
 
-github.com/hoangphu7122002/llm-serving-bench · report in `report/` · phu.nguyen7122002@hcmut.edu.vn
+github.com/hoangphu7122002/llm-serving-bench · report in `docs/report/` · phu.nguyen7122002@hcmut.edu.vn
 
 <!--
 Thank you. The code, the scripts and the report are in the repository. Questions are welcome.
