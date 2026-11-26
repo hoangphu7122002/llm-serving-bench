@@ -2116,3 +2116,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **Did:** `push` (and `setup`, `check`, `session`) also rsyncs `data/corpus/` (31 MB), taken from this checkout or, in a worktree, from the main worktree. `--rsync-path="mkdir -p … && rsync"` because macOS openrsync has no `--mkpath`.
 - **Also seen:** box_guard flags every run `interference` while law-rag trains on GPU1 (`sibling_busy`, 15 events in 0302). The rule is unchanged; parity vs Modal will show whether it matters.
 - **Checked:** real `push` rc 0; box tests 35 passed; ruff clean.
+
+## Step 217 — L40S box: curand headers in the CUDA overlay; 40a first results (2026-11-27)
+
+- **Why:** 40e (vLLM, run 0339) died at engine start: FlashInfer's `sampling` JIT includes `curand.h`, which the CUDA 13.0 compiler wheels lack.
+- **Did:** `cuda_home.sh` also installs `nvidia-curand` at the venv's version (10.4.0.35) and re-installs when the package list changes (`.pkgs` stamp). Checked on the box (CPU): the failed `sampling` module builds.
+- **40a (SGLang, run 0316, seed 1, GPU0, law-rag SFT on GPU1):** standard 0.908 at U 1350 (Modal 0.982, −0.074) and 0.930 at U 1434 (Modal 0.914, +0.016). U 1350 ran first with a cold FlashInfer JIT cache: TTFT p50 3.2 s / p90 10 s in minute 0, p90 ~1 s afterwards. Not a parity verdict yet; 40a is re-run with the warm cache.
