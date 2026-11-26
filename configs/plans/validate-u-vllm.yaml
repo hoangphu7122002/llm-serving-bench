@@ -1,0 +1,27 @@
+# Plan validate-u-vllm — vLLM 0.30.0 (FP8, --linear-backend triton, budget 256): standard below U = 300 and relaxed above U = 450, real think time, one engine start.
+# Run (one GPU start, both engines):  make session VENDOR=lightning PLAN=validate-u-chunk256,validate-u-vllm SESSION_NO=8a,8b
+# Why: the standard tier is flat in load (#4d / #4e: 0.85 -> 0.82 default, 0.86 -> 0.84 chunk 256 from U 300 to 450: prefill stalls and
+# TTFT of long rag / code prompts, not capacity), so its real ceiling is unknown. Relaxed is still 0.98 at U = 450 (chunk 256): the engine's
+# capacity is above 450. Two questions, one run each level (10 min, real think time, ~250-1500 requests):
+#   down  U = 150 / 225  → does standard ever reach 0.90, or is it capped near 0.85-0.87 whatever the load?
+#   up    U = 600 / 750 / 900 → the largest U with relaxed >= 0.90 = the capacity users / $ is built on (also B3, Modal L40S).
+# Levels run in ascending order; a deadline cut would drop the highest.
+# Reused (not measured again): #4's winner config and env (VALIDATE_FROM); #7b at U = 450 (std 0.825).
+# vLLM: engine preset configs/engines/vllm-default.yaml; --linear-backend triton = real FP8 GEMMs on the L4 (note 09: Marlin was #7a's loss). Cold start ~7 min.
+# U = 300 is measured here (SGLang's 300 is #4e) so the two engines meet at 150 / 225 / 300 / 450 / 600 / 750 / 900.
+name: validate-u-vllm
+session_no: 8b
+question: Does standard reach 0.90 below U = 300, and what is the largest U with relaxed >= 0.90, for vLLM 0.30.0 (FP8, --linear-backend triton, budget 256)?
+time_cap_h: 1.6             # venv stage ~2 min + cold start ~7 min + 6 levels x ~11.5 min + report / push + margin
+steps: [validate, report, push]
+final_steps: [report, push]
+dry_skip: []
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_USERS: "150,225,300,600,750,900"
+  VALIDATE_ENGINE: vllm-default
+  VALIDATE_ENGINE_ARGS: '{"max-num-batched-tokens": 256, "linear-backend": "triton"}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""

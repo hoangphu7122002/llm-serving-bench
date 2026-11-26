@@ -1,0 +1,24 @@
+# plan int4 (GPU session #4c): the engines of the preflight and of the quality pack.
+# Same base flags as session #4 (flashinfer-mixed). An engine that fails the preflight drops every label /
+# variant on its weights (int4: any KV dtype) or on its weights + KV dtype (fp8-kvfp4) — plan_steps.failed_keys.
+# NVFP4 KV: listed by SGLang 0.5.20's --kv-cache-dtype; FP4 tensor cores are Blackwell-only, so it may not
+# start on an L4 (Ada, sm_89) — the preflight records why.
+name: g4c-session
+engine_args: {attention-backend: flashinfer, sampling-backend: flashinfer, enable-mixed-chunk: true}
+preflight:
+  ready_timeout_s: 900
+  flags: [attention-backend, sampling-backend, kv-cache-dtype, chunked-prefill-size]
+  engines:                         # each must reach /health and answer one chat request
+    int4: {_model: qwen3-4b-w4a16}
+    fp8-kvfp4: {_model: qwen3-4b-fp8, kv-cache-dtype: nvfp4}   # start check only (not in quality / probe)
+quality:                           # one engine at a time → quality/raw/<label>.jsonl (docs/ops/quality-pack.md)
+  n: 50                            # tasks per kind
+  concurrency: 16                  # lm tasks: 2 at a time (pack.LM_CONCURRENCY)
+  ready_timeout_s: 900
+  reference: bf16
+  # no noise label (saves an engine start): the gate uses its fixed thresholds; session #4's complete bf16-noise
+  # raw file can serve as the floor when re-scoring on CPU (cli.quality score)
+  labels:
+    bf16: {}
+    fp8: {_model: qwen3-4b-fp8, kv-cache-dtype: fp8_e4m3}
+    int4-kvfp8: {_model: qwen3-4b-w4a16, kv-cache-dtype: fp8_e4m3}

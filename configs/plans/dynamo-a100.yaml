@@ -1,0 +1,49 @@
+# Plan dynamo-a100 — NVIDIA Dynamo 1.6.0 (vLLM backend) on 2 x A100-80GB, Qwen3-4B bf16: aggregated (2 workers) with the KV-aware router,
+# disaggregated (1 prefill + 1 decode, KV over NIXL), aggregated with round-robin; same trace, same levels, ONE container.
+# Runbook (gates, stop rules, cost, what the result can and cannot say): docs/ops/plans/dynamo-a100.md.
+# DO NOT run before the owner says so. Gate first (~3 min, ~0.3 USD), it prints the NVLink verdict and a NIXL WRITE:
+#   python scripts/vendors/modal/cli.py check --engine dynamo --gpu A100-80GB:2
+# Run:  python scripts/vendors/modal/cli.py session --plan dynamo-a100 --session 31a --gpu A100-80GB:2 --image dynamo --hours 1.5
+# Steps: topo (FIRST: prints `nvidia-smi topo -m`, `nvidia-smi nvlink -s`, a copy-bandwidth + NIXL probe → topo.json; no NVLink or unknown
+#          = the step fails and every later measuring step skips itself: the run ends after the reports, ~5 min of GPU)
+#        record (versions, `--help` flags of dynamo.frontend / dynamo.vllm)
+#        dynamo-matrix (the validate step once per variant below, in this order; validate-<name>/ each; one variant failing does not stop the next)
+#        dynamo-report (report/dynamo-compare.md: attainment + queue wait / prefill / NIXL transfer per worker per level), report, push.
+# Variants (DYNAMO_VARIANTS, launcher flags of configs/engines/dynamo-vllm.yaml; everything else identical):
+#   agg-kv   2 workers (GPU0, GPU1), frontend --router-mode kv            the Dynamo default for 2+ workers
+#   disagg   decode GPU0 + prefill GPU1 (NixlConnector), --router-mode kv  with ONE worker per role the router has no choice: kv and
+#            round-robin route the same, so "disagg with / without KV routing" is one measurement (runbook section 2)
+#   agg-rr   2 workers, --router-mode round-robin                          the KV-routing ablation; LAST = the first cut if time runs short
+# Same for all: VALIDATE_FROM = #4's config (trace assistant-mix, corpus prompts, SLOs configs/slo.yaml, 30 s warm-up, stationary start,
+#   seed 0 = the same request stream for every variant), VALIDATE_MODEL qwen3-4b (bf16 weights, bf16 KV, prefix caching on), token budget
+#   256 on agg / decode workers (prefill worker 2048), levels U 1500 / 2250 / 3000 with 5-min windows, load generator in 3 processes.
+# Levels (no A100 data exists; reasoning in the runbook): one L40S FP8 holds standard to ~1450-1650 users (note 14); one A100-80GB bf16 is
+#   assumed similar per GPU (2.3x the bandwidth for 2x the weight bytes) → 2 GPUs ~3000. U 1500 = half load, 2250 = 3/4, 3000 = at the
+#   aggregated edge, where one prefill GPU serves all prompts (the 2 x L4 PD collapse, note 18 section 7.2).
+# Measured separately per level (lesson of the L4 PD failure: single prefill queue, KV copy only ~0.03 s): queue wait per worker
+#   (vllm:request_queue_time_seconds), prefill time, NIXL transfer time per transfer and GB/s (vllm:nixl_*), frontend TTFT.
+# Reused (not measured): nothing on A100 exists; #4's config + env (VALIDATE_FROM); the L4 / L40S results are the context only.
+# Cost (Modal: A100-80GB 2.50/h each, CPU 0.0000131 / core / s, RAM 0.00000222 / GiB / s; 8 cores, 32 GiB): 5.63 USD/h; ~77-83 min = ~7.2-7.8 USD;
+#   hard cap 1.5 h = 8.45 USD. UNVERIFIED: Dynamo / vLLM 0.31.0 cold start with two workers (estimated 5-8 min per variant).
+# Risks (runbook section 6): NIXL / UCX under Modal's gVisor (failed on L4, note 19: the disagg variant may not start; the agg variants
+#   do not move KV between GPUs); etcd / NATS may be needed despite file discovery (record + first start show it); metric names under
+#   Dynamo; 8 CPU cores for 2 workers + frontend + 3 load processes (client lag column).
+name: dynamo-a100
+session_no: 31a
+question: On 2 x A100-80GB (NVLink), does Dynamo's prefill / decode split (NIXL) or its KV-aware router serve more users at the SLO than two aggregated workers with round-robin, and where does the time go?
+time_cap_h: 1.5
+steps: [topo, record, dynamo-matrix, dynamo-report, report, push]
+final_steps: [dynamo-report, report, push]
+dry_skip: [topo, record]
+deadline_guard: true
+margin_s: 420
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE: dynamo-vllm
+  VALIDATE_MODEL: qwen3-4b
+  VALIDATE_ENGINE_ARGS: '{}'
+  DYNAMO_VARIANTS: '[{"name": "agg-kv", "args": {"layout": "agg", "router": "kv"}}, {"name": "disagg", "args": {"layout": "disagg", "router": "kv"}}, {"name": "agg-rr", "args": {"layout": "agg", "router": "round-robin"}}]'
+  VALIDATE_USERS: 1500,2250,3000
+  VALIDATION_MEASURE_S: 300
+  VALIDATE_WORKERS: 3
+  ANSWERS_REFERENCE: ""

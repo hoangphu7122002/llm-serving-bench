@@ -1,0 +1,30 @@
+# TensorRT-LLM on one L40S + a 64 GiB host KV tier (plan trtllm-l40s-host, session 30b; runbook docs/ops/plans/trtllm-l40s.md).
+# = trtllm-l40s.yaml + kv_cache_config.host_cache_size (bytes; KvCacheConfig field, default off), levels 1518 / 1687 only.
+# Needs ~75 GiB of free host RAM (64 GiB pinned + engine + load generator): the Modal container asks for 96 GiB (plan key memory_gb).
+# That trtllm-serve accepts host_cache_size in its --extra_llm_api_options YAML is UNVERIFIED (the run's server.log shows the pool).
+name: l40s-trtllm-host
+model: qwen3-4b-fp8
+engine: trtllm-default
+engine_args:
+  max_num_tokens: 256
+  llm_api_options:
+    kv_cache_config:
+      host_cache_size: 68719476736
+workload: workloads/specs/assistant-mix.yaml
+sampling:
+  temperature: 0
+canary:
+  every_s: 30
+search:
+  start: 1518
+  max_users: 1687
+  warmup_s: 30
+  measure_s: 600.0
+  max_measure_s: 900.0
+  rel_tol: 0
+  fixed: true
+  levels:
+  - 1518
+  - 1687
+  stationary_start: true
+winner: fp8

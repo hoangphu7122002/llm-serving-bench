@@ -19,7 +19,7 @@ from style import DATA, REPO
 
 RUNS = REPO / "results" / "runs"
 TIERS = ("strict", "standard", "relaxed")
-SLO = yaml.safe_load((REPO / "config" / "slo.yaml").read_text())
+SLO = yaml.safe_load((REPO / "configs" / "slo.yaml").read_text())
 TABLE = REPO / "docs" / "reports" / "results-slo-table.md"
 
 # final configuration: SGLang, FP8 weights + FP8 KV, chunk 256, flashinfer, mixed chunk

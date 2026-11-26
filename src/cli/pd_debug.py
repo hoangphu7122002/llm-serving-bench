@@ -26,7 +26,7 @@ from cli.run import _model
 from measure.adapters.pd_debug import kill_leftovers, module_check, read_net, run_matrix, try_sysctl
 from measure.adapters.replicas import ReplicaSet
 from measure.domain.pd_debug import probe_settings, variants
-from shared.config import CONFIG_DIR, read_yaml
+from shared.config import CONFIG_DIR, load_experiment, read_yaml
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -54,7 +54,7 @@ def main(argv: list[str] | None = None) -> None:
     except (ValueError, KeyError, TypeError) as e:
         print(f"pd-debug: bad --spec: {e}", file=sys.stderr)
         sys.exit(2)
-    exp = read_yaml(a.experiment)
+    exp = load_experiment(a.experiment)
     model_path, _ = _model(exp)
     preset = (
         exp["engine"]

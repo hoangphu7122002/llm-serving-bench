@@ -8,7 +8,7 @@ the last one ended), swept over C = 1, 4, 16, 32, 64, 128.
 
 --spec = the plan param BEST_CASE (JSON): {concurrency, prompt_tokens [lo, hi], max_tokens, warmup_s,
 measure_s,
-engines: [{name, engine (a config/engines preset), engine_args}]}. An engine entry is all a new engine needs
+engines: [{name, engine (a configs/engines preset), engine_args}]}. An engine entry is all a new engine needs
 (e.g. a TensorRT-LLM preset later): this mode only talks the OpenAI streaming API.
 --engine-name: run only that entry (default: every entry, one engine start each, one after the other).
 --no-engine-preset: keep the experiment's own engine (dry run: the fake engine stands in for every entry).
@@ -38,7 +38,7 @@ from measure.adapters.best_case import closed_loop
 from measure.adapters.engine import Engine
 from measure.adapters.record import write_run_files
 from measure.domain.best_case import BestCaseSpec, level_stats, parse_spec, report_md
-from shared.config import CONFIG_DIR, read_yaml
+from shared.config import CONFIG_DIR, load_experiment, read_yaml
 
 START_S = 600  # an engine's cold start the deadline check keeps room for (vLLM ~7 min)
 
@@ -182,7 +182,7 @@ def main(argv: list[str] | None = None) -> None:
     except (ValueError, KeyError, TypeError) as e:
         print(f"best-case: bad --spec: {e}", file=sys.stderr)
         sys.exit(2)
-    exp = read_yaml(a.experiment)
+    exp = load_experiment(a.experiment)
     deadline = float(os.environ["SESSION_DEADLINE"]) if os.environ.get("SESSION_DEADLINE") else None
     a.out.mkdir(parents=True, exist_ok=True)
     failed = 0

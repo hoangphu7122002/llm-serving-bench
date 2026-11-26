@@ -19,7 +19,9 @@ DEFAULT_START_SPREAD_S = 2.0  # stagger the first requests a little; the spec's 
 
 def derive_experiment(exp_path: Path, run_dir: Path) -> Path:
     """Write run_dir/experiment.yaml + workload.yaml (Z = 0) (derived); return the first."""
-    exp = yaml.safe_load(exp_path.read_text())
+    from shared.config import load_experiment
+
+    exp = load_experiment(exp_path)
     spec = yaml.safe_load(Path(exp["workload"]).read_text())
     spec["think"] = {"fixed_s": 0}
     run_dir.mkdir(parents=True, exist_ok=True)

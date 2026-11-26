@@ -1,4 +1,4 @@
-"""Build paper-model inputs (GPU, ModelSpec) from config/hardware.yaml and config/models.yaml."""
+"""Build paper-model inputs (GPU, ModelSpec) from configs/hardware.yaml and configs/models.yaml."""
 
 from __future__ import annotations
 

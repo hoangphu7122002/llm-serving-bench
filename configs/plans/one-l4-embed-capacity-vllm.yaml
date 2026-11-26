@@ -1,0 +1,32 @@
+# Plan one-l4-embed-capacity-vllm — DRAFT, NOT RUN. DO NOT run before the owner says so: do not start, schedule or `make dry` it for a session until then.
+# Embedding pool or sidecar? (note 29) The twin of one-l4-embed-capacity-sglang (28a) on vLLM 0.30.0: same model (Qwen3-Embedding-0.6B
+#   ALONE on one L4), same request modes, texts and ladder (configs/experiments/embed-capacity-vllm.yaml):
+#   single = 1 x 512 tokens per call (RAG query, p95 <= 100 ms), C = 1 ... 256; batch = 32 x 512 per call (indexing), C = 1 ... 64.
+# BEFORE the run: the weights are already in the backup account's models Volume (25a downloaded them); nothing to download.
+# Run (Modal, 1 x L4, backup account, spawned):
+#   python scripts/vendors/modal/cli.py --account backup session --plan one-l4-embed-capacity-vllm --session 28b --gpu L4 --hours 0.6
+# How to read: as 28a (probe/embed-capacity.json): at_slo of `single` vs the trace-mix query load (~0.08 calls/s at U=225, ~0.4 at
+#   U=1200); saturation of `batch` vs the indexing example (10,000 files x 10 chunks x 512 tokens ~ 51 M tokens in 10 min ~ 85k tokens/s).
+# Engine: vllm-default + runner pooling, convert embed (embedding runner on the Qwen3ForCausalLM checkpoint), no prefix caching,
+#   kv-cache-dtype auto, max-model-len 2048, max-num-seqs 512, max-num-batched-tokens 32768; gpu-memory-utilization 0.90 (preset).
+#   Batching: vLLM's scheduler packs queued requests into one step up to max-num-batched-tokens / max-num-seqs; a list input = one request
+#   per item. Chunked prefill stays at vLLM's default for the model (last-token pooling supports it).
+# Cost (estimate): vLLM start ~3-5 min (no CUDA graphs needed by pooling, compile maybe) + ~16 min ladder + record / report / push
+#   ~ 0.35-0.4 h x $1.1/h ~ $0.4; cap 0.6 h; the deadline guard skips levels that would not fit.
+# Risks (flags read from the v0.30.0 source, not run here; a 3-minute smoke start settles them): `--runner pooling --convert embed`
+#   (no `--task embed` in 0.30.0); `--no-enable-prefix-caching` (BooleanOptionalAction); the record step checks SGLang flags only, so a bad
+#   vLLM flag fails at start (~$0.1, the server log is the result).
+name: one-l4-embed-capacity-vllm
+session_no: 28b
+question: How many 512-token embedding calls per second does Qwen3-Embedding-0.6B on vLLM 0.30.0 serve alone on one L4 with p95 under 100 ms, and how many tokens per second at saturation with 32-input batches?
+time_cap_h: 0.6
+steps: [record, probe, report, push]
+final_steps: [report, push]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 300
+params:
+  PROBE_MODE: embedding
+  PROBE_ENGINE: vllm
+  PROBE_EXP: configs/experiments/embed-capacity-vllm.yaml
+  ANSWERS_REFERENCE: ""

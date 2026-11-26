@@ -109,7 +109,7 @@ def render(results: list[dict], missing: list[dict], answers: dict[str, str] | N
         "",
         f"Recompute: `{CMD}`",
         "",
-        f"Miss = TTFT above the {TIER} tier limit of the request's class (config/slo.yaml). Only ok requests. "
+        f"Miss = TTFT above the {TIER} tier limit of the request's class (configs/slo.yaml). Only ok requests. "
         "Pending = another request with >= 3000 prompt tokens was sent earlier and had no first token yet. "
         "Seeds pooled per (run, U). Every row is labelled with its source run.",
         "",

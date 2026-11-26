@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from measure.domain.metrics import meets
 
-PASS_RATIO = 0.90  # config/slo.yaml pass_ratio
+PASS_RATIO = 0.90  # configs/slo.yaml pass_ratio
 
 
 def md_table(headers: list[str], rows: list[list]) -> str:

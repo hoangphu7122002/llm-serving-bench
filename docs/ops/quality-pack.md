@@ -111,7 +111,7 @@ token is the entry with the highest rank, a hit = its rank is 1 (position 0 is `
 Plan `quality-vllm` (GPU session #11a, ~25 min L4) measures ONE label, `vllm-fp8` (Qwen3-4B-Instruct-2507-FP8 + FP8 KV +
 `--linear-backend triton`, preset `vllm-default`), and **reuses** the others (`REUSE_FROM`, reuse.json): bf16 + SGLang fp8 from #4c
 (`20261009-1555_session4c_int4`), bf16-noise from #4 (`20261009-1254_session4_quant-cache`; #4's own bf16 is unusable: OOM, 353 of 450 tasks
-failed). `config/experiments/quality-vllm.yaml` fixes n 50 / seed 0 / concurrency 16 = the meta line of those files; `steps reuse` rejects other
+failed). `configs/experiments/quality-vllm.yaml` fixes n 50 / seed 0 / concurrency 16 = the meta line of those files; `steps reuse` rejects other
 n / seed and `steps quality-check` stops the step before staging the venv (no GPU cost) if a reused file is missing, has another n / seed / task
 count, or > 5 % failed tasks. Then `score --reference bf16` and the gate judge `vllm-fp8` like `fp8`: same thresholds, widened by bf16-noise.
 The raw files are git-ignored: on the Studio they survive the PULL step (`reset --hard` rewrites tracked paths only); else

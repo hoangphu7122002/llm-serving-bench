@@ -82,7 +82,7 @@ Our runs, October 2026: Qwen3-4B-Instruct-2507 FP8 weights and FP8 KV cache, SGL
 - DistServe (Zhong et al., OSDI 2024), prefill/decode disaggregation: https://arxiv.org/abs/2401.09670.
 - Mooncake: https://github.com/kvcache-ai/Mooncake.
 - Our runs, October 2026.
-<!-- src: docs/CHANGELOG.md, docs/notes/16-two-gpu-design.md, docs/notes/17-pd-disaggregation-design.md, docs/notes/18-pd-debug.md, docs/notes/19-pd-vllm.md, config/plans/two-l4-pd.yaml -->
+<!-- src: docs/CHANGELOG.md, docs/notes/16-two-gpu-design.md, docs/notes/17-pd-disaggregation-design.md, docs/notes/18-pd-debug.md, docs/notes/19-pd-vllm.md, configs/plans/two-l4-pd.yaml -->
 <!-- runs (stripped on sync): CHANGELOG Steps 64, 65, 67, 69, 70, 71, 73; note 16 sections 8 and 9.6 (run 18k, 4 x L4 PD); note 17 section 7; runs 15a, 15c, 15d, 16a, 16d, 16e, 17c. -->
 
 Written with Claude Code. Numbers checked against the runs under Sources.

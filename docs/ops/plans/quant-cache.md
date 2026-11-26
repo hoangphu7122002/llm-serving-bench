@@ -1,6 +1,6 @@
 # Plan `quant-cache` — what do quantization and KV reuse add on one L4?
 
-`config/plans/quant-cache.yaml` · steps `preflight · quality · probe · winner · capacity · validate · cache · report · push` ·
+`configs/plans/quant-cache.yaml` · steps `preflight · quality · probe · winner · capacity · validate · cache · report · push` ·
 run: `bash scripts/ops/run_plan.sh quant-cache` (dry: `DRY=1 bash scripts/ops/run_plan.sh quant-cache`).
 History: this plan was **GPU session #4** (`results/runs/…_session4_quant-cache`). Baseline to beat: bf16 flashinfer-mixed, standard tier
 C 3 → ~214 users ([note 06](../../notes/06-gpu-session-3-assistant-mix.md)). The generic loop is in

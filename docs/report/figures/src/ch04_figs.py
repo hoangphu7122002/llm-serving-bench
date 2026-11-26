@@ -2,7 +2,7 @@
 
     PYTHONPATH=src python3 docs/report/figures/src/ch04_figs.py            (from the repository root)
 
-Inputs : config/hardware.yaml, config/models.yaml (+ the cached HF config.json) through src/predict,
+Inputs : configs/hardware.yaml, configs/models.yaml (+ the cached HF config.json) through src/predict,
          results/analysis/predict/{make-predict,calibration,replay,users,scale}.txt (note 12; the level files that
          produced them are on HF, so these tables are parsed, not recomputed),
          docs/report/figures/data/ch01-attainment.csv (measured attainment per level, results-slo-table.md),

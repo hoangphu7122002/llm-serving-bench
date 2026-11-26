@@ -1,6 +1,6 @@
 # Plan `int4` — do 4-bit weights or a 4-bit KV cache beat FP8 on one L4?
 
-`config/plans/int4.yaml` · steps `preflight · quality · probe · winner · report · push` ·
+`configs/plans/int4.yaml` · steps `preflight · quality · probe · winner · report · push` ·
 run: `make session VENDOR=lightning PLAN=int4 SESSION_NO=4c ID=<id>` (dry: `make dry PLAN=int4 SESSION_NO=4c`).
 GPU session **#4c** (`results/runs/…_session4c_int4`). Why: session #4 dropped INT4 at the preflight (no chat
 template, fixed in PR #50) and its bf16 quality reference OOMed (fixed in PR #51). Yardstick: FP8, re-probed the same day.

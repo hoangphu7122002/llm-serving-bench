@@ -1,0 +1,23 @@
+# Embedding capacity probe (note 29, plan one-l4-embed-capacity-vllm, 28b): the twin of embed-capacity-sglang on vLLM 0.30.0.
+# Same model, texts, request modes and ladder; see that file.
+# Engine: preset vllm-default (served-model-name default, gpu-memory-utilization 0.90) plus, read from the v0.30.0 source
+#   (vllm/config/model.py, engine/arg_utils.py; not run here):
+#   runner pooling + convert embed: Qwen3-Embedding is a Qwen3ForCausalLM checkpoint; the pooling runner with convert embed
+#     wraps it as an embedding model (pooling type from its Sentence Transformers config: last token, normalized);
+#     `--task embed` is gone from 0.30.0's arguments. Route: OpenAI /v1/embeddings.
+#   no prefix caching: the preset's enable-prefix-caching: true is dropped (false) and --no-enable-prefix-caching set
+#     (vLLM turns it on by default for last-token pooling decoders);
+#   kv-cache-dtype auto (bf16, as SGLang; the preset's FP8 KV is for the LLM); enable-prompt-tokens-details dropped (chat only);
+#   max-model-len 2048, max-num-seqs 512, max-num-batched-tokens 32768 (one 32 x 513 batch call in one step).
+name: embed-capacity-vllm
+model: qwen3-embedding-0.6b
+engine: vllm-default
+probe: {concurrency: [1, 2, 4, 8, 16, 32, 64, 128, 256], warmup_s: 10, measure_s: 45, max_measure_s: 60, min_requests: 200, start_spread_s: 0.5, ready_timeout_s: 900}
+embed:
+  limit_p95_ms: 100
+  timeout_s: 120
+  requests:
+    single: {inputs: 1, tokens: 512}
+    batch: {inputs: 32, tokens: 512, concurrency: [1, 2, 4, 8, 16, 32, 64]}
+variants:
+  vllm: {runner: pooling, convert: embed, enable-prefix-caching: false, no-enable-prefix-caching: true, kv-cache-dtype: auto, enable-prompt-tokens-details: false, max-model-len: 2048, max-num-seqs: 512, max-num-batched-tokens: 32768}

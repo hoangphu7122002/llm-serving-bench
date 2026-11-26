@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-SLO = yaml.safe_load((Path(__file__).resolve().parents[2] / "config" / "slo.yaml").read_text())["tiers"]
+SLO = yaml.safe_load((Path(__file__).resolve().parents[2] / "configs" / "slo.yaml").read_text())["tiers"]
 IN_EDGES = [1000, 2000, 4000]
 IN_LABELS = ["<1k", "1-2k", "2-4k", ">=4k"]
 

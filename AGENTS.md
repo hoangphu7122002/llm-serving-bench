@@ -44,7 +44,8 @@ src/                     PYTHONPATH=src, not installed — map: src/README.md
 ├─ quality/              ④ quality guardrail    └─ shared/    types (pure) · config · HF
    each feature: domain.py|domain/ (PURE, no I/O libraries) · adapters.py|adapters/ (outside world)
 tests/  unit/<area>/ (pure, fast) · integration/<area>/ (processes, git, network) · fakes/ · test_architecture.py
-config/   WHAT TO RUN — hardware · models · slo · engines/ · experiments/ · plans/   workloads/specs/
+configs/  WHAT TO RUN — base.yaml (experiment defaults) · experiments/ (diff-only) · plans/ · engines/ · hardware ·
+          models · slo     workloads/specs/
 scripts/  data/ (HF data + runs) · analysis/ (CPU analyses) · ops/ (run_plan.sh · steps/ · plan_steps.py · spike) · vendors/
 results/  run outputs (light files; heavy ones in the HF runs repo)
 docs/     TO READ — GLOSSARY · CHANGELOG · MOVED · ADR/ · plan/ · reference/ · notes/ · ops/ · reports/ ·
@@ -62,7 +63,7 @@ make              # list everything
 make test         # unit tests + architecture rules — seconds, no GPU, no network
 make ci           # lint + every test (integration included) — ONLY before a GPU session (see below)
 make predict      # paper-model users per SLO tier
-make run EXP=config/experiments/<x>.yaml   # one capacity experiment (ARGS="--run-dir …" resumes)
+make run EXP=configs/experiments/<x>.yaml   # one capacity experiment (ARGS="--run-dir …" resumes)
 make data-pull    # the published prompt corpus (public HF dataset, tag v1)
 make studio-start / studio-stop            # Lightning Studio (GPU costs credits — ALWAYS stop)
 ```
@@ -105,7 +106,8 @@ RunPod as fallback. AWS Studio `inference-devbox` = free-CPU fallback.
   a new command → `cli/<command>.py` + a make target.
 - Every command has `--help` and a docstring stating purpose and outputs.
 - Scripts are **idempotent + resumable** and write results **incrementally** — free-tier Studios restart every 4 h.
-- Config via YAML in `config/` + CLI overrides; no magic constants.
+- Config via YAML in `configs/` + CLI overrides; no magic constants. New experiment knob with a default →
+  `configs/base.yaml` with a comment; experiment files state only what they change.
 - Verify engine flags with `--help` of the installed version; don't guess.
 - Commits: small, `feat:` / `fix:` / `bench:` / `docs:` / `results:` / `refactor:`.
 - Keep `docs/reference/structure.md` in sync when the layout or a command changes.

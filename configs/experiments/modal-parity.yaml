@@ -1,0 +1,11 @@
+# Platform parity (2026-10-08): does Modal's L4 give the same numbers as the Lightning Studio's L4?
+# Same engine (pinned SGLang venv), model, workload and client as the Studio run #3b baseline
+# (results/runs/20261008-2029_session3_backends: probe triton-pytorch C=1 TPOT p50 33.9 ms; capacity-baseline U=1/U=4).
+# Pass: TPOT p50 and TTFT p50 within ±5 % at C = 1 and C = 4 → results from both platforms can be combined.
+name: modal-parity
+engine: sglang-default             # Triton attention + PyTorch sampling (the G2 baseline)
+workload: workloads/specs/assistant-mix.yaml   # probe forces Z = 0
+sampling: {temperature: 0.7, top_p: 0.8, top_k: 20}
+probe: {concurrency: [1, 4], warmup_s: 20, measure_s: 120, min_requests: 100, max_measure_s: 300, start_spread_s: 2.0}
+variants:
+  triton-pytorch: {}

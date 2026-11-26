@@ -1,7 +1,7 @@
 # Plans `one-l4-hicache-radix` (29a) and `one-l4-hicache-64` (29b) — does a 64 GB host KV pool pay on one L4?
 
-`config/plans/one-l4-hicache-radix.yaml` · `config/plans/one-l4-hicache-64.yaml` · steps `record · validate · report · push` ·
-experiments `config/experiments/hicache-radix-l4.yaml`, `hicache-64-l4.yaml` · prepared 2026-10-23, **not run** (CPU checks only).
+`configs/plans/one-l4-hicache-radix.yaml` · `configs/plans/one-l4-hicache-64.yaml` · steps `record · validate · report · push` ·
+experiments `configs/experiments/hicache-radix-l4.yaml`, `hicache-64-l4.yaml` · prepared 2026-10-23, **not run** (CPU checks only).
 Modal, 1 x L4 per plan, **a container with 128 GiB RAM for the HiCache plan**. Why and the prediction: [note 20](../../notes/20-kv-reuse-offload.md) §3e, §5 item 3.
 Rules: [runbook-gpu-session.md](../runbook-gpu-session.md) (cost, ask first, log) · [runbook-gpu-session-modal.md](../runbook-gpu-session-modal.md) (commands, preemption).
 

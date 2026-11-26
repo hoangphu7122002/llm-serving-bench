@@ -1,4 +1,4 @@
-"""The shipped engine presets (config/engines/*.yaml) build the command they are documented to build."""
+"""The shipped engine presets (configs/engines/*.yaml) build the command they are documented to build."""
 
 from pathlib import Path
 
@@ -6,7 +6,7 @@ import yaml
 
 from measure.adapters.engine import Engine, build_command, llm_api_options
 
-ENGINES = Path(__file__).parents[3] / "config" / "engines"
+ENGINES = Path(__file__).parents[3] / "configs" / "engines"
 
 
 def _preset(name: str) -> dict:
@@ -77,7 +77,7 @@ def test_trtllm_without_options_passes_no_options_file():
 
 def test_vllm_embedding_probe_variant_builds_a_pooling_server_without_prefix_cache():
     root = Path(__file__).parents[3]
-    exp = yaml.safe_load((root / "config/experiments/embed-capacity-vllm.yaml").read_text())
+    exp = yaml.safe_load((root / "configs/experiments/embed-capacity-vllm.yaml").read_text())
     (args,) = exp["variants"].values()
     cmd = build_command(
         _preset("vllm-default"), python="/v/bin/python", model_path="/m/e", port=8000, overrides=args

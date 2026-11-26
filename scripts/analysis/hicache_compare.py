@@ -30,7 +30,7 @@ from pathlib import Path
 
 LEVEL_RE = re.compile(r"rep(\d+)_U=(\d+)\.json")
 GAIN_SUPPORTED, BUSY_SUPPORTED, GAIN_FALSIFIED = 0.065, -0.08, 0.03
-PREFILL_MS = 0.2  # config/kv_reuse.yaml prefill_s_per_tok = 0.0002
+PREFILL_MS = 0.2  # configs/kv_reuse.yaml prefill_s_per_tok = 0.0002
 
 
 def mean_sd(values: list[float]) -> tuple[float, float, int] | None:

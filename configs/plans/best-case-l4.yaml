@@ -1,0 +1,37 @@
+# Plan best-case-l4 — BEST-CASE throughput on one L4: all short prompts, 256 output tokens, no think time, concurrency swept 1 .. 128, vLLM and SGLang.
+# DO NOT run before owner says so.
+# Run (ONE Lightning L4 start, both engines inside the one step):  make session VENDOR=lightning PLAN=best-case-l4 SESSION_NO=20a
+# Why (docs/notes/21): compare with a public claim of ~250 tokens/s on one L4. Our capacity numbers come from a realistic workload (long prompts,
+#   real think time); this is the OPPOSITE corner: the most favourable load an engine can get. If a public number is much above ours here,
+#   the claim is about a different load (batch size, prompt length, quantization), not a faster engine. Read the table, not one number.
+# Load: C clients in a closed loop (each sends its next request the moment the previous one ended; NO think time), C = 1, 4, 16, 32, 64, 128.
+#   Prompts 100-200 tokens (uniform per request, real text, chat class), max_tokens 256 with ignore_eos + min_tokens (cli.run's stream_chat,
+#   both engines support it; the `short` column of the report counts requests that stopped early anyway). 15 s warm-up + 60 s measured per level.
+# Engines (BEST_CASE.engines; one engine start each, one after the other, venv staged per entry):
+#   vllm   preset configs/engines/vllm-default.yaml, FP8, --linear-backend triton, --max-num-batched-tokens 256 (as final-l4-vllm)
+#   sglang preset configs/engines/sglang-default.yaml, FP8 (from the validated config), --chunked-prefill-size 256 (as final-l4-sglang)
+#   TensorRT-LLM later: add an engine entry {name, engine: <its preset in configs/engines/>, engine_args} (+ the preset, kind in engine.py, venv staging).
+#   This mode only speaks the OpenAI streaming API and does not change.
+# The sglang entry runs the reused config's flags (VALIDATE_FROM = the quant-cache winner: flashinfer, FP8 KV, + its best.env) plus the entry's own, exactly like
+#   final-l4-sglang; the vllm entry takes only its preset + its own flags (as final-l4-vllm).
+# Cost: ~0.7 h per engine (cold start ~3 min sglang / ~9 min vllm, 6 levels x ~80 s, copy back) -> ~1.4 h ~ 1.1 credits at 0.79/h. UNVERIFIED estimate,
+#   not measured. Higher C than 64 may hit the engine's max-running-requests default; that shows in the table as a plateau, not as an error.
+# Risks: client load at C = 128 is tiny (short streams) but a lagging client would show as flat TPOT; vLLM cold start is the long pole;
+#   a failed engine entry never stops the other one, the report shows what was measured; a rerun with the same SESSION_ID reuses finished levels.
+name: best-case-l4
+session_no: 20a
+question: What is the best-case aggregate output tokens/s of one L4 (Qwen3-4B FP8; short prompts, 256 output tokens, no think time) for vLLM and SGLang, and at which concurrency does it plateau?
+time_cap_h: 1.8             # ceiling for both engines; ~0.7 h each + margin
+steps: [best-case, report, push]
+final_steps: [report, push]
+dry_skip: []
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  BEST_CASE: >-
+    {"concurrency": [1, 4, 16, 32, 64, 128], "prompt_tokens": [100, 200], "max_tokens": 256, "warmup_s": 15, "measure_s": 60,
+     "engines": [
+      {"name": "vllm", "engine": "vllm-default", "engine_args": {"max-num-batched-tokens": 256, "linear-backend": "triton"}},
+      {"name": "sglang", "engine": "sglang-default", "engine_args": {"chunked-prefill-size": 256}}]}
+  ANSWERS_REFERENCE: ""

@@ -11,7 +11,7 @@
 #   validate_source    VALIDATE_FROM → SRC + BEST   lora_verdict_file  this session's LoRA preflight verdict
 #   finish_step        mark the step done        load_env          source the winner's env (configs/best.env), if any
 #   cleanup_engines    kill any SGLang / vLLM server or replica router a killed step left behind (not in a dry run)
-# Env: PLAN (name of config/plans/<name>.yaml; required, run_plan.sh sets it) · SESSION_ID (default timestamp) ·
+# Env: PLAN (name of configs/plans/<name>.yaml; required, run_plan.sh sets it) · SESSION_ID (default timestamp) ·
 #   SESSION_NO (GPU-session number, default = the plan's) · SESSION_DIR (default results/runs/${SESSION_ID}_session${SESSION_NO}_$PLAN) ·
 #   DRY=1 (fake engine, no push) · SESSION_DEADLINE (epoch s; steps that no longer fit are skipped, not marked done) ·
 #   FORCE=1 · REUSE_FROM (earlier run dirs: quality / probe reuse their valid results) ·

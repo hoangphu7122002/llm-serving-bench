@@ -1,0 +1,22 @@
+# Embedding capacity probe (note 29, plan one-l4-embed-capacity-sglang, 28a): Qwen3-Embedding-0.6B ALONE on one L4, SGLang.
+# Closed-loop ladder on /v1/embeddings (cli.probe --embedding): C clients, each sends its next call when the last returns.
+#   single = 1 input x 512 tokens per call (a RAG query; owner limit p95 <= 100 ms), C = 1 ... 256;
+#   batch  = 32 inputs x 512 tokens per call (indexing: chunks of files), C = 1 ... 64 (C = 64 is ~1M tokens in flight).
+# Texts: corpus documents (rag class) cut to exactly 512 tokens by the embedding model's own tokenizer (the server may add
+#   one end token: 513 computed); 128 distinct texts, radix cache off, so a repeat is not a cache hit.
+# Engine (sglang-default + the sidecar's flags, note 26): --is-embedding (embedding runner, /v1/embeddings), radix cache off,
+#   context-length 2048 (>= 513), mem-fraction-static 0.85 (alone on the GPU: big pool, no LLM next to it),
+#   max-running-requests 512 (>= 256 single clients; a batch call = 32 requests in the scheduler),
+#   max-prefill-tokens 32768: SGLang batches embedding requests as prefill-only batches; one forward pass takes queued
+#   requests until this token budget (default 16384 = 31 x 513: a 32 x 513 batch would need two passes).
+name: embed-capacity-sglang
+model: qwen3-embedding-0.6b
+probe: {concurrency: [1, 2, 4, 8, 16, 32, 64, 128, 256], warmup_s: 10, measure_s: 45, max_measure_s: 60, min_requests: 200, start_spread_s: 0.5}
+embed:
+  limit_p95_ms: 100
+  timeout_s: 120
+  requests:
+    single: {inputs: 1, tokens: 512}
+    batch: {inputs: 32, tokens: 512, concurrency: [1, 2, 4, 8, 16, 32, 64]}
+variants:
+  sglang: {is-embedding: true, disable-radix-cache: true, context-length: 2048, mem-fraction-static: 0.85, max-running-requests: 512, max-prefill-tokens: 32768}

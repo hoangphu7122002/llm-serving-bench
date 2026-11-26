@@ -14,9 +14,9 @@ from matplotlib.patches import FancyArrowPatch, FancyBboxPatch, Rectangle
 from style import DATA, REPO, plt, save
 
 # ---- constants, with sources ------------------------------------------------------------------------------------
-HW = yaml.safe_load((REPO / "config" / "hardware.yaml").read_text())["L4"]  # 24 GB, 300 GB/s, 121 / 242 TFLOPS
-SLO = yaml.safe_load((REPO / "config" / "slo.yaml").read_text())["tiers"]  # strict / standard / relaxed
-PARAMS = 4_022_468_096  # config/models.yaml, qwen3-4b
+HW = yaml.safe_load((REPO / "configs" / "hardware.yaml").read_text())["L4"]  # 24 GB, 300 GB/s, 121 / 242 TFLOPS
+SLO = yaml.safe_load((REPO / "configs" / "slo.yaml").read_text())["tiers"]  # strict / standard / relaxed
+PARAMS = 4_022_468_096  # configs/models.yaml, qwen3-4b
 KV_BF16 = 2 * 36 * 8 * 128 * 2  # bytes per token: K and V x 36 layers x 8 KV heads x head dim 128 x 2 B (note 12 section 5)
 KV_FP8 = KV_BF16 // 2
 POOL_TOKENS = 199_770  # KV pool of one L4, SGLang FP8 + FP8 KV log (note 20)

@@ -1,0 +1,44 @@
+# Plan trtllm-l4-b2048 (34a) — TensorRT-LLM (trtllm-serve, PyTorch backend, FP8 + FP8 KV) on ONE L4 with token budget 2048
+#   (max_num_tokens), 1 seed, three levels around the SGLang edge. Plan gpu-optimization-plan.md item 1.2. RUN FIRST of the
+#   end-of-October batch (Step 189): the most valuable of the two, independent of the soak (34b).
+# Why: the L4 screen 19b (plan trtllm-l4-screen, Step 80: standard 0.667 / 0.672 at U 260 / 320, "TRT-LLM on L4 stops") ran with
+#   budget 256, the setting that starved prefill and collapsed TRT-LLM on the L40S; budget 2048 fixed the L40S (30e, Step 167: holds
+#   1518 at 0.933). This rerun says whether the L4 verdict was the budget or the engine. Same config as 19b otherwise (#4's trace /
+#   workload / SLOs via VALIDATE_FROM, FP8 KV, block reuse, chunked prefill, configs/engines/trtllm-default.yaml).
+# Levels: U 150 / 225 / 300, seed 1 (VALIDATE_REPEATS, one engine start, ascending). 225 = SGLang edge (24a: 0.906 +- 0.017, 3 seeds;
+#   seed 1 is the same request stream); 150 = below it; 300 = between the edge and vLLM's 320 (0.861 +- 0.045, 12b). Not repeated:
+#   19b's 260 / 320 at budget 256 (reused for the 256 vs 2048 table).
+# Smoke without a TPOT gate (as 19b): 19b's single-stream TPOT was 80 ms (> the 50 ms standard limit) yet 0.667 of requests passed;
+#   a gate would skip the very comparison this plan is for. smoke.json still records the single-stream TTFT / TPOT.
+# VALIDATE_TELEMETRY=1 (Step 187): per-second SM clock, power, throttle reasons, engine / client CPU, noise label in metadata.json.
+# Run (ngocle Modal profile; plain shell without .env tokens exported: MODAL_TOKEN_* in the env beat the profile):
+#   ID=$(date +%Y%m%d-%H%M); env -u MODAL_TOKEN_ID -u MODAL_TOKEN_SECRET MODAL_PROFILE=ngocle-31211022553 BENCH_TRTLLM=1 \
+#     modal run --detach scripts/vendors/modal/app.py::session --plan trtllm-l4-b2048 --session-no 34a --session-id $ID \
+#     --gpu L4 --hours 1.2 --image trtllm --env-json '{}'
+# Cost (Modal L4 0.80 USD/h + 4 CPU + 16 GiB = ~1.12 USD/h; 19b took ~0.5 h for 2 levels: smoke 249 s, validate 1425 s):
+#   container + image ~3 min + record ~1 + smoke ~4-8 + validate (cold start ~4 + 3 x ~10.5) ~36 + report / push ~2 = ~0.75 h
+#   = ~0.85 USD expected; hard stop --hours 1.2 = 1.34 USD at most. Deadline guard: a level that would not end 300 s before the cap
+#   is not started (each needs ~13 min + 5 min margin); the run then ends ok-partial with report + push.
+# Stop rule: below vLLM at U 300 (and 225 under 0.90): keep "TRT-LLM on L4 stops", now with a valid budget. Standard >= 0.86 at 300:
+#   reopen with 3 seeds (next credit, not in this batch). Smoke fails (nothing starts): validate is skipped, ~10 min billed.
+# Risks: the 80 ms single-stream TPOT of 19b is independent of the budget (note 22 section 8) and may come back; a 2048-token chunk
+#   uses more activation memory than 256 (KV pool slightly smaller: read the pool size in server.log); prefix-hit column may read 0.
+name: trtllm-l4-b2048
+session_no: 34a
+question: With a token budget of 2048 (not 256), does TensorRT-LLM (FP8, FP8 KV) on one L4 reach the standard tier at U 150 / 225 / 300 (seed 1), against SGLang's edge 225 and vLLM's 0.861 at 320?
+time_cap_h: 1.2
+steps: [record, smoke, validate, report, push]
+final_steps: [report, push]
+dry_skip: [record, smoke]
+deadline_guard: true
+margin_s: 300
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE: trtllm-default
+  VALIDATE_ENGINE_ARGS: '{"max_num_tokens": 2048}'
+  VALIDATE_REPEATS: '{"levels": [150, 225, 300], "seeds": [1]}'
+  VALIDATION_MEASURE_S: 600
+  VALIDATE_TELEMETRY: "1"
+  SMOKE_MODELS: qwen3-4b-fp8,qwen3-4b
+  SMOKE_READY_S: 1200
+  ANSWERS_REFERENCE: ""

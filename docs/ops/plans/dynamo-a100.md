@@ -1,7 +1,7 @@
 # Plan `dynamo-a100` (31a) — NVIDIA Dynamo on 2 x A100-80GB: prefill / decode split and KV-aware routing against aggregated
 
-`config/plans/dynamo-a100.yaml` · experiment `config/experiments/dynamo-a100.yaml` (variant agg-kv; the other two differ only in `layout` / `router`) ·
-engine preset `config/engines/dynamo-vllm.yaml` · steps `topo · record · dynamo-matrix · dynamo-report · report · push` · prepared 2026-10-23, **not run**
+`configs/plans/dynamo-a100.yaml` · experiment `configs/experiments/dynamo-a100.yaml` (variant agg-kv; the other two differ only in `layout` / `router`) ·
+engine preset `configs/engines/dynamo-vllm.yaml` · steps `topo · record · dynamo-matrix · dynamo-report · report · push` · prepared 2026-10-23, **not run**
 (CPU checks, a fake-engine dry run and a launcher test with a stub python only). Modal, `A100-80GB:2` in ONE container, image `dynamo` (`--image dynamo`).
 Rules: [runbook-gpu-session.md](../runbook-gpu-session.md) · [runbook-gpu-session-modal.md](../runbook-gpu-session-modal.md).
 Background: [note 18](../../notes/18-pd-debug.md) section 7.2 (2 x L4 PD failed on the prefill queue) · [note 19](../../notes/19-pd-vllm.md) section 10
@@ -10,7 +10,7 @@ Legend: **UNVERIFIED** = not confirmed in a primary source for the version used 
 
 ```
  one container, 2 x A100-80GB (NVLink REQUIRED: the topo step stops the run without it), Qwen3-4B bf16, vLLM 0.31.0 workers under Dynamo 1.6.0
- same trace (#4's config, seed 0), same SLOs (config/slo.yaml), levels U 1500 / 2250 / 3000, 30 s warm-up + 5-min window each
+ same trace (#4's config, seed 0), same SLOs (configs/slo.yaml), levels U 1500 / 2250 / 3000, 30 s warm-up + 5-min window each
  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  variant   GPU0                         GPU1                          frontend router     what it isolates
  agg-kv    worker (prefill + decode)    worker (prefill + decode)     kv                  Dynamo's default for 2 workers

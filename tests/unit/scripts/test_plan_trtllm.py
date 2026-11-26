@@ -33,7 +33,7 @@ def test_plan_screens_the_vllm_edge_levels_with_seed_1_on_the_same_config():
         "max_num_tokens": 256
     }  # = vLLM max-num-batched-tokens 256
     assert p["SMOKE_MODELS"].split(",") == ["qwen3-4b-fp8", "qwen3-4b"]  # FP8 first, bf16 fallback
-    head = (ROOT / "config" / "plans" / "trtllm-l4-screen.yaml").read_text()
+    head = (ROOT / "configs" / "plans" / "trtllm-l4-screen.yaml").read_text()
     assert "DO NOT run before the owner says" in head and "UNVERIFIED" in head and "gate" in head.lower()
     assert (ROOT / "scripts" / "ops" / "steps" / "smoke.sh").exists()
 

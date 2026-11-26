@@ -1,4 +1,4 @@
-"""Start and stop a serving engine from a preset in config/engines/*.yaml.
+"""Start and stop a serving engine from a preset in configs/engines/*.yaml.
 
     with Engine(preset, python=venv_python, model_path=..., port=0, log_path=run_dir / "server.log") as eng:
         eng.wait_ready(timeout_s=600)

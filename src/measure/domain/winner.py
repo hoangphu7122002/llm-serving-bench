@@ -15,7 +15,7 @@ from dataclasses import dataclass
 
 TTFT_P90_LIMIT_MS = 1000.0
 TPOT_P90_LIMIT_MS = 50.0
-PASS_RATIO = 0.90  # config/slo.yaml pass_ratio
+PASS_RATIO = 0.90  # configs/slo.yaml pass_ratio
 _IGNORED_FLAGS = {"--port", "--host", "--model-path", "--model"}  # identical in meaning across variants
 
 

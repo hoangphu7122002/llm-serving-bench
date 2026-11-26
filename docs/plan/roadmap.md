@@ -54,7 +54,7 @@ diagrams: [architecture.md](../reference/architecture.md) · course context: [pr
     - Company question: *4 replicas of 4B, or 2 replicas of 30B-A3B — more users or better answers?*
   - Rule: write and debug everything on 0.6B; switch `MODEL=` to 4B and run once
 - **SLO tiers** (a load level "passes" when ≥ 90 % of all requests, failures included, meet both limits —
-  SLO attainment as in DistServe; P50/P90/P95/P99 are still reported. Defined in `config/slo.yaml`)
+  SLO attainment as in DistServe; P50/P90/P95/P99 are still reported. Defined in `configs/slo.yaml`)
   - Strict: TTFT ≤ 0.5 s, TPOT ≤ 30 ms — instant chatbot
   - **Standard: TTFT ≤ 1 s, TPOT ≤ 50 ms — internal assistant (headline number)**
   - Relaxed: TTFT ≤ 2 s, TPOT ≤ 100 ms — summarization, documents

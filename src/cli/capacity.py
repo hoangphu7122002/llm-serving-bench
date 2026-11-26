@@ -1,6 +1,6 @@
 """Capacity in concurrent requests C (Z = 0), then users by Little's law.
 
-    PYTHONPATH=src python -m cli.capacity config/experiments/<name>.yaml [--run-dir results/<exp>/<run_id>]
+    PYTHONPATH=src python -m cli.capacity configs/experiments/<name>.yaml [--run-dir results/<exp>/<run_id>]
 
 Runs the usual capacity search (doubling + bisection, 3 SLO tiers, pass ≥ 90 %) over C with exactly C requests
 in flight (think time 0), recording the same files as `make run`. Then per tier: C_max, mean E2E R at C_max,
@@ -20,11 +20,11 @@ from pathlib import Path
 from cli.run import ROOT, run_experiment
 from measure.adapters.closed_loop import derive_experiment, mean_e2e_s, think_times
 from measure.domain.little import CapacityRow, capacity_rows
-from shared.config import read_yaml
+from shared.config import load_experiment
 
 
 def run_capacity(exp_path: Path, argv: list[str], run_dir: Path | None = None) -> dict:
-    exp = read_yaml(exp_path)
+    exp = load_experiment(exp_path)
     # BENCH_RESULTS_DIR: dry runs / tests keep runs.csv and default run dirs out of the repo's results/
     results = Path(exp.get("results_dir") or os.environ.get("BENCH_RESULTS_DIR") or ROOT / "results")
     run_dir = run_dir or results / exp["name"] / time.strftime("%Y%m%d-%H%M%S")

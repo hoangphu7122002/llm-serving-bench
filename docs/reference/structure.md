@@ -67,13 +67,15 @@ llm-serving-bench/
 │   │                           #   load workers: no server)
 │   └── test_architecture.py    # enforces §2 and proves the checker still rejects violations
 │
-├── config/
+├── configs/                    # WHAT TO RUN (law-rag style)
+│   ├── base.yaml               #   defaults of every experiment; an experiment file states only what it changes
+│   │                           #   (shared.config.load_experiment merges it on top, nested keys key by key)
 │   ├── hardware.yaml           #   L4 · L40S · A100 · H100 datasheet numbers
 │   ├── models.yaml             #   qwen3-0.6b · qwen3-4b · qwen3-4b-fp8 (+ extension models as comments)
 │   ├── slo.yaml                #   strict · standard · relaxed + pass_ratio 0.90
 │   ├── kv_reuse.yaml           #   KV-reuse simulation: pool sizes (from server logs), costs, users, topologies (note 20)
 │   ├── engines/                #   sglang-default.yaml · vllm-default.yaml · trtllm-default.yaml (TensorRT-LLM trial, note 22)
-│   ├── experiments/            #   g1-dev-qwen3-0.6b · g2-baseline-qwen3-4b · g3-probe-backends (probe)
+│   ├── experiments/            #   diff-only on base.yaml: g1-dev-qwen3-0.6b · g2-baseline-qwen3-4b · g3-probe-backends (probe)
 │   └── plans/                  #   backends.yaml · quant-cache.yaml · … · two-l4-*.yaml (2xL4 layouts) · pd-debug*.yaml (PD debug
 │                               #   matrix, note 18) · four-l4-*.yaml (4xL4 layouts, note 16 §9; -admit: §9.2):
 │                               #   steps, params, time cap, the question; optional `memory_gb:` = Modal container RAM (only
@@ -87,7 +89,7 @@ llm-serving-bench/
 │   │                           #     push-run / pull-run: session outputs ↔ HF runs repo (+ HF.txt pointer) · make_random_lora.py
 │   ├── analysis/               #   CPU analyses of results (slo_table, levels, engine_compare, …)
 │   ├── ops/                    #   what runs a plan on a GPU machine:
-│   │   ├── run_plan.sh         #     run_plan.sh <plan>: runs config/plans/<plan>.yaml — steps in order, deadline margin,
+│   │   ├── run_plan.sh         #     run_plan.sh <plan>: runs configs/plans/<plan>.yaml — steps in order, deadline margin,
 │   │   │                       #     a failed step is logged in steps.txt and the next runs, DONE / FAILED markers;
 │   │   │                       #     BENCH_RESUME=1 (Modal): a preemption restart resumes (resume.json, cap from 1st start)
 │   │   ├── steps/              #     one file per step, shared by every plan: record · preflight · quality · probe · winner ·
@@ -179,8 +181,8 @@ In practice:
 | Pure logic | `src/<area>/<feature>/domain.py` (or `domain/`) + a test in `tests/unit/<area>/` |
 | Code that touches HTTP, processes, files, git, the Hub | `src/<area>/<feature>/adapters.py` (+ integration test if it spawns something) |
 | A new command | `src/cli/<command>.py` + a `make` target |
-| Engine flags for a preset | `config/engines/<name>.yaml` |
-| One experiment (model, engine, GPUs, workload, SLO, search) | `config/experiments/<name>.yaml` |
+| Engine flags for a preset | `configs/engines/<name>.yaml` |
+| One experiment (model, engine, GPUs, workload, SLO, search) | `configs/experiments/<name>.yaml` |
 | A workload | `workloads/specs/<name>.yaml` |
 | An ops / setup utility | `scripts/` |
 | Output of a run | `results/<exp>/<run_id>/` (small files only; heavy ones → HF runs repo, `make runs-push`) |

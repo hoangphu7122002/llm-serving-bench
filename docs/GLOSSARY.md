@@ -65,7 +65,7 @@ the **Roofline** model: prefill is compute-bound, decode is memory-bandwidth-bou
 
 ## Capacity planning
 
-- **Capacity (U)** — the maximum number of concurrent chat users served while ≥ 90 % of all requests (failures included) meet both SLO limits (`config/slo.yaml`).
+- **Capacity (U)** — the maximum number of concurrent chat users served while ≥ 90 % of all requests (failures included) meet both SLO limits (`configs/slo.yaml`).
   The project's headline number, reported per SLO tier.
 - **C (concurrent requests)** — requests in flight inside the engine at once; what the GPU actually sees.
 - **R / Z** — per turn: R = time waiting for the answer (TTFT + generation), Z = **think time** (reading + typing).
@@ -94,7 +94,7 @@ the **Roofline** model: prefill is compute-bound, decode is memory-bandwidth-bou
 
 ## Run organisation
 
-- **Plan** — a named list of steps plus their parameters in `config/plans/<plan>.yaml` (`backends`, `quant-cache`); run by
+- **Plan** — a named list of steps plus their parameters in `configs/plans/<plan>.yaml` (`backends`, `quant-cache`); run by
   `scripts/ops/run_plan.sh <plan>`. A plan answers one question; plans are named by what they test, not by run order.
 - **Step** — one script in `scripts/ops/steps/` (`record · preflight · quality · probe · winner · capacity · validate · cache ·
   report · push`), written once and shared by every plan: runs alone, is resumable, runs on the fake engine with `DRY=1`.

@@ -50,7 +50,7 @@ def test_ceiling_matches_note12_prefill_alone_row():
 
 
 def test_roofline_flop_and_bytes_of_qwen3_4b():
-    hw = yaml.safe_load((SCRIPTS.parent / "config" / "hardware.yaml").read_text())["L4"]
+    hw = yaml.safe_load((SCRIPTS.parent / "configs" / "hardware.yaml").read_text())["L4"]
     r = cf.roofline(hw)
     assert r["flop_2p"] == pytest.approx(8.04e9, rel=0.001)
     assert r["kv_bytes_tok_fp8"] == 73_728  # 2 x 36 layers x 8 kv heads x 128, 1 byte (note 12 section 5)

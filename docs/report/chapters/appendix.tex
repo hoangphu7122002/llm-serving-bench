@@ -20,7 +20,7 @@ Folder & What it holds \\
 \file{src/measure/} & The load generator (closed-loop users), the capacity search and the per-level records \\
 \file{src/gateway/} & The replica router of Chapter~\ref{sec:ch06} (length-aware, least-loaded, sticky, round robin) \\
 \file{src/quality/}, \file{src/report/} & The quality guardrail of Chapter~\ref{sec:ch05}; the one-page report of a GPU session \\
-\file{config/} & SLO tiers (\file{slo.yaml}), hardware and model constants, engine settings, experiments, and one plan per GPU session (\file{config/plans/}) \\
+\file{config/} & SLO tiers (\file{slo.yaml}), hardware and model constants, engine settings, experiments, and one plan per GPU session (\file{configs/plans/}) \\
 \file{workloads/specs/} & The assistant mix (\file{assistant-mix.yaml}) and the variants with 0\,\% and 30\,\% code \\
 \file{results/runs/} & One folder per GPU session, named \texttt{<date-time>\_session<id>\_<plan>} \\
 \file{docs/notes/}, \file{docs/reports/} & The numbered notes of Appendix~\ref{sec:appD}; the cross-run tables \file{results-slo-table.md} and \file{final-capacity-summary.md} \\
@@ -229,7 +229,7 @@ Table~\ref{tab:appC-glossary} collects the terms and symbols that the chapters u
 
 \begin{table}[htbp]
 \centering\footnotesize
-\caption[Terms and symbols]{Terms and symbols. Sources: Section~\ref{sec:ch01-slo}; \file{config/slo.yaml}; \file{docs/GLOSSARY.md}.}\label{tab:appC-glossary}
+\caption[Terms and symbols]{Terms and symbols. Sources: Section~\ref{sec:ch01-slo}; \file{configs/slo.yaml}; \file{docs/GLOSSARY.md}.}\label{tab:appC-glossary}
 \renewcommand{\arraystretch}{1.0}
 \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.22\linewidth} >{\raggedright\arraybackslash}X@{}}
 \toprule

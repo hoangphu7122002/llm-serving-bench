@@ -3,7 +3,7 @@
     make predict ARGS="--model qwen3-4b --gpu L4"         (= python -m cli.predict …)
     make predict ARGS="--model qwen3-4b-fp8 --kv-dtype fp8 --in-tok 3000 --out-tok 150"
 
-Prints one row per SLO tier (config/slo.yaml): max concurrency C and what limits it, predicted
+Prints one row per SLO tier (configs/slo.yaml): max concurrency C and what limits it, predicted
 TTFT / TPOT, time a user waits per answer R, and users U (Little's law). Optimistic by design:
 datasheet peaks, no queueing, no prefill/decode interference — measurements show the gap (docs/notes/12).
 --prefill-eff / --decode-overhead-ms apply the two numbers measured on the L4 (still no queueing).
@@ -20,8 +20,8 @@ from shared.config import load_slos
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--model", default="qwen3-4b", help="entry in config/models.yaml")
-    p.add_argument("--gpu", default="L4", help="entry in config/hardware.yaml")
+    p.add_argument("--model", default="qwen3-4b", help="entry in configs/models.yaml")
+    p.add_argument("--gpu", default="L4", help="entry in configs/hardware.yaml")
     p.add_argument("--kv-dtype", default="bf16", choices=["bf16", "fp8"])
     p.add_argument("--in-tok", type=int, default=1000, help="prompt tokens per request")
     p.add_argument("--out-tok", type=int, default=250, help="output tokens per request")

@@ -28,7 +28,7 @@ from pathlib import Path
 from cli.run import _model
 from measure.adapters.pd_vllm_matrix import run_matrix
 from measure.domain.pd_vllm_matrix import DEFAULT_PROMPT_TOKENS, DEFAULT_STAGES, check_stages
-from shared.config import CONFIG_DIR, read_yaml
+from shared.config import CONFIG_DIR, load_experiment, read_yaml
 
 DRY_STAGES = [
     {"name": "seq", "concurrency": 1, "n": 2},
@@ -42,7 +42,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument(
         "--experiment", type=Path, required=True, help="experiment YAML: model (+ engine without --engine)"
     )
-    ap.add_argument("--engine", help="engine preset (config/engines/<name>.yaml); replaces the experiment's")
+    ap.add_argument("--engine", help="engine preset (configs/engines/<name>.yaml); replaces the experiment's")
     ap.add_argument("--engine-args", default="{}", help="JSON flags shared by both engines")
     ap.add_argument("--replicas", required=True, help="JSON base replica spec (policy pd, pd_protocol vllm)")
     ap.add_argument("--variants", required=True, help="JSON {name: overrides}, in run order")
@@ -62,7 +62,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def setup(a: argparse.Namespace) -> dict:
     """The run_matrix keyword arguments of the command line."""
-    exp = read_yaml(a.experiment)
+    exp = load_experiment(a.experiment)
     model_path, _ = _model(exp)
     if a.engine:
         preset = read_yaml(CONFIG_DIR / "engines" / f"{a.engine}.yaml")

@@ -14,6 +14,8 @@ import pytest
 import yaml
 from script_loader import load_script
 
+from shared.config import load_experiment
+
 steps = load_script("ops/plan_steps")
 acc = load_script("vendors/modal/accounts")
 cmp = load_script("analysis/hicache_compare")
@@ -62,7 +64,7 @@ def test_the_load_is_u260_and_u520_with_three_seeds_and_a_20_minute_warmup_and_1
 def test_only_the_host_kv_pool_plans_ask_for_more_ram():
     # one-l4-hicache-64: SGLang 64 GB host pool; trtllm-l40s-host: TensorRT-LLM 64 GiB host_cache_size; one-l4-vllm-offload-64: vLLM 64 GiB
     pools = {"one-l4-hicache-64", "trtllm-l40s-host", "one-l4-vllm-offload-64", "one-l4-vllm-offload-hi-64"}
-    others = [p for p in (ROOT / "config/plans").glob("*.yaml") if p.stem not in pools]
+    others = [p for p in (ROOT / "configs/plans").glob("*.yaml") if p.stem not in pools]
     assert others and not [p.name for p in others if "memory_gb" in yaml.safe_load(p.read_text())]
 
 
@@ -77,7 +79,7 @@ def test_the_experiment_file_is_what_the_plan_builds(plan, exp_file):
         repeats=json.loads(p["VALIDATE_REPEATS"]),
         warmup_s=float(p["VALIDATE_WARMUP_S"]),
     )
-    written = yaml.safe_load((ROOT / f"config/experiments/{exp_file}.yaml").read_text())
+    written = load_experiment(ROOT / f"configs/experiments/{exp_file}.yaml")
     assert levels == [260, 520]
     assert written == {**built, "name": f"l4-{exp_file.removesuffix('-l4')}"}
     assert written["search"]["warmup_s"] == 1200 and written["search"]["stationary_start"]

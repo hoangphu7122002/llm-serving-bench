@@ -5,7 +5,7 @@ says `"pd_protocol": "vllm"`, gateway/vllm_pd_proxy.py sends the bodies.
 Verified against vLLM v0.30.0 (tag ced6857):
 - connectors (kv_connector/factory.py): NixlConnector (= NixlPullConnector, the decode side READs the KV),
   NixlPushConnector (the prefill side WRITEs it), MooncakeConnector (+ others not used here).
-- `--kv-transfer-config` JSON (config/kv_transfer.py): kv_connector, kv_role kv_producer | kv_consumer,
+- `--kv-transfer-config` JSON (configs/kv_transfer.py): kv_connector, kv_role kv_producer | kv_consumer,
   kv_load_failure_policy fail (default) | recompute, kv_buffer_device cuda | cpu (cpu = NIXL host staging),
   kv_connector_extra_config {kv_lease_duration (NIXL, default 30 s), mooncake_protocol (default "rdma"), …}.
 - env (envs.py): VLLM_NIXL_SIDE_CHANNEL_HOST (default localhost) / _PORT (default 5600; one per engine on a

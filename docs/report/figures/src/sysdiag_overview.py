@@ -5,7 +5,7 @@
 Outputs: docs/report/figures/system/fig-sys-{overview,api,batch,aws}-{color,bw}.{png,pdf}
 Every box and number comes from the repo; where the code and the notes disagree, the figure follows the code:
   endpoint/src/core/ (gateway, admission, ratelimit, routing, scaling, batch), endpoint/src/adapters/,
-  endpoint/config/, endpoint/deploy/aws/terraform/, endpoint/deploy/modal/pool.py, config/slo.yaml,
+  endpoint/config/, endpoint/deploy/aws/terraform/, endpoint/deploy/modal/pool.py, configs/slo.yaml,
   docs/notes/30, 31, 33 and docs/report/chapters/08-serving-system.tex.
 Only boxes that are not built carry a mark (dotted border, cross hatch, DESIGN ONLY); detail goes in the caption.
 """

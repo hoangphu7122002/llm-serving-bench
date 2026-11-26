@@ -1,0 +1,8 @@
+# TEMPLATE: capacity in C for the winning engine config. After `make winner RUN=<probe run>` copy the winner's
+# flags into engine_args (and its _env, if any, is set in the shell). Same workload / search as the baseline,
+# so the two capacity tables compare like for like.
+name: g3-capacity-best
+engine_args: {}                                # TODO: winner.json "engine args" (e.g. attention-backend: flashinfer)
+workload: workloads/specs/assistant-mix.yaml
+sampling: {temperature: 0.7, top_p: 0.8, top_k: 20}
+search: {start: 4, max_users: 256, warmup_s: 30, measure_s: 90, min_requests: 300, max_measure_s: 300, rel_tol: 0.05}

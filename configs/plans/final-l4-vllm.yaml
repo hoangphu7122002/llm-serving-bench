@@ -1,0 +1,39 @@
+# Plan final-l4-vllm — vLLM 0.30.0 (FP8, --linear-backend triton, max-num-batched-tokens 256) on one L4: its two capacity edges, 3 repeats each (error bars).
+# Run (ONE Lightning start, both engines, ~2.9 h ~ 2.3 credits):  make session VENDOR=lightning PLAN=final-l4-sglang,final-l4-vllm SESSION_NO=12a,12b
+# Why: roadmap §3 "Final configuration: full matrix + repeats" (1xL4 part). The capacity numbers of notes 10 / 11 are SINGLE runs (noise ~+-2 pt
+#   near the edge). Here each edge is measured 3 times with other request streams, so the capacity users / $ gets a mean +- sd instead of a point.
+#   Matrix = all 3 SLO tiers x 3 workload classes (chat / rag / code) x 3 repeats, at the engine's own two edges:
+#     standard edge  U = 320  (standard >= 0.90 up to ~320 in note 11; just above, it fails)
+#     relaxed  edge  U = 615  (relaxed  >= 0.90 up to ~615)
+#     strict never reaches 0.90 on one L4: it is still measured and shown (every level records all 3 tiers), but no edge is claimed for it.
+# What "repeats" mean (VALIDATE_REPEATS, scripts/ops/plan_steps.py repeat_settings; src/cli/run.py): the SAME load (same U, 10 min, real think time,
+#   users start mid-think) with another seed = another request stream (other prompts, think times, order). One engine start; levels ascending, the
+#   3 seeds of a level one after the other; files levels/rep<seed>_U=<n>.* (never levels/U=*). 6 level-runs x ~12.5 min = ~75 min + engine start ~9 min.
+# Report (cli.report, "Final configuration"): per level and tier mean +- sd, min / max; per class mean +- sd; verdict "capacity edge holds / fails"
+#   with the rule  mean - sd >= 0.90 -> holds (document: src/report/domain.py edge_verdict); client-lag warning if the load generator lags (p99 > 50 ms).
+# Deadline: deadline_guard + deadline_stop: no repeat starts when it would not end margin_s (600 s) before the session deadline; the run then ends
+#   "ok-partial" and the report shows what was measured ("k of 3 repeats"); the highest level loses its repeats first.
+# Reused (not measured again): #4's winner config and env (VALIDATE_FROM). Not reused: single-run levels of notes 10 / 11 (kept apart on purpose:
+#   the error bar is these 3 repeats only).
+# vLLM: engine preset configs/engines/vllm-default.yaml; --linear-backend triton = real FP8 GEMMs on the L4 (note 09: Marlin was #7a's loss). Cold start ~7 min
+#   + venv stage ~2 min (setup: ENGINE=vllm SLIM=1 bash scripts/vendors/lightning/setup_studio.sh).
+# Expected GPU time ~1.4 h ~ 1.1 credits (Lightning L4, 0.79/h) for this plan alone; both plans in one start ~2.9 h ~ 2.3 credits.
+# Risks: an edge is a knife edge (U 320 / 615 were measured once): a "fails" verdict is information, not a bug; if the load generator lags at U 615
+#   the report warns (TTFT / TPOT then include client delay); vLLM's cold start is longer and less predictable than SGLang's (time_cap_h has room for it);
+#   a free-tier restart mid-run resumes (levels on disk are reused); a failed step never stops the report / push.
+name: final-l4-vllm
+session_no: 12b
+question: With error bars (3 repeats), does the capacity edge hold at U = 320 (standard) and U = 615 (relaxed) for vLLM 0.30.0 (FP8, triton linear backend, budget 256) on one L4?
+time_cap_h: 2.3             # ceiling; venv stage ~2 min + cold start ~7 min + 6 x ~12.5 min + report / push + margin
+steps: [validate, report, push]
+final_steps: [report, push]
+dry_skip: []
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE: vllm-default
+  VALIDATE_ENGINE_ARGS: '{"max-num-batched-tokens": 256, "linear-backend": "triton"}'
+  VALIDATE_REPEATS: '{"levels": [320, 615], "seeds": [1, 2, 3]}'
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""

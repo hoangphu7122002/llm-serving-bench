@@ -18,7 +18,7 @@ from style import DATA, REPO
 
 RADIX = "20261023-1225_session29a_one-l4-hicache-radix"
 HICACHE = "20261023-1225_session29b_one-l4-hicache-64"
-PREFILL_MS = 0.2  # note 20 / config/kv_reuse.yaml: prefill_s_per_tok = 0.0002 (measured 0.197, note 12)
+PREFILL_MS = 0.2  # note 20 / configs/kv_reuse.yaml: prefill_s_per_tok = 0.0002 (measured 0.197, note 12)
 
 
 def run_dir(name: str) -> Path:
@@ -55,7 +55,7 @@ def hicache_rows() -> pd.DataFrame:
 
 
 def kv_bytes() -> None:
-    # bytes per token = 2 x layers x kv_heads x head_dim x bytes. Qwen3-4B: config/kv_reuse.yaml (73,728 B FP8).
+    # bytes per token = 2 x layers x kv_heads x head_dim x bytes. Qwen3-4B: configs/kv_reuse.yaml (73,728 B FP8).
     # Other models: layers / heads from the config.json files named in docs/notes/41-kv-frameworks.md section 5.2 (computed).
     rows = [
         ("Qwen3-4B (this study)", "GQA", 36, 8, 128, 2),
@@ -109,7 +109,7 @@ def pd_budget() -> None:
     kv = 2004 * 73728
     rows = [
         ("prefill on an empty L4 (0.197 ms/token)", 2004 * 0.197, "modelled from the measured speed (note 12 section 4)"),
-        ("KV copy at PCIe peak 25 GB/s", kv / 25e9 * 1e3, "modelled: config/hardware.yaml"),
+        ("KV copy at PCIe peak 25 GB/s", kv / 25e9 * 1e3, "modelled: configs/hardware.yaml"),
         ("KV copy at 12.7 GB/s (GPU to host probe)", kv / 12.7e9 * 1e3, "modelled from probe, note 19 section 10.1"),
         ("KV copy at 5.83 GB/s (GPU 0 to GPU 1 probe)", kv / 5.83e9 * 1e3, "modelled from probe, note 19 section 10.1"),
         ("transfer seen at the router, run 16d", 30.0, "measured, note 18 section 7.2 (about 0.03 s)"),

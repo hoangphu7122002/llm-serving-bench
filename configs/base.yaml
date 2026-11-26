@@ -1,0 +1,9 @@
+# Defaults of every experiment in configs/experiments/. An experiment file states only what it changes;
+# shared.config.load_experiment merges it on top of this file (nested mappings merge key by key).
+# Only keys whose absence already meant this value live here, so old full configs read the same.
+
+model: qwen3-4b          # configs/models.yaml key
+engine: sglang-default   # configs/engines/<name>.yaml preset (or an inline mapping)
+engine_args: {}          # engine flags on top of the preset
+prompts: corpus          # corpus (real text, data/corpus) | words (synthetic)
+seed: 0
