@@ -11,7 +11,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import polars as pl  # noqa: E402
 
-from workload.analysis.s5_sessions.domain import reusable_share, reusable_tokens, session_turns  # noqa: E402
+from workload.analysis.s5_sessions import reusable_share, reusable_tokens, session_turns  # noqa: E402
 
 CAP = 20  # turn counts / turn numbers ≥ CAP are pooled in one "CAP+" row
 

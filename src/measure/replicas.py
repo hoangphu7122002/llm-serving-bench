@@ -11,17 +11,17 @@ replica i = Engine(preset, …, env CUDA_VISIBLE_DEVICES=<gpus[i]>) on its own f
 python), log router.server.log, request log requests.router.jsonl. Start: every replica is launched at once
 (they load in parallel), then the router. Stop: router first, then the replicas (each its own process group).
 A real engine (kind != custom) needs n visible GPUs: checked before anything starts (fails in seconds).
-spec = experiment `replicas:` (gateway.domain.replica_spec).
+spec = experiment `replicas:` (gateway.policies.replica_spec).
 
 Policy pd (prefill / decode disaggregation, note 17): replica i also gets its role's SGLang flags
-(gateway.domain.role_engine_args: --disaggregation-mode, -transfer-backend, -bootstrap-port on a prefill, then
-the spec's role_args) and the spec's engine_env; logs replica<i>-<role>.server.log. Shared flags (FP8 KV, page
-size) stay identical on both sides, as SGLang requires. Once all is healthy, wait_ready sends ONE short
+(gateway.policies.role_engine_args: --disaggregation-mode, -transfer-backend, -bootstrap-port on a prefill,
+then the spec's role_args) and the spec's engine_env; logs replica<i>-<role>.server.log. Shared flags
+(FP8 KV, page size) stay identical on both sides, as SGLang requires. Once all is healthy, wait_ready sends ONE short
 request through the router: a broken KV transfer (no TCP transport in the Mooncake wheel, …) then fails the
 run in about a minute with both engines' log tails, instead of a 10-minute level of failed requests.
 vLLM engines (`"pd_protocol": "vllm"`, note 19): the role flag is --kv-transfer-config (kv_producer on a
 prefill, kv_consumer on a decode replica) and each replica also gets its own env
-(gateway.domain.role_engine_env: NIXL side channel port + i, VLLM_HOST_IP, Mooncake bootstrap port); the
+(gateway.policies.role_engine_env: NIXL side channel port + i, VLLM_HOST_IP, Mooncake bootstrap port); the
 protocol must match the preset's engine kind.
 """
 
@@ -35,7 +35,7 @@ from pathlib import Path
 
 import httpx
 
-from gateway.domain import replica_spec, role_engine_args, role_engine_env, router_args
+from gateway.policies import replica_spec, role_engine_args, role_engine_env, router_args
 from measure.engine import Engine, EngineError
 
 SRC = Path(__file__).resolve().parents[1]

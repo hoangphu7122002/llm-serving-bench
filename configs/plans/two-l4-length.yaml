@@ -6,7 +6,7 @@
 # Why: note 11 §A: on one L4 the standard misses are TTFT, and short requests miss mostly when a 4-8k prompt prefill (~1-1.4 s) is in front of them
 #   (head-of-line: 16-58 % misses with a long prefill pending vs ~2-3 % without). Splitting by length keeps long prefills off the short replica.
 #   Hypotheses and the work balance: docs/notes/16.
-# Rule (src/gateway/domain.py, policy length_aware): estimated prompt tokens = characters of all messages / 3.8 (corpus: rag 3.65, chat 3.85,
+# Rule (src/gateway/policies.py, policy length_aware): estimated prompt tokens = characters of all messages / 3.8 (corpus: rag 3.65, chat 3.85,
 #   code 4.2 chars per Qwen3 token) >= 3000 -> replica 0 ("long"), else replica 1 ("short"). On the assistant-mix spec (50k sampled sessions,
 #   note 16) ~29 % of requests are >= 3000 tokens and carry ~60 % of the prompt tokens: the long replica gets fewer requests but more prefill.
 #   A conversation that grows past 3000 moves once to the long replica and stays there (its prefix is cached on the short one only until then).

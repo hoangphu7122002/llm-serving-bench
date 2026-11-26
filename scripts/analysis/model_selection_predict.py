@@ -25,9 +25,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
-from predict.adapters import load_gpu  # noqa: E402
 from predict.capacity import decode_step_s, prefill_s  # noqa: E402
 from predict.engine_sim import SimRequest, attainment, simulate  # noqa: E402
+from predict.loaders import load_gpu  # noqa: E402
 from predict.model_spec import ModelSpec  # noqa: E402
 from shared.config import load_slos  # noqa: E402
 from shared.hf import fetch_config  # noqa: E402

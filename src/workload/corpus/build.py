@@ -1,6 +1,6 @@
 """Build the prompt corpora for the three request classes from public datasets.
 
-    make corpus   (= PYTHONPATH=src uv run python -m workload.corpus.adapters)
+    make corpus   (= PYTHONPATH=src uv run python -m workload.corpus.build)
     → data/corpus/{chat,rag,code,code_instructions}.jsonl
 
 Sources (see src/workload/README.md for versions and licenses):
@@ -20,7 +20,7 @@ import random
 import urllib.request
 from pathlib import Path
 
-from workload.corpus.domain import split
+from workload.corpus.split import split
 
 DATA_DIR = Path(__file__).resolve().parents[3] / "data"
 HF = "https://huggingface.co/datasets"
@@ -102,7 +102,7 @@ def build(n_per_class: int, seed: int) -> None:
 
 
 def load_corpus(corpus_dir: Path = DATA_DIR / "corpus", part: str | None = None) -> dict[str, list[str]]:
-    """Texts per class; part="load" / "eval" keeps one side of the held-out split (workload.corpus.domain)."""
+    """Texts per class; part="load" / "eval" keeps one side of the held-out split (workload.corpus.split)."""
     return {
         p.stem: split([json.loads(line)["text"] for line in p.read_text().splitlines()], part)
         for p in sorted(corpus_dir.glob("*.jsonl"))

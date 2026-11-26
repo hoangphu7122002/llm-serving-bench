@@ -1,4 +1,4 @@
-"""vLLM prefill / decode disaggregation, pure side (src/gateway/vllm_pd.py + its hooks in gateway/domain.py):
+"""vLLM prefill / decode disaggregation, pure side (gateway/vllm_pd.py + its hooks in gateway/policies.py):
 the replica spec, --kv-transfer-config per role, per-replica env, router flags, request bodies (note 19)."""
 
 import json
@@ -6,7 +6,7 @@ import json
 import pytest
 
 from gateway import vllm_pd
-from gateway.domain import bootstrap_ports, replica_spec, role_engine_args, role_engine_env, router_args
+from gateway.policies import bootstrap_ports, replica_spec, role_engine_args, role_engine_env, router_args
 
 PD = {"n": 2, "policy": "pd", "pd_protocol": "vllm"}
 

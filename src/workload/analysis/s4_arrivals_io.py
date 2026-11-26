@@ -11,7 +11,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import polars as pl  # noqa: E402
 
-from workload.analysis.s4_arrivals.domain import (  # noqa: E402
+from workload.analysis.s4_arrivals import (  # noqa: E402
     HOUR,
     MINUTE,
     bucket_counts,

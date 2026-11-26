@@ -25,7 +25,7 @@ from pathlib import Path
 
 import httpx
 
-from gateway.domain import replica_spec
+from gateway.policies import replica_spec
 from measure.engine import EngineError
 from measure.pd_vllm_matrix import (
     DEFAULT_PROMPT_TOKENS,

@@ -3,14 +3,14 @@
 import numpy as np
 import pytest
 
-from workload.analysis.s7_export_spec.adapters import model_z, validate
-from workload.analysis.s7_export_spec.domain import (
+from workload.analysis.s7_export_spec import (
     ks_statistic,
     render_yaml,
     request_mix,
     session_shares,
     turn_stats,
 )
+from workload.analysis.s7_export_spec_io import model_z, validate
 from workload.spec.spec import WorkloadSpec
 
 
@@ -71,7 +71,7 @@ def test_request_mix_fixes_code_and_keeps_chat_rag_ratio():
 
 
 def test_generated_think_time_matches_median_and_p90_targets():
-    from workload.analysis.s7_export_spec.domain import fit_truncated_lognormal
+    from workload.analysis.s7_export_spec import fit_truncated_lognormal
 
     think = (*fit_truncated_lognormal(103, 1032, 3600), 3600.0)  # what the exporter writes
     z = model_z(WorkloadSpec.from_yaml(_text(think)), "chat", 50_000)
@@ -83,7 +83,7 @@ def test_rag_and_code_are_single_turn_and_the_generated_request_mix_hits_the_tar
     import random
     from collections import Counter
 
-    from workload.analysis.s7_export_spec.domain import spec_mean_turns
+    from workload.analysis.s7_export_spec import spec_mean_turns
     from workload.spec.sampler import sample_session
 
     target = {"chat": 0.765, "rag": 0.135, "code": 0.10}
@@ -108,7 +108,7 @@ def test_rag_and_code_are_single_turn_and_the_generated_request_mix_hits_the_tar
 def test_truncated_lognormal_fit_reproduces_the_trace_think_time():
     # s6: gaps > 1 h are a new visit, so the trace's Z is truncated at 3600 s (median 103, p90 1032,
     # mean 351.5)
-    from workload.analysis.s7_export_spec.domain import fit_truncated_lognormal
+    from workload.analysis.s7_export_spec import fit_truncated_lognormal
 
     med, p90 = fit_truncated_lognormal(103, 1032, 3600)
     assert 110 < med < 125 and 1450 < p90 < 1650

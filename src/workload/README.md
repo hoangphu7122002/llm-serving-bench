@@ -34,7 +34,7 @@ Exact URLs, versions and licenses are recorded here when the download scripts ar
 ## Request traces (`make traces` → `data/traces/requests.parquet`, F3 step 0)
 
 Lengths and arrival times only (no text). One schema for all: `ts, source, kind, in_tok, out_tok, session_id,
-elapsed_s` (see `src/workload/traces/domain.py`).
+elapsed_s` (see `src/workload/traces/schema.py`).
 
 | Source | File / version | License | Rows (raw) | What we take |
 |---|---|---|---|---|

@@ -11,7 +11,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import polars as pl  # noqa: E402
 
-from workload.analysis.s2_classes.domain import (  # noqa: E402
+from workload.analysis.s2_classes import (  # noqa: E402
     CLASSES,
     RAG_MAX_OUT,
     RAG_MIN_PROMPT,

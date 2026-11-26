@@ -472,7 +472,7 @@ def build_validation(
 
     `replicas` = VALIDATE_REPLICAS (plans two-l4-*, G3): {"n": 2, "policy": "round_robin" | "least_loaded" |
     "length_aware" | "prefix_hash", "long_threshold_tokens": 3000, ...} → experiment `replicas:` (n copies of
-    the engine, one per GPU, behind the replica router; cli.run). Checked here (gateway.domain.replica_spec)
+    the engine, one per GPU, behind the replica router; cli.run). Checked here (gateway.policies.replica_spec)
     so a bad plan fails on the laptop. Combines with every level option above.
 
     `workers` = VALIDATE_WORKERS (K >= 1): the load generator runs the U users in K processes (search key
@@ -575,8 +575,8 @@ def build_validation(
 
 
 def replica_settings(spec: dict) -> dict:
-    """VALIDATE_REPLICAS → the experiment's `replicas:` (checked, defaults filled): see gateway/domain.py."""
-    from gateway.domain import replica_spec
+    """VALIDATE_REPLICAS → the experiment's `replicas:` (checked, defaults filled): gateway/policies.py."""
+    from gateway.policies import replica_spec
 
     try:
         return replica_spec(spec)
@@ -1038,7 +1038,7 @@ def run_quality_pack(
     """One engine at a time: start → quality pack → stop. Existing raw files are kept (resume).
     `only`: measure just these labels (the others are expected as reused raw files)."""
     from cli.quality import pack
-    from workload.corpus.adapters import DATA_DIR
+    from workload.corpus.build import DATA_DIR
 
     cfg = session_exp["quality"]
     raw = out_dir / "raw"

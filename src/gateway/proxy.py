@@ -38,7 +38,7 @@ from typing import IO, Protocol
 
 import httpx
 
-from gateway.domain import FAKE_BOOTSTRAP_HOST, Router, StreamWatch, with_bootstrap
+from gateway.policies import FAKE_BOOTSTRAP_HOST, Router, StreamWatch, with_bootstrap
 from gateway.vllm_pd_proxy import handle_vllm_pd
 
 PD_PROTOCOLS = ("sglang", "vllm", "vllm-mooncake")  # whose PD request flow (vllm*: gateway/vllm_pd_proxy.py)

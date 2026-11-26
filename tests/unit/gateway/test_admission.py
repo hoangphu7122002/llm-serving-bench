@@ -11,10 +11,10 @@ from fake_llm import FakeLLM
 
 import measure.metrics as m
 from cli.route import admit_of, parse_args
-from gateway.adapters import Proxy
-from gateway.domain import Router, replica_spec, router_args
+from gateway.policies import Router, replica_spec, router_args
+from gateway.proxy import Proxy
 from measure.client import stream_chat
-from report.domain import level_rows, reject_stats, repeat_level_rows, repeat_tier_rows
+from report.tables import level_rows, reject_stats, repeat_level_rows, repeat_tier_rows
 from shared.types import SLO, RequestRecord
 
 CAPS = {"max_in_flight_long": 2, "max_in_flight_short": 3}

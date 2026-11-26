@@ -5,8 +5,8 @@ import pytest
 
 from predict.hardware import GPU
 from predict.model_spec import ModelSpec
-from workload.analysis.s3_prefill_decode.adapters import HOUR, class_summary, hourly_sums, with_shares
-from workload.analysis.s3_prefill_decode.domain import dominant, prefill_share, token_cost
+from workload.analysis.s3_prefill_decode import dominant, prefill_share, token_cost
+from workload.analysis.s3_prefill_decode_io import HOUR, class_summary, hourly_sums, with_shares
 
 MODEL = ModelSpec(params=4_000_000_000, layers=36, kv_heads=8, head_dim=128)
 GPU_ = GPU("t", mem_bytes=24e9, bw_bytes_s=300e9, flops_bf16=121e12, flops_fp8=242e12)

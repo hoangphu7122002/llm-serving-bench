@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import argparse
 
-from workload.corpus.adapters import build
+from workload.corpus.build import build
 
 
 def main() -> None:

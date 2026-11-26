@@ -13,8 +13,8 @@ from pathlib import Path
 
 import polars as pl
 
-from workload.traces.adapters import DATA_DIR, download, normalize, summarize
-from workload.traces.domain import SOURCES
+from workload.traces.download import DATA_DIR, download, normalize, summarize
+from workload.traces.schema import SOURCES
 
 
 def main() -> None:

@@ -44,12 +44,12 @@ def stream_tokens(out: Path, corpus_dir: Path, hf_id: str) -> tuple[dict[str, in
     if cache.exists():
         d = json.loads(cache.read_text())
         return d["stream_tokens"], d["n_instructions"], d["source"]
-    from workload.corpus.adapters import load_corpus
+    from workload.corpus.build import load_corpus
 
     corpus = load_corpus(corpus_dir, part="load")
     n_instr = len(corpus["code_instructions"])
     try:
-        from workload.spec.adapters import load_tokenizer
+        from workload.spec.tokenizer import load_tokenizer
 
         tok = load_tokenizer(hf_id)
         lengths = {k: len(tok.encode("\n\n".join(corpus[k]))) for k in KINDS}

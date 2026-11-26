@@ -3,7 +3,7 @@
 How the repo is organized so that a person and an agent can code in it side by side. Two ideas carry it:
 
 1. **The top level groups by kind of thing** — code, config, ops scripts, results and docs don't mix.
-2. **Every code module is split by layer** — pure logic (`domain.py`, or a module listed in `PURE` of `tests/test_architecture.py`), the outside world (`adapters.py`, or `IO`), and one
+2. **Every code module is split by layer** — pure logic and the outside world, one concept per module (`PURE` / `IO` tables in `tests/test_architecture.py`; an I/O twin of a pure module ends in `_io`), and one
    entrypoint that wires them. Looking at a path tells you whether the file is safe to change without a GPU.
 
 Folders appear **when their first real file does** — entries marked *(planned)* don't exist yet.
@@ -26,12 +26,12 @@ llm-serving-bench/
 │   │                           #   analysis · run · probe · winner · answers · quality · route · pd_debug · pd_vllm_matrix · kv_reuse · best_case); the only place that
 │   │                           #   wires the parts
 │   ├── workload/               #   ① what simulated users send
-│   │   ├── traces/             #     domain.py (schema, sources, validity) · adapters.py (download, polars)
-│   │   ├── analysis/           #     one folder per trace-analysis step: s1_lengths/{domain,adapters}.py …
-│   │   ├── corpus/             #     domain.py (held-out split) · adapters.py (build data/corpus, load_corpus)
-│   │   ├── spec/               #     spec.py · sampler.py · prompts.py (pure) · adapters.py (HF tokenizer)
+│   │   ├── traces/             #     schema.py (sources, validity; pure) · download.py (download, normalize, polars)
+│   │   ├── analysis/           #     two modules per trace-analysis step: s1_lengths.py (pure) · s1_lengths_io.py (run) …
+│   │   ├── corpus/             #     split.py (held-out split; pure) · build.py (build data/corpus, load_corpus)
+│   │   ├── spec/               #     spec.py · sampler.py · prompts.py (pure) · tokenizer.py (HF tokenizer)
 │   │   └── README.md           #     data sources, versions, licenses
-│   ├── predict/                #   ② paper model (dense + MoE, tp): {hardware,model_spec,capacity,calibration,engine_sim}.py · adapters.py
+│   ├── predict/                #   ② paper model (dense + MoE, tp): {hardware,model_spec,capacity,calibration,engine_sim}.py · loaders.py
 │   │                           #     + {kv_stream,kv_reuse}.py: KV-reuse simulation (GPU / host pools, routing, PD; note 20)
 │   ├── measure/                #   ③ measurement, flat (pure / I/O side listed in tests/test_architecture.py): {metrics,search,users,little,pd_debug,best_case}.py ·
 │   │                           #     {client,engine,replicas,gpu,record,closed_loop,pd_debug_io,best_case_io}.py (replicas: N engines,
@@ -49,11 +49,11 @@ llm-serving-bench/
 │   │                           #     + embedding capacity probe alone on a GPU (PROBE_MODE embedding, note 29): embed.py ladder stats
 │   ├── quality/                #   ④ guardrail, flat: {compare,gsm8k,tasks,score,load_checks}.py (pure) ·
 │   │                           #     {logprobs,gsm8k_data,pack}.py (I/O) — quality pack: docs/ops/quality-pack.md
-│   ├── report/                 #   ⑤ one page per GPU session: domain.py (tables, verdicts) · adapters.py (figure, md)
+│   ├── report/                 #   ⑤ one page per GPU session: tables.py (tables, verdicts; pure) · page.py (figure, md)
 │   ├── shared/                 #   types.py (PURE: RequestRecord · SLO · …) · config.py · hf.py
-│   ├── gateway/                #   replica router (G3, note 16): domain.py (policies round_robin · least_loaded ·
+│   ├── gateway/                #   replica router (G3, note 16): policies.py (policies round_robin · least_loaded ·
 │   │                           #     length_aware · prefix_hash · pd = prefill/decode disaggregation, note 17) ·
-│   │                           #     adapters.py (asyncio HTTP proxy, streams SSE; pd: SGLang bootstrap protocol);
+│   │                           #     proxy.py (asyncio HTTP proxy, streams SSE; pd: SGLang bootstrap protocol);
 │   │                           #     vllm_pd.py (PURE: vLLM PD spec, --kv-transfer-config, bodies) · vllm_pd_proxy.py
 │   │                           #     (vLLM's PD flows: NIXL prefill-then-decode, Mooncake concurrent; note 19);
 │   │                           #     admission control (length_aware `admit`: per-group in-flight cap → 503 +
@@ -152,7 +152,7 @@ llm-serving-bench/
 ## 2. Layers and dependency rules (enforced by `tests/test_architecture.py`)
 
 ```
-shared/types  ◄──  pure (domain.py | PURE)  ◄──  I/O (adapters.py | IO)  ◄──  cli/
+shared/types  ◄──  pure (PURE)  ◄──  I/O (IO)  ◄──  cli/
                          ▲                                  ▲
                other features' domain             shared/config · shared/hf (I/O)
 ```
@@ -179,8 +179,8 @@ In practice:
 | A procedure I'll repeat | `docs/ops/runbook-*.md` |
 | A finished step (what, result, why) | one section in `docs/CHANGELOG.md` |
 | Something I just understood / an experiment's takeaway (with the command to re-run it) | `docs/notes/NN-*.md` |
-| Pure logic | `src/<area>/<feature>/domain.py`, or a new module in a flat package listed in `PURE` + a test in `tests/unit/<area>/` |
-| Code that touches HTTP, processes, files, git, the Hub | `src/<area>/<feature>/adapters.py` (+ integration test if it spawns something) |
+| Pure logic | a module named for its concept, listed in `PURE` + a test in `tests/unit/<area>/` |
+| Code that touches HTTP, processes, files, git, the Hub | a module listed in `IO` (`X_io.py` if it is the twin of pure `X.py`) (+ integration test if it spawns something) |
 | A new command | `src/cli/<command>.py` + a `make` target |
 | Engine flags for a preset | `configs/engines/<name>.yaml` |
 | One experiment (model, engine, GPUs, workload, SLO, search) | `configs/experiments/<name>.yaml` |

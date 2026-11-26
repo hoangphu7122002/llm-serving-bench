@@ -10,7 +10,7 @@ from workload.spec.prompts import PromptBuilder
 
 def test_exact_length_holds_with_the_real_qwen3_tokenizer():
     """Decode → re-encode can merge tokens at the cut; the builder must still hit n."""
-    from workload.spec.adapters import load_tokenizer
+    from workload.spec.tokenizer import load_tokenizer
 
     try:
         tok = load_tokenizer("Qwen/Qwen3-4B-Instruct-2507")

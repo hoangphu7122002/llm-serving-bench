@@ -4,8 +4,8 @@ import numpy as np
 import polars as pl
 import pytest
 
-from workload.analysis.s2_classes.adapters import class_expr, length_table, sensitivity, shares
-from workload.analysis.s2_classes.domain import agreement, classify, kmeans
+from workload.analysis.s2_classes import agreement, classify, kmeans
+from workload.analysis.s2_classes_io import class_expr, length_table, sensitivity, shares
 
 LF = pl.LazyFrame(
     {

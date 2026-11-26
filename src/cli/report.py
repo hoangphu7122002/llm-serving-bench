@@ -11,7 +11,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from report.adapters import build_report
+from report.page import build_report
 
 
 def main() -> None:

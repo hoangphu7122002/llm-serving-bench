@@ -11,8 +11,8 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import polars as pl  # noqa: E402
 
-from workload.analysis.s5_sessions.domain import session_turns  # noqa: E402
-from workload.analysis.s6_think_time.domain import (  # noqa: E402
+from workload.analysis.s5_sessions import session_turns  # noqa: E402
+from workload.analysis.s6_think_time import (  # noqa: E402
     BUCKETS,
     MAX_GAP_S,
     keep_mask,

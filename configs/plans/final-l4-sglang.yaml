@@ -10,7 +10,7 @@
 #   users start mid-think) with another seed = another request stream (other prompts, think times, order). One engine start; levels ascending, the
 #   3 seeds of a level one after the other; files levels/rep<seed>_U=<n>.* (never levels/U=*). 6 level-runs x ~12.5 min = ~75 min + engine start ~3 min.
 # Report (cli.report, "Final configuration"): per level and tier mean +- sd, min / max; per class mean +- sd; verdict "capacity edge holds / fails"
-#   with the rule  mean - sd >= 0.90 -> holds (document: src/report/domain.py edge_verdict); client-lag warning if the load generator lags (p99 > 50 ms).
+#   with the rule  mean - sd >= 0.90 -> holds (document: src/report/tables.py edge_verdict); client-lag warning if the load generator lags (p99 > 50 ms).
 # Deadline: deadline_guard + deadline_stop: no repeat starts when it would not end margin_s (600 s) before the session deadline; the run then ends
 #   "ok-partial" and the report shows what was measured ("k of 3 repeats"); the highest level loses its repeats first.
 # Reused (not measured again): #4's winner config and env (VALIDATE_FROM). Not reused: single-run levels of notes 10 / 11 (other seeds, so they would

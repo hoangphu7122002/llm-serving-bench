@@ -1094,7 +1094,7 @@ def test_two_l4_pd_engine_flags_exist_in_the_recorded_sglang_help():
     import json
     from pathlib import Path
 
-    from gateway.domain import TRANSFER_BACKENDS, role_engine_args
+    from gateway.policies import TRANSFER_BACKENDS, role_engine_args
 
     root = Path(__file__).parents[3]
     help_text = (root / "results/runs/20261009-1254_session4_quant-cache/sglang-help.txt").read_text()
@@ -1176,7 +1176,7 @@ def test_pd_debug_nixl_plan_is_separate_and_every_variant_is_gated_on_the_nixl_i
 def test_pd_debug_engine_flags_exist_in_the_recorded_sglang_help():
     from pathlib import Path
 
-    from gateway.domain import role_engine_args
+    from gateway.policies import role_engine_args
 
     root = Path(__file__).parents[3]
     help_text = (root / "results/runs/20261009-1254_session4_quant-cache/sglang-help.txt").read_text()

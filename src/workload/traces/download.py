@@ -1,7 +1,7 @@
 """F3 step 0: download the request traces, normalize them into one Parquet table (cli/traces.py).
 
     → data/traces/raw/<source>.csv           downloaded once (~2 GB in total), kept for re-runs
-    → data/traces/requests.parquet           one row per request, schema in workload/traces/domain.py
+    → data/traces/requests.parquet           one row per request, schema in workload/traces/schema.py
 
 Sources, versions and licenses: src/workload/README.md. ShareGPT sessions are handled in step 5.
 """
@@ -14,7 +14,7 @@ from pathlib import Path
 
 import polars as pl
 
-from workload.traces.domain import COLUMNS, SOURCES
+from workload.traces.schema import COLUMNS, SOURCES
 
 DATA_DIR = Path(__file__).resolve().parents[3] / "data" / "traces"
 

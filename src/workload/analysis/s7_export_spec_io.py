@@ -9,9 +9,9 @@ import numpy as np
 import polars as pl
 
 from shared.paths import SPECS_DIR
-from workload.analysis.s2_classes.adapters import class_expr
-from workload.analysis.s6_think_time.domain import MAX_GAP_S
-from workload.analysis.s7_export_spec.domain import (
+from workload.analysis.s2_classes_io import class_expr
+from workload.analysis.s6_think_time import MAX_GAP_S
+from workload.analysis.s7_export_spec import (
     fit_truncated_lognormal,
     ks_statistic,
     render_yaml,

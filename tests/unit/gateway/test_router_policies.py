@@ -1,9 +1,9 @@
-"""Replica router policies (src/gateway/domain.py): round robin, least loaded, length aware, prefix hash,
+"""Replica router policies (src/gateway/policies.py): round robin, least loaded, length aware, prefix hash,
 pd."""
 
 import pytest
 
-from gateway.domain import (
+from gateway.policies import (
     RequestInfo,
     Router,
     bootstrap_ports,
@@ -345,7 +345,7 @@ def test_role_engine_args_override_the_shared_flags_per_role_and_default_to_noth
 
 
 def test_stream_watch_judges_a_forwarded_answer():
-    from gateway.domain import StreamWatch
+    from gateway.policies import StreamWatch
 
     def run(*pieces):
         w = StreamWatch()

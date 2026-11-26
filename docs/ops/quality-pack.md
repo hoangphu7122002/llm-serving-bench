@@ -16,7 +16,7 @@ every `*.jsonl` of the directory; the label comes from each file's `meta` line.
 
 ## Ground truth: the held-out corpus
 
-`workload.corpus.domain.split`: a text is **held out** when `sha1(text) % 10 == 0` (~10 % of every class).
+`workload.corpus.split.split`: a text is **held out** when `sha1(text) % 10 == 0` (~10 % of every class).
 Load tests use `load_corpus(part="load")`, quality checks `part="eval"` — the two never overlap, and the split
 needs no stored index (the HF data tag `v1` fixes the texts). Each task takes its truth from the data itself
 (`src/quality/tasks.py`), so most metrics score an engine on its own, not only against bf16.

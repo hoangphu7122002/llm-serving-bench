@@ -4,8 +4,8 @@ import numpy as np
 import polars as pl
 import pytest
 
-from workload.analysis.s5_sessions.adapters import plot_sessions, sessions_table, with_turns
-from workload.analysis.s5_sessions.domain import reusable_share, reusable_tokens, session_turns
+from workload.analysis.s5_sessions import reusable_share, reusable_tokens, session_turns
+from workload.analysis.s5_sessions_io import plot_sessions, sessions_table, with_turns
 
 # session a: 3 turns (given out of order) · session b: 1 turn
 LF = pl.LazyFrame(

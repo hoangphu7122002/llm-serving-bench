@@ -122,9 +122,9 @@ def _prompts(exp: dict, model_entry: dict | None, spec: WorkloadSpec | None = No
 def _text_prompts(exp: dict, model_entry: dict | None):
     if exp.get("prompts", "corpus") == "words":
         return WordPrompts()
-    from workload.corpus.adapters import load_corpus
-    from workload.spec.adapters import load_tokenizer
+    from workload.corpus.build import load_corpus
     from workload.spec.prompts import PromptBuilder
+    from workload.spec.tokenizer import load_tokenizer
 
     tokenizer = load_tokenizer(model_entry.get("config_from", model_entry["hf_id"]))
     return PromptBuilder(tokenizer, load_corpus(part="load"))

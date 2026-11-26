@@ -43,7 +43,7 @@ src/                     PYTHONPATH=src, not installed — map: src/README.md
 ├─ predict/              ② paper model          ├─ measure/   ③ real measurement
 ├─ quality/              ④ quality guardrail    └─ shared/    types (pure) · config · HF
 ├─ ops/                  GPU vendors (lightning · modal · dynamo), run as scripts; science never imports ops
-   flat, one concept per module; pure (domain.py · PURE) vs I/O (adapters.py · IO, twin = X_io.py): test_architecture
+   flat, one concept per module; pure (PURE) vs I/O (IO, twin of X.py = X_io.py): tests/test_architecture.py
 tests/  unit/<area>/ (pure, fast) · integration/<area>/ (processes, git, network) · fakes/ · test_architecture.py
 configs/  WHAT TO RUN — base.yaml (experiment defaults) · experiments/ (diff-only) · plans/ · engines/ · hardware ·
           models · slo     workloads/specs/
@@ -103,7 +103,7 @@ RunPod as fallback. AWS Studio `inference-devbox` = free-CPU fallback.
 ## Coding conventions
 
 - Python 3.12 via `uv`; type hints; `ruff` (line length 110). Tests first for domain logic (TDD).
-- New pure logic → `<feature>/domain.py` (or a module listed in `PURE`); anything touching HTTP, processes, files, git or the Hub → `<feature>/adapters.py`;
+- New pure logic → a module named for its concept, listed in `PURE`; anything touching HTTP, processes, files, git or the Hub → a module listed in `IO` (`X_io.py` beside pure `X.py`);
   a new command → `cli/<command>.py` + a make target.
 - Every command has `--help` and a docstring stating purpose and outputs.
 - Scripts are **idempotent + resumable** and write results **incrementally** — free-tier Studios restart every 4 h.

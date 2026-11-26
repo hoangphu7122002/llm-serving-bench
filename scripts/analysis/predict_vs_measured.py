@@ -25,7 +25,6 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(Path(__file__).parent))
 import levels as lv  # noqa: E402
 
-from predict.adapters import load_gpu, load_model_spec  # noqa: E402
 from predict.calibration import (  # noqa: E402
     decode_overhead_from_tpot,
     prefill_eff_from_slope,
@@ -33,6 +32,7 @@ from predict.calibration import (  # noqa: E402
 )
 from predict.capacity import decode_step_s, kv_capacity_tokens, predict_users, prefill_s  # noqa: E402
 from predict.engine_sim import SimRequest, attainment, simulate  # noqa: E402
+from predict.loaders import load_gpu, load_model_spec  # noqa: E402
 from predict.model_spec import ModelSpec  # noqa: E402
 from shared.config import load_slos  # noqa: E402
 

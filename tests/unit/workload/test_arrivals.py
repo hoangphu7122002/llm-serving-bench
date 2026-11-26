@@ -3,13 +3,13 @@
 import numpy as np
 import pytest
 
-from workload.analysis.s4_arrivals.adapters import arrival_table, plot_arrivals
-from workload.analysis.s4_arrivals.domain import (
+from workload.analysis.s4_arrivals import (
     bucket_counts,
     hour_of_day_profile,
     interarrival_cv,
     peak_factor,
 )
+from workload.analysis.s4_arrivals_io import arrival_table, plot_arrivals
 
 
 def test_bucket_counts_include_empty_buckets():

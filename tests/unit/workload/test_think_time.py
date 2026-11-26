@@ -4,8 +4,8 @@ import numpy as np
 import polars as pl
 import pytest
 
-from workload.analysis.s6_think_time.adapters import pair_times, plot_think, think_table
-from workload.analysis.s6_think_time.domain import keep_mask, summarize, think_times
+from workload.analysis.s6_think_time import keep_mask, summarize, think_times
+from workload.analysis.s6_think_time_io import pair_times, plot_think, think_table
 
 # session a (given out of order): 10+5 → next at 25 (Z=10) → 25+5=30 → next at 100 (Z=70)
 # session b: starts 0, takes 50 s, next at 20 → Z=-30 (overlap)

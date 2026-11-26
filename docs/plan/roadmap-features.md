@@ -134,8 +134,8 @@ Steps 0–1 are merged (PR #2, #3). Remaining steps, one PR each:
 | `f3-s7-export-spec` | Write `workloads/specs/assistant-mix.yaml` from s2 (shares, lognormal median / p90 per class), s5 (turns), s6 (think time); validate generated sessions against the traces (KS test on in / out per class) | s2, s3, s4, s6 | updated spec + `validation.csv` | `WorkloadSpec.from_yaml` loads it; KS statistic per class reported |
 
 **Rules for every task**
-- Folder: `src/workload/analysis/s<N>_<name>/` with `domain.py` (pure rules: thresholds, formulas — no polars,
-  numpy allowed) and `adapters.py` (polars + matplotlib) that defines `run(traces: Path, out: Path)`.
+- Files: `src/workload/analysis/s<N>_<name>.py` (pure rules: thresholds, formulas — no polars,
+  numpy allowed) and `s<N>_<name>_io.py` (polars + matplotlib) that defines `run(traces: Path, out: Path)`.
   `make analysis STEP=<name>` discovers it — **do not edit `src/cli/analysis.py` or the Makefile**.
 - Tests: `tests/unit/workload/test_<name>.py` on a few hand-made rows (see `test_lengths.py`).
 - Run the step on the full data before opening the PR; commit its `results/traces/*` outputs.

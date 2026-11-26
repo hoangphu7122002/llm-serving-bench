@@ -16,7 +16,7 @@ Cache model (simplified on purpose, see note 20 §limits):
   "write_back" (only what the GPU evicts goes to host). One per GPU (capacity split evenly) or one shared.
 - PD: only the prefill GPUs hold a cache (decode GPUs get the full KV by transfer and keep nothing); the
   route policy picks among the prefill GPUs.
-- Routing: round_robin / prefix_hash as in gateway.domain.Router; least_loaded is NOT modelled (no load):
+- Routing: round_robin / prefix_hash as in gateway.policies.Router; least_loaded is NOT modelled (no load):
   "random" stands in for it (it ignores the session like least_loaded does); length_aware = long prompts
   (>= threshold) to the first long_gpus, short ones to the rest, random inside a group.
 - No queueing feedback: hits do not change when requests arrive (the stream is fixed, paired across configs).
@@ -29,7 +29,7 @@ import random
 import zlib
 from dataclasses import dataclass, field
 
-from gateway.domain import RequestInfo, Router
+from gateway.policies import RequestInfo, Router
 from predict.kv_stream import KvRequest, Segment
 
 ROUTES = ("round_robin", "prefix_hash", "random", "length_aware")

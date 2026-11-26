@@ -1,7 +1,7 @@
 """PD debug matrix (session 16b, docs/notes/18): which KV-transfer setting survives load on 2 x L4? PURE.
 
 The plan param PD_DEBUG (JSON) names a list of variants; each is one prefill + one decode engine (policy pd,
-gateway.domain) started fresh, probed through the router, then stopped:
+gateway.policies) started fresh, probed through the router, then stopped:
 
     {"replicas": {...pd replica spec shared by every variant...},
      "engine_args": {"disable-cuda-graph": true, ...},   # over the experiment's flags, every variant
@@ -22,7 +22,7 @@ import json
 import re
 from statistics import median
 
-from gateway.domain import replica_spec
+from gateway.policies import replica_spec
 
 VARIANT_KEYS = {
     "name",
@@ -104,7 +104,7 @@ def probe_settings(spec: dict | None, quick: bool = False) -> dict:
 
 
 def variants(spec: dict) -> list[dict]:
-    """The plan's variants, checked and filled: each gets its own full replica spec (gateway.domain), its
+    """The plan's variants, checked and filled: each gets its own full replica spec (gateway.policies), its
     engine flags (shared `engine_args`, then the variant's), its environment (shared `replicas.engine_env`,
     then the variant's `env`). Names are unique and safe as directory names."""
     base = dict(spec.get("replicas") or {})

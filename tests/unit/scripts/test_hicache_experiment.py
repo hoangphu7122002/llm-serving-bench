@@ -257,7 +257,7 @@ def test_a_run_without_cache_report_has_no_hit_and_no_verdict():
 
 
 def test_the_report_shows_the_prefix_hit_of_every_repeat_only_when_measured():
-    from report.domain import repeat_level_rows
+    from report.tables import repeat_level_rows
 
     base = {"users": 260, "attainment": {"standard": 0.9}, "n": 100}
     head, rows = repeat_level_rows(

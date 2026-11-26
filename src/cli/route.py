@@ -11,7 +11,7 @@
     admission control (length_aware, note 16 §9.2): --max-in-flight-long N --max-in-flight-short M
     [--retry-after-s 3]: a request whose group is at its cap gets 503 + Retry-After (no upstream call)
 
-Policies: round_robin · least_loaded · length_aware · prefix_hash · pd (src/gateway/domain.py). The load
+Policies: round_robin · least_loaded · length_aware · prefix_hash · pd (src/gateway/policies.py). The load
 generator points at http://<host>:<port> unchanged; streaming passes through. In a capacity run the launcher
 (measure/replicas.py, experiment key `replicas:`) starts this itself.
 Outputs: none besides the optional --log (JSONL, one line per request) and GET /router/stats.
@@ -26,8 +26,7 @@ import contextlib
 import signal
 from pathlib import Path
 
-from gateway.adapters import PD_PROTOCOLS, Proxy, serve
-from gateway.domain import (
+from gateway.policies import (
     DEFAULT_CHARS_PER_TOKEN,
     DEFAULT_RETRY_AFTER_S,
     DEFAULT_STICKY_MARGIN,
@@ -36,6 +35,7 @@ from gateway.domain import (
     WITHIN_GROUP,
     Router,
 )
+from gateway.proxy import PD_PROTOCOLS, Proxy, serve
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:

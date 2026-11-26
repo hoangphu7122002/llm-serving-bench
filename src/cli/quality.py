@@ -32,7 +32,7 @@ from quality.gsm8k import gold_answer, is_correct, prompt_for
 from quality.logprobs import greedy_positions
 from quality.score import markdown, score_all
 from quality.tasks import Task, build_tasks
-from workload.corpus.adapters import DATA_DIR
+from workload.corpus.build import DATA_DIR
 
 
 async def run_kl(
@@ -74,7 +74,7 @@ async def run_gsm8k(
 
 def _kl_prompts(n: int, seed: int, max_chars: int = 2000) -> list[str]:
     """Real text from each class corpus, truncated — content matters here, exact token length doesn't."""
-    from workload.corpus.adapters import load_corpus
+    from workload.corpus.build import load_corpus
 
     corpus, rng = load_corpus(part="eval"), random.Random(seed)
     kinds = [k for k in ("chat", "rag", "code") if k in corpus]
@@ -82,7 +82,7 @@ def _kl_prompts(n: int, seed: int, max_chars: int = 2000) -> list[str]:
 
 
 def _tasks(corpus_dir: Path, n: int, seed: int) -> list[Task]:
-    from workload.corpus.adapters import load_corpus
+    from workload.corpus.build import load_corpus
 
     return build_tasks(load_corpus(corpus_dir, part="eval"), n, seed)
 

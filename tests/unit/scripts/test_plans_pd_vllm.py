@@ -78,7 +78,7 @@ def test_every_matrix_variant_is_a_valid_vllm_pd_spec_and_the_key_ones_come_firs
 def test_the_plans_flags_are_real_vllm_0_30_0_flags():
     """The flags the plans give vLLM are exactly these (EngineArgs of v0.30.0, verified in its arg_utils.py;
     the image check greps --help for them)."""
-    from gateway.domain import role_engine_args
+    from gateway.policies import role_engine_args
 
     s = steps.replica_settings(json.loads(steps.load_plan("pd-debug-vllm")["params"]["VALIDATE_REPLICAS"]))
     flags = {k for i in range(2) for k in role_engine_args(s, i)}
