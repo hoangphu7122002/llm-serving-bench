@@ -187,9 +187,15 @@ def test_mpi_sysroot_script_uses_the_box_ubuntu_and_never_installs_on_the_host()
 
 def test_trtllm_sessions_find_the_extracted_openmpi_and_the_others_do_not_see_it(box, cfg):
     lib = f"{cfg['root']}/home/sysroot/usr/lib/x86_64-linux-gnu"
+    root = f"{cfg['root']}/home/sysroot"
     s = box.session_script(cfg, "p", "1", "x", [0], hours=1, commit="c", dirty=False, mpi=True)
     assert f'export LD_LIBRARY_PATH="{lib}:${{LD_LIBRARY_PATH:-}}"' in s
-    assert f"export OPAL_PREFIX={lib}/openmpi" in s
+    # Debian's layout relocates only with every OPAL_* dir set (tried on the box 2026-11-27: mpi4py size 1)
+    for line in (f"export OPAL_PREFIX={root}/usr", f"export OPAL_SYSCONFDIR={root}/etc/openmpi",
+                 f"export OPAL_PKGDATADIR={root}/usr/share/openmpi",
+                 f"export OPAL_PKGLIBDIR={lib}/openmpi/lib/openmpi3",
+                 f'export PATH="{root}/usr/bin:$PATH"', "export OMPI_MCA_mtl=^psm"):  # fmt: skip
+        assert line in s
     other = box.session_script(cfg, "p", "1", "x", [0], hours=1, commit="c", dirty=False)
     assert "sysroot" not in other  # Debian UCX / hwloc must not shadow the SGLang / vLLM wheels
 

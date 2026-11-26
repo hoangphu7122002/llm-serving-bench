@@ -87,7 +87,7 @@ elif [ "$ENGINE" = trtllm ]; then
     MPI_LIB="${MPI_SYSROOT:-/nonexistent}/usr/lib/x86_64-linux-gnu"
     if ls "$MPI_LIB"/libmpi.so* >/dev/null 2>&1; then
       log "OpenMPI from MPI_SYSROOT ($MPI_LIB)"
-      export LD_LIBRARY_PATH="$MPI_LIB:${LD_LIBRARY_PATH:-}" OPAL_PREFIX="$MPI_LIB/openmpi"
+      export LD_LIBRARY_PATH="$MPI_LIB:${LD_LIBRARY_PATH:-}" OPAL_PREFIX="$MPI_SYSROOT/usr"
     elif ! ldconfig -p 2>/dev/null | grep -q libmpi.so && [ "${NO_SUDO:-0}" = 1 ]; then
       log "trtllm install FAILED: libmpi missing and NO_SUDO=1 (ask the box owner to apt install libopenmpi-dev)"
       exit 3
