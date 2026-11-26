@@ -90,7 +90,7 @@ def test_trtllm_parity_replays_30e_seed_0_after_a_smoke_gate():
     plan = steps.load_plan("l40s-box-parity-trtllm")
     p = plan["params"]
     assert plan["steps"][:3] == ["record", "smoke", "validate"]
-    assert p["VALIDATE_USERS"] == "1350,1518"  # seed 0 = the same request stream as 30e (0.950 / 0.933)
+    assert p["VALIDATE_USERS"] == "450,1350,1518"  # warm level, then 30e seed 0 (0.950 / 0.933)
     assert p["SMOKE_MODELS"] == "qwen3-4b-fp8" and float(p["SMOKE_MAX_TPOT_S"]) == 0.05
 
 
@@ -108,4 +108,6 @@ def test_parity_plans_warm_the_engine_with_a_low_level_first():
     for name in ("l40s-box-parity", "l40s-box-parity-vllm"):
         p = steps.load_plan(name)["params"]
         assert json.loads(p["VALIDATE_REPEATS"])["levels"][0] == 450
+    # 40g: TRT-LLM's first level stayed cold on a rerun too (disk caches warm), so it is not a disk effect
+    assert steps.load_plan("l40s-box-parity-trtllm")["params"]["VALIDATE_USERS"].split(",")[0] == "450"
 

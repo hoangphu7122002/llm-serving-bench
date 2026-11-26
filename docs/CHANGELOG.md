@@ -2144,3 +2144,10 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 
 - **Why:** Step 215 fixed `_lib.sh`, but two Python cleanups still matched box-wide: `pd_vllm_matrix_io.cleanup` ran `pkill -f vllm.entrypoints|VLLM::|cli.route`, and `pd_debug_io.leftovers` SIGKILLed every `pgrep -af` match. Both were Modal-only so far, but they would kill another team's engines on a shared box.
 - **Did:** `leftovers` keeps only processes whose `/proc/<pid>/environ` carries our `SESSION_ID` (no SESSION_ID → nothing); `kill_leftovers` takes the pattern; `pd_vllm_matrix_io.cleanup` uses it (no `pkill`). Tests with fake pgrep / environ. Unit 1005 passed.
+
+## Step 222 — 40a / 40e reruns pass parity; TRT-LLM plan gets the warm level too (2026-11-27)
+
+- **40a SGLang (run 0454, U 450 first):** standard 0.999 / 0.967 / 0.934 at U 450 / 1350 / 1434 vs Modal 1.00 / 0.982 / 0.914 (−0.001 / −0.015 / +0.020). box_guard `clean`. **Pass.**
+- **40e vLLM (run 0528, U 450 first):** 0.999 / 0.977 / 0.955 at U 450 / 1350 / 1518 vs Modal 1.00 / 0.985 / 0.959 (−0.001 / −0.008 / −0.004). box_guard `clean`. **Pass.**
+- **40g TRT-LLM rerun (run 0602, unchanged plan):** 0.927 / 0.927 at U 1350 / 1518 vs 30e 0.950 / 0.933 (−0.023 / −0.006). Minute-0 TTFT p90 at U 1350 is 5.5 s again (then 0.4 s) although every disk cache was warm: the cold start is the engine, not the disk. box_guard `interference`: one `foreign_pid` sample (722 MiB) at engine stop (06:27:15), the MPI worker after the session's tree was gone.
+- **Did:** `l40s-box-parity-trtllm` measures U 450 first (`VALIDATE_USERS: 450,1350,1518`, seed 0 stays the 30e stream).
