@@ -105,9 +105,22 @@ def _env_lines(cfg: dict) -> list[str]:
 
 
 def _mpi_lines(cfg: dict) -> list[str]:
-    """OpenMPI from the sysroot, TRT-LLM plans only (Debian UCX / hwloc must not shadow other wheels)."""
-    lib = f"{sysroot(cfg)}/usr/lib/x86_64-linux-gnu"
-    return [f'export LD_LIBRARY_PATH="{lib}:${{LD_LIBRARY_PATH:-}}"', f"export OPAL_PREFIX={lib}/openmpi"]
+    """OpenMPI from the sysroot, TRT-LLM plans only (Debian UCX / hwloc must not shadow other wheels).
+    Debian's layout relocates only with every OPAL_* dir set (box, 2026-11-27: mpi4py COMM_WORLD size 1)."""
+    return [f"export {k}" for k in _mpi_env(sysroot(cfg))]
+
+
+def _mpi_env(root: str) -> list[str]:
+    lib = f"{root}/usr/lib/x86_64-linux-gnu"
+    return [
+        f'LD_LIBRARY_PATH="{lib}:${{LD_LIBRARY_PATH:-}}"',
+        f'PATH="{root}/usr/bin:$PATH"',  # orted for the singleton MPI_Init
+        f"OPAL_PREFIX={root}/usr",
+        f"OPAL_SYSCONFDIR={root}/etc/openmpi",
+        f"OPAL_PKGDATADIR={root}/usr/share/openmpi",
+        f"OPAL_PKGLIBDIR={lib}/openmpi/lib/openmpi3",
+        "OMPI_MCA_mtl=^psm",  # no InfiniPath library on the box
+    ]
 
 
 def plan_needs_mpi(plan: str) -> bool:
