@@ -1,6 +1,6 @@
 # Fact-check: Chapter 8 system figures and text against the code (CHANGELOG Step 171)
 
-Checked on 2026-10-24 against `endpoint/` in this worktree, not against note 33. "CH" = CHANGELOG. Verdict: ok = matches the source; fixed = the chapter text was changed to match; fig-note = the PNG differs from the code and the LaTeX caption says so (PNGs not regenerated).
+Checked on 2026-10-24 against the serving code (now `src/serve/`, `configs/serve/`, `src/ops/serve/`) in this worktree, not against note 33. "CH" = CHANGELOG. Verdict: ok = matches the source; fixed = the chapter text was changed to match; fig-note = the PNG differs from the code and the LaTeX caption says so (PNGs not regenerated).
 
 ## Figures inserted (docs/report/figures/system/*-color.png)
 
@@ -23,7 +23,7 @@ Checked on 2026-10-24 against `endpoint/` in this worktree, not against note 33.
 
 | # | Claim in text or caption | Source | Verdict |
 |---|---|---|---|
-| 1 | No LiteLLM; own gateway | `endpoint/src/core/gateway/`; no LiteLLM import in `endpoint/src` | ok (text already said so) |
+| 1 | No LiteLLM; own gateway | `src/serve/core/gateway/`; no LiteLLM import in `src/serve/` | ok (text already said so) |
 | 2 | No Postgres; batch state in Redis or DynamoDB | `adapters/redis_batches.py`, `dynamo_batches.py` | ok |
 | 3 | AWS: no load balancer, web server, container service or VPC; two Lambda Function URLs | Terraform resource list: 2 x `aws_lambda_function_url` (gateway, batch_api), no `aws_lb`, ECS or VPC resource | fixed (added) |
 | 4 | AWS gateway has no queue (T = 0), 90 s wait only for an empty pool | `deploy/aws/terraform/configs/gateway.yaml.tftpl`: `queue_timeout_s: 0`, `cold_start_timeout_s: 90` | ok |
@@ -42,12 +42,12 @@ Checked on 2026-10-24 against `endpoint/` in this worktree, not against note 33.
 | 17 | Health probe is design only | no probe of replicas in `core/gateway/`; `aws_scaler.py` counts ASG health only | ok (stated in 8.9) |
 | 18 | Batch API, worker, sweeper, SQS, DLQ built | `core/batch/`, `apps/batch_api/`, `apps/batch_worker/`, `adapters/sqs_tasks.py`; `storage.tf` `tasks_dlq`; CH steps 128, 131, 150, 151 | ok |
 | 19 | Batch retry: 4 attempts, backoff 2 x 2^(n-1) s capped at 60 s, full jitter | `core/batch/retry.py` (`max_attempts=4, base_s=2.0, cap_s=60.0`) | ok |
-| 20 | Redrive (DLQ back to queue) design only | no such code in `endpoint/src`; `storage.tf` `redrive_policy` only sends crashed messages to the DLQ | ok |
+| 20 | Redrive (DLQ back to queue) design only | no such code in `src/serve/`; `storage.tf` `redrive_policy` only sends crashed messages to the DLQ | ok |
 | 21 | DLQ e-mail alarm exists on AWS, not on the laptop stack | `deploy/aws/terraform/alarms.tf` (`aws_cloudwatch_metric_alarm.dlq` to SNS e-mail); no alert in `config/prometheus/` for the DLQ | fixed; differs from CH Step 171 and fig-seq-batch-b ("DLQ alert design only"); captions say so |
 | 22 | Checks deployed llm-short only; llm-long and embed are routes of the example configuration | `config/modal/gateway.tmpl.yaml` (llm-short only); `config/example.yaml` routes | ok |
-| 23 | VLM pool measured alone on one L4, no route in the endpoint | note 28 (350 users SGLang, 0.971 ± 0.038 three seeds); CH Step 114; no `vlm` route in `endpoint/config` (only a Prometheus rule test) | ok |
+| 23 | VLM pool measured alone on one L4, no route in the endpoint | note 28 (350 users SGLang, 0.971 ± 0.038 three seeds); CH Step 114; no `vlm` route in `configs/serve` (only a Prometheus rule test) | ok |
 | 24 | VLM start on demand, GPU borrow, status `starting` are design only | note 30 decision 6; CH Step 171 | fig-note: fig-seq-scale-b draws `starting` |
-| 25 | Embedding rate guard and bulk GPU borrow not built | no guard or borrow in `endpoint/src` | fixed (added) |
+| 25 | Embedding rate guard and bulk GPU borrow not built | no guard or borrow in `src/serve/` | fixed (added) |
 | 26 | Embedding sharing: kept attainment at 0.2 calls/s (3 seeds), about -0.02 at 1 call/s (1 seed) | note 26; existing 8.3 text | ok; fig-seq-embed text "about 1 call/s" is the one-seed point, the trace mix needs 0.08 to 0.4 calls/s |
 | 27 | "load balancer" wording at the 90 s wait | none exists on AWS | fixed ("any proxy put in front") |
 

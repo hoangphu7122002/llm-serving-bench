@@ -7,8 +7,8 @@ import boto3
 import pytest
 from integration import aws, localstack_kwargs
 
-from adapters.memory.blobs import InMemoryBlobStore
-from adapters.s3_blobs import S3BlobStore
+from serve.adapters.memory.blobs import InMemoryBlobStore
+from serve.adapters.s3_blobs import S3BlobStore
 
 
 @pytest.fixture(params=["memory", "s3", "localstack-s3"])

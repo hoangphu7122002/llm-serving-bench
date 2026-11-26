@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from prometheus_client import CollectorRegistry, Counter, Histogram, generate_latest
 
-from core.telemetry.record import RequestRecord
+from serve.core.telemetry.record import RequestRecord
 
 _LATENCY = (0.05, 0.1, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 30.0)  # seconds; 0.5 / 1 / 2 are the tier limits
 _TOKEN = (0.01, 0.02, 0.03, 0.05, 0.1, 0.2)  # seconds; 0.03 / 0.05 / 0.1 are the tier limits

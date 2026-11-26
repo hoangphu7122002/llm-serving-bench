@@ -1,5 +1,5 @@
-from core.admission.ledger import SlotLedger
-from core.admission.ticket import Priority, Ticket
+from serve.core.admission.ledger import SlotLedger
+from serve.core.admission.ticket import Priority, Ticket
 
 
 def t(i, pool="p", pr=Priority.CHAT, at=0.0, deadline=30.0):

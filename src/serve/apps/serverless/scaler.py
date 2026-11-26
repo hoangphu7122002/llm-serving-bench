@@ -16,8 +16,8 @@ import os
 import time
 from collections.abc import Awaitable, Callable
 
-from apps.scaler.config import ScalerConfig
-from apps.scaler.entrypoint import build_service, run_tick
+from serve.apps.scaler.config import ScalerConfig
+from serve.apps.scaler.entrypoint import build_service, run_tick
 
 log = logging.getLogger("scaler-lambda")
 
@@ -26,7 +26,7 @@ log = logging.getLogger("scaler-lambda")
 def _config() -> ScalerConfig:
     spec = os.environ.get("LLMEP_SSM_ENV")
     if spec:
-        from adapters.ssm_params import export_to_env
+        from serve.adapters.ssm_params import export_to_env
 
         export_to_env(dict(pair.split("=", 1) for pair in spec.split(",")))
     return ScalerConfig.from_file(os.environ["LLMEP_CONFIG"])

@@ -8,10 +8,10 @@
 
 from __future__ import annotations
 
-from core.batch.finalizer import BatchFinalizer
-from core.batch.lifecycle import BatchStatus
-from core.ports.batches import BatchStore
-from core.ports.clock import Clock
+from serve.core.batch.finalizer import BatchFinalizer
+from serve.core.batch.lifecycle import BatchStatus
+from serve.core.ports.batches import BatchStore
+from serve.core.ports.clock import Clock
 
 
 class BatchSweeper:

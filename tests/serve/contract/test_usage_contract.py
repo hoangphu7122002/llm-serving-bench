@@ -8,9 +8,9 @@ import pytest
 from integration import real_redis
 from moto import mock_aws
 
-from adapters.dynamo_usage import DynamoUsageStore
-from adapters.memory.usage import InMemoryUsageStore
-from adapters.redis_usage import RedisUsageStore
+from serve.adapters.dynamo_usage import DynamoUsageStore
+from serve.adapters.memory.usage import InMemoryUsageStore
+from serve.adapters.redis_usage import RedisUsageStore
 
 
 @pytest.fixture(params=["memory", "redis", "real-redis", "dynamo"])

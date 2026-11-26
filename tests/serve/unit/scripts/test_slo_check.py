@@ -5,7 +5,7 @@ from pathlib import Path
 
 import httpx
 
-SCRIPT = Path(__file__).parents[3] / "scripts" / "slo_check.py"
+SCRIPT = Path(__file__).parents[4] / "scripts" / "serve" / "slo_check.py"
 spec = importlib.util.spec_from_file_location("slo_check", SCRIPT)
 slo = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(slo)

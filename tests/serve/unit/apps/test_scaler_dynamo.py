@@ -7,12 +7,12 @@ import boto3
 import pytest
 from moto import mock_aws
 
-from adapters.dynamo_admission import DynamoAdmission
-from adapters.memory.scaler import InMemoryScaler
-from apps.scaler.config import ScalerConfig
-from apps.scaler.entrypoint import build_service, run_tick
-from core.admission.ticket import Priority, Ticket
-from core.ports.clock import Clock
+from serve.adapters.dynamo_admission import DynamoAdmission
+from serve.adapters.memory.scaler import InMemoryScaler
+from serve.apps.scaler.config import ScalerConfig
+from serve.apps.scaler.entrypoint import build_service, run_tick
+from serve.core.admission.ticket import Priority, Ticket
+from serve.core.ports.clock import Clock
 
 RAW = {
     "platform": "memory",

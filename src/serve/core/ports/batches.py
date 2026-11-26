@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from core.batch.lifecycle import BatchStatus
-from core.batch.model import Batch
+from serve.core.batch.lifecycle import BatchStatus
+from serve.core.batch.model import Batch
 
 
 class BatchStore(Protocol):

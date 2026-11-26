@@ -30,5 +30,8 @@ Every package is flat and holds one concept per module; `PURE` / `IO` in
 Reading one feature = open its folder: the pure modules first (the rules), then the I/O ones (how data gets in and out),
 then its test in `tests/unit/<area>/`.
 
-`ops/` — GPU-vendor code (Lightning, Modal, Dynamo), run as scripts, not imported. Science code never imports `ops`
-(`tests/test_architecture.py`).
+`ops/` — GPU-vendor code (Lightning, Modal, Dynamo; `ops/serve/` deploys the endpoint), run as scripts, not imported.
+Science code never imports `ops` (`tests/test_architecture.py`).
+
+`serve/` — the serving endpoint (gateway, scaler, Batch API; layers core · adapters · apps, own venv `.venv-serve`,
+`make serve-*`): start at [`serve/README.md`](serve/README.md). The benchmark never imports `serve`.

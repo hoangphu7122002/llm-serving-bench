@@ -8,10 +8,10 @@ import httpx
 import pytest
 from moto import mock_aws
 
-from adapters.dynamo_admission import DynamoAdmission
-from apps.gateway.config import ConfigError, GatewayConfig
-from apps.gateway.entrypoint import build
-from core.ports.clock import Clock
+from serve.adapters.dynamo_admission import DynamoAdmission
+from serve.apps.gateway.config import ConfigError, GatewayConfig
+from serve.apps.gateway.entrypoint import build
+from serve.core.ports.clock import Clock
 
 RAW = {
     "queue_timeout_s": 0,

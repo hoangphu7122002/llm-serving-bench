@@ -1,7 +1,7 @@
 import pytest
 
-from core.scaling.policy import ScalingPolicy
-from core.scaling.rules import PoolState, ScaleRules
+from serve.core.scaling.policy import ScalingPolicy
+from serve.core.scaling.rules import PoolState, ScaleRules
 
 RULES = ScaleRules(min_replicas=1, max_replicas=4, max_inflight_per_replica=32)
 

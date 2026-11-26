@@ -15,10 +15,10 @@ import json
 import logging
 import os
 
-from apps.batch_worker.entrypoint import build
-from apps.common.batch_config import BatchConfig
-from core.batch.sweeper import BatchSweeper
-from core.batch.worker import BatchWorker
+from serve.apps.batch_worker.entrypoint import build
+from serve.apps.common.batch_config import BatchConfig
+from serve.core.batch.sweeper import BatchSweeper
+from serve.core.batch.worker import BatchWorker
 
 log = logging.getLogger("batch-lambda")
 

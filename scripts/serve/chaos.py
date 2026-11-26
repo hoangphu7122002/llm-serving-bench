@@ -1,4 +1,4 @@
-"""Failure checks on the Docker Compose stack (`make chaos`): what the happy-path smoke test does not cover.
+"""Failure checks on the Docker Compose stack (`make serve-chaos`): what the happy-path smoke test does not cover.
 Each check says PASS or FAIL; the exit code is the number of failures.
 
   1 scale down        after a load, an idle pool gives its extra replica back
@@ -7,8 +7,8 @@ Each check says PASS or FAIL; the exit code is the number of failures.
   4 engine down       tasks retry, land in the DLQ after 4 attempts, the batch ends with them counted failed
   5 stuck batch       a batch left in FINALIZING (a worker died writing files) is completed by the sweeper
 
-    python scripts/chaos.py                # the stack must be up (make stack)
-    python scripts/chaos.py stuck_batch    # only the named checks
+    python scripts/serve/chaos.py                # the stack must be up (make serve-stack)
+    python scripts/serve/chaos.py stuck_batch    # only the named checks
 """
 
 import asyncio
@@ -17,6 +17,7 @@ import re
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 import boto3
 import httpx
@@ -24,7 +25,8 @@ import redis
 
 GW, BATCH, SCALER = "http://localhost:18080", "http://localhost:18081", "http://localhost:18090"
 KEY = {"Authorization": "Bearer sk-dev-sales"}
-COMPOSE = ["docker", "compose", "--profile", "stack"]
+COMPOSE_FILE = Path(__file__).resolve().parents[2] / "docker" / "compose.serve.yml"
+COMPOSE = ["docker", "compose", "-f", str(COMPOSE_FILE), "--profile", "stack"]
 results: list[tuple[str, bool, str]] = []
 
 
@@ -181,7 +183,7 @@ async def stuck_batch(c):
 async def main():
     async with httpx.AsyncClient(timeout=120) as c:
         if not await wait_for(lambda: _up(c), 60, every_s=2):
-            sys.exit("the stack is not up: make stack")
+            sys.exit("the stack is not up: make serve-stack")
         checks = {
             f.__name__: f for f in (scale_down, gateway_restart, worker_killed, engine_down, stuck_batch)
         }

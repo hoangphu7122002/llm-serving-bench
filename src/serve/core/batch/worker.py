@@ -11,17 +11,17 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 
-from core.batch.files import BatchFiles
-from core.batch.finalizer import BatchFinalizer
-from core.batch.lifecycle import BatchLifecycle, BatchStatus
-from core.batch.model import Batch
-from core.batch.retry import DeadLetter, Permanent, Retry, RetryPolicy
-from core.batch.service import TASK_QUEUE
-from core.ports.batches import BatchStore
-from core.ports.blobs import BlobStore
-from core.ports.clock import Clock
-from core.ports.gateway_client import GatewayClient
-from core.ports.tasks import TaskQueue
+from serve.core.batch.files import BatchFiles
+from serve.core.batch.finalizer import BatchFinalizer
+from serve.core.batch.lifecycle import BatchLifecycle, BatchStatus
+from serve.core.batch.model import Batch
+from serve.core.batch.retry import DeadLetter, Permanent, Retry, RetryPolicy
+from serve.core.batch.service import TASK_QUEUE
+from serve.core.ports.batches import BatchStore
+from serve.core.ports.blobs import BlobStore
+from serve.core.ports.clock import Clock
+from serve.core.ports.gateway_client import GatewayClient
+from serve.core.ports.tasks import TaskQueue
 
 VALIDATING_RETRY_S = 2.0  # a task of a batch that is still being created comes back after this
 VALIDATING_GRACE_S = 300.0  # a batch stuck in VALIDATING longer than this loses its tasks as before

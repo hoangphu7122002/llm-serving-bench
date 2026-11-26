@@ -557,7 +557,7 @@ def _arrow(ax, p, q, text=None, dy=0.0, color=INK, style="-|>", fs=14):
 
 
 def fig_architecture():
-    """Slide 26: the serverless endpoint (docs/notes/33, endpoint/docs/structure.md, CHANGELOG steps 135-142, 144)."""
+    """Slide 26: the serverless endpoint (docs/notes/33, docs/serve/structure.md, CHANGELOG steps 135-142, 144)."""
     fig = plt.figure(figsize=(14, 5.4))
     ax = fig.add_axes([0, 0, 1, 1])
     ax.set_xlim(0, 100)

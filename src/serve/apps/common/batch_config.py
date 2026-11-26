@@ -8,8 +8,8 @@ from pathlib import Path
 
 import yaml
 
-from core.batch.retry import RetryPolicy
-from core.identity.principal import Principal
+from serve.core.batch.retry import RetryPolicy
+from serve.core.identity.principal import Principal
 
 
 class ConfigError(Exception):

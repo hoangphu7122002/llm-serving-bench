@@ -1,4 +1,4 @@
-"""The HTTP face of the gateway: an OpenAI-style API over core.gateway.GatewayService."""
+"""The HTTP face of the gateway: an OpenAI-style API over serve.core.gateway.GatewayService."""
 
 from __future__ import annotations
 
@@ -8,10 +8,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 
-from apps.gateway.sse import SseWriter
-from core.admission.ticket import Priority
-from core.gateway.frames import Frame, Rejected
-from core.gateway.service import GatewayService
+from serve.apps.gateway.sse import SseWriter
+from serve.core.admission.ticket import Priority
+from serve.core.gateway.frames import Frame, Rejected
+from serve.core.gateway.service import GatewayService
 
 PATHS = ("/v1/chat/completions", "/v1/embeddings")
 

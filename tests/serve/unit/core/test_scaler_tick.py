@@ -4,13 +4,13 @@ import asyncio
 
 from fake_clock import FakeClock
 
-from adapters.memory.admission import InMemoryAdmission
-from adapters.memory.scaler import InMemoryScaler
-from core.admission.ticket import Priority, Ticket
-from core.scaling.policy import ScalingPolicy
-from core.scaling.rules import ScaleRules
-from core.scaling.service import ScalerService, ScalerSettings
-from core.scaling.state import RamScalerState
+from serve.adapters.memory.admission import InMemoryAdmission
+from serve.adapters.memory.scaler import InMemoryScaler
+from serve.core.admission.ticket import Priority, Ticket
+from serve.core.scaling.policy import ScalingPolicy
+from serve.core.scaling.rules import ScaleRules
+from serve.core.scaling.service import ScalerService, ScalerSettings
+from serve.core.scaling.state import RamScalerState
 
 RULES = ScaleRules(min_replicas=0, max_replicas=4, max_inflight_per_replica=10)
 

@@ -1,6 +1,6 @@
 """Composition root of the batch worker.
 
-python -m apps.batch_worker.entrypoint --config config/batch.example.yaml
+python -m serve.apps.batch_worker.entrypoint --config configs/serve/batch.example.yaml
 """
 
 from __future__ import annotations
@@ -8,13 +8,13 @@ from __future__ import annotations
 import argparse
 import asyncio
 
-from adapters.http_gateway_client import HttpGatewayClient
-from adapters.system_clock import SystemClock
-from apps.batch_worker.runner import WorkerLoop
-from apps.common.batch_config import BatchConfig
-from apps.common.batch_wiring import build_blobs, build_store, build_tasks
-from core.batch.sweeper import BatchSweeper
-from core.batch.worker import BatchWorker
+from serve.adapters.http_gateway_client import HttpGatewayClient
+from serve.adapters.system_clock import SystemClock
+from serve.apps.batch_worker.runner import WorkerLoop
+from serve.apps.common.batch_config import BatchConfig
+from serve.apps.common.batch_wiring import build_blobs, build_store, build_tasks
+from serve.core.batch.sweeper import BatchSweeper
+from serve.core.batch.worker import BatchWorker
 
 
 def build(

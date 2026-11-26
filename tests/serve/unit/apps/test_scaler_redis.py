@@ -1,4 +1,4 @@
-"""The scaler and a gateway copy share capacity through Redis (fake always, real when `make integration`)."""
+"""The scaler and a gateway copy share capacity through Redis (fakeredis; real: `make serve-integration`)."""
 
 import asyncio
 
@@ -7,10 +7,10 @@ import pytest
 from fake_clock import FakeClock
 from integration import real_redis
 
-from adapters.memory.scaler import InMemoryScaler
-from adapters.redis_admission import RedisAdmission
-from apps.scaler.config import ScalerConfig
-from apps.scaler.entrypoint import build_service
+from serve.adapters.memory.scaler import InMemoryScaler
+from serve.adapters.redis_admission import RedisAdmission
+from serve.apps.scaler.config import ScalerConfig
+from serve.apps.scaler.entrypoint import build_service
 
 RAW = {
     "platform": "memory",

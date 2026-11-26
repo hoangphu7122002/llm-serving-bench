@@ -2,7 +2,7 @@
 
 Date: 2026-10-24. Worktree `report-audit`, branch `feat/report-audit`. Nothing was committed or pushed, and no GPU, Modal or AWS command was run.
 
-Sources checked: `docs/reports/final-capacity-summary.md`, `results-slo-table.md` and `autoscale-sim.md`; CHANGELOG steps 143 to 168 (167 and 168 read from the main checkout); `docs/report/figures/data/ch08-*`, `ch09-*` and `ch10-*`; `results/runs/*/validate/metadata.json`; `endpoint/src/core/gateway/relay.py`; and Chapters 1, 4, 5, 6 and 7, for consistency.
+Sources checked: `docs/reports/final-capacity-summary.md`, `results-slo-table.md` and `autoscale-sim.md`; CHANGELOG steps 143 to 168 (167 and 168 read from the main checkout); `docs/report/figures/data/ch08-*`, `ch09-*` and `ch10-*`; `results/runs/*/validate/metadata.json`; `src/serve/core/gateway/relay.py`; and Chapters 1, 4, 5, 6 and 7, for consistency.
 
 ## 1. Numbers
 

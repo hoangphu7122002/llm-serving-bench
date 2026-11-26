@@ -1,4 +1,4 @@
-# The production rules (config/prometheus/rules.yml) with shorter `for:` so a demo shows scaling in a minute.
+# The production rules (configs/serve/prometheus/rules.yml) with shorter `for:` so a demo shows scaling in a minute.
 groups:
   - name: scaling
     rules:

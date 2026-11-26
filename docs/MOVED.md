@@ -29,6 +29,20 @@ and `scripts/` is grouped by purpose. The first commit is a pure `git mv` (histo
 | `workload/corpus/domain.py` · `adapters.py` | `workload/corpus/split.py` · `build.py` |
 | `workload/analysis/s<N>_<name>/{domain,adapters}.py` | `workload/analysis/s<N>_<name>.py` · `s<N>_<name>_io.py` |
 | `src/{measure,predict,quality}/domain/X.py`, `…/adapters/X.py`, `src/workload/spec/domain/X.py` | `src/<pkg>/X.py`; an adapter with the same name as a pure module → `X_io.py` (`measure.best_case_io`, `pd_debug_io`, `pd_vllm_matrix_io`, `telemetry_io`, `workers_io`) |
+| `endpoint/src/{core,adapters,apps}` (imports `core.…`, `adapters.…`, `apps.…`) | `src/serve/{core,adapters,apps}` (imports `serve.core.…`, `serve.adapters.…`, `serve.apps.…`; `python -m serve.apps.gateway.entrypoint`) |
+| `endpoint/tests/` | `tests/serve/` (`make serve-test`; the root pytest skips it unless `SERVE_TESTS=1`) |
+| `endpoint/scripts/` | `scripts/serve/` |
+| `endpoint/deploy/` (aws/, modal/) | `src/ops/serve/` (Lambda zips now land in `<repo>/build/aws`) |
+| `endpoint/config/` | `configs/serve/` |
+| `endpoint/Dockerfile`, `endpoint/.dockerignore` | `docker/Dockerfile.serve`, `docker/Dockerfile.serve.dockerignore` (build context = repo root) |
+| `endpoint/docker-compose.yml` | `docker/compose.serve.yml` (project name still `endpoint`) |
+| `endpoint/docker-compose.serverless.yml` | `docker/compose.serve-serverless.yml` (project name still `endpoint-sls`) |
+| `endpoint/docs/structure.md`, `endpoint/docs/adr/` | `docs/serve/structure.md`, `docs/serve/adr/` |
+| `endpoint/GLOSSARY.md`, `endpoint/AGENTS.md` | `docs/serve/GLOSSARY.md`, `docs/serve/AGENTS.md` |
+| `endpoint/README.md` | `src/serve/README.md` |
+| `endpoint/Makefile` (`make -C endpoint test` …) | `docker/serve.mk`, included by the root `Makefile`: `make serve-setup`, `serve-test`, `serve-lint`, `serve-fmt`, `serve-dev`, `serve-run`, `serve-integration`, `serve-rules`, `serve-stack`, `serve-stack-down`, `serve-e2e`, `serve-chaos`, `serve-modal-up`, `serve-modal-down` |
+| `endpoint/.venv`, `endpoint/.env.modal`, `endpoint/.modal-run/` (git-ignored) | `.venv-serve` (`make serve-setup`), `.env.modal`, `.modal-run/` at the repo root |
+| `endpoint/pyproject.toml` (ruff per-file ignores), `endpoint/CLAUDE.md`, `endpoint/.gitignore` | root `pyproject.toml`, deleted, root `.gitignore` |
 
 Not moved: `report/` **inside a run** (`results/runs/<session>/report/`) is the session report, unchanged.
 Sessions already in the HF runs repo keep their old `command.txt` paths; re-running one uses the new paths.

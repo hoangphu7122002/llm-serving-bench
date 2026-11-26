@@ -6,8 +6,8 @@
 .PHONY: help setup fmt lint test test-all ci predict run capacity probe winner answers quality corpus traces analysis kv-reuse report slides slides-todo slides-clean data-pull data-push runs-push runs-pull \
         studio-status studio-start studio-switch studio-stop session dry score pd-debug best-case
 
-help:  ## list the commands
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
+help:  ## list the commands (serve-*: the serving endpoint, docker/serve.mk)
+	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-17s %s\n", $$1, $$2}'
 
 # --- develop -------------------------------------------------------------------------------------
 setup:  ## install dependencies (uv sync)
@@ -131,3 +131,6 @@ slides-todo:  ## list every [TBD ...] left in the decks (deck, slide, text); exi
 
 slides-clean:  ## delete docs/slides/build/
 	$(MAKE) -C docs/slides slides-clean
+
+# --- the serving endpoint (src/serve): its own venv and targets, all named serve-* ----------------------
+include docker/serve.mk

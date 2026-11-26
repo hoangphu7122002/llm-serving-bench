@@ -6,9 +6,9 @@ import random
 import pytest
 from batch_env import Env, req
 
-from core.batch.lifecycle import BatchStatus
-from core.batch.retry import RetryPolicy
-from core.errors import InvalidRequest, NotFound
+from serve.core.batch.lifecycle import BatchStatus
+from serve.core.batch.retry import RetryPolicy
+from serve.core.errors import InvalidRequest, NotFound
 
 
 def test_happy_path_completes_with_an_output_file_in_input_order():

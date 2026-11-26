@@ -2,8 +2,8 @@ import random
 
 import pytest
 
-from core.batch.lifecycle import BatchLifecycle, BatchStatus
-from core.batch.retry import DeadLetter, Permanent, Retry, RetryPolicy
+from serve.core.batch.lifecycle import BatchLifecycle, BatchStatus
+from serve.core.batch.retry import DeadLetter, Permanent, Retry, RetryPolicy
 
 
 def test_lifecycle_allows_the_normal_path_and_blocks_the_rest():

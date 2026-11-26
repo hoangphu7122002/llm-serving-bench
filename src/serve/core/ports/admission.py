@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from core.admission.stats import PoolStats
-from core.admission.ticket import Ticket
+from serve.core.admission.stats import PoolStats
+from serve.core.admission.ticket import Ticket
 
 
 class Admission(Protocol):

@@ -1,4 +1,4 @@
-"""The loop around core.batch.BatchWorker: `concurrency` coroutines, each takes one task at a time.
+"""The loop around serve.core.batch.BatchWorker: `concurrency` coroutines, each takes one task at a time.
 A task that raises is not acked, so the queue delivers it again after its visibility timeout."""
 
 from __future__ import annotations
@@ -6,8 +6,8 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from core.batch.sweeper import BatchSweeper
-from core.batch.worker import BatchWorker
+from serve.core.batch.sweeper import BatchSweeper
+from serve.core.batch.worker import BatchWorker
 
 log = logging.getLogger("batch-worker")
 

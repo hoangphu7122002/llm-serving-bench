@@ -5,10 +5,10 @@ from __future__ import annotations
 
 import asyncio
 
-from core.admission.ledger import SlotLedger
-from core.admission.stats import PoolStats
-from core.admission.ticket import Ticket
-from core.ports import Clock
+from serve.core.admission.ledger import SlotLedger
+from serve.core.admission.stats import PoolStats
+from serve.core.admission.ticket import Ticket
+from serve.core.ports import Clock
 
 
 class InMemoryAdmission:

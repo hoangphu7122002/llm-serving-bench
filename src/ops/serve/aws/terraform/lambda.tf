@@ -1,4 +1,4 @@
-# Packages come from `python deploy/aws/build.py`. Settings do not live in the package: each function gets a
+# Packages come from `python src/ops/serve/aws/build.py`. Settings do not live in the package: each function gets a
 # small layer holding its rendered YAML (/opt/config/<name>.yaml), so the code is the same one the laptop runs.
 locals {
   app_zip       = "${var.build_dir}/app.zip"
@@ -97,18 +97,18 @@ locals {
       env     = merge(local.web_env, { LLMEP_CONFIG = "/opt/config/batch.yaml" })
     }
     worker = {
-      handler = "apps.serverless.worker.handler", timeout = 300, memory = 512
+      handler = "serve.apps.serverless.worker.handler", timeout = 300, memory = 512
       layers  = [aws_lambda_layer_version.deps_web.arn, aws_lambda_layer_version.config_batch.arn]
       env     = { LLMEP_CONFIG = "/opt/config/batch.yaml" }
     }
     sweeper = {
-      handler = "apps.serverless.worker.sweeper_handler", timeout = 120, memory = 512
+      handler = "serve.apps.serverless.worker.sweeper_handler", timeout = 120, memory = 512
       layers  = [aws_lambda_layer_version.deps_web.arn, aws_lambda_layer_version.config_batch.arn]
       env     = { LLMEP_CONFIG = "/opt/config/batch.yaml" }
     }
     scaler = {
       # 55 s: shorter than the schedule period, so two scalers never overlap (the account cannot reserve concurrency)
-      handler = "apps.serverless.scaler.handler", timeout = 55, memory = 256
+      handler = "serve.apps.serverless.scaler.handler", timeout = 55, memory = 256
       layers  = [aws_lambda_layer_version.deps_scaler.arn, aws_lambda_layer_version.config["scaler"].arn]
       env = {
         LLMEP_CONFIG        = "/opt/config/scaler.yaml"

@@ -15,10 +15,10 @@ DLQ llmep-batch-tasks-dlq -> alarm -> SNS -> email ;  budget llmep-zero (1 USD, 
 ## Steps
 
 ```
-python deploy/aws/build.py                                  # app.zip + two layers in build/aws (size checked)
+python src/ops/serve/aws/build.py                           # app.zip + two layers in <repo>/build/aws (size checked)
 aws ssm put-parameter --name /llmep/modal-token-id     --type SecureString --value ...   # once, not in Terraform
 aws ssm put-parameter --name /llmep/modal-token-secret --type SecureString --value ...   # (keeps it out of the state)
-cd deploy/aws/terraform && cp example.tfvars llmep.tfvars   # fill it in (git-ignored)
+cd src/ops/serve/aws/terraform && cp example.tfvars llmep.tfvars   # fill it in (git-ignored)
 terraform init && terraform plan -var-file=llmep.tfvars     # read it
 terraform apply -var-file=llmep.tfvars                      # then confirm the SNS mail
 terraform destroy -var-file=llmep.tfvars                    # takes it all down again (the SSM parameters stay)

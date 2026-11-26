@@ -1,7 +1,8 @@
-# Two uses of one file.
-#   make integration   only `redis` and `localstack`: the contract tests run against the real servers.
-#   make stack         `--profile stack`: the whole endpoint (gateway, scaler, Batch API, worker, Prometheus,
-#                      Alertmanager) on a fake engine, no GPU. `make e2e` runs scripts/smoke.py against it.
+# Two uses of one file (paths are relative to docker/; the image is built from the repo root).
+#   make serve-integration   only `redis` and `localstack`: the contract tests run against the real servers.
+#   make serve-stack         `--profile stack`: the whole endpoint (gateway, scaler, Batch API, worker, Prometheus,
+#                      Alertmanager) on a fake engine, no GPU. `make serve-e2e` runs scripts/serve/smoke.py against it.
+name: endpoint  # the project name from before the move to docker/: same containers, volumes, network
 x-app: &app
   image: llm-endpoint:dev
   profiles: [stack]
@@ -16,54 +17,54 @@ services:
     image: localstack/localstack:3.8
     ports: ["4566:4566"]
     environment: {SERVICES: "sqs,s3"}
-    volumes: ["./config/compose/localstack-init.sh:/etc/localstack/init/ready.d/init.sh:ro"]
+    volumes: ["../configs/serve/compose/localstack-init.sh:/etc/localstack/init/ready.d/init.sh:ro"]
     healthcheck: {test: ["CMD", "curl", "-sf", "http://localhost:4566/_localstack/health"], interval: 3s, timeout: 3s, retries: 20}
 
   fake-engine:
     <<: *app
-    build: .          # the one image of every app is built here; `make stack` builds it first
-    command: python -m apps.fake_engine.app --port 9000 --ttft 0.2 --tpot 0.05 --tokens 100
+    build: {context: .., dockerfile: docker/Dockerfile.serve}  # the one image of every app; `make serve-stack` builds it first
+    command: python -m serve.apps.fake_engine.app --port 9000 --ttft 0.2 --tpot 0.05 --tokens 100
     healthcheck: {test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:9000/health')"], interval: 3s, timeout: 3s, retries: 15}
   gateway:
     <<: *app
-    command: python -m apps.gateway.entrypoint --config config/compose/gateway.yaml --host 0.0.0.0 --port 8080
+    command: python -m serve.apps.gateway.entrypoint --config configs/serve/compose/gateway.yaml --host 0.0.0.0 --port 8080
     ports: ["18080:8080"]
     depends_on: {redis: {condition: service_healthy}, fake-engine: {condition: service_healthy}}
   scaler:
     <<: *app
-    command: python -m apps.scaler.entrypoint --config config/compose/scaler.yaml --host 0.0.0.0 --port 8090
+    command: python -m serve.apps.scaler.entrypoint --config configs/serve/compose/scaler.yaml --host 0.0.0.0 --port 8090
     ports: ["18090:8090"]
     depends_on: {redis: {condition: service_healthy}}
   batch-api:
     <<: *app
-    command: python -m apps.batch_api.entrypoint --config config/compose/batch.yaml --host 0.0.0.0 --port 8081
+    command: python -m serve.apps.batch_api.entrypoint --config configs/serve/compose/batch.yaml --host 0.0.0.0 --port 8081
     ports: ["18081:8081"]
     environment: &aws {AWS_ACCESS_KEY_ID: test, AWS_SECRET_ACCESS_KEY: test, AWS_DEFAULT_REGION: us-east-1}
     depends_on: {redis: {condition: service_healthy}, localstack: {condition: service_healthy}}
   batch-worker:
     <<: *app
-    command: python -m apps.batch_worker.entrypoint --config config/compose/batch.yaml
+    command: python -m serve.apps.batch_worker.entrypoint --config configs/serve/compose/batch.yaml
     environment: *aws
     depends_on: {redis: {condition: service_healthy}, localstack: {condition: service_healthy}, gateway: {condition: service_started}}
   prometheus:
     image: prom/prometheus:v2.55.1
     profiles: [stack]
     ports: ["9090:9090"]
-    volumes: ["./config/compose/prometheus.yml:/etc/prometheus/prometheus.yml:ro", "./config/compose/rules.yml:/etc/prometheus/rules.yml:ro"]
+    volumes: ["../configs/serve/compose/prometheus.yml:/etc/prometheus/prometheus.yml:ro", "../configs/serve/compose/rules.yml:/etc/prometheus/rules.yml:ro"]
   alertmanager:
     image: prom/alertmanager:v0.27.0
     profiles: [stack]
     ports: ["9093:9093"]
-    volumes: ["./config/compose/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro"]
-  prometheus-modal:        # `make modal-up`: scrapes the gateway on the host (same short rules as the stack)
+    volumes: ["../configs/serve/compose/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro"]
+  prometheus-modal:        # `make serve-modal-up`: scrapes the gateway on the host (same short rules as the stack)
     image: prom/prometheus:v2.55.1
     profiles: [modal]
     ports: ["9090:9090"]
     extra_hosts: ["host.docker.internal:host-gateway"]
-    volumes: ["./config/modal/prometheus.yml:/etc/prometheus/prometheus.yml:ro", "./config/compose/rules.yml:/etc/prometheus/rules.yml:ro"]
+    volumes: ["../configs/serve/modal/prometheus.yml:/etc/prometheus/prometheus.yml:ro", "../configs/serve/compose/rules.yml:/etc/prometheus/rules.yml:ro"]
   alertmanager-modal:
     image: prom/alertmanager:v0.27.0
     profiles: [modal]
     ports: ["9093:9093"]
     extra_hosts: ["host.docker.internal:host-gateway"]
-    volumes: ["./config/modal/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro"]
+    volumes: ["../configs/serve/modal/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro"]

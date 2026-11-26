@@ -1,4 +1,4 @@
-"""SLO tiers, as in the benchmark (config/slo.yaml)."""
+"""SLO tiers, as in the benchmark (configs/slo.yaml)."""
 
 from __future__ import annotations
 

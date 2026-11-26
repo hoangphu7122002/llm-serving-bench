@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from enum import Enum
 
-from core.admission.ticket import Ticket
-from core.ports import Admission, Clock
+from serve.core.admission.ticket import Ticket
+from serve.core.ports import Admission, Clock
 
 
 class Wait(Enum):

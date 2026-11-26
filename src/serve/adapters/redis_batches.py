@@ -5,9 +5,9 @@ from __future__ import annotations
 
 import json
 
-from core.batch.lifecycle import BatchStatus
-from core.batch.model import Batch
-from core.ports.clock import Clock
+from serve.core.batch.lifecycle import BatchStatus
+from serve.core.batch.model import Batch
+from serve.core.ports.clock import Clock
 
 _TRANSITION = """
 if redis.call('HGET', KEYS[1], 'status') == ARGV[1] then

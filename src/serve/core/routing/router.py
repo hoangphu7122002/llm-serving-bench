@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from core.errors import UnknownModel
-from core.routing.route import ModelRoute
+from serve.core.errors import UnknownModel
+from serve.core.routing.route import ModelRoute
 
 DEFAULT_CHARS_PER_TOKEN = 3.5
 

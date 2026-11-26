@@ -1,7 +1,7 @@
-"""Real servers for the contract tests. `make integration` starts them (docker compose) and sets:
+"""Real servers for the contract tests. `make serve-integration` starts them (docker compose) and sets:
   ENDPOINT_REDIS_URL   redis://localhost:6379/15
   ENDPOINT_AWS_URL     http://localhost:4566 (LocalStack: SQS, S3)
-Without them the `real-redis` / `localstack-*` cases skip, so `make test` needs no Docker."""
+Without them the `real-redis` / `localstack-*` cases skip, so `make serve-test` needs no Docker."""
 
 import contextlib
 import os
@@ -13,7 +13,7 @@ from moto import mock_aws
 def real_redis():
     url = os.environ.get("ENDPOINT_REDIS_URL")
     if not url:
-        pytest.skip("ENDPOINT_REDIS_URL not set (make integration)")
+        pytest.skip("ENDPOINT_REDIS_URL not set (make serve-integration)")
     import redis as sync
     import redis.asyncio as aioredis
 
@@ -26,7 +26,7 @@ def localstack_kwargs(real: bool) -> dict:
         return {}
     url = os.environ.get("ENDPOINT_AWS_URL")
     if not url:
-        pytest.skip("ENDPOINT_AWS_URL not set (make integration)")
+        pytest.skip("ENDPOINT_AWS_URL not set (make serve-integration)")
     return {"endpoint_url": url}
 
 

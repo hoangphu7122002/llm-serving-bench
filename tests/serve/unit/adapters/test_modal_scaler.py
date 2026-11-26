@@ -3,7 +3,7 @@
 import asyncio
 from types import SimpleNamespace
 
-from adapters.modal_scaler import ModalScaler
+from serve.adapters.modal_scaler import ModalScaler
 
 
 class FakeServer:

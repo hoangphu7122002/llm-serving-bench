@@ -1,5 +1,5 @@
 # Copy to llmep.tfvars (git-ignored), fill in, then: terraform plan -var-file=llmep.tfvars
-build_dir          = "../../../build/aws"
+build_dir          = "../../../../../build/aws" # <repo>/build/aws
 alarm_email        = "you@example.com"
 api_keys           = { "sk-change-me-sales" = "sales", "sk-change-me-support" = "support" }
 modal_pool_url     = "https://<workspace>--llmep-llm-short-serve.modal.run"

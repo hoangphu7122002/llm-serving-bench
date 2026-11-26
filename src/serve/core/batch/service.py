@@ -9,14 +9,14 @@ import json
 import uuid
 from collections.abc import Mapping
 
-from core.batch.files import BatchFiles
-from core.batch.lifecycle import BatchLifecycle, BatchStatus
-from core.batch.model import Batch
-from core.errors import InvalidRequest, NotFound
-from core.ports.batches import BatchStore
-from core.ports.blobs import BlobStore
-from core.ports.clock import Clock
-from core.ports.tasks import TaskQueue
+from serve.core.batch.files import BatchFiles
+from serve.core.batch.lifecycle import BatchLifecycle, BatchStatus
+from serve.core.batch.model import Batch
+from serve.core.errors import InvalidRequest, NotFound
+from serve.core.ports.batches import BatchStore
+from serve.core.ports.blobs import BlobStore
+from serve.core.ports.clock import Clock
+from serve.core.ports.tasks import TaskQueue
 
 ENDPOINTS = ("/v1/chat/completions", "/v1/embeddings")
 WINDOW_S = 24 * 3600.0

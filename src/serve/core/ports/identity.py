@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from core.identity.principal import Principal
+from serve.core.identity.principal import Principal
 
 
 class KeyStore(Protocol):

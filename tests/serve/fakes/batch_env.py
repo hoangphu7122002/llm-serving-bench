@@ -6,12 +6,12 @@ import json
 from fake_clock import FakeClock
 from fake_gateway import FakeGateway
 
-from adapters.memory.batches import InMemoryBatchStore
-from adapters.memory.blobs import InMemoryBlobStore
-from adapters.memory.tasks import InMemoryTaskQueue
-from core.batch.retry import RetryPolicy
-from core.batch.service import BatchService
-from core.batch.worker import BatchWorker
+from serve.adapters.memory.batches import InMemoryBatchStore
+from serve.adapters.memory.blobs import InMemoryBlobStore
+from serve.adapters.memory.tasks import InMemoryTaskQueue
+from serve.core.batch.retry import RetryPolicy
+from serve.core.batch.service import BatchService
+from serve.core.batch.worker import BatchWorker
 
 
 def req(cid, model="m", url="/v1/chat/completions"):

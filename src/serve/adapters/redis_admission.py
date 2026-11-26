@@ -17,9 +17,9 @@ Single-node Redis only: the grant lists are not declared as KEYS (a cluster woul
 
 from __future__ import annotations
 
-from core.admission.stats import PoolStats
-from core.admission.ticket import Ticket
-from core.ports import Clock
+from serve.core.admission.stats import PoolStats
+from serve.core.admission.ticket import Ticket
+from serve.core.ports import Clock
 
 _PRELUDE = """
 local P = ARGV[1]

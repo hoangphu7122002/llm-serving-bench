@@ -1,7 +1,8 @@
 """The DynamoDB tables of the serverless stack, created idempotently. Vendor: AWS (boto3).
 
-Used by the local stack (DynamoDB Local, `python -m apps.serverless.local init`). The cloud tables come from
-Terraform with the same keys: `pk` string hash key, on-demand billing, TTL attribute `ttl` / `expires_at`."""
+Used by the local stack (DynamoDB Local, `python -m serve.apps.serverless.local init`). The cloud tables come
+from Terraform with the same keys: `pk` string hash key, on-demand billing, TTL attribute `ttl` /
+`expires_at`."""
 
 from __future__ import annotations
 

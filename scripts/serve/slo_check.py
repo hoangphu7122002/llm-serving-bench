@@ -15,8 +15,8 @@ Workload: lengths come from the fitted spec (workloads/specs/assistant-mix.yaml)
 capped by --max-in-tok. Think time is EXPONENTIAL with mean --think-s (a memoryless gap; --think-fixed makes it
 constant). Seeded (--seed) so two runs ask the same lengths.
 
-    python scripts/slo_check.py --users 4,8,16,32,64 --out /tmp/slo.md
-    python scripts/slo_check.py http://localhost:18080 --users 8 --duration-s 60 --think-s 10
+    python scripts/serve/slo_check.py --users 4,8,16,32,64 --out /tmp/slo.md
+    python scripts/serve/slo_check.py http://localhost:18080 --users 8 --duration-s 60 --think-s 10
 """
 
 import argparse
@@ -33,8 +33,8 @@ from pathlib import Path
 import httpx
 import yaml
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from core.slo.tier import PASS_RATIO, TIERS  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+from serve.core.slo.tier import PASS_RATIO, TIERS  # noqa: E402
 
 SPEC = Path(__file__).resolve().parents[2] / "workloads" / "specs" / "assistant-mix.yaml"
 Z90 = 1.2815515655446004  # standard normal 90th percentile

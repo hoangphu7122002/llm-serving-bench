@@ -1,5 +1,5 @@
-from core.slo.tier import TIERS
-from core.slo.window import AttainmentWindow
+from serve.core.slo.tier import TIERS
+from serve.core.slo.window import AttainmentWindow
 
 
 def test_tier_thresholds():

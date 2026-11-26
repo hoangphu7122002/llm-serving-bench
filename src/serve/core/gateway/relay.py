@@ -6,9 +6,9 @@ import time
 from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass
 
-from core.errors import UpstreamError
-from core.gateway.frames import Data, Failed, Frame, Rejected
-from core.ports import Upstream
+from serve.core.errors import UpstreamError
+from serve.core.gateway.frames import Data, Failed, Frame, Rejected
+from serve.core.ports import Upstream
 
 
 @dataclass

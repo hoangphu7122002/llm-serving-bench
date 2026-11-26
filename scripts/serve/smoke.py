@@ -1,7 +1,7 @@
-"""End-to-end check of the Docker Compose stack (`make e2e`): chat, embeddings, a batch, then load that makes
+"""End-to-end check of the Docker Compose stack (`make serve-e2e`): chat, embeddings, a batch, then load that makes
 Prometheus fire PoolOverload, Alertmanager call the scaler and capacity grow. Exits non-zero on the first failure.
 
-    python scripts/smoke.py          # needs: pip install httpx
+    python scripts/serve/smoke.py          # needs: pip install httpx
 """
 
 import asyncio

@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import json
 
-from core.batch.files import BatchFiles
-from core.batch.lifecycle import BatchStatus
-from core.batch.model import Batch
-from core.ports.batches import BatchStore
-from core.ports.blobs import BlobStore
+from serve.core.batch.files import BatchFiles
+from serve.core.batch.lifecycle import BatchStatus
+from serve.core.batch.model import Batch
+from serve.core.ports.batches import BatchStore
+from serve.core.ports.blobs import BlobStore
 
 
 class BatchFinalizer:

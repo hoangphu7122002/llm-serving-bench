@@ -1,6 +1,7 @@
 """Scale pools running on Modal. The ONLY place that imports the Modal SDK (the architecture test).
 
-A pool is a Modal Server (`deploy/modal/pool.py`, `target_concurrency=0`: Modal never scales it on load).
+A pool is a Modal Server (`src/ops/serve/modal/pool.py`, `target_concurrency=0`: Modal never scales it on
+load).
 `set_replicas` writes `min_containers` and takes effect at once; the replica answers after the engine's own
 start-up (~4 min on L4: notes 35 / 38). `ready_replicas` counts the containers "currently registered to serve
 requests" (an experimental SDK call that may change: the first GPU session checks it; the fallback is

@@ -7,8 +7,8 @@ import pytest
 from fake_clock import FakeClock
 from moto import mock_aws
 
-from adapters.dynamo_admission import DynamoAdmission
-from adapters.dynamo_scaler_state import DynamoScalerState
+from serve.adapters.dynamo_admission import DynamoAdmission
+from serve.adapters.dynamo_scaler_state import DynamoScalerState
 
 
 @pytest.fixture

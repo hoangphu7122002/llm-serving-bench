@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from core.slo.window import AttainmentWindow
-from core.telemetry.record import RequestRecord
+from serve.core.slo.window import AttainmentWindow
+from serve.core.telemetry.record import RequestRecord
 
 
 class InMemoryTelemetry:

@@ -1,7 +1,7 @@
 """Composition root of the gateway: the ONE place that chooses which adapter fills each port.
 
-    python -m apps.gateway.entrypoint --config config/example.yaml          # real pools over HTTP
-    python -m apps.gateway.entrypoint --config config/example.yaml --fake   # no engine, no GPU (make dev)
+    python -m serve.apps.gateway.entrypoint --config configs/serve/example.yaml         # real pools, HTTP
+    python -m serve.apps.gateway.entrypoint --config configs/serve/example.yaml --fake  # make serve-dev
 Moving a pool to another platform changes the URL in the config, not this file. state.backend picks the
 shared state: memory (one copy), redis (queue, fair share) or dynamo (serverless: no waiting queue).
 """
@@ -13,19 +13,19 @@ import asyncio
 
 import uvicorn
 
-from adapters.fake_upstream import FakeUpstream
-from adapters.http_upstream import HttpUpstream
-from adapters.memory.admission import InMemoryAdmission
-from adapters.memory.keys import InMemoryKeyStore
-from adapters.memory.telemetry import InMemoryTelemetry
-from adapters.memory.usage import InMemoryUsageStore
-from adapters.prometheus_telemetry import PrometheusTelemetry
-from adapters.redis_admission import RedisAdmission
-from adapters.redis_usage import RedisUsageStore
-from adapters.system_clock import SystemClock
-from apps.gateway.app import GatewayHttp
-from apps.gateway.config import GatewayConfig
-from core.gateway.service import GatewayService
+from serve.adapters.fake_upstream import FakeUpstream
+from serve.adapters.http_upstream import HttpUpstream
+from serve.adapters.memory.admission import InMemoryAdmission
+from serve.adapters.memory.keys import InMemoryKeyStore
+from serve.adapters.memory.telemetry import InMemoryTelemetry
+from serve.adapters.memory.usage import InMemoryUsageStore
+from serve.adapters.prometheus_telemetry import PrometheusTelemetry
+from serve.adapters.redis_admission import RedisAdmission
+from serve.adapters.redis_usage import RedisUsageStore
+from serve.adapters.system_clock import SystemClock
+from serve.apps.gateway.app import GatewayHttp
+from serve.apps.gateway.config import GatewayConfig
+from serve.core.gateway.service import GatewayService
 
 
 def build(config: GatewayConfig, fake: bool = False, redis_client=None) -> GatewayHttp:
@@ -38,8 +38,8 @@ def build(config: GatewayConfig, fake: bool = False, redis_client=None) -> Gatew
             admission = RedisAdmission.from_url(config.state.redis_url, clock)
             usage = RedisUsageStore.from_url(config.state.redis_url)
     elif config.state.backend == "dynamo":
-        from adapters.dynamo_admission import DynamoAdmission
-        from adapters.dynamo_usage import DynamoUsageStore
+        from serve.adapters.dynamo_admission import DynamoAdmission
+        from serve.adapters.dynamo_usage import DynamoUsageStore
 
         d = config.state.dynamo
         kw = {k: v for k, v in d.items() if k in ("region_name", "endpoint_url")}

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from core.telemetry.record import RequestRecord
+from serve.core.telemetry.record import RequestRecord
 
 
 class Telemetry(Protocol):

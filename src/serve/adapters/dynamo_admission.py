@@ -16,9 +16,9 @@ from __future__ import annotations
 import asyncio
 from decimal import Decimal
 
-from core.admission.stats import PoolStats
-from core.admission.ticket import Priority, Ticket
-from core.ports import Clock
+from serve.core.admission.stats import PoolStats
+from serve.core.admission.ticket import Priority, Ticket
+from serve.core.ports import Clock
 
 _RETRIES = 12
 

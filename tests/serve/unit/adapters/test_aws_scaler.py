@@ -3,7 +3,7 @@ import asyncio
 import boto3
 from moto import mock_aws
 
-from adapters.aws_scaler import AwsScaler
+from serve.adapters.aws_scaler import AwsScaler
 
 
 def test_set_replicas_changes_the_group_and_ready_counts_healthy_in_service_instances():

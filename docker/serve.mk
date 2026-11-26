@@ -1,59 +1,64 @@
-# Dev tasks of the endpoint. `make` lists them. Run from this folder; `make setup` makes .venv first.
-PY ?= .venv/bin/python
-.DEFAULT_GOAL := help
+# Dev tasks of src/serve (the serving endpoint), included by the root Makefile: `make` lists them.
+# Run from the repo root. src/serve has its own venv (.venv-serve, `make serve-setup`), apart from the root uv
+# project: its deps (fastapi, redis, boto3, modal, moto, ...) are not in pyproject.toml / uv.lock.
+SERVE_PY ?= .venv-serve/bin/python
+SERVE_COMPOSE := docker compose -f docker/compose.serve.yml
+SERVE_PATHS := src/serve tests/serve scripts/serve src/ops/serve
+SERVE_CONFIG ?= configs/serve/example.yaml
 
-help:  ## list the commands
-	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
+.PHONY: serve-setup serve-test serve-lint serve-fmt serve-dev serve-run serve-integration serve-rules serve-stack \
+        serve-stack-down serve-e2e serve-chaos serve-modal-up serve-modal-down
 
-setup:  ## create .venv with everything the tests need (gateway, redis, aws, prometheus, fakes)
-	uv venv .venv --python 3.12
-	uv pip install --python .venv/bin/python "fastapi>=0.115" "uvicorn>=0.30" "httpx>=0.27" "pyyaml>=6" \
+serve-setup:  ## serve: create .venv-serve with everything its tests need (gateway, redis, aws, prometheus, fakes)
+	uv venv .venv-serve --python 3.12
+	uv pip install --python $(SERVE_PY) "fastapi>=0.115" "uvicorn>=0.30" "httpx>=0.27" "pyyaml>=6" \
 	  pytest ruff "redis>=5" boto3 prometheus-client python-multipart "modal==1.6.1" "fakeredis[lua]>=2.26" "moto[sqs,s3,autoscaling,ec2]>=5"
 
-test:  ## unit + contract tests + architecture rules
-	$(PY) -m pytest -q
+serve-test:  ## serve: unit + contract tests + layer rules (tests/serve, .venv-serve)
+	SERVE_TESTS=1 $(SERVE_PY) -m pytest -q tests/serve
 
-lint:  ## ruff check + format check
-	$(PY) -m ruff check src tests scripts deploy && $(PY) -m ruff format --check src tests scripts deploy
+serve-lint:  ## serve: ruff check + format check of src/serve, tests/serve, scripts/serve, src/ops/serve
+	$(SERVE_PY) -m ruff check $(SERVE_PATHS) && $(SERVE_PY) -m ruff format --check $(SERVE_PATHS)
 
-fmt:  ## ruff format
-	$(PY) -m ruff format src tests scripts deploy
+serve-fmt:  ## serve: ruff format
+	$(SERVE_PY) -m ruff format $(SERVE_PATHS)
 
-dev:  ## the gateway on :8080 with a fake pool (no engine, no GPU)
-	PYTHONPATH=src $(PY) -m apps.gateway.entrypoint --config config/example.yaml --fake
+serve-dev:  ## serve: the gateway on :8080 with a fake pool (no engine, no GPU)
+	PYTHONPATH=src $(SERVE_PY) -m serve.apps.gateway.entrypoint --config configs/serve/example.yaml --fake
 
-run:  ## the gateway against the pools in CONFIG (default config/example.yaml)
-	PYTHONPATH=src $(PY) -m apps.gateway.entrypoint --config $(or $(CONFIG),config/example.yaml)
+serve-run:  ## serve: the gateway against the pools in SERVE_CONFIG (default configs/serve/example.yaml)
+	PYTHONPATH=src $(SERVE_PY) -m serve.apps.gateway.entrypoint --config $(SERVE_CONFIG)
 
-integration:  ## contract tests against real Redis + LocalStack (needs Docker); stops them after
-	docker compose up -d --wait redis localstack
-	ENDPOINT_REDIS_URL=redis://localhost:6379/15 ENDPOINT_AWS_URL=http://localhost:4566 $(PY) -m pytest -q tests/contract tests/unit/apps/test_scaler_redis.py; \
-	  code=$$?; docker compose down; exit $$code
+serve-integration:  ## serve: contract tests against real Redis + LocalStack (needs Docker); stops them after
+	$(SERVE_COMPOSE) up -d --wait redis localstack
+	SERVE_TESTS=1 ENDPOINT_REDIS_URL=redis://localhost:6379/15 ENDPOINT_AWS_URL=http://localhost:4566 \
+	  $(SERVE_PY) -m pytest -q tests/serve/contract tests/serve/unit/apps/test_scaler_redis.py; \
+	  code=$$?; $(SERVE_COMPOSE) down; exit $$code
 
-rules:  ## check and unit-test the Prometheus alert rules + Alertmanager config (needs Docker)
-	cd config/prometheus && docker run --rm -v "$$PWD":/c -w /c --entrypoint promtool prom/prometheus:v2.55.1 test rules rules_test.yml
-	cd config/compose && docker run --rm -v "$$PWD":/c -w /c --entrypoint promtool prom/prometheus:v2.55.1 check rules rules.yml
-	cd config/prometheus && docker run --rm -v "$$PWD":/c --entrypoint amtool prom/alertmanager:v0.27.0 check-config /c/alertmanager.yml
+serve-rules:  ## serve: check and unit-test the Prometheus alert rules + Alertmanager config (needs Docker)
+	cd configs/serve/prometheus && docker run --rm -v "$$PWD":/c -w /c --entrypoint promtool prom/prometheus:v2.55.1 test rules rules_test.yml
+	cd configs/serve/compose && docker run --rm -v "$$PWD":/c -w /c --entrypoint promtool prom/prometheus:v2.55.1 check rules rules.yml
+	cd configs/serve/prometheus && docker run --rm -v "$$PWD":/c --entrypoint amtool prom/alertmanager:v0.27.0 check-config /c/alertmanager.yml
 
-stack:  ## the whole endpoint on a fake engine, in Docker (gateway :18080, Batch API :18081, scaler :18090, Prometheus :9090)
-	docker compose --profile stack build fake-engine
-	docker compose --profile stack up -d --wait
+serve-stack:  ## serve: the whole endpoint on a fake engine in Docker (gateway :18080, Batch API :18081, scaler :18090, Prometheus :9090)
+	$(SERVE_COMPOSE) --profile stack build fake-engine
+	$(SERVE_COMPOSE) --profile stack up -d --wait
 
-stack-down:  ## stop the stack and remove its containers
-	docker compose --profile stack down
+serve-stack-down:  ## serve: stop the stack and remove its containers
+	$(SERVE_COMPOSE) --profile stack down
 
-e2e:  ## start the stack, run scripts/smoke.py against it, stop it (needs Docker; ~3 min)
-	docker compose --profile stack build fake-engine
-	docker compose --profile stack up -d --wait
-	$(PY) scripts/smoke.py; code=$$?; \
-	  if [ $$code -ne 0 ]; then docker compose --profile stack logs --tail=40 gateway scaler batch-worker; fi; \
-	  docker compose --profile stack down; exit $$code
+serve-e2e:  ## serve: start the stack, run scripts/serve/smoke.py against it, stop it (needs Docker; ~3 min)
+	$(SERVE_COMPOSE) --profile stack build fake-engine
+	$(SERVE_COMPOSE) --profile stack up -d --wait
+	$(SERVE_PY) scripts/serve/smoke.py; code=$$?; \
+	  if [ $$code -ne 0 ]; then $(SERVE_COMPOSE) --profile stack logs --tail=40 gateway scaler batch-worker; fi; \
+	  $(SERVE_COMPOSE) --profile stack down; exit $$code
 
-chaos:  ## failure checks on the stack: scale down, gateway restart, worker killed, engine down (stack up; ~8 min)
-	$(PY) scripts/chaos.py
+serve-chaos:  ## serve: failure checks on the stack: scale down, gateway restart, worker killed, engine down (stack up; ~8 min)
+	$(SERVE_PY) scripts/serve/chaos.py
 
-modal-up:  ## the endpoint on the laptop with its pool on Modal (needs .env.modal and the pool deployed); Ctrl-C stops
-	$(PY) scripts/modal_stack.py
+serve-modal-up:  ## serve: the endpoint on the laptop, its pool on Modal (needs .env.modal at the repo root + the pool deployed); Ctrl-C stops
+	$(SERVE_PY) scripts/serve/modal_stack.py
 
-modal-down:  ## stop every llmep-* app on Modal
-	$(PY) deploy/modal/down.py
+serve-modal-down:  ## serve: stop every llmep-* app on Modal
+	$(SERVE_PY) src/ops/serve/modal/down.py

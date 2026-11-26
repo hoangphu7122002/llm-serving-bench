@@ -3,8 +3,8 @@ import asyncio
 import httpx
 import pytest
 
-from adapters.http_upstream import HttpUpstream
-from core.errors import UpstreamError
+from serve.adapters.http_upstream import HttpUpstream
+from serve.core.errors import UpstreamError
 
 
 def upstream(handler):

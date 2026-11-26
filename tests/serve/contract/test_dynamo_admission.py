@@ -10,8 +10,8 @@ import pytest
 from fake_clock import FakeClock
 from moto import mock_aws
 
-from adapters.dynamo_admission import DynamoAdmission
-from core.admission.ticket import Priority, Ticket
+from serve.adapters.dynamo_admission import DynamoAdmission
+from serve.core.admission.ticket import Priority, Ticket
 
 
 @pytest.fixture

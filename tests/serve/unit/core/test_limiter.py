@@ -1,4 +1,4 @@
-from core.ratelimit.limiter import FairShareLimiter
+from serve.core.ratelimit.limiter import FairShareLimiter
 
 W = {"sales": 1.0, "support": 1.0, "ops": 2.0}
 

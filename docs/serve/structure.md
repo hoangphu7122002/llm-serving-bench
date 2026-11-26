@@ -1,25 +1,29 @@
-# Structure of llm-endpoint
+# Structure of the serving endpoint (`src/serve`, llm-endpoint)
 
 Three layers, one rule: dependencies point inward. Looking at a path tells you whether a file can change without
 a network, a GPU or a vendor account.
 
 ```
-endpoint/
-├── AGENTS.md · CLAUDE.md · README.md · GLOSSARY.md · Makefile · pyproject.toml
-├── config/example.yaml            operator config of the gateway (keys, routes, pools; no defaults in code)
-├── config/scaler.example.yaml     operator config of the scaler (pools, min/max, schedule)
-├── config/batch.example.yaml      operator config of the Batch API and workers (state, SQS, S3, keys)
-├── config/prometheus/             rules.yml (PoolOverload / PoolIdle) + rules_test.yml · alertmanager.yml · prometheus.yml
-├── docker-compose.yml             `make integration`: Redis + LocalStack · `make stack` (profile stack): the whole endpoint
-├── Dockerfile                     one image for every app; the command picks which
-├── config/compose/                the stack's configs (gateway, scaler, batch, short-`for:` rules, Prometheus, Alertmanager)
-├── config/modal/                  templates of the laptop + Modal run (gateway, scaler, batch) and its Prometheus / Alertmanager
-├── scripts/modal_stack.py         `make modal-up`: Redis, LocalStack, Prometheus in Docker, the apps on the host, pool on Modal
-├── scripts/modal_check.py         cases A-H against the real pool (needs `make modal-up`)
-├── scripts/smoke.py               end to end on the stack: chat, embeddings, batch, overload -> scaler (`make e2e`)
-├── deploy/modal/                  pool.py (one SGLang L4 pool, scaler-driven) · down.py (stop every llmep-* app)
-├── docs/                          structure.md (this) · adr/NNNN-*.md
-├── src/                           PYTHONPATH=src
+llm-serving-bench/                 (only the serving endpoint's parts; the whole repo: docs/reference/structure.md)
+├── docs/serve/                    AGENTS.md (rules) · GLOSSARY.md · structure.md (this) · adr/NNNN-*.md
+├── configs/serve/example.yaml     operator config of the gateway (keys, routes, pools; no defaults in code)
+├── configs/serve/scaler.example.yaml   operator config of the scaler (pools, min/max, schedule)
+├── configs/serve/batch.example.yaml    operator config of the Batch API and workers (state, SQS, S3, keys)
+├── configs/serve/prometheus/      rules.yml (PoolOverload / PoolIdle) + rules_test.yml · alertmanager.yml · prometheus.yml
+├── configs/serve/compose/         the stack's configs (gateway, scaler, batch, short-`for:` rules, Prometheus, Alertmanager)
+├── configs/serve/modal/           templates of the laptop + Modal run (gateway, scaler, batch) and its Prometheus / Alertmanager
+├── configs/serve/serverless/      the serverless stack on a laptop (DynamoDB Local + LocalStack)
+├── docker/Dockerfile.serve        one image for every app; the command picks which; context = repo root
+│                                  (+ Dockerfile.serve.dockerignore: only src/serve and configs/serve go in)
+├── docker/compose.serve.yml       `make serve-integration`: Redis + LocalStack · `make serve-stack` (profile stack): the whole endpoint
+├── docker/compose.serve-serverless.yml   the serverless design on a laptop (scripts/serve/serverless_smoke.py)
+├── docker/serve.mk                the serve-* make targets (included by the root Makefile)
+├── scripts/serve/modal_stack.py   `make serve-modal-up`: Redis, LocalStack, Prometheus in Docker, the apps on the host, pool on Modal
+├── scripts/serve/modal_check.py   cases A-H against the real pool (needs `make serve-modal-up`)
+├── scripts/serve/smoke.py         end to end on the stack: chat, embeddings, batch, overload -> scaler (`make serve-e2e`)
+├── src/ops/serve/modal/           pool.py (one SGLang L4 pool, scaler-driven) · down.py (stop every llmep-* app)
+├── src/ops/serve/aws/             build.py (Lambda zips -> <repo>/build/aws) · lambda/ (run scripts) · terraform/
+├── src/serve/                     PYTHONPATH=src; imports are absolute: serve.core · serve.adapters · serve.apps
 │   ├── core/                      THE RULES. Standard library only. One folder per concept.
 │   │   ├── errors.py              UnknownModel · UpstreamError
 │   │   ├── identity/              Principal
@@ -58,14 +62,15 @@ endpoint/
 │       ├── batch_api/             app.py (OpenAI-style /v1/files, /v1/batches, cancel) · entrypoint.py
 │       ├── batch_worker/          runner.py (N coroutines pulling tasks) · entrypoint.py
 │       └── common/                batch_config.py · batch_wiring.py (state, queue, files chosen once for both apps)
-└── tests/
-    ├── unit/{core,adapters,apps}/ pure and fast (no network, no vendor)
-    ├── contract/                  one spec per port, run against EVERY adapter: Admission (memory, redis) ·
-    │                              UsageStore · BatchStore (memory, redis) · TaskQueue (memory, SQS) · BlobStore (memory, S3); vendors are faked
-    │                              (fakeredis, moto) and, with `make integration`, real (Redis, LocalStack)
-    ├── conftest.py                dummy AWS credentials: a test never reaches a real account
-    ├── fakes/                     fake_clock.py
-    └── test_architecture.py       enforces the layers and proves the checker rejects violations
+├── tests/serve/                   `make serve-test` (.venv-serve); the root pytest skips it unless SERVE_TESTS=1
+│   ├── unit/{core,adapters,apps}/ pure and fast (no network, no vendor)
+│   ├── contract/                  one spec per port, run against EVERY adapter: Admission (memory, redis) ·
+│   │                              UsageStore · BatchStore (memory, redis) · TaskQueue (memory, SQS) · BlobStore (memory, S3); vendors are faked
+│   │                              (fakeredis, moto) and, with `make serve-integration`, real (Redis, LocalStack)
+│   ├── conftest.py                dummy AWS credentials: a test never reaches a real account
+│   ├── fakes/                     fake_clock.py · fake_gateway.py · batch_env.py · integration.py (on sys.path via conftest.py)
+│   └── test_architecture.py       enforces the layers and proves the checker rejects violations
+└── src/serve/README.md            what it is + the make commands
 ```
 
 ## Layer rules (enforced)
@@ -74,9 +79,12 @@ core  ◄──  adapters  ◄──  apps
 ```
 | Layer | May import | Must not import |
 |---|---|---|
-| `core` | standard library, `core` | any third-party library, `adapters`, `apps` |
-| `adapters` | `core`, any library (vendor SDKs live here) | `apps` |
-| `apps` | `core`, `adapters`, web / config libraries | vendor SDKs (`modal`, `boto3`, `redis`, ...) |
+| `serve.core` | standard library, `serve.core` | any third-party library, `serve.adapters`, `serve.apps` |
+| `serve.adapters` | `serve.core`, any library (vendor SDKs live here) | `serve.apps` |
+| `serve.apps` | `serve.core`, `serve.adapters`, web / config libraries | vendor SDKs (`modal`, `boto3`, `redis`, ...) |
+
+The root `tests/test_architecture.py` adds: the benchmark (`cli`, `measure`, `predict`, ...) never imports `serve`,
+`serve` never imports `cli` or `ops`; `src/ops/serve` (deploy code) may import `serve`.
 
 ## One request through the code
 ```
@@ -87,7 +95,7 @@ apps/gateway/app.py  POST /v1/chat/completions  (Bearer key, X-Priority)
 ```
 
 ## Contract tests
-A port is specified once, in `tests/contract/`, and every adapter must pass the same cases. `SlotLedger` is the reference
+A port is specified once, in `tests/serve/contract/`, and every adapter must pass the same cases. `SlotLedger` is the reference
 for `Admission`: the in-memory adapter wraps it and the Redis adapter reproduces it in Lua. A new adapter for a port
 is accepted when it joins the parametrised fixture of that port and the whole file passes.
 

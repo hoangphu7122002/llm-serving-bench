@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import deque
 
-from core.slo.tier import TIERS
+from serve.core.slo.tier import TIERS
 
 
 class AttainmentWindow:

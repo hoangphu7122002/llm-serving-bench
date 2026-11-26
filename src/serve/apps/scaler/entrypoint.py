@@ -1,6 +1,6 @@
 """Composition root of the scaler: chooses the platform adapter and the state adapter.
 
-    python -m apps.scaler.entrypoint --config config/scaler.example.yaml
+    python -m serve.apps.scaler.entrypoint --config configs/serve/scaler.example.yaml
 The scaler writes `capacity` into the same store the gateways read, so state.backend must be `redis` or
 `dynamo` for any real run (`memory` only works inside one process, as in tests). With `dynamo` its own memory
 (cooldowns, hysteresis) is kept there too, so `run_tick` can be a new process every minute.
@@ -13,23 +13,23 @@ import asyncio
 
 import uvicorn
 
-from adapters.memory.admission import InMemoryAdmission
-from adapters.memory.scaler import InMemoryScaler
-from adapters.redis_admission import RedisAdmission
-from adapters.system_clock import SystemClock
-from apps.scaler.app import ScalerHttp
-from apps.scaler.config import ScalerConfig
-from core.scaling.policy import ScalingPolicy
-from core.scaling.schedule import WarmSchedule
-from core.scaling.service import ScalerService
+from serve.adapters.memory.admission import InMemoryAdmission
+from serve.adapters.memory.scaler import InMemoryScaler
+from serve.adapters.redis_admission import RedisAdmission
+from serve.adapters.system_clock import SystemClock
+from serve.apps.scaler.app import ScalerHttp
+from serve.apps.scaler.config import ScalerConfig
+from serve.core.scaling.policy import ScalingPolicy
+from serve.core.scaling.schedule import WarmSchedule
+from serve.core.scaling.service import ScalerService
 
 
 def build_service(config: ScalerConfig, admission=None, scaler=None) -> ScalerService:
     """`admission` / `scaler` let a test inject; else they come from the config."""
     clock, state = SystemClock(), None
     if config.dynamo:
-        from adapters.dynamo_admission import DynamoAdmission
-        from adapters.dynamo_scaler_state import DynamoScalerState
+        from serve.adapters.dynamo_admission import DynamoAdmission
+        from serve.adapters.dynamo_scaler_state import DynamoScalerState
 
         kw = {k: v for k, v in config.dynamo.items() if k in ("region_name", "endpoint_url")}
         state = DynamoScalerState(table_name=config.dynamo["table"], **kw)
@@ -42,11 +42,11 @@ def build_service(config: ScalerConfig, admission=None, scaler=None) -> ScalerSe
     if scaler is None:
         targets = {n: p.target for n, p in config.pools.items()}
         if config.platform == "modal":
-            from adapters.modal_scaler import ModalScaler
+            from serve.adapters.modal_scaler import ModalScaler
 
             scaler = ModalScaler({n: tuple(t.split("/", 1)) for n, t in targets.items()})
         elif config.platform == "aws":
-            from adapters.aws_scaler import AwsScaler
+            from serve.adapters.aws_scaler import AwsScaler
 
             scaler = AwsScaler(targets)
         else:

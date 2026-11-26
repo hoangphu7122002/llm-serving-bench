@@ -1,15 +1,15 @@
-"""The endpoint on the laptop with its pool on Modal (`make modal-up`): what the real-GPU checks run against.
+"""The endpoint on the laptop with its pool on Modal (`make serve-modal-up`): what the real-GPU checks run against.
 
 Starts Redis, LocalStack, Prometheus and Alertmanager in Docker, and the gateway, scaler, Batch API and worker on
 the host (the scaler needs the Modal SDK and the active Modal profile). Ctrl-C stops all of it. It never deploys
-or stops the Modal pool: `modal deploy deploy/modal/pool.py` and `python deploy/modal/down.py` do that.
+or stops the Modal pool: `modal deploy src/ops/serve/modal/pool.py` and `python src/ops/serve/modal/down.py` do that.
 
 Needs `.env.modal` (git-ignored) with MODAL_PROXY_KEY and MODAL_PROXY_SECRET (a Proxy Auth Token
 from the Modal dashboard; the pool refuses calls without it). Values are never printed. The pool URL is read from the deployed
-Server of the active Modal profile (`modal deploy deploy/modal/pool.py` first).
+Server of the active Modal profile (`modal deploy src/ops/serve/modal/pool.py` first).
 
-    python scripts/modal_stack.py            # render configs to .modal-run/, start everything
-    python scripts/modal_stack.py --render   # only render (what the tests use)
+    python scripts/serve/modal_stack.py            # render configs to .modal-run/, start everything
+    python scripts/serve/modal_stack.py --render   # only render (what the tests use)
 """
 
 import argparse
@@ -23,10 +23,10 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]  # the repo
 OUT = ROOT / ".modal-run"
 REQUIRED = ("MODAL_PROXY_KEY", "MODAL_PROXY_SECRET")
-COMPOSE = ["docker", "compose", "--profile", "modal"]
+COMPOSE = ["docker", "compose", "-f", str(ROOT / "docker" / "compose.serve.yml"), "--profile", "modal"]
 
 
 def read_env(path: Path) -> dict[str, str]:
@@ -62,7 +62,7 @@ def warm_window(minutes: int, tz: str = "Asia/Ho_Chi_Minh") -> str:
 def render_all(env: dict[str, str], out: Path = OUT) -> list[Path]:
     out.mkdir(exist_ok=True)
     paths = []
-    for tmpl in sorted((ROOT / "config" / "modal").glob("*.tmpl.yaml")):
+    for tmpl in sorted((ROOT / "configs" / "serve" / "modal").glob("*.tmpl.yaml")):
         target = out / tmpl.name.replace(".tmpl", "")
         text = render(tmpl.read_text(), env)
         if tmpl.name.startswith("scaler") and os.environ.get(
@@ -100,10 +100,10 @@ def main() -> None:
     host_env = {**os.environ, "PYTHONPATH": str(ROOT / "src"), "AWS_ACCESS_KEY_ID": "test",
                 "AWS_SECRET_ACCESS_KEY": "test", "AWS_DEFAULT_REGION": "us-east-1"}  # fmt: skip
     apps = {
-        "gateway": ["apps.gateway.entrypoint", "--config", "gateway.yaml", "--port", "18080"],
-        "scaler": ["apps.scaler.entrypoint", "--config", "scaler.yaml", "--port", "18090"],
-        "batch-api": ["apps.batch_api.entrypoint", "--config", "batch.yaml", "--port", "18081"],
-        "batch-worker": ["apps.batch_worker.entrypoint", "--config", "batch.yaml"],
+        "gateway": ["serve.apps.gateway.entrypoint", "--config", "gateway.yaml", "--port", "18080"],
+        "scaler": ["serve.apps.scaler.entrypoint", "--config", "scaler.yaml", "--port", "18090"],
+        "batch-api": ["serve.apps.batch_api.entrypoint", "--config", "batch.yaml", "--port", "18081"],
+        "batch-worker": ["serve.apps.batch_worker.entrypoint", "--config", "batch.yaml"],
     }
 
     def spawn(name: str, mode: str = "w") -> subprocess.Popen:

@@ -4,13 +4,13 @@ from zoneinfo import ZoneInfo
 
 from fake_clock import FakeClock
 
-from adapters.memory.admission import InMemoryAdmission
-from adapters.memory.scaler import InMemoryScaler
-from core.admission.ticket import Priority, Ticket
-from core.scaling.policy import ScalingPolicy
-from core.scaling.rules import ScaleRules
-from core.scaling.schedule import WarmSchedule, WarmWindow
-from core.scaling.service import ScalerService, ScalerSettings
+from serve.adapters.memory.admission import InMemoryAdmission
+from serve.adapters.memory.scaler import InMemoryScaler
+from serve.core.admission.ticket import Priority, Ticket
+from serve.core.scaling.policy import ScalingPolicy
+from serve.core.scaling.rules import ScaleRules
+from serve.core.scaling.schedule import WarmSchedule, WarmWindow
+from serve.core.scaling.service import ScalerService, ScalerSettings
 
 RULES = ScaleRules(min_replicas=1, max_replicas=4, max_inflight_per_replica=10)
 

@@ -8,9 +8,9 @@ from pathlib import Path
 
 import yaml
 
-from core.scaling.rules import ScaleRules
-from core.scaling.schedule import DAYS, WarmWindow
-from core.scaling.service import ScalerSettings
+from serve.core.scaling.rules import ScaleRules
+from serve.core.scaling.schedule import DAYS, WarmWindow
+from serve.core.scaling.service import ScalerSettings
 
 
 class ConfigError(Exception):

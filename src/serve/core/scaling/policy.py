@@ -6,7 +6,7 @@ The signal ('overload' / 'idle') comes from an alert that already carries the 'f
 
 from __future__ import annotations
 
-from core.scaling.rules import PoolState, ScaleDecision, ScaleRules
+from serve.core.scaling.rules import PoolState, ScaleDecision, ScaleRules
 
 
 class ScalingPolicy:

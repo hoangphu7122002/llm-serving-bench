@@ -1,6 +1,6 @@
 """Composition root of the Batch API: the state, queue and file adapters come from the config.
 
-python -m apps.batch_api.entrypoint --config config/batch.example.yaml
+python -m serve.apps.batch_api.entrypoint --config configs/serve/batch.example.yaml
 """
 
 from __future__ import annotations
@@ -10,12 +10,12 @@ import asyncio
 
 import uvicorn
 
-from adapters.memory.keys import InMemoryKeyStore
-from adapters.system_clock import SystemClock
-from apps.batch_api.app import BatchApiHttp
-from apps.common.batch_config import BatchConfig
-from apps.common.batch_wiring import build_blobs, build_store, build_tasks
-from core.batch.service import BatchService
+from serve.adapters.memory.keys import InMemoryKeyStore
+from serve.adapters.system_clock import SystemClock
+from serve.apps.batch_api.app import BatchApiHttp
+from serve.apps.common.batch_config import BatchConfig
+from serve.apps.common.batch_wiring import build_blobs, build_store, build_tasks
+from serve.core.batch.service import BatchService
 
 
 def build(config: BatchConfig, store=None, tasks=None, blobs=None, redis_client=None) -> BatchApiHttp:

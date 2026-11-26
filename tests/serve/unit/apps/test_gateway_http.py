@@ -6,8 +6,8 @@ import json
 import httpx
 import pytest
 
-from apps.gateway.config import ConfigError, GatewayConfig
-from apps.gateway.entrypoint import build
+from serve.apps.gateway.config import ConfigError, GatewayConfig
+from serve.apps.gateway.entrypoint import build
 
 RAW = {
     "queue_timeout_s": 0.3,

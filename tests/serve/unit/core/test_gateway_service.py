@@ -2,18 +2,18 @@
 
 import asyncio
 
-from adapters.fake_upstream import FakeUpstream
-from adapters.memory.admission import InMemoryAdmission
-from adapters.memory.keys import InMemoryKeyStore
-from adapters.memory.telemetry import InMemoryTelemetry
-from adapters.memory.usage import InMemoryUsageStore
-from adapters.system_clock import SystemClock
-from core.admission.ticket import Priority
-from core.gateway.frames import Data, Failed, Rejected, Status
-from core.gateway.service import GatewayService
-from core.gateway.settings import GatewaySettings
-from core.identity.principal import Principal
-from core.routing.route import ModelRoute
+from serve.adapters.fake_upstream import FakeUpstream
+from serve.adapters.memory.admission import InMemoryAdmission
+from serve.adapters.memory.keys import InMemoryKeyStore
+from serve.adapters.memory.telemetry import InMemoryTelemetry
+from serve.adapters.memory.usage import InMemoryUsageStore
+from serve.adapters.system_clock import SystemClock
+from serve.core.admission.ticket import Priority
+from serve.core.gateway.frames import Data, Failed, Rejected, Status
+from serve.core.gateway.service import GatewayService
+from serve.core.gateway.settings import GatewaySettings
+from serve.core.identity.principal import Principal
+from serve.core.routing.route import ModelRoute
 
 BODY = {"model": "llm", "stream": True, "max_tokens": 3, "messages": [{"role": "user", "content": "hi"}]}
 

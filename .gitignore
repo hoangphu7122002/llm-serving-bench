@@ -1,6 +1,7 @@
 .env
 .env.*
 .venv/
+.venv-serve/
 __pycache__/
 *.pyc
 models/
@@ -40,3 +41,7 @@ docs/slides/build/
 # report outputs copied by docs/report/Makefile
 docs/report/*.pdf
 docs/report/*.zip
+
+# src/serve: Lambda packages (src/ops/serve/aws/build.py) and the rendered Modal-run configs (scripts/serve/modal_stack.py)
+/build/
+/.modal-run/

@@ -17,14 +17,14 @@ import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 
-from core.ports.admission import Admission
-from core.ports.clock import Clock
-from core.ports.scaler import Scaler
-from core.ports.scaler_state import ScalerStateStore
-from core.scaling.policy import ScalingPolicy
-from core.scaling.rules import PoolState
-from core.scaling.schedule import WarmSchedule
-from core.scaling.state import RamScalerState
+from serve.core.ports.admission import Admission
+from serve.core.ports.clock import Clock
+from serve.core.ports.scaler import Scaler
+from serve.core.ports.scaler_state import ScalerStateStore
+from serve.core.scaling.policy import ScalingPolicy
+from serve.core.scaling.rules import PoolState
+from serve.core.scaling.schedule import WarmSchedule
+from serve.core.scaling.state import RamScalerState
 
 log = logging.getLogger(__name__)
 
@@ -134,8 +134,9 @@ class ScalerService:
         return out
 
     async def _alert(self, pool: str, refused) -> tuple[str | None, int]:
-        """The rules of config/prometheus/rules.yml, evaluated here: overload after `overload_for_s` of load,
-        or at once on a refusal; idle whenever traffic is low (the policy itself waits `down_quiet_s`)."""
+        """The rules of configs/serve/prometheus/rules.yml, evaluated here: overload after `overload_for_s` of
+        load, or at once on a refusal; idle whenever traffic is low (the policy itself waits
+        `down_quiet_s`)."""
         async with self._lock:
             mem = await self.state.load(pool)
             stats, now = await self.admission.stats(pool), self.clock.now()

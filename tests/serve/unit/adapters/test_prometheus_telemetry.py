@@ -1,6 +1,6 @@
-from adapters.prometheus_telemetry import PrometheusTelemetry
-from core.admission.ticket import Priority
-from core.telemetry.record import RequestRecord
+from serve.adapters.prometheus_telemetry import PrometheusTelemetry
+from serve.core.admission.ticket import Priority
+from serve.core.telemetry.record import RequestRecord
 
 
 def test_records_become_counters_and_histograms_per_pool():

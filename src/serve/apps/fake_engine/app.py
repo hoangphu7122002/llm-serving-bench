@@ -1,7 +1,7 @@
 """An OpenAI-compatible engine without a model: SSE or JSON after a set TTFT and TPOT, an embedding of
 fixed size. The pool behind the gateway in the Docker Compose stack (no GPU, no cost).
 
-    python -m apps.fake_engine.app --port 9000 --ttft 0.2 --tpot 0.05 --tokens 100
+    python -m serve.apps.fake_engine.app --port 9000 --ttft 0.2 --tpot 0.05 --tokens 100
 """
 
 from __future__ import annotations

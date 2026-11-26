@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-SCRIPT = Path(__file__).parents[3] / "scripts" / "modal_stack.py"
+SCRIPT = Path(__file__).parents[4] / "scripts" / "serve" / "modal_stack.py"
 spec = importlib.util.spec_from_file_location("modal_stack", SCRIPT)
 stack = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(stack)
@@ -33,9 +33,9 @@ def test_missing_variable_fails_at_render():
 
 
 def test_rendered_configs_pass_the_apps_own_loaders(tmp_path):
-    from apps.common.batch_config import BatchConfig
-    from apps.gateway.config import GatewayConfig
-    from apps.scaler.config import ScalerConfig
+    from serve.apps.common.batch_config import BatchConfig
+    from serve.apps.gateway.config import GatewayConfig
+    from serve.apps.scaler.config import ScalerConfig
 
     paths = {p.name: yaml.safe_load(p.read_text()) for p in stack.render_all(ENV, tmp_path)}
     GatewayConfig.from_dict(paths["gateway.yaml"])

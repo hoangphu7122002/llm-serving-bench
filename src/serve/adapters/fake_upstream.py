@@ -1,5 +1,5 @@
 """A pool that answers without an engine: SSE like SGLang / vLLM, with a set TTFT and TPOT.
-For `make dev`, demos and tests; it needs no GPU and no network."""
+For `make serve-dev`, demos and tests; it needs no GPU and no network."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import asyncio
 import json
 from collections.abc import AsyncIterator, Mapping
 
-from core.errors import UpstreamError
+from serve.core.errors import UpstreamError
 
 
 class FakeUpstream:

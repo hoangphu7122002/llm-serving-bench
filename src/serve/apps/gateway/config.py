@@ -8,9 +8,9 @@ from pathlib import Path
 
 import yaml
 
-from core.gateway.settings import GatewaySettings
-from core.identity.principal import Principal
-from core.routing.route import ModelRoute
+from serve.core.gateway.settings import GatewaySettings
+from serve.core.identity.principal import Principal
+from serve.core.routing.route import ModelRoute
 
 
 class ConfigError(Exception):

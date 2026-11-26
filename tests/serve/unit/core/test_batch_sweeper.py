@@ -5,8 +5,8 @@ import json
 
 from batch_env import Env, req
 
-from core.batch.lifecycle import BatchStatus
-from core.batch.sweeper import BatchSweeper
+from serve.core.batch.lifecycle import BatchStatus
+from serve.core.batch.sweeper import BatchSweeper
 
 
 def sweeper(e, stale_s=300.0):

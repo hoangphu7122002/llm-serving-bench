@@ -3,10 +3,10 @@ so the API and the workers cannot disagree about where things live."""
 
 from __future__ import annotations
 
-from adapters.memory.batches import InMemoryBatchStore
-from adapters.memory.blobs import InMemoryBlobStore
-from adapters.memory.tasks import InMemoryTaskQueue
-from apps.common.batch_config import BatchConfig
+from serve.adapters.memory.batches import InMemoryBatchStore
+from serve.adapters.memory.blobs import InMemoryBlobStore
+from serve.adapters.memory.tasks import InMemoryTaskQueue
+from serve.apps.common.batch_config import BatchConfig
 
 
 def _aws_kwargs(section: dict) -> dict:
@@ -19,12 +19,12 @@ def _aws_kwargs(section: dict) -> dict:
 
 def build_store(config: BatchConfig, clock, redis_client=None):
     if config.dynamo:
-        from adapters.dynamo_batches import DynamoBatchStore
+        from serve.adapters.dynamo_batches import DynamoBatchStore
 
         kw = {k: v for k, v in config.dynamo.items() if k in ("region_name", "endpoint_url")}
         return DynamoBatchStore(clock, table_name=config.dynamo["table"], **kw)
     if config.redis_url or redis_client is not None:
-        from adapters.redis_batches import RedisBatchStore
+        from serve.adapters.redis_batches import RedisBatchStore
 
         return (
             RedisBatchStore(redis_client, clock)
@@ -36,7 +36,7 @@ def build_store(config: BatchConfig, clock, redis_client=None):
 
 def build_tasks(config: BatchConfig):
     if config.tasks["backend"] == "sqs":
-        from adapters.sqs_tasks import SqsTaskQueue
+        from serve.adapters.sqs_tasks import SqsTaskQueue
 
         vis = config.tasks.get("visibility_timeout_s")  # how long a task a dead worker held stays hidden
         extra = {"visibility_timeout_s": int(vis)} if vis else {}
@@ -50,7 +50,7 @@ def build_tasks(config: BatchConfig):
 
 def build_blobs(config: BatchConfig):
     if config.blobs["backend"] == "s3":
-        from adapters.s3_blobs import S3BlobStore
+        from serve.adapters.s3_blobs import S3BlobStore
 
         return S3BlobStore(config.blobs["bucket"], **_aws_kwargs(config.blobs))
     return InMemoryBlobStore()

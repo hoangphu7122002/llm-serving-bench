@@ -42,14 +42,20 @@ src/                     PYTHONPATH=src, not installed — map: src/README.md
 ├─ workload/             ① what users send: traces/ · analysis/s1_…/ · corpus/ · spec/
 ├─ predict/              ② paper model          ├─ measure/   ③ real measurement
 ├─ quality/              ④ quality guardrail    └─ shared/    types (pure) · config · HF
-├─ ops/                  GPU vendors (lightning · modal · dynamo), run as scripts; science never imports ops
+├─ ops/                  GPU vendors (lightning · modal · dynamo) + serve/ (endpoint deploy: aws · modal), run as
+│                        scripts; science never imports ops
+├─ serve/                the serving endpoint: core · adapters · apps (own venv, make serve-*) — src/serve/README.md;
+│                        the benchmark never imports serve; rules: docs/serve/AGENTS.md
    flat, one concept per module; pure (PURE) vs I/O (IO, twin of X.py = X_io.py): tests/test_architecture.py
-tests/  unit/<area>/ (pure, fast) · integration/<area>/ (processes, git, network) · fakes/ · test_architecture.py
+tests/  unit/<area>/ (pure, fast) · integration/<area>/ (processes, git, network) · fakes/ · test_architecture.py ·
+        serve/ (make serve-test, skipped by the root pytest)
 configs/  WHAT TO RUN — base.yaml (experiment defaults) · experiments/ (diff-only) · plans/ · engines/ · hardware ·
-          models · slo     workloads/specs/
-scripts/  data/ (HF data + runs) · analysis/ (CPU analyses) · ops/ (run_plan.sh · steps/ · plan_steps.py · spike)
+          models · slo · serve/ (endpoint operator configs)     workloads/specs/
+docker/   Dockerfile.serve (+ .dockerignore) · compose.serve.yml · compose.serve-serverless.yml · serve.mk (make serve-*)
+scripts/  data/ (HF data + runs) · analysis/ (CPU analyses) · ops/ (run_plan.sh · steps/ · plan_steps.py · spike) ·
+          serve/ (endpoint smoke, chaos, Modal checks)
 results/  run outputs (light files; heavy ones in the HF runs repo)
-docs/     TO READ — GLOSSARY · CHANGELOG · MOVED · ADR/ · plan/ · reference/ · notes/ · ops/ · reports/ ·
+docs/     TO READ — GLOSSARY · CHANGELOG · MOVED · ADR/ · plan/ · reference/ · notes/ · ops/ · reports/ · serve/ ·
           notebooks/ (explore only) · report/ (LaTeX) · slides/ (Marp) · lessons/
 ```
 
@@ -67,6 +73,7 @@ make predict      # paper-model users per SLO tier
 make run EXP=configs/experiments/<x>.yaml   # one capacity experiment (ARGS="--run-dir …" resumes)
 make data-pull    # the published prompt corpus (public HF dataset, tag v1)
 make studio-start / studio-stop            # Lightning Studio (GPU costs credits — ALWAYS stop)
+make serve-setup / serve-test / serve-lint # the serving endpoint (src/serve), own venv .venv-serve
 ```
 
 **Which checks when** (human decision 2026-10-09):

@@ -1,9 +1,10 @@
 """Build the Lambda packages locally and check their size. Nothing is uploaded or created on AWS.
 
-    python deploy/aws/build.py [--out build/aws] [--arch x86_64|arm64]
+    python src/ops/serve/aws/build.py [--out build/aws] [--arch x86_64|arm64]
 
-  app.zip          the code of src/ at the root (the same code the Compose stack runs) + the two run scripts
-                   the Web Adapter starts; settings come from a config layer Terraform renders, not from here
+  app.zip          src/serve/ as the package `serve` at the root (the same code the Compose stack runs) + the
+                   two run scripts the Web Adapter starts; settings come from a config layer Terraform renders
+                   (not from here)
   deps-web.zip     layer for the gateway and the Batch API: fastapi, uvicorn, httpx, pyyaml, multipart,
                    prometheus-client
   deps-scaler.zip  layer for the scaler: the Modal SDK + pyyaml + fastapi, uvicorn (the module imports them)
@@ -20,7 +21,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[4]  # the repo: src/ops/serve/aws/build.py
 LIMIT_MB = 250
 LAYERS = {
     "deps-web": [
@@ -76,8 +77,10 @@ def main() -> int:
 
     stage = out / "app"
     shutil.rmtree(stage, ignore_errors=True)
-    shutil.copytree(ROOT / "src", stage, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-    for script in (ROOT / "deploy" / "aws" / "lambda").glob("*.sh"):
+    shutil.copytree(
+        ROOT / "src" / "serve", stage / "serve", ignore=shutil.ignore_patterns("__pycache__", "*.pyc")
+    )
+    for script in (ROOT / "src" / "ops" / "serve" / "aws" / "lambda").glob("*.sh"):
         shutil.copy2(script, stage / script.name)  # keeps the executable bit
     zip_dir(stage, out / "app.zip")
     sizes = {"app": unzipped_mb(out / "app.zip")}

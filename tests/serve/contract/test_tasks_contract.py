@@ -7,8 +7,8 @@ import boto3
 import pytest
 from integration import aws, delete_all_queues, localstack_kwargs
 
-from adapters.memory.tasks import InMemoryTaskQueue
-from adapters.sqs_tasks import SqsTaskQueue
+from serve.adapters.memory.tasks import InMemoryTaskQueue
+from serve.adapters.sqs_tasks import SqsTaskQueue
 
 
 @pytest.fixture(params=["memory", "sqs", "localstack-sqs"])

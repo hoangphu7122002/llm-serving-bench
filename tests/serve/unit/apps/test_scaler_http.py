@@ -3,11 +3,11 @@ import asyncio
 import httpx
 import pytest
 
-from adapters.memory.admission import InMemoryAdmission
-from adapters.memory.scaler import InMemoryScaler
-from adapters.system_clock import SystemClock
-from apps.scaler.config import ConfigError, ScalerConfig
-from apps.scaler.entrypoint import build
+from serve.adapters.memory.admission import InMemoryAdmission
+from serve.adapters.memory.scaler import InMemoryScaler
+from serve.adapters.system_clock import SystemClock
+from serve.apps.scaler.config import ConfigError, ScalerConfig
+from serve.apps.scaler.entrypoint import build
 
 RAW = {
     "platform": "memory",
@@ -62,7 +62,7 @@ def test_config_requires_what_an_operator_must_decide():
 
 
 def test_example_config_loads():
-    c = ScalerConfig.from_file("config/scaler.example.yaml")
+    c = ScalerConfig.from_file("configs/serve/scaler.example.yaml")
     assert c.platform == "modal" and set(c.pools) == {"llm-short", "llm-long", "embed"} and c.windows
 
 

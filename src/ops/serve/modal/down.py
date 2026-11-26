@@ -1,8 +1,8 @@
 """Stop every Modal app of the endpoint (name starts with `llmep-`): the guard against a forgotten GPU.
 
-    python deploy/modal/down.py                  # stop now
-    python deploy/modal/down.py --after-hours 2  # wait, then stop (a session's deadline)
-    python deploy/modal/down.py --dry-run        # list what would stop
+    python src/ops/serve/modal/down.py                  # stop now
+    python src/ops/serve/modal/down.py --after-hours 2  # wait, then stop (a session's deadline)
+    python src/ops/serve/modal/down.py --dry-run        # list what would stop
 
 Run it before and after every GPU session.
 """

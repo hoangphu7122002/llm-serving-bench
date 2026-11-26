@@ -1,4 +1,4 @@
-"""Failure checks on the serverless stack (docker-compose.serverless.yml), the same five as scripts/chaos.py on the
+"""Failure checks on the serverless stack (docker/compose.serve-serverless.yml), the same five as scripts/serve/chaos.py on the
 Redis stack. Each check says PASS or FAIL; the exit code is the number of failures.
 
   1 scale to zero    after a load, an idle pool gives every replica back (capacity 0)
@@ -7,8 +7,8 @@ Redis stack. Each check says PASS or FAIL; the exit code is the number of failur
   4 engine down      tasks retry, land in the DLQ after the last attempt, the batch ends with them counted failed
   5 stuck batch      a batch left in FINALIZING (a worker died writing files) is completed by the sweeper
 
-    python scripts/serverless_chaos.py                # the stack must be up (see docker-compose.serverless.yml)
-    python scripts/serverless_chaos.py stuck_batch    # only the named checks
+    python scripts/serve/serverless_chaos.py                # the stack must be up (see docker/compose.serve-serverless.yml)
+    python scripts/serve/serverless_chaos.py stuck_batch    # only the named checks
 """
 
 import asyncio
@@ -17,13 +17,15 @@ import re
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 import boto3
 import httpx
 
 GW, BATCH = "http://localhost:28080", "http://localhost:28081"
 KEY = {"Authorization": "Bearer sk-dev-sales"}
-COMPOSE = ["docker", "compose", "-p", "endpoint-sls", "-f", "docker-compose.serverless.yml"]
+COMPOSE_FILE = Path(__file__).resolve().parents[2] / "docker" / "compose.serve-serverless.yml"
+COMPOSE = ["docker", "compose", "-p", "endpoint-sls", "-f", str(COMPOSE_FILE)]
 results: list[tuple[str, bool, str]] = []
 
 
@@ -196,7 +198,7 @@ async def stuck_batch(c):
 async def main():
     async with httpx.AsyncClient(timeout=120) as c:
         if not await wait_for(lambda: _up(c), 60, every_s=2):
-            sys.exit("the stack is not up: see docker-compose.serverless.yml")
+            sys.exit("the stack is not up: see docker/compose.serve-serverless.yml")
         checks = {
             f.__name__: f for f in (scale_down, gateway_restart, worker_killed, engine_down, stuck_batch)
         }

@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from core.batch.lifecycle import BatchStatus
-from core.batch.model import Batch
-from core.ports.clock import Clock
+from serve.core.batch.lifecycle import BatchStatus
+from serve.core.batch.model import Batch
+from serve.core.ports.clock import Clock
 
 
 class InMemoryBatchStore:

@@ -7,14 +7,14 @@ import httpx
 import pytest
 from fake_gateway import FakeGateway
 
-from adapters.http_gateway_client import HttpGatewayClient
-from adapters.memory.batches import InMemoryBatchStore
-from adapters.memory.blobs import InMemoryBlobStore
-from adapters.memory.tasks import InMemoryTaskQueue
-from adapters.system_clock import SystemClock
-from apps.batch_api.entrypoint import build as build_api
-from apps.batch_worker.entrypoint import build as build_worker
-from apps.common.batch_config import BatchConfig, ConfigError
+from serve.adapters.http_gateway_client import HttpGatewayClient
+from serve.adapters.memory.batches import InMemoryBatchStore
+from serve.adapters.memory.blobs import InMemoryBlobStore
+from serve.adapters.memory.tasks import InMemoryTaskQueue
+from serve.adapters.system_clock import SystemClock
+from serve.apps.batch_api.entrypoint import build as build_api
+from serve.apps.batch_worker.entrypoint import build as build_worker
+from serve.apps.common.batch_config import BatchConfig, ConfigError
 
 RAW = {
     "state": {"backend": "memory"},
@@ -77,8 +77,8 @@ def test_worker_config_needs_a_gateway_and_keys():
 
 
 def test_example_config_loads_for_both_apps():
-    assert BatchConfig.from_file("config/batch.example.yaml", "api").keys
-    assert BatchConfig.from_file("config/batch.example.yaml", "worker").gateway_url
+    assert BatchConfig.from_file("configs/serve/batch.example.yaml", "api").keys
+    assert BatchConfig.from_file("configs/serve/batch.example.yaml", "worker").gateway_url
 
 
 def test_gateway_client_sends_department_key_and_batch_priority_and_maps_failures():
@@ -115,8 +115,8 @@ def test_gateway_client_sends_department_key_and_batch_priority_and_maps_failure
 
 
 def test_dynamo_batch_state_needs_a_table_and_builds_the_store():
-    from apps.common.batch_config import BatchConfig, ConfigError
-    from apps.common.batch_wiring import build_store
+    from serve.apps.common.batch_config import BatchConfig, ConfigError
+    from serve.apps.common.batch_wiring import build_store
 
     raw = {
         "state": {"backend": "dynamo"},

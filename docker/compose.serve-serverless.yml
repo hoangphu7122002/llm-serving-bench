@@ -1,10 +1,11 @@
 # The serverless design on a laptop: DynamoDB Local + LocalStack (SQS, S3), no Redis, no Prometheus, no Alertmanager.
 # The same apps the Lambdas run: gateway and Batch API under uvicorn, the scheduled scaler as a loop.
-#   docker compose -p endpoint-sls -f docker-compose.serverless.yml build fake-engine
-#   docker compose -p endpoint-sls -f docker-compose.serverless.yml up -d --wait
-#   python scripts/serverless_smoke.py        # gateway :28080, Batch API :28081
-#   docker compose -p endpoint-sls -f docker-compose.serverless.yml down
+#   docker compose -p endpoint-sls -f docker/compose.serve-serverless.yml build fake-engine
+#   docker compose -p endpoint-sls -f docker/compose.serve-serverless.yml up -d --wait
+#   python scripts/serve/serverless_smoke.py        # gateway :28080, Batch API :28081
+#   docker compose -p endpoint-sls -f docker/compose.serve-serverless.yml down
 # Own project name and ports: it can run next to the Redis stack.
+name: endpoint-sls  # = the -p of the commands above
 x-app: &app
   image: llm-endpoint:sls
   restart: unless-stopped
@@ -19,38 +20,38 @@ services:
     image: localstack/localstack:3.8
     ports: ["24566:4566"]
     environment: {SERVICES: "sqs,s3"}
-    volumes: ["./config/compose/localstack-init.sh:/etc/localstack/init/ready.d/init.sh:ro"]
+    volumes: ["../configs/serve/compose/localstack-init.sh:/etc/localstack/init/ready.d/init.sh:ro"]
     healthcheck: {test: ["CMD", "curl", "-sf", "http://localhost:4566/_localstack/health"], interval: 3s, timeout: 3s, retries: 20}
   init:                     # creates the two tables, then exits
     <<: *app
     restart: "no"
-    command: python -m apps.serverless.local init --endpoint-url http://dynamodb:8000 --region us-east-1
+    command: python -m serve.apps.serverless.local init --endpoint-url http://dynamodb:8000 --region us-east-1
     environment: *aws
     depends_on: [dynamodb]
   fake-engine:
     <<: *app
-    build: .
-    command: python -m apps.fake_engine.app --port 9000 --ttft 0.2 --tpot 0.05 --tokens 100
+    build: {context: .., dockerfile: docker/Dockerfile.serve}
+    command: python -m serve.apps.fake_engine.app --port 9000 --ttft 0.2 --tpot 0.05 --tokens 100
     healthcheck: {test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:9000/health')"], interval: 3s, timeout: 3s, retries: 15}
   gateway:
     <<: *app
-    command: python -m apps.gateway.entrypoint --config config/serverless/gateway.yaml --host 0.0.0.0 --port 8080
+    command: python -m serve.apps.gateway.entrypoint --config configs/serve/serverless/gateway.yaml --host 0.0.0.0 --port 8080
     ports: ["28080:8080"]
     environment: *aws
     depends_on: {init: {condition: service_completed_successfully}, fake-engine: {condition: service_healthy}}
   scaler:
     <<: *app
-    command: python -m apps.serverless.local scaler --config config/serverless/scaler.yaml --window-s 10
+    command: python -m serve.apps.serverless.local scaler --config configs/serve/serverless/scaler.yaml --window-s 10
     environment: *aws
     depends_on: {init: {condition: service_completed_successfully}}
   batch-api:
     <<: *app
-    command: python -m apps.batch_api.entrypoint --config config/serverless/batch.yaml --host 0.0.0.0 --port 8081
+    command: python -m serve.apps.batch_api.entrypoint --config configs/serve/serverless/batch.yaml --host 0.0.0.0 --port 8081
     ports: ["28081:8081"]
     environment: *aws
     depends_on: {init: {condition: service_completed_successfully}, localstack: {condition: service_healthy}}
   batch-worker:
     <<: *app
-    command: python -m apps.batch_worker.entrypoint --config config/serverless/batch.yaml
+    command: python -m serve.apps.batch_worker.entrypoint --config configs/serve/serverless/batch.yaml
     environment: *aws
     depends_on: {init: {condition: service_completed_successfully}, localstack: {condition: service_healthy}, gateway: {condition: service_started}}

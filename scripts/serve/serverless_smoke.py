@@ -1,9 +1,9 @@
-"""End-to-end check of the serverless stack (docker-compose.serverless.yml): pools start at 0 replicas and there
+"""End-to-end check of the serverless stack (docker/compose.serve-serverless.yml): pools start at 0 replicas and there
 is no waiting queue, so the first chat is refused (503 + Retry-After), the scheduled scaler sees the refusal and
 starts a replica, a retry is served; then embeddings, a batch, and a burst that makes the scaler add replicas.
 Exits non-zero on the first failure.
 
-    python scripts/serverless_smoke.py          # needs: pip install httpx
+    python scripts/serve/serverless_smoke.py          # needs: pip install httpx
 """
 
 import asyncio

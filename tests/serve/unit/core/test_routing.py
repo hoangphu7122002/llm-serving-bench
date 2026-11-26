@@ -1,8 +1,8 @@
 import pytest
 
-from core.errors import UnknownModel
-from core.routing.route import ModelRoute
-from core.routing.router import Router
+from serve.core.errors import UnknownModel
+from serve.core.routing.route import ModelRoute
+from serve.core.routing.router import Router
 
 ROUTES = {
     "llm": ModelRoute("llm", "short", "long", 3000),

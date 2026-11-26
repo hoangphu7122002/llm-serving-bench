@@ -9,7 +9,7 @@ variable "profile" {
 }
 
 variable "build_dir" {
-  description = "Output of `python deploy/aws/build.py` (app.zip, deps-web.zip, deps-scaler.zip)."
+  description = "Output of `python src/ops/serve/aws/build.py` (app.zip, deps-web.zip, deps-scaler.zip)."
   type        = string
 }
 

@@ -4,7 +4,7 @@ For each concurrency level C it runs N streaming chats with C in flight at all t
 aggregate output tok/s (all output chunks / wall time of the level), the per-request tok/s (decode rate after the
 first token) and the error count. One output chunk is counted as one token (both servers send one token per chunk).
 
-    python scripts/local_bench.py --base-url http://localhost:8099 --model qwen3-4b --concurrency 1,2,4,8
+    python scripts/serve/local_bench.py --base-url http://localhost:8099 --model qwen3-4b --concurrency 1,2,4,8
 """
 
 import argparse

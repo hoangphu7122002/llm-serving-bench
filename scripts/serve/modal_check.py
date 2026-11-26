@@ -13,8 +13,8 @@ the exit code is the number of failures. The gateway side runs on the laptop; on
 
 While a case runs, a sampler checks one invariant on the platform (modal): capacity <= ready replicas x slots.
 
-    python scripts/modal_check.py --target fake --slots 4              # the Compose stack (make stack): logic only
-    python scripts/modal_check.py --target modal --slots 32 A B D F    # the named cases, on the real pool
+    python scripts/serve/modal_check.py --target fake --slots 4              # the Compose stack (make serve-stack): logic only
+    python scripts/serve/modal_check.py --target modal --slots 32 A B D F    # the named cases, on the real pool
 """
 
 import argparse
@@ -279,11 +279,11 @@ async def scaler_dies(ctx: Ctx):
     cap0 = await ctx.capacity()
     await sustain(ctx, int(ctx.slots * 1.5), cap0 + ctx.slots, 10 * 60)
     before = await asyncio.to_thread(ctx.ready)
-    subprocess.run(["pkill", "-STOP", "-f", "apps.scaler.entrypoint"], check=True)  # noqa: S607
+    subprocess.run(["pkill", "-STOP", "-f", "serve.apps.scaler.entrypoint"], check=True)  # noqa: S607
     await asyncio.sleep(45)
     stalled = ok_rate(await ctx.load(ctx.slots // 2, tokens=32))
-    subprocess.run(["pkill", "-CONT", "-f", "apps.scaler.entrypoint"], check=True)  # noqa: S607
-    subprocess.run(["pkill", "-9", "-f", "apps.scaler.entrypoint"], check=True)  # noqa: S607
+    subprocess.run(["pkill", "-CONT", "-f", "serve.apps.scaler.entrypoint"], check=True)  # noqa: S607
+    subprocess.run(["pkill", "-9", "-f", "serve.apps.scaler.entrypoint"], check=True)  # noqa: S607
     await asyncio.sleep(20)
     killed = ok_rate(await ctx.load(ctx.slots // 2, tokens=32))
     after, cap = await asyncio.to_thread(ctx.ready), await ctx.capacity()
@@ -376,7 +376,9 @@ if __name__ == "__main__":
     ap.add_argument("--target", choices=["fake", "modal"], required=True)
     ap.add_argument("--slots", type=int, required=True, help="slots per replica = max_inflight_per_replica")
     ap.add_argument("--modal-app", default="llmep-llm-short")
-    ap.add_argument("--restart-cmd", default="docker compose --profile stack restart gateway")
+    ap.add_argument(
+        "--restart-cmd", default="docker compose -f docker/compose.serve.yml --profile stack restart gateway"
+    )
     parsed = ap.parse_args()
     if unknown := [x for x in parsed.cases if x not in CASES]:
         ap.error(f"unknown case {unknown}; choose from {list(CASES)}")

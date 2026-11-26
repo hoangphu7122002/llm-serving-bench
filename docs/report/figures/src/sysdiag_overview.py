@@ -4,8 +4,8 @@
 
 Outputs: docs/report/figures/system/fig-sys-{overview,api,batch,aws}-{color,bw}.{png,pdf}
 Every box and number comes from the repo; where the code and the notes disagree, the figure follows the code:
-  endpoint/src/core/ (gateway, admission, ratelimit, routing, scaling, batch), endpoint/src/adapters/,
-  endpoint/config/, endpoint/deploy/aws/terraform/, endpoint/deploy/modal/pool.py, configs/slo.yaml,
+  src/serve/core/ (gateway, admission, ratelimit, routing, scaling, batch), src/serve/adapters/,
+  configs/serve/, src/ops/serve/aws/terraform/, src/ops/serve/modal/pool.py, configs/slo.yaml,
   docs/notes/30, 31, 33 and docs/report/chapters/08-serving-system.tex.
 Only boxes that are not built carry a mark (dotted border, cross hatch, DESIGN ONLY); detail goes in the caption.
 """
@@ -152,7 +152,7 @@ def fig_batch(mode: str, audit: bool = False):
     d.save("fig-sys-batch")
 
 
-# ---- E. as deployed on AWS (Terraform in endpoint/deploy/aws/terraform/) ---------------------------------------------
+# ---- E. as deployed on AWS (Terraform in src/ops/serve/aws/terraform/) ---------------------------------------------
 def fig_aws(mode: str, audit: bool = False):
     d = Diagram(W, H, mode)
     d.group("aws", 1.85, 1.55, 9.1, 5.8, "AWS ap-southeast-1  (Terraform; no VPC)", boundary=True)

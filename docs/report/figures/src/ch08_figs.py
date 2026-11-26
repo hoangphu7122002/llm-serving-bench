@@ -2,7 +2,7 @@
 
 Inputs : docs/report/figures/data/ch08-*.csv (ch08_extract.py) and the constants in the sketches, each named in a comment.
 Outputs: docs/report/figures/fig-ch08-*.png
-Sketches draw only components and numbers that exist in endpoint/ (code, configs, Terraform) or in the notes cited in the comments.
+Sketches draw only components and numbers that exist in src/serve/ (code), configs/serve/, src/ops/serve/ (Terraform) or in the notes cited in the comments.
 """
 from __future__ import annotations
 

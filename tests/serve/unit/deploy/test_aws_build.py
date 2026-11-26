@@ -2,7 +2,7 @@ import importlib.util
 import zipfile
 from pathlib import Path
 
-SCRIPT = Path(__file__).parents[3] / "deploy" / "aws" / "build.py"
+SCRIPT = Path(__file__).parents[4] / "src" / "ops" / "serve" / "aws" / "build.py"
 spec = importlib.util.spec_from_file_location("aws_build", SCRIPT)
 build = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(build)

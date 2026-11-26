@@ -5,9 +5,9 @@ from __future__ import annotations
 import json
 import uuid
 
-from core.errors import NotFound
-from core.ports.blobs import BlobStore
-from core.ports.clock import Clock
+from serve.core.errors import NotFound
+from serve.core.ports.blobs import BlobStore
+from serve.core.ports.clock import Clock
 
 
 class BatchFiles:

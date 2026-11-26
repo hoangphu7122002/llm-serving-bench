@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from core.gateway.frames import Data, Failed, Frame, Status
+from serve.core.gateway.frames import Data, Failed, Frame, Status
 
 
 class SseWriter:

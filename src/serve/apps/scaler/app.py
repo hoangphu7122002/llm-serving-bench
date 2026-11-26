@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 
-from core.scaling.service import ScalerService
+from serve.core.scaling.service import ScalerService
 
 log = logging.getLogger("scaler")
 

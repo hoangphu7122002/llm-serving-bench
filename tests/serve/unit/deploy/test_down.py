@@ -1,7 +1,7 @@
 import importlib.util
 from pathlib import Path
 
-SCRIPT = Path(__file__).parents[3] / "deploy" / "modal" / "down.py"
+SCRIPT = Path(__file__).parents[4] / "src" / "ops" / "serve" / "modal" / "down.py"
 spec = importlib.util.spec_from_file_location("down", SCRIPT)
 down = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(down)

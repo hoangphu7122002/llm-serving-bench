@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from core.admission.ticket import Priority
+from serve.core.admission.ticket import Priority
 
 
 @dataclass(frozen=True)

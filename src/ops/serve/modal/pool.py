@@ -1,7 +1,7 @@
 """One GPU pool of the endpoint on Modal: SGLang on one L4 per replica, scaled by the scaler (not by Modal).
 
-    LLMEP_POOL=llm-short modal deploy deploy/modal/pool.py     # app "llmep-llm-short", server "serve"
-    LLMEP_POOL=llm-short modal run deploy/modal/pool.py::check # one replica up, health + one chat, back to 0
+    LLMEP_POOL=llm-short modal deploy src/ops/serve/modal/pool.py      # app "llmep-llm-short", server "serve"
+    LLMEP_POOL=llm-short modal run src/ops/serve/modal/pool.py::check  # one replica up, health, chat, to 0
 
 The pool needs a Proxy Auth Token (`requires_proxy_auth`); `check` reads MODAL_PROXY_KEY and
 MODAL_PROXY_SECRET from the environment (`set -a; . ./.env.modal; set +a`).
@@ -40,8 +40,8 @@ CPU, MEMORY_MB = 4.0, 16384  # like the runner of the earlier sessions (src/ops/
 # module sits at /root/pool.py and has no repo around it
 _HERE = Path(__file__).resolve()
 REQUIREMENTS = (
-    _HERE.parents[3] / "src" / "ops" / "modal" / "sglang-requirements.txt"
-    if len(_HERE.parents) > 3
+    _HERE.parents[2] / "modal" / "sglang-requirements.txt"  # src/ops/modal/, next to src/ops/serve/
+    if len(_HERE.parents) > 4
     else _HERE
 )
 PY = "/opt/sglang/bin/python"
@@ -84,7 +84,7 @@ def _port_open() -> bool:
 
 
 def server_cmd() -> list[str]:
-    """The two backends of config/engines/sglang-default.yaml (no nvcc/JIT); slots bound running requests."""
+    """The two backends of configs/engines/sglang-default.yaml (no nvcc/JIT); slots bound running requests."""
     return [
         PY, "-m", "sglang.launch_server",
         "--model-path", f"/models/{MODEL_DIR}", "--served-model-name", MODEL,

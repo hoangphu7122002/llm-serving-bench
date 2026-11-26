@@ -2,10 +2,10 @@ import asyncio
 
 from fake_clock import FakeClock
 
-from adapters.memory.admission import InMemoryAdmission
-from adapters.memory.scaler import InMemoryScaler
-from adapters.memory.usage import InMemoryUsageStore
-from core.admission.ticket import Priority, Ticket
+from serve.adapters.memory.admission import InMemoryAdmission
+from serve.adapters.memory.scaler import InMemoryScaler
+from serve.adapters.memory.usage import InMemoryUsageStore
+from serve.core.admission.ticket import Priority, Ticket
 
 
 def test_usage_window_slides():

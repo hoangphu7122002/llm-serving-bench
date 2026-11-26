@@ -7,7 +7,7 @@ from collections.abc import AsyncIterator, Mapping
 
 import httpx
 
-from core.errors import UpstreamError
+from serve.core.errors import UpstreamError
 
 
 class HttpUpstream:

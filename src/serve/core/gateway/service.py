@@ -11,16 +11,16 @@ from __future__ import annotations
 import uuid
 from collections.abc import AsyncIterator, Mapping
 
-from core.admission.ticket import Priority, Ticket
-from core.errors import UnknownModel
-from core.gateway.frames import Failed, Frame, Rejected, Status
-from core.gateway.gate import QueueGate, Wait
-from core.gateway.relay import StreamRelay, Timing
-from core.gateway.settings import GatewaySettings
-from core.ports import Admission, Clock, KeyStore, Telemetry, Upstream, UsageStore
-from core.ratelimit.limiter import FairShareLimiter
-from core.routing.router import Router
-from core.telemetry.record import RequestRecord
+from serve.core.admission.ticket import Priority, Ticket
+from serve.core.errors import UnknownModel
+from serve.core.gateway.frames import Failed, Frame, Rejected, Status
+from serve.core.gateway.gate import QueueGate, Wait
+from serve.core.gateway.relay import StreamRelay, Timing
+from serve.core.gateway.settings import GatewaySettings
+from serve.core.ports import Admission, Clock, KeyStore, Telemetry, Upstream, UsageStore
+from serve.core.ratelimit.limiter import FairShareLimiter
+from serve.core.routing.router import Router
+from serve.core.telemetry.record import RequestRecord
 
 
 class GatewayService:

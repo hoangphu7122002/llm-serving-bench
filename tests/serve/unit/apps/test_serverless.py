@@ -10,17 +10,17 @@ from fake_clock import FakeClock
 from fake_gateway import FakeGateway
 from moto import mock_aws
 
-from adapters.memory.admission import InMemoryAdmission
-from adapters.memory.scaler import InMemoryScaler
-from adapters.ssm_params import export_to_env
-from apps.scaler.config import ScalerConfig
-from apps.scaler.entrypoint import build_service
-from apps.serverless import scaler as scaler_lambda
-from apps.serverless import web
-from apps.serverless.worker import process, sweep
-from core.batch.lifecycle import BatchStatus
-from core.batch.service import TASK_QUEUE
-from core.batch.sweeper import BatchSweeper
+from serve.adapters.memory.admission import InMemoryAdmission
+from serve.adapters.memory.scaler import InMemoryScaler
+from serve.adapters.ssm_params import export_to_env
+from serve.apps.scaler.config import ScalerConfig
+from serve.apps.scaler.entrypoint import build_service
+from serve.apps.serverless import scaler as scaler_lambda
+from serve.apps.serverless import web
+from serve.apps.serverless.worker import process, sweep
+from serve.core.batch.lifecycle import BatchStatus
+from serve.core.batch.service import TASK_QUEUE
+from serve.core.batch.sweeper import BatchSweeper
 
 
 def sqs_event(messages):

@@ -10,11 +10,11 @@ from fake_clock import FakeClock
 from integration import real_redis
 from moto import mock_aws
 
-from adapters.dynamo_batches import DynamoBatchStore
-from adapters.memory.batches import InMemoryBatchStore
-from adapters.redis_batches import RedisBatchStore
-from core.batch.lifecycle import BatchStatus
-from core.batch.model import Batch
+from serve.adapters.dynamo_batches import DynamoBatchStore
+from serve.adapters.memory.batches import InMemoryBatchStore
+from serve.adapters.redis_batches import RedisBatchStore
+from serve.core.batch.lifecycle import BatchStatus
+from serve.core.batch.model import Batch
 
 
 @pytest.fixture

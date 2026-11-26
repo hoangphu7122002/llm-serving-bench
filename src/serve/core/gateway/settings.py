@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from core.routing.route import ModelRoute
+from serve.core.routing.route import ModelRoute
 
 
 @dataclass(frozen=True)
