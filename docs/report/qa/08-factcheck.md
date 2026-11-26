@@ -6,7 +6,7 @@ Checked against the repo, not copied from the draft. "Nxx" = docs/notes/xx, "CL 
 
 | # | claim (short) | value in text | source | verdict |
 |---|---|---|---|---|
-| 1 | checks ran on bf16 pool, 8 slots, Triton backend | bf16, Triton attention, PyTorch sampler | CL 151, 152 ("bf16, Triton backend, 8 slots"); EP `deploy/modal/pool.py` (model dir `qwen3-4b-instruct-2507` = bf16 key in `config/models.yaml`, flags `--attention-backend triton --sampling-backend pytorch`, no quant flag); `config/engines/sglang-default.yaml` | ok (writer's inference confirmed). Note: pool.py hard-codes the flags, it does not read the YAML |
+| 1 | checks ran on bf16 pool, 8 slots, Triton backend | bf16, Triton attention, PyTorch sampler | CL 151, 152 ("bf16, Triton backend, 8 slots"); EP `src/ops/serve/modal/pool.py` (model dir `qwen3-4b-instruct-2507` = bf16 key in `configs/models.yaml`, flags `--attention-backend triton --sampling-backend pytorch`, no quant flag); `configs/engines/sglang-default.yaml` | ok (writer's inference confirmed). Note: pool.py hard-codes the flags, it does not read the YAML |
 | 2 | strict never passes, 0.60 at 260, ceiling ~0.71 | | CAP | ok |
 | 3 | edges 225 / 640 / 1,200, third GPU not measured | | CAP; CH1 | ok |
 | 4 | 29 % of requests >= 3,000 tokens carry ~60 % of prompt tokens | | CH6 (N16 §3) | ok |
@@ -15,13 +15,13 @@ Checked against the repo, not copied from the draft. "Nxx" = docs/notes/xx, "CL 
 | 7 | cold start 220-270 s SGLang, 270-420 s vLLM; parts 90-185 / 41-55 / 74-108 s; weights 1-6, graphs 32-64 s | | N32 §1 | ok |
 | 8 | embedding 0.08 calls/s at 225 users; 51 M tokens for 10,000 files | | N26, N29 | ok |
 | 9 | design history: note 30 fixed fleet K, note 33 LiteLLM/Redis/SQS/alerts | "differs from note 33 in one respect" | N30, N33; EP has no LiteLLM, no Postgres, plus a DynamoDB variant | **fixed** ("departs in three places") |
-| 10 | "With DynamoDB the gateway waits T = 0 and refuses at once" | | EP `config/serverless/gateway.yaml` (T = 0, no cold wait); `deploy/aws/terraform/configs/gateway.yaml.tftpl` (T = 0 **and** `cold_start_timeout_s: 90`, commit 32f61ae 2026-10-21); `core/gateway/service.py` (empty pool waits cold_start); `adapters/dynamo_admission.py` (refusal counted on first failed acquire, then polls) | **fixed**: full pool refused at once; empty pool on AWS template waits up to 90 s; added after the AWS apply, so never run there (text in §8.1 and "Scale to zero") |
+| 10 | "With DynamoDB the gateway waits T = 0 and refuses at once" | | EP `configs/serve/serverless/gateway.yaml` (T = 0, no cold wait); `src/ops/serve/aws/terraform/configs/gateway.yaml.tftpl` (T = 0 **and** `cold_start_timeout_s: 90`, commit 32f61ae 2026-10-21); `core/gateway/service.py` (empty pool waits cold_start); `adapters/dynamo_admission.py` (refusal counted on first failed acquire, then polls) | **fixed**: full pool refused at once; empty pool on AWS template waits up to 90 s; added after the AWS apply, so never run there (text in §8.1 and "Scale to zero") |
 | 11 | gateway status codes 401/404/429/503/502; frames | | EP `core/gateway/service.py`, `relay.py`, `frames.py` | ok |
-| 12 | router chars/3.5, >= 3,000 -> long, images ignored; 10,500 -> 3,000, 10,400 -> 2,971 | | EP `core/routing/router.py`, `config/example.yaml` | ok |
+| 12 | router chars/3.5, >= 3,000 -> long, images ignored; 10,500 -> 3,000, 10,400 -> 2,971 | | EP `core/routing/router.py`, `configs/serve/example.yaml` | ok |
 | 13 | Ch6 router 3.8 chars/token | | CH6 §6.1 | ok |
 | 14 | fair share: 60 s window, pie 600, borrow, weighted share among active, 3x cap, 429 + Retry-After | "above three times its share" | EP `core/ratelimit/limiter.py` (hard cap = 3 x share over ALL weights, strict >) | **fixed** wording (share of the whole pie) |
 | 15 | worked example 350/150/120, weights 2/1/1 -> refuse, refuse, serve | | limiter code (usage excludes the new unit; 351 > 300, 151 > 150, 121 <= 150) | ok |
-| 16 | queue: priority then arrival, T = 30 s, lease 120 s renewed every 30 s, cold wait 90 s (Modal config) | | EP `core/admission/ledger.py`, `core/gateway/gate.py`, `settings.py`, `config/modal/gateway.tmpl.yaml`; CL 148 | ok |
+| 16 | queue: priority then arrival, T = 30 s, lease 120 s renewed every 30 s, cold wait 90 s (Modal config) | | EP `core/admission/ledger.py`, `core/gateway/gate.py`, `settings.py`, `configs/serve/modal/gateway.tmpl.yaml`; CL 148 | ok |
 | 17 | 0.087 lost (0.838 -> 0.751); T = 30 s is a choice | | N16 §9.7; N30 decision 1 | ok |
 | 18 | Modal 303 after ~150 s; 200 after 246 s for 240 s start | | N35 S3 | ok |
 | 19 | entry overhead: run A +0.13 s at 8 streams; run B +0.30 / 0.43 / 0.49 s; TPOT p95 25.3 vs 26.1, 46.5 vs 45.1 ms | | N38; `docs/report/figures/data/ch08-s7.csv` (0.8147 - 0.3252 = 0.4895) | ok |
@@ -43,11 +43,11 @@ Checked against the repo, not copied from the draft. "Nxx" = docs/notes/xx, "CL 
 | 35 | ~300 users per GPU "between the measured points K = 1, 2, 4" | | N30 §7-8: extrapolated from 2 and 4 for other K | **fixed** wording |
 | 36 | scaler signal in-flight not GPU utilisation | | N25 §3 | ok |
 | 37 | rules table design column | | N25 §3; SIM | ok |
-| 38 | rules as built: >= 70 % of capacity or oldest >= 5 s for 1 min, or refusal; cooldowns 120 / 600 s (20 / 60 in checks); idle < 10 % for 10 min; min_replicas 0 in checks | | EP `core/scaling/policy.py`, `rules.py`, `config/prometheus/rules.yml`, `config/scaler.example.yaml`, `config/modal/scaler.tmpl.yaml` | ok (wording of "for 1 minute" clarified) |
+| 38 | rules as built: >= 70 % of capacity or oldest >= 5 s for 1 min, or refusal; cooldowns 120 / 600 s (20 / 60 in checks); idle < 10 % for 10 min; min_replicas 0 in checks | | EP `core/scaling/policy.py`, `rules.py`, `configs/serve/prometheus/rules.yml`, `configs/serve/scaler.example.yaml`, `configs/serve/modal/scaler.tmpl.yaml` | ok (wording of "for 1 minute" clarified) |
 | 39 | trigger is 70 % of slots (5.6 of 8), not of the edge | | policy.py: capacity = ready x max_inflight_per_replica | ok (writer's inference confirmed) |
 | 40 | "slot rule therefore fires well above the edge" | | inference from N32 (1.7-2.2 in flight, peak 9, FP8 pool) | **softened**: marked as our reading, untested; queue-age rule and peaks may fire earlier |
 | 41 | idempotent; slots removed before a replica goes; scale from zero on refusals | | EP `core/scaling/service.py` docstring and lines ~181-194; CL 135, 137 | ok |
-| 42 | warm schedule 2 replicas 08:30-18:00 weekdays | | EP `config/scaler.example.yaml` | ok |
+| 42 | warm schedule 2 replicas 08:30-18:00 weekdays | | EP `configs/serve/scaler.example.yaml` | ok |
 | 43 | sim inputs: edges, 4 min start billed, 1.1 USD/h, profiles | | SIM; script | ok |
 | 44 | sim table 57/106/26/29, savings 46/75/72 %, violations 0/0/5, worst 1.00/0.22/4.36 | | SIM rerun: 57.09, 26.40, 29.19; 105.6 | ok |
 | 45 | 4 replicas from ~08:45 to 17:40; static 1 x L4 563 min over | | `ch08-autoscale-weekday.csv` (billed 4 from min 522 = 08:42, ready 08:46, to 17:42); SIM | ok |
@@ -64,19 +64,19 @@ Checked against the repo, not copied from the draft. "Nxx" = docs/notes/xx, "CL 
 | 56 | scale-down 126 s for 60 s window, 354 s for 300 s | | N36 | ok |
 | 57 | 26.4 USD/day per warm replica; 2 x 9.5 x 1.1 = 20.9 | | arithmetic | ok |
 | 58 | Batch API limits 50,000 / 100 MB, endpoints, 24 h, invalid line fails before queueing, department isolation | | EP `core/batch/service.py`; CL 128 | ok |
-| 59 | X-Priority: batch; Redis ticket behind chat; DynamoDB batch_reserve, serverless reserves 1 | | EP `adapters/http_gateway_client.py`, `dynamo_admission.py`, `config/serverless/gateway.yaml` | ok |
+| 59 | X-Priority: batch; Redis ticket behind chat; DynamoDB batch_reserve, serverless reserves 1 | | EP `adapters/http_gateway_client.py`, `dynamo_admission.py`, `configs/serve/serverless/gateway.yaml` | ok |
 | 60 | at-least-once, idempotent count, DynamoDB transaction | | CL 128, 136 | ok |
 | 61 | retry on 408/429/5xx/no status; backoff U(0, min(60, 2·2^(n-1))); 4th failure -> DLQ; 400 -> errors.jsonl | | EP `core/batch/retry.py` | ok |
 | 62 | fake-engine batch checks 12/12, 2 to DLQ, sweeper | | CL 130, 131 | ok |
 | 63 | laptop variant components; region ap-southeast-1 | | CL 134; EP terraform `variables.tf` | ok |
-| 64 | "The same configuration files serve both" | | laptop uses `config/modal/*.tmpl.yaml`, AWS renders `terraform/configs/*.tftpl` | **fixed** ("same YAML schema, own templates") |
+| 64 | "The same configuration files serve both" | | laptop uses `configs/serve/modal/*.tmpl.yaml`, AWS renders `terraform/configs/*.tftpl` | **fixed** ("same YAML schema, own templates") |
 | 65 | Terraform 55 resources, llmep-*; Lambda timeouts 900 / 60 s; SQS batch 1; sweeper 5 min; scaler 1 min, 55 s; 2 tables; S3 14 days; DLQ alarm; budget 1 USD | | CL 141, 142, 149; EP terraform | ok |
 | 66 | "Modal token in two encrypted parameters" (implied part of Terraform) | | README: created by hand, read via data source | **fixed** wording |
 | 67 | AWS checks: /health 200 ~2.3 s cold, 401, 503 pool at 0; two fixes | | CL 142 | ok |
 | 68 | account limit 10 concurrent Lambda executions; scaler 45 s of each minute, timeout 55 s, no reserved concurrency | | `src/ops/serve/aws/README.md`; CL 141 | ok (logic of the paragraph rewritten: reserved concurrency is not a consequence of streaming) |
 | 69 | Little: C = 8.3 at 1,200 (R 2.45, Z 351.5); 9.1-11.7 scaled; 640: 4.4 and "4.9 to 6.3" | | CH1 Eq. 1, R and Z; N32 §3 | **fixed** 4.9 -> 4.8 (1.7 x 640/225 = 4.84) |
 | 70 | quota request 10 -> 1,000 open; ~85x 11.7 | | docs/plan/deliverables.md | ok |
-| 71 | nine cases, sampler invariant, case A < 120 s, H 200 tasks, I stall 45 s | | EP `scripts/modal_check.py`; CL 133, 148, 150 | ok |
+| 71 | nine cases, sampler invariant, case A < 120 s, H 200 tasks, I stall 45 s | | EP `scripts/serve/modal_check.py`; CL 133, 148, 150 | ok |
 | 72 | cases table results (B 8->16, 153 / 1,167; C 32, 71 %; E 1.7 s; G 24; H 200/200 28 s, 4/4) | | CL 146, 150, 151 | ok |
 | 73 | caption "in three batches" | | batches 1-3 (CL 146, 150) plus a rerun of H (CL 151) | **fixed** |
 | 74 | batch 1 five script bugs; C failed twice (249,000 answers, 15 min too short) | text implied C in batch 1 | CL 146 (bugs), 150 (C, later batches) | **fixed** wording |
@@ -117,7 +117,7 @@ Cold start shown as 235 / 257 / 291 s; simulation 4 min; 1.1 USD/h with the 27 %
 - `src/serve/apps/serverless/scaler.py` line 7 still says "Keep reserved concurrency at 1" (CL 139), but the README and CL 141 say the scaler cannot reserve concurrency. Code comment stale.
 - The AWS template's `cold_start_timeout_s: 90` (commit 32f61ae) postdates the apply of CL 142; whether it is applied is unknown (CL 149 says nothing applied since).
 - 257 s cold start without a snapshot: CL 148 gives no run id; confirm which run it came from.
-- `pool.py` docstring points to `config/engines/sglang-default.yaml` but hard-codes the flags.
+- `pool.py` docstring points to `configs/engines/sglang-default.yaml` but hard-codes the flags.
 - Chapter length about 17.7 pages after trims (below).
 
 ## Flow figures (added; code in `figures/src/ch08_figs.py`, no data files)
@@ -137,8 +137,8 @@ Cold start shown as 235 / 257 / 291 s; simulation 4 min; 1.1 USD/h with the 27 %
 | flow-failure | SSE error after first byte; 400/401 no retry then 502; retry fails -> 502 + Retry-After | `relay.py` (non-retryable also ends in 502) | ok |
 | flow-failure | batch: retry on 408, 429, 5xx or no status; 4 attempts; delay up to 2 x 2^(n-1), cap 60 s; DLQ; errors.jsonl | `core/batch/retry.py` | ok |
 | flow-failure | no fallback pool | no such code in `core/` | ok (stated as "no second pool is tried") |
-| flow-bench | closed loop, think time, seeded, warm-up not counted, failure = miss | `scripts/slo_check.py` header | ok |
-| flow-bench | standard tier TTFT 1 s, TPOT 50 ms; pass 0.90; 3 seeds mean - sd | note 25, `config/slo.yaml`, CH1 | ok |
+| flow-bench | closed loop, think time, seeded, warm-up not counted, failure = miss | `scripts/serve/slo_check.py` header | ok |
+| flow-bench | standard tier TTFT 1 s, TPOT 50 ms; pass 0.90; 3 seeds mean - sd | note 25, `configs/slo.yaml`, CH1 | ok |
 | flow-bench | 1.1 USD per L4-hour assumed | CH8 Table 8.2 | ok |
 
 Float parameters (`topfraction` etc.) were added to `common/macros.tex` and `\figs` (short caption for the list of figures); the chapter grows by 2 pages in the whole report (86 to 88).

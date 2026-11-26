@@ -4,7 +4,7 @@ Checked against the repo, not copied from memory. "N07/N18/N19/N20/N22/N41" = do
 
 | # | claim (short) | value in text | source | verdict |
 |---|---|---|---|---|
-| 1 | KV bytes per token, Qwen3-4B | 147,456 (bf16), 73,728 (FP8) | 2 x 36 x 8 x 128 x b; config/kv_reuse.yaml; Ch2 | ok |
+| 1 | KV bytes per token, Qwen3-4B | 147,456 (bf16), 73,728 (FP8) | 2 x 36 x 8 x 128 x b; configs/kv_reuse.yaml; Ch2 | ok |
 | 2 | other models, bytes per token | Qwen3-32B 262,144; Mistral-7B 131,072; DeepSeek-V3 70,272 (MLA); Qwen3-Next 24,576 | N41 section 5.2 (configs), recomputed in ch07_extract.py; computed, not run | ok (computed; Qwen3-Next excludes its fixed DeltaNet state, as in the text) |
 | 3 | GPU pool | 200,084 tokens (29a), 200,085 (29b); 14.8 GB | server.log of RUN29a/b ("#tokens"); 200,084 x 73,728 = 14.75 GB | ok |
 | 4 | host pool 64 GB | 868,056 tokens, 64.00 GB; 4.34 x GPU pool | server.log of RUN29b ("Allocating kv hierarchical KV host pool") | ok (CH step 158 says this line was not found; it is in the log) |
@@ -13,7 +13,7 @@ Checked against the repo, not copied from memory. "N07/N18/N19/N20/N22/N41" = do
 | 7 | retention at U=260 | 238 s = 4.0 min (GPU), 2.2 min (8 GB), 17.2 min (64 GB) | pool / 841 tokens per s (N20 section 2) | ok (modelled) |
 | 8 | think-time numbers | mean 351.5 s; p90 about 1,570 s | Ch3 / N13 (mean); N20 section 2 (p90 of generator draws) | ok; NOTE conflict: N20 gives median 116 s, Ch1/N13 median 103 s (p90 1,032 s, empirical). Text uses only the mean and the N20 p90 and says whose draws they are |
 | 9 | 8 GB HiCache run | standard 0.777 / 0.782; hit 14.9 / 14.6 %; U=498, 826 requests | N07 section 4; Ch5 Table 5.x; N20 section 2 | ok |
-| 10 | simulation reproduces 8 GB run | 14.9 % simulated, host hits 0; pool 154,343 | N20 section 2; config/kv_reuse.yaml | ok |
+| 10 | simulation reproduces 8 GB run | 14.9 % simulated, host hits 0; pool 154,343 | N20 section 2; configs/kv_reuse.yaml | ok |
 | 11 | note 07 reading ("pool never filled") | quoted, then contradicted by N20 | N07 section 4; N20 section 2 | ok (the two notes disagree; the text says so) |
 | 12 | simulation checks | 14.9/14.9 (821 vs 826 requests); 14.5 vs 13.3 vLLM 7a; within about 2 points on 8b levels | N20 section 2 table (8b: differences 0.4, 0.3, 0.3, 0.6, 0.2, 1.9 points) | ok |
 | 13 | reuse structure | 48-59 % own session, 0.2-1.0 % other, 40-52 % new; 28 % / 58 % long; 45 % first turns (427, 156, 97 of 680) | N20 section 1 | ok |
@@ -34,7 +34,7 @@ Checked against the repo, not copied from memory. "N07/N18/N19/N20/N22/N41" = do
 | 28 | CUDA helper warning in the 29b log | "get_device_accessible_ptr is missing ... using raw host addresses" | server.log of RUN29b | ok (effect untested, said so) |
 | 29 | PD result numbers | 0.569, 0.243, 0.000 at 400, 520, 800+; 0.916/0.931 for length-aware; 2P+2D 0.000 at 1,500 | Ch6 Table 6.x; SLO | ok |
 | 30 | KV per prompt | 2,004 x 73,728 = 148 MB = 141 MiB (FP8), 296 MB (bf16) | arithmetic; Ch2, Ch6 | ok |
-| 31 | link speeds | 25 GB/s datasheet; 12.7 (GPU to host), 12.3 (host to GPU), 5.83 (GPU 0 to GPU 1) GB/s | config/hardware.yaml; N19 section 10.1 probe | ok |
+| 31 | link speeds | 25 GB/s datasheet; 12.7 (GPU to host), 12.3 (host to GPU), 5.83 (GPU 0 to GPU 1) GB/s | configs/hardware.yaml; N19 section 10.1 probe | ok |
 | 32 | copy times | 5.9, 11.6, 25.3 ms | 148 MB / speed | ok (modelled) |
 | 33 | PD measured times | transfer about 0.03 s; wait 0.9 to 4 s (U 400-520), 85 to 315 s (U >= 800); prefill 0.395 s | N18 section 7.2; N12 section 4 | ok |
 | 34 | bandwidth load | 5.7 tok/s per user; 219 MB/s at 520 users (3.7 %), 462 MB/s at 1,100 (7.9 %) | 2,004 / 351.5; x 73,728; / 5.83 GB/s | ok (modelled) |
@@ -77,7 +77,7 @@ vLLM default block size; `--enable-prefix-caching` default in v1; SGLang HiCache
 - CHANGELOG step 158 says the host-pool size line of server.log was not found; it is there, re-checked 2026-10-23: RUN29b validate/server.log line 28 "Allocating kv hierarchical KV host pool: 868056 tokens, 64.00 GB host memory." (GPU pool line 14: #tokens 200085; 29a: 200084). The CHANGELOG entry is not edited here; a later step should correct it.
 - Ch9 ablation text calls the 8 GB HiCache run "a pool that never filled" (note 07); this chapter follows note 20 (filled and evicted, host pool too small). Ch9 not edited.
 - Unit detail: the log prints the GPU pool as K 6.87 GB + V 6.87 GB (binary units, = 14.75e9 bytes) but the host pool as 64.00 GB (decimal, 868,056 x 73,728 = 64.0e9). The text uses decimal GB for both (14.8 GB, 64 GB).
-- GPU pool: note 20 and config/kv_reuse.yaml use 199,770 tokens (earlier logs), the plan 29 logs say 200,084 / 200,085, Ch2 says 200,067 (run 24a). The text uses the 29a/29b value for its own runs.
+- GPU pool: note 20 and configs/kv_reuse.yaml use 199,770 tokens (earlier logs), the plan 29 logs say 200,084 / 200,085, Ch2 says 200,067 (run 24a). The text uses the 29a/29b value for its own runs.
 - Cost basis: 0.80 USD per L4-hour as instructed; Ch6 and Ch9 use 1.1 USD per hour.
 
 ## Needs human check
@@ -110,7 +110,7 @@ New subsection `sec:ch07-vllm-offload` with `tab:ch07-vllm-offload`; the `[TBD f
 
 | Claim | Value in text | Source | Status |
 |---|---|---|---|
-| Flags and connector | `--kv-offloading-size 64 --kv-offloading-backend native` start `OffloadingConnector`, 64 GiB host pool, next to FP8 KV and prefix caching, no error | Step 169; `config/plans/one-l4-vllm-offload-64.yaml` | ok |
+| Flags and connector | `--kv-offloading-size 64 --kv-offloading-backend native` start `OffloadingConnector`, 64 GiB host pool, next to FP8 KV and prefix caching, no error | Step 169; `configs/plans/one-l4/one-l4-vllm-offload-64.yaml` | ok |
 | Setup | vLLM 0.30, one L4, FP8, budget 256, warm-up 1,200 s, window 600 s, 1 seed, U = 320 and 520 | Steps 169, 170; plan yaml (VALIDATE_WARMUP_S 1200, VALIDATION_MEASURE_S 600, seed 1) | ok |
 | Host hits in `cached_tokens` | counted ("External prefix cache hit rate 13.8 %") | Step 169 | ok |
 | U = 320 | hit 23.3 -> 34.8 %; standard 0.904 -> 0.915; strict 0.575 -> 0.603; relaxed 0.989 -> 0.981; failed 0 | Step 169 table (runs 32a, 32b) | ok |

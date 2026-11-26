@@ -5,9 +5,9 @@ Recomputed from `data/traces/requests.parquet` and `data/traces/raw/*.csv` (duck
 | # | claim (short) | value in text | source | verdict |
 |---|---|---|---|---|
 | 1 | total requests, 3 traces | 49.1 M / 49,063,752 | P count = 49,063,752 | ok |
-| 2 | Azure trace 2024, 1 week conv + 1 week code | 2024, 7 days | README, domain.py; P ts span 604,799 s | ok |
-| 3 | BurstGPT = GPT-3.5 + GPT-4 hosted service, 110 days | GPT-3.5/4, 110 d | domain.py ("Azure OpenAI GPT-3.5/4, 110 days"); P ts max 9,503,983 s = 110.0 d | ok |
-| 4 | licence CC-BY-4.0 (both) | CC-BY-4.0 | README, domain.py (licence not re-checkable offline) | ok |
+| 2 | Azure trace 2024, 1 week conv + 1 week code | 2024, 7 days | README, traces/schema.py; P ts span 604,799 s | ok |
+| 3 | BurstGPT = GPT-3.5 + GPT-4 hosted service, 110 days | GPT-3.5/4, 110 d | traces/schema.py ("Azure OpenAI GPT-3.5/4, 110 days"); P ts max 9,503,983 s = 110.0 d | ok |
+| 4 | licence CC-BY-4.0 (both) | CC-BY-4.0 | README, traces/schema.py (licence not re-checkable offline) | ok |
 | 5 | file sizes 1.1 / 0.7 / 0.23 GB | 1.1, 0.7, 0.23 | raw files: 1,135,195,393 / 691,989,454 / 231,682,327 B (decimal GB) | ok |
 | 6 | raw line counts | 27,304,000 / 16,803,696 / 5,344,022 | `wc -l` raw/*.csv | ok |
 | 7 | kept rows | 27,303,999 / 16,803,695 / 4,956,058 | P, lengths.csv | ok |
@@ -15,8 +15,8 @@ Recomputed from `data/traces/requests.parquet` and `data/traces/raw/*.csv` (duck
 | 9 | Azure loses no rows | 0 | P kept = raw rows - 1 header | ok |
 | 10 | Parquet size 353 MB = 336 MiB | 353 MB (336 MiB) | `ls`: 352,774,677 B = 352.8 MB = 336.4 MiB | ok |
 | 11 | note 13 said 2.2 GB (wrong) | footnote | N13 section 5 (already corrected there; wording adjusted) | fixed |
-| 12 | schema of seven columns | 7 cols | P describe; domain.py | ok |
-| 13 | ts = seconds since 00:00 of first day | text | domain.py docstring | ok |
+| 12 | schema of seven columns | 7 cols | P describe; traces/schema.py | ok |
+| 13 | ts = seconds since 00:00 of first day | text | traces/schema.py docstring | ok |
 | 14 | "a token is roughly three quarters of an English word" | text | no repo source; tokenizer dependent | removed |
 | 15 | token lengths span four orders of magnitude | text | P: 1 to 125,591 (five) | fixed ("several") |
 | 16 | prompt table: mean/p50/p90/p99/max, 3 sources | table | P quantile_cont, max; lengths.csv | ok |
@@ -34,7 +34,7 @@ Recomputed from `data/traces/requests.parquet` and `data/traces/raw/*.csv` (duck
 | 28 | per source 31.6 / 29.7 / 42.9 % | text | P: 31.61 / 29.65 / 42.85 % | ok |
 | 29 | azure-code flat steps = same maximum length | caption | P: 145,651 requests at 7,686 (not 7,743) | fixed |
 | 30 | "a third of the prefill work from 1 request in 10" | text | it is a token share, not work | fixed ("prompt tokens"), also summary item 2 |
-| 31 | class rule: code = azure-code; rag = in >= 2048 and out <= 100 | text | s2_classes/domain.py; P reproduces counts | ok |
+| 31 | class rule: code = azure-code; rag = in >= 2048 and out <= 100 | text | s2_classes.py; P reproduces counts | ok |
 | 32 | class counts 28,162,804 / 4,097,253 / 16,803,695 | table | P | ok |
 | 33 | class shares 57.4 / 8.4 / 34.3 % | table, 4V table | P: 57.40 / 8.35 / 34.25 % (0.34249) | fixed (34.3 -> 34.2, two places) |
 | 34 | class p50/p90 prompt and output | table | P: chat 588/2668/43/353, rag 3348/6004/15/61, code 1930/6251/8/43 | ok |
@@ -44,7 +44,7 @@ Recomputed from `data/traces/requests.parquet` and `data/traces/raw/*.csv` (duck
 | 38 | figure sample of 14,000 requests | caption | ch03_figs.py `smp.sample(14000)` | ok |
 | 39 | 89,302,855,806 prompt, 3,677,987,442 output tokens | text | P sums | ok |
 | 40 | ratio 24.3 : 1; 96.0 % prompt tokens | text | P: 24.28; 96.04 % | ok |
-| 41 | per-token costs 0.000066 / 0.001975 / 0.002627 / 0.003325 s, batch 16 | text | prefill_decode.csv; s3 domain.py DECODE_BATCH = 16 | ok |
+| 41 | per-token costs 0.000066 / 0.001975 / 0.002627 / 0.003325 s, batch 16 | text | prefill_decode.csv; s3_prefill_decode.py DECODE_BATCH = 16 | ok |
 | 42 | decode token ~30x prefill (29.9 for chat) | text | 0.001975 / 0.000066 = 29.92 | ok |
 | 43 | model = roofline of Qwen3-4B on one L4 | text | N13 section 1 | ok |
 | 44 | worked: 588 x 0.000066 = 0.039 s; 43 x 0.001975 = 0.085 s; 31 %; 93 % | text | 0.0388, 0.0849, 31.4 %, 93.2 % | ok |
@@ -84,7 +84,7 @@ Recomputed from `data/traces/requests.parquet` and `data/traces/raw/*.csv` (duck
 | 78 | prompt grows ~350 per turn to turn 5, flat ~1,580 from 6 | text | +356, +365, +363, +348 | ok |
 | 79 | prefix hit 13-15 % in our runs | text | N07 section 4 (15 %), N09 (0.13, 0.14) | ok |
 | 80 | 10-minute test, think time 350 s | text | N07 section 4 (10 min, Z about 6 min), N13 section 3 (350 s) | ok |
-| 81 | think time = gap between two requests | text | s6 domain.py: Z = ts_next - (ts + elapsed), end of answer to next request | fixed (wording) |
+| 81 | think time = gap between two requests | text | s6_think_time.py: Z = ts_next - (ts + elapsed), end of answer to next request | fixed (wording) |
 | 82 | 176,466 gaps, 162,957 kept, 60 negative, 13,449 > 1 h, 7.7 % | text | P: 176,466 / 162,957 / 60 / 13,449; 13,509 / 176,466 = 7.66 % | ok |
 | 83 | think table (all; turn 2; turns 3-5; turns 6+) counts, median, p90, mean | table | P recompute matches every cell | ok |
 | 84 | "lognormal shape explains the mean" | text | interpretation, consistent with spec fit in N13 section 4 | ok |
@@ -144,7 +144,7 @@ Recomputed from `data/traces/requests.parquet` and `data/traces/raw/*.csv` (duck
 - Table `tab:ch03-attain`: for prompts >= 3k the TTFT p50 is 1.02 s yet 79 % meet the standard tier (TTFT 1 s). A median above the limit implies under 50 % pass if TTFT alone were the criterion. Either the p50 column is measured differently (client vs server) or the tier test is not a plain 1 s TTFT cut. Check note 32 script and results-slo-table.md.
 - Chapter 1 (`sec:ch01`) is still a stub: this chapter refers to it for research question 1 and the SLO tier definition (90 % pass rule). Chapter 4 (U = C(R+Z)/R derivation, paper model) and Chapters 5-7, 9 are stubs too; forward references hold only if they get written as promised.
 - k-means 61.8 % and "DuckDB reads only needed columns" come from notes 13 / 40 (not recomputed or profiled).
-- CC-BY-4.0 and "GPT-3.5/4" come from the repo's own records (README, domain.py), not checked against upstream.
+- CC-BY-4.0 and "GPT-3.5/4" come from the repo's own records (README, traces/schema.py), not checked against upstream.
 - Table `tab:ch03-think` row labels ("before turn 2", "turns 3 to 5") mean "gap ending at turn 2 / 3-5 / 6+" in the code (s6 BUCKETS); wording could be made explicit.
 
 ## Follow-up (writer)
@@ -191,7 +191,7 @@ Recomputed from `data/traces/requests.parquet` and `data/traces/raw/*.csv` (duck
 
 Items of `audit-ch01-ch03.md` (Chapter 3) handled differently from the audit's proposal, with the reason:
 
-- 3.2 / "Needs human check" above: resolved. The TTFT p50 of 1.02 s for prompts >= 3,000 is consistent with 79 % meeting standard, because rag and code requests have a 2 s limit (`config/slo.yaml`); the column is restored and the earlier "Follow-up (writer)" entry is withdrawn.
+- 3.2 / "Needs human check" above: resolved. The TTFT p50 of 1.02 s for prompts >= 3,000 is consistent with 79 % meeting standard, because rag and code requests have a 2 s limit (`configs/slo.yaml`); the column is restored and the earlier "Follow-up (writer)" entry is withdrawn.
 - 3.3: instead of the empty-L4 estimate (145 users per request at R = 2.45 s) the text uses the measured 1.7-2.2 requests in flight at 225 users (note 32, section 3), which needs no lower-bound caveat.
 - 3.8: the audit's "about 15 %" of rag prompts below 2,048 is 13.7 % in 200,000 draws; the text gives 13.7 %.
 - 3.11: k-means agreement on chat against rag alone was not recomputed (no k-means re-run here); the text says code cannot be recovered by shape and that we did not repeat the comparison.

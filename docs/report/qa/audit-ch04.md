@@ -2,7 +2,7 @@
 
 Date: 2026-10-23. File: `docs/report/chapters/04-performance-model.tex`. Line numbers refer to the draft before this revision (281 lines); the revised file was rewritten in place, so each item says what replaced the quoted text.
 
-Checked against `docs/report/STYLE.md`, the five systematic problems of `docs/report/qa/audit-ch01-ch03.md` (worktree report-ch01), `config/{hardware,models,slo}.yaml`, `src/predict/**`, `scripts/analysis/predict_vs_measured.py`, `results/analysis/predict/*.txt`, `docs/results/results-slo-table.md`, notes 04, 07, 10, 11, 12, 14, 20, 26 and 32, the seven figure PNGs and the rendered pages. Number checks are in `docs/report/qa/04-factcheck.md`.
+Checked against `docs/report/STYLE.md`, the five systematic problems of `docs/report/qa/audit-ch01-ch03.md` (worktree report-ch01), `configs/{hardware,models,slo}.yaml`, `src/predict/**`, `scripts/analysis/predict_vs_measured.py`, `results/analysis/predict/*.txt`, `docs/results/results-slo-table.md`, notes 04, 07, 10, 11, 12, 14, 20, 26 and 32, the seven figure PNGs and the rendered pages. Number checks are in `docs/report/qa/04-factcheck.md`.
 
 Severity: **B** = wrong on a number, definition or technical statement the chapter rests on; **S** = should fix; **N** = nit.
 
@@ -10,7 +10,7 @@ Severity: **B** = wrong on a number, definition or technical statement the chapt
 
 ## Technical correctness (re-derived)
 
-Roofline, ridge points, decode / prefill / chunked-prefill intensity, KV bytes per token, the C formula and Little's law were recomputed from `config/` and `src/predict/domain` (factcheck rows 1-43). The datasheet arithmetic of the draft was right. The problems are in what the text claimed the model can do.
+Roofline, ridge points, decode / prefill / chunked-prefill intensity, KV bytes per token, the C formula and Little's law were recomputed from `configs/` and `src/predict/domain` (factcheck rows 1-43). The datasheet arithmetic of the draft was right. The problems are in what the text claimed the model can do.
 
 **B1, lines 62 and 261.** Quote: "This is the price of chunking in the model. The measurement points the same way: on the L40S the engine's default chunking prefilled at 0.0414 ms per token, and chunks of 256 tokens at 0.0634"; "the direction is the one the roofline suggests for larger chunks". Problem: only the datasheet roofline has a chunk-size effect. The calibrated model, the one used for every prediction after Section 4.5.3, divides compute by 0.169, which moves the effective ridge to 0.169 x 807 = 136 FLOP/B, reached at 68 tokens. A chunk of 256 is then compute-bound and costs 0.197 ms per token, exactly like a 10,000-token pass (`prefill_s = max(compute/eff, memory)`). The calibrated model therefore predicts no gain from larger chunks, and the +57 % error on run 9c is a model failure, not a confirmation. Fix: new paragraph in 4.1 derives the calibrated ridge and states the failure; the L40S section calls the 9c error "the chunk-size limit"; Section 4.6 lists it among the failures.
 
@@ -28,7 +28,7 @@ Roofline, ridge points, decode / prefill / chunked-prefill intensity, KV bytes p
 
 **S5, line 22.** "Workload ... measured on the mix (Chapter 3), note 12" and "think time Z = 351.5 s" under the same label. The 2,004 / 96 tokens are means of the requests sent (note 12, line 7); Z is the mean of the workload specification (script line 39). Fix: two rows, "measured" and "assumed".
 
-**S6, line 21.** "4.02 billion parameters ... model card". The count is the safetensors metadata of `config/models.yaml`. Fix: source corrected, exact count given.
+**S6, line 21.** "4.02 billion parameters ... model card". The count is the safetensors metadata of `configs/models.yaml`. Fix: source corrected, exact count given.
 
 **S7, lines 78 and 275.** "the dimensions of the 8B, 14B and 32B models are those of their model cards ... the files are not in the repository". They are in the repository as hard-coded values in `scripts/analysis/predict_vs_measured.py` (lines 308-314) and were never checked against a fetched `config.json`. Fix: caption names the script and labels the rows "assumed".
 

@@ -2,7 +2,7 @@
 
 Date: 2026-11-01. Worktree `Triton-wt-factcheck`, branch `docs/report-factcheck-final` (from `origin/main` at `e3dcdfe`). No GPU, Modal, AWS or HF call. Four checkers (abstract + Ch1-3, Ch4-5, Ch6-7, Ch8-10 + appendix) traced each number to the repo; the lead merged the results, applied the source corrections and built the PDF.
 
-Sources: CHANGELOG steps (up to 195), `docs/notes/` 04-44, `docs/results/` (final-capacity-summary, results-slo-table, cost-per-user, autoscale-sim), `results/runs/*/` light reports, level and metadata JSON, `results/analysis/report/` (cost-fit, length-wait, calibration, replay, users, strict), `docs/report/figures/data/*.csv` with `SOURCES.txt` and `figures/src/*.py`, `config/` (slo, models, hardware, plans), `configs/serve/`, the Makefile, and the trace parquet (read-only from the main checkout).
+Sources: CHANGELOG steps (up to 195), `docs/notes/` 04-44, `docs/results/` (final-capacity-summary, results-slo-table, cost-per-user, autoscale-sim), `results/runs/*/` light reports, level and metadata JSON, `results/analysis/report/` (cost-fit, length-wait, calibration, replay, users, strict), `docs/report/figures/data/*.csv` with `SOURCES.txt` and `figures/src/*.py`, `configs/` (slo, models, hardware, plans), `configs/serve/`, the Makefile, and the trace parquet (read-only from the main checkout).
 
 ## Totals
 

@@ -1,6 +1,6 @@
 # Fact-check: docs/report/chapters/01-introduction.tex (revised 2026-10-23 after the audit; 11 pages, was 16)
 
-Recomputed by hand/Python from the sources, not copied. Sources: "RM" = docs/plan/roadmap.md, "CAP" = docs/results/final-capacity-summary.md, "SLO" = docs/results/results-slo-table.md, "N04..N40" = docs/notes/NN-*.md, "CL" = docs/CHANGELOG.md step, "HW/MOD/SLOC" = config/hardware.yaml, models.yaml, slo.yaml, "KVY" = config/kv_reuse.yaml. Model config (layers, KV heads, head dim) from tests/unit/predict/test_model_spec.py (copy of the Qwen3-4B config.json: 36, 8, 128) and N12 section 5; the HF cache has only the tokenizer, not config.json.
+Recomputed by hand/Python from the sources, not copied. Sources: "RM" = docs/plan/roadmap.md, "CAP" = docs/results/final-capacity-summary.md, "SLO" = docs/results/results-slo-table.md, "N04..N40" = docs/notes/NN-*.md, "CL" = docs/CHANGELOG.md step, "HW/MOD/SLOC" = configs/hardware.yaml, models.yaml, slo.yaml, "KVY" = configs/kv_reuse.yaml. Model config (layers, KV heads, head dim) from tests/unit/predict/test_model_spec.py (copy of the Qwen3-4B config.json: 36, 8, 128) and N12 section 5; the HF cache has only the tokenizer, not config.json.
 
 Edge cases resolved first:
 
@@ -80,7 +80,7 @@ Items verified and not applied as written:
 - Bib `williams2009roofline`: Williams, Waterman, Patterson, "Roofline: An Insightful Visual Performance Model for Multicore Architectures", Communications of the ACM 52(4), 65-76, 2009. Written from memory; fields look right (journal, volume, number, pages, year); not verified online.
 - Bib `little1961proof`: J. D. C. Little, "A Proof for the Queuing Formula: L = lambda W", Operations Research 9(3), 383-387, 1961. Written from memory; looks right; not verified online. Little's law as used (C = U R/(R+Z) with arrival rate U/(R+Z)) is the standard application.
 - Source inconsistency left in the repo, not used by the chapter: N04 section 3 and RM line 116/209 ("3.95 GB left for KV, ~52k tokens"; "~52k measured") mix the free memory after graph capture (3.82-3.95 GB) with the bf16 pool (52,311 tokens = 7.2 GiB). Suggest fixing N04/RM/N05 before chapters 4 and 5 quote them.
-- The 199,770-token pool is only in N20 and config/kv_reuse.yaml (raw SGLang logs of 4e/4h/4i/8a are on HF, not in git); the FP8 byte-per-token check above used the 154,343-token log that is in results/explore.
+- The 199,770-token pool is only in N20 and configs/kv_reuse.yaml (raw SGLang logs of 4e/4h/4i/8a are on HF, not in git); the FP8 byte-per-token check above used the 154,343-token log that is in results/explore.
 - "Q5, Q6" naming: chapter 10 (not written) must answer RQ1 to RQ4 plus Q5 and Q6 with the same labels.
 - Course framing of the 4V ("the course frames big data by four properties") is a course statement, not in the repo sources.
 - `make -C docs/report pdf` also copies the PDF to the main checkout's docs/report/report-draft.pdf (Makefile behaviour, git-ignored).

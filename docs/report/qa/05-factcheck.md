@@ -1,6 +1,6 @@
 # Fact-check: docs/report/chapters/05-single-gpu-optimisation.tex
 
-Checked against docs/notes (04-12, 14, 15, 21, 22, 40), docs/reports (final-capacity-summary, results-slo-table), docs/plan/roadmap.md, docs/ADR/0004, config/*.yaml, docs/CHANGELOG.md, results/** (levels JSON, capacity.json, probe.parquet via ch05 CSVs, server logs, smoke.json, metadata.json). Figure data: docs/report/figures/data/ch05-*.csv re-compared with the SLO table and run files; all 11 PNGs opened and read. "SLO" = results-slo-table.md, "CAP" = final-capacity-summary.md, "N04" = note 04, etc., "CSV" = docs/report/figures/data. Derived numbers recomputed by hand.
+Checked against docs/notes (04-12, 14, 15, 21, 22, 40), docs/results (final-capacity-summary, results-slo-table), docs/plan/roadmap.md, docs/ADR/0004, configs/*.yaml, docs/CHANGELOG.md, results/** (levels JSON, capacity.json, probe.parquet via ch05 CSVs, server logs, smoke.json, metadata.json). Figure data: docs/report/figures/data/ch05-*.csv re-compared with the SLO table and run files; all 11 PNGs opened and read. "SLO" = results-slo-table.md, "CAP" = final-capacity-summary.md, "N04" = note 04, etc., "CSV" = docs/report/figures/data. Derived numbers recomputed by hand.
 
 ## Conflicts resolved (which source decides)
 
@@ -11,7 +11,7 @@ Checked against docs/notes (04-12, 14, 15, 21, 22, 40), docs/reports (final-capa
 | TensorRT-LLM dropped (2026-10-11) vs run 2026-10-14 | it was run (smoke 2026-10-13, screen 19b 2026-10-14), gate failed, then stopped; roadmap lines 11, 27, 119, 159, 172, 262 are stale. Meta sentence about the roadmap removed from the chapter | N22 sections 7-8; results/runs/20261014-0200_session19b_trtllm-l4-screen (smoke.json, SLO rows 19b) |
 | prefix cache +9 vs 8.2 points | text uses 8.2 (0.777 - 0.695), "8 points" elsewhere; note 07's +9 is from rounded 0.78 - 0.69 | results/runs/20261009-1254_session4_quant-cache/report/report.md; SLO rows 4/cache-on, cache-off |
 | note 04 KV pool "3.95 GB left for KV" | 3.95 GB is free memory after CUDA-graph capture; pool = 52,311 tokens, K and V 3.59 GB each | server logs of spike base-4b and session 3 probe (lines "KV Cache is allocated", "avail mem=3.95 GB") |
-| tier-rule wording ("p90" in GLOSSARY / config comments) | rule = request-level share >= 0.90 (pass_ratio), 3 seeds: mean - sd >= 0.90; sentence about the glossary replaced by "not the 90th percentile of a latency" | config/slo.yaml; SLO header |
+| tier-rule wording ("p90" in GLOSSARY / config comments) | rule = request-level share >= 0.90 (pass_ratio), 3 seeds: mean - sd >= 0.90; sentence about the glossary replaced by "not the 90th percentile of a latency" | configs/slo.yaml; SLO header |
 | relaxed baseline edge 30 users (N04) | 28: U=30 scores 0.897 (< 0.90), U=28 scores 0.948 | results/g2-baseline-qwen3-4b/20260927-151950/levels |
 | think time median 104 / p90 1,033 / mean 352 (N06) | 103 / 1,032 / 351.5 | configs/workloads/assistant-mix.yaml comment; capacity.json z_mean 351.502; chapter 3 |
 
@@ -22,7 +22,7 @@ Checked against docs/notes (04-12, 14, 15, 21, 22, 40), docs/reports (final-capa
 | 1 | first baseline users strict / standard / relaxed | 0 / 16 / 30 | N04 section 2; levels JSON | fixed (0 / 16 / 28; 4 places incl. summary, heading, table, figure label) |
 | 2 | final: standard about 225, relaxed 260 ok / 560 fail, strict never | text | CAP; N15 | ok (wording "just under the rule" added) |
 | 3 | paper model 17 to 24 times too optimistic | 17-24 | N12 section 2: 5,301 / 320, / 260, / 225 | ok (16.6, 20.4, 23.6) |
-| 4 | L4 24 GB, 300 GB/s, 121 / 242 TFLOPS, PCIe 25 GB/s; L40S 864; H100 3,350 | table, text | config/hardware.yaml | ok |
+| 4 | L4 24 GB, 300 GB/s, 121 / 242 TFLOPS, PCIe 25 GB/s; L40S 864; H100 3,350 | table, text | configs/hardware.yaml | ok |
 | 5 | weight floor 8 GB / 300 = 26.7 ms; 4 GB = 13.3 ms | text | arithmetic | ok |
 | 6 | Lightning 0.79 credits/h; Modal for L40S and TRT-LLM | table | N06 section 5; metadata.json (24a also platform modal) | fixed (24a added to the Modal list) |
 | 7 | parity TPOT p50 33.6 vs 33.9 / 41.1 vs 41.1 | table | N06 section 5 | ok |
@@ -33,7 +33,7 @@ Checked against docs/notes (04-12, 14, 15, 21, 22, 40), docs/reports (final-capa
 | 12 | pool 52,311 -> 77,171 (weights FP8, 4.30 GB) -> 154,343; ratio 2.95; 104,622 = 2 x 52,311 | text | logs weights-fp8-4b, fp8-full-4b; 154,343 / 52,311 = 2.951 | ok |
 | 13 | 3.95 GB is free memory after graph capture, not the pool | footnote | logs | ok (resolves N04) |
 | 14 | TTFT / TPOT / ITL definitions | text | metrics.py, N04 | ok |
-| 15 | tier table 0.5 / 1 / 2 s, rag-code x2, TPOT 30 / 50 / 100 ms | table | config/slo.yaml | ok |
+| 15 | tier table 0.5 / 1 / 2 s, rag-code x2, TPOT 30 / 50 / 100 ms | table | configs/slo.yaml | ok |
 | 16 | 50 ms = 20 tok/s; 30 ms = 33 tok/s | text | arithmetic | ok |
 | 17 | pass rule: attainment >= 0.90 of all requests | text | slo.yaml pass_ratio | ok (glossary sentence replaced) |
 | 18 | mix 76.6 / 13.4 / 10 %; turns median 2 p90 9; think truncated 3,600 s | text | N06 header; spec yaml | ok |
@@ -249,7 +249,7 @@ Checked on 2026-11-01. "34a/34c/34b" = `results/runs/20261030-{1130,1420,1231}_s
 
 | # | claim (short) | value in text | source | verdict |
 |---|---|---|---|---|
-| 1 | setup | Modal, one L4, FP8 + FP8 KV, block reuse, chunked prefill, max_num_tokens 2,048, U 150/225/300, seed 1; 34c same plan and seed, new container; noise label clean | `config/plans/trtllm-l4-b2048.yaml` header; CHANGELOG steps 190, 191 | ok |
+| 1 | setup | Modal, one L4, FP8 + FP8 KV, block reuse, chunked prefill, max_num_tokens 2,048, U 150/225/300, seed 1; 34c same plan and seed, new container; noise label clean | `configs/plans/trtllm/trtllm-l4-b2048.yaml` header; CHANGELOG steps 190, 191 | ok |
 | 2 | Table trtllm-l4 | strict 0.583/0.557, 0.511/0.528, 0.432/0.420; standard 0.767/0.768, 0.772/0.789, 0.788/0.776; relaxed 0.927/0.917, 0.935/0.933, 0.949/0.948; requests 288/289, 417/417, 553/553; no failure or reject | 34a, 34c "Every repeat" and tier tables (reject rate 0.000) | ok |
 | 3 | SGLang column | 0.898 (8a U150), 0.906 +- 0.017 (24a), 0.860 (4e U300) | `docs/results/results-slo-table.md` rows 8a, 24a, 4e | ok |
 | 4 | half busy at 150 | util 50 % (34c) and 88 % (34a) at U150, 99 % at U300 in both | CHANGELOG steps 191 and 190 | ok; the two runs differ at U150 and the text gives both |
