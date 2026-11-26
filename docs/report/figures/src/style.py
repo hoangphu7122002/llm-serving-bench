@@ -6,9 +6,9 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-FIG = Path(__file__).resolve().parent.parent  # report/figures
+FIG = Path(__file__).resolve().parent.parent  # docs/report/figures
 DATA = FIG / "data"
-REPO = FIG.parents[1]
+REPO = FIG.parents[2]
 TRACES = REPO / "results" / "traces"
 
 SRC_COLOR = {"azure-conv": "#0072B2", "azure-code": "#D55E00", "burstgpt": "#CC79A7"}

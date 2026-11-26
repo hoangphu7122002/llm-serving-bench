@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # best-case — best-case throughput (plan best-case-l4, docs/notes/21): short prompts, fixed output, NO think time,
 #   closed loop of C clients swept over C = 1 … 128, one engine start per entry of BEST_CASE.
-# Run alone:  PLAN=best-case-l4 SESSION_DIR=results/runs/x_session20a_best-case-l4 bash scripts/steps/best-case.sh
+# Run alone:  PLAN=best-case-l4 SESSION_DIR=results/runs/x_session20a_best-case-l4 bash scripts/ops/steps/best-case.sh
 #   (GPU: ~0.7 h per engine, estimate)
 # Inputs:   VALIDATE_FROM's capacity-best config (model, sampling, prompts: as validate.sh) · BEST_CASE = JSON
 #           {concurrency, prompt_tokens, max_tokens, warmup_s, measure_s, engines: [{name, engine, engine_args}]}

@@ -1,6 +1,6 @@
 """Run probes of client.py from a Modal container in the probe app region (no laptop limits, AWS-like RTT).
 
-    modal run scripts/spike/modal_probe/remote_client.py --probe s2 --url https://<ws>--probe-x-serve.modal.run
+    modal run scripts/ops/spike/modal_probe/remote_client.py --probe s2 --url https://<ws>--probe-x-serve.modal.run
     ... --probe s6 --calls 50 | --probe s2 --levels 100,300,600,1000 --duration 30
 Result is saved to results/spike/<utc>_<probe>-remote.json on the laptop. CPU only (cents).
 """

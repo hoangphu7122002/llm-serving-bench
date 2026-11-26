@@ -2,8 +2,8 @@
 #   make slides        build every deck: build/<deck>.pdf + .html + .pptx
 #   make slides-todo   list every [TBD ...] left in the decks, exit 1 if any (gate for the final submission)
 #   make slides-clean  delete build/
-# One deck only:  make -C slides DECKS=intro-0811
-# Guide: slides/README.md
+# One deck only:  make -C docs/slides DECKS=intro-0811
+# Guide: docs/slides/README.md
 
 # Tested version. Bump it on purpose, rebuild, and look at the PDFs.
 MARP_VERSION := 4.5.1
@@ -21,13 +21,13 @@ BUILD    := build
 all slides: $(foreach d,$(DECKS),$(BUILD)/$(d).pdf $(BUILD)/$(d).html $(BUILD)/$(d).pptx)
 
 # Every output depends on its deck, the theme and the figures it shows.
-FIGS := $(wildcard figures/* ../results/traces/*.png ../report/figures/*.png)
+FIGS := $(wildcard figures/* ../../results/traces/*.png ../report/figures/*.png)
 
 $(BUILD)/%.pdf: %.md $(THEME) $(FIGS)
 	@mkdir -p $(BUILD)
 	$(MARP) $< $(MARPOPTS) --pdf -o $@
 
-# Marp writes file paths as typed (relative to slides/); fix_html_paths.py adds one ../ for build/.
+# Marp writes file paths as typed (relative to docs/slides/); fix_html_paths.py adds one ../ for build/.
 $(BUILD)/%.html: %.md $(THEME) $(FIGS)
 	@mkdir -p $(BUILD)
 	$(MARP) $< $(MARPOPTS) -o $@

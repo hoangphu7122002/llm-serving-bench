@@ -1,4 +1,4 @@
-# TEMPLATE for GPU session #4 step 04: capacity in C of the probe winner. scripts/plan_steps.py (plan quant-cache, step winner)
+# TEMPLATE for GPU session #4 step 04: capacity in C of the probe winner. scripts/ops/plan_steps.py (plan quant-cache, step winner)
 # fills `engine_args` (base flags + the winner's) and `model` (the winner's weights) → configs/capacity-best.yaml.
 # Same search as session 3 (g3-capacity-*), but greedy + canary so the answers can be checked (cli.answers).
 name: g4-capacity-best

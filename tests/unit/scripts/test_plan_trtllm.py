@@ -11,7 +11,7 @@ import pytest
 from script_loader import load_script
 
 ROOT = Path(__file__).parents[3]
-steps = load_script("plan_steps")
+steps = load_script("ops/plan_steps")
 MODAL = ROOT / "scripts" / "vendors" / "modal"
 
 
@@ -35,7 +35,7 @@ def test_plan_screens_the_vllm_edge_levels_with_seed_1_on_the_same_config():
     assert p["SMOKE_MODELS"].split(",") == ["qwen3-4b-fp8", "qwen3-4b"]  # FP8 first, bf16 fallback
     head = (ROOT / "config" / "plans" / "trtllm-l4-screen.yaml").read_text()
     assert "DO NOT run before the owner says" in head and "UNVERIFIED" in head and "gate" in head.lower()
-    assert (ROOT / "scripts" / "steps" / "smoke.sh").exists()
+    assert (ROOT / "scripts" / "ops" / "steps" / "smoke.sh").exists()
 
 
 def test_plan_env_exports_the_smoke_params():
@@ -96,14 +96,14 @@ def test_smoke_ok_reads_the_verdict(tmp_path):
 def test_validate_and_record_only_change_for_a_smoke_file_or_a_trtllm_engine():
     """Other plans cannot break: the validate hook needs smoke.json (only the smoke step writes it), the
     record step's TensorRT-LLM branch needs a trtllm VALIDATE_ENGINE; cleanup kills a leftover server."""
-    validate = (ROOT / "scripts" / "steps" / "validate.sh").read_text()
+    validate = (ROOT / "scripts" / "ops" / "steps" / "validate.sh").read_text()
     assert (
         '[ -f "$SESSION_DIR/smoke.json" ]' in validate and 'BASE_FILE="$SESSION_DIR/smoke.json"' in validate
     )
-    record = (ROOT / "scripts" / "steps" / "record.sh").read_text()
+    record = (ROOT / "scripts" / "ops" / "steps" / "record.sh").read_text()
     assert "= trtllm ]; then KIND=trtllm" in record and "tensorrt_llm.commands.serve serve --help" in record
     assert "max_num_tokens" in record and "extra_llm_api_options" in record
-    lib = (ROOT / "scripts" / "steps" / "_lib.sh").read_text()
+    lib = (ROOT / "scripts" / "ops" / "steps" / "_lib.sh").read_text()
     assert "tensorrt_llm.commands.serve" in lib
 
 

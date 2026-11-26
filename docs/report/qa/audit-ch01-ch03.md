@@ -3,19 +3,19 @@
 Date: 2026-10-23. Reviewer: independent read-only audit; no chapter was edited.
 
 Files audited:
-- `report/chapters/01-introduction.tex`, 238 lines, at mtime 11:56.
-- `report/chapters/03-workload-trace-analysis.tex`, 384 lines. It is identical in both worktrees, and the line numbers below refer to it.
+- `docs/report/chapters/01-introduction.tex`, 238 lines, at mtime 11:56.
+- `docs/report/chapters/03-workload-trace-analysis.tex`, 384 lines. It is identical in both worktrees, and the line numbers below refer to it.
 
 Checked against:
 - docs/notes 04, 10, 11, 12, 13, 14, 15, 20, 26, 32, 39 and 40
 - `docs/reports/results-slo-table.md` and `final-capacity-summary.md`
-- `CHANGELOG.md`
+- `docs/CHANGELOG.md`
 - `config/slo.yaml` and `workloads/specs/assistant-mix.yaml`
 - the step 3 and step 5 code under `src/workload/analysis/`
-- `report/figures/src/ch03_extract.py` and `ch03_figs.py`
+- `docs/report/figures/src/ch03_extract.py` and `ch03_figs.py`
 - the 23 figure PNGs, and both rendered PDFs (`build/main.pdf`, pages 9-24 for Chapter 1 and pages 9-30 for Chapter 3)
 
-Style checklist: `report/STYLE.md`.
+Style checklist: `docs/report/STYLE.md`.
 
 Severity scale:
 - **B** = blocker. The text is wrong on a number or definition that the report rests on.

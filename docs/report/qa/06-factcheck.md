@@ -1,4 +1,4 @@
-# Fact-check: report/chapters/06-multi-gpu.tex
+# Fact-check: docs/report/chapters/06-multi-gpu.tex
 
 Checked against the repo, not copied from the draft. "SLO" = docs/reports/results-slo-table.md, "CAP" = docs/reports/final-capacity-summary.md, "N16/N17/N18/N19/N20/N23/N08" = docs/notes, "HW" = config/hardware.yaml, "CH1/CH5" = chapters 1 and 5 (ch05 as merged on main).
 

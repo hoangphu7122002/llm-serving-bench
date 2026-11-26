@@ -79,16 +79,16 @@ kv-reuse:  ## KV-reuse simulation (CPU, note 20): offload / shared pool / PD →
 
 DATA_TAG ?= v2
 data-pull:  ## fetch the published data snapshot (DATA_TAG=v2: corpus + traces), no token needed
-	uv run python scripts/data_hub.py pull --tag $(DATA_TAG)
+	uv run python scripts/data/data_hub.py pull --tag $(DATA_TAG)
 
 data-push:  ## publish data/corpus as DATA_TAG (needs HF_TOKEN with write)
-	uv run python scripts/data_hub.py push --tag $(DATA_TAG)
+	uv run python scripts/data/data_hub.py push --tag $(DATA_TAG)
 
 runs-push:  ## upload a session's outputs to the HF runs repo + write HF.txt: SESSION=results/runs/<id>_session<N>_<plan>
-	uv run python scripts/data_hub.py push-run --session $(SESSION)
+	uv run python scripts/data/data_hub.py push-run --session $(SESSION)
 
 runs-pull:  ## fetch a session from the HF runs repo into results/: SESSION=runs/<id>_session<N>_<plan> (ARGS="--include 'report/*'")
-	uv run python scripts/data_hub.py pull-run --session $(SESSION) $(ARGS)
+	uv run python scripts/data/data_hub.py pull-run --session $(SESSION) $(ARGS)
 
 # --- Lightning Studio (GPU machines cost credits while running — always studio-stop at the end) ---
 MACHINE ?= L4
@@ -122,12 +122,12 @@ dry:  ## rehearse a plan on the laptop: fake engine, no Studio, no cost: PLAN=�
 score:  ## CPU scoring of a pushed run from the HF runs repo: VENDOR=… SESSION_NO=N PLAN=… ID=… (ARGS="--reference base")
 	uv run python scripts/vendors/$(VENDOR)/cli.py score --session $(SESSION_NO) --id $(ID) --plan $(PLAN) $(ARGS)
 
-# --- slides (Markdown -> PDF / HTML / PPTX with Marp; guide: slides/README.md) ---------------------
-slides:  ## build every deck in slides/ to slides/build/<deck>.pdf .html .pptx (needs Node, Chrome)
-	$(MAKE) -C slides slides
+# --- slides (Markdown -> PDF / HTML / PPTX with Marp; guide: docs/slides/README.md) ---------------------
+slides:  ## build every deck in docs/slides/ to docs/slides/build/<deck>.pdf .html .pptx (needs Node, Chrome)
+	$(MAKE) -C docs/slides slides
 
 slides-todo:  ## list every [TBD ...] left in the decks (deck, slide, text); exit 1 if any
-	@$(MAKE) --no-print-directory -C slides slides-todo
+	@$(MAKE) --no-print-directory -C docs/slides slides-todo
 
-slides-clean:  ## delete slides/build/
-	$(MAKE) -C slides slides-clean
+slides-clean:  ## delete docs/slides/build/
+	$(MAKE) -C docs/slides slides-clean

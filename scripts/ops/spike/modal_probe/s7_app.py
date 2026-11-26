@@ -6,7 +6,7 @@ chunk 256, mixed chunk, flashinfer; note 24a) and exposes it with `modal.web_ser
   via Modal  remote_client.py --probe s7 runs it from a CPU container against the public URL
 Same prompts, same levels: the difference is Modal's entry path.
 
-    S7_MIN=1 modal deploy scripts/spike/modal_probe/s7_app.py   (or run the driver s7_run.py)
+    S7_MIN=1 modal deploy scripts/ops/spike/modal_probe/s7_app.py   (or run the driver s7_run.py)
     modal app stop probe-s7                                       # always
 Cost: L4 ~$0.80/h, the container lives ~20 min (function timeout 3000 s is the hard stop): ~$0.3-0.4.
 Needs the Volumes bench-models (qwen3-4b-instruct-2507-fp8) and bench-cache of the account.
@@ -25,7 +25,7 @@ from pathlib import Path
 import modal
 
 LOCAL = modal.is_local()
-ROOT = Path(__file__).resolve().parents[3] if LOCAL else Path("/root/bench")
+ROOT = Path(__file__).resolve().parents[4] if LOCAL else Path("/root/bench")
 spec = importlib.util.spec_from_file_location("bench_modal_app", ROOT / "scripts/vendors/modal/app.py")
 bench = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bench)  # only its image and volumes are used; its own functions stay on its own app

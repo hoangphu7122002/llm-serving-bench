@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # dynamo-matrix — the validate step once per Dynamo variant, same levels, same seed, one container (plan dynamo-a100,
 # runbook docs/ops/plans/dynamo-a100.md). GPU: ~25 min per variant (engine start + levels).
-# Run alone:  PLAN=dynamo-a100 SESSION_DIR=results/runs/x_session31a_dynamo-a100 bash scripts/steps/dynamo-matrix.sh
+# Run alone:  PLAN=dynamo-a100 SESSION_DIR=results/runs/x_session31a_dynamo-a100 bash scripts/ops/steps/dynamo-matrix.sh
 # Inputs:   DYNAMO_VARIANTS='[{"name": "agg-kv", "args": {"layout": "agg", "router": "kv"}}, …]' (run order; each `args` merged
 #           over VALIDATE_ENGINE_ARGS = the dynamo-vllm preset's launcher flags) + every validate param (VALIDATE_FROM, VALIDATE_ENGINE,
 #           VALIDATE_MODEL, VALIDATE_USERS, VALIDATE_WORKERS, VALIDATION_MEASURE_S …): see validate.sh.
@@ -33,7 +33,7 @@ while IFS=$'\t' read -r name args; do
   log "variant $name: $args"
   mkdir -p "$SESSION_DIR/validate-$name"
   DYNAMO_METRICS_OUT="$SESSION_DIR/validate-$name/dynamo-metrics.jsonl" VALIDATE_DIR="validate-$name" \
-    VALIDATE_ENGINE_ARGS="$args" FORCE=1 bash scripts/steps/validate.sh || log "WARNING: variant $name failed (the next one runs)"
+    VALIDATE_ENGINE_ARGS="$args" FORCE=1 bash scripts/ops/steps/validate.sh || log "WARNING: variant $name failed (the next one runs)"
   cleanup_engines
   gpus_free
   [ -f "$SESSION_DIR/validate-$name/summary.parquet" ] || missing="$missing $name"

@@ -1,6 +1,6 @@
 """Driver of S7: deploy the engine app, wait until ready, probe it direct and through Modal, stop the app.
 
-    uv run --with modal==1.6.1 --with httpx python scripts/spike/modal_probe/s7_run.py --account backup
+    uv run --with modal==1.6.1 --with httpx python scripts/ops/spike/modal_probe/s7_run.py --account backup
 Result: results/spike/<utc>_s7.json (both runs, per level, and the overhead of Modal). The app is ALWAYS
 stopped at the end (also on error or Ctrl-C); the function timeout (3000 s) is the second guard.
 Mixes: 500 in / 150 out tokens at 8, 24, 48 streams; 3000 in / 150 out at 4, 12 streams; 60 s per level.
@@ -21,7 +21,7 @@ from pathlib import Path
 
 import httpx
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "scripts" / "vendors" / "modal"))
 import accounts  # noqa: E402
 

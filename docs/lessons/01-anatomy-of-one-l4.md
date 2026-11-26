@@ -85,7 +85,7 @@ FP8 frees 3.4 GiB of weights <!-- calc: 7.71 - 4.30 = 3.4 --> and halves the byt
 
 ### 1.3 How the pool grew
 
-The pool grew 3.8 times <!-- calc: 200084 / 52311 = 3.8 -->. In a feasibility test FP8 weights gave 77,171 tokens and an FP8 cache on top 154,343 <!-- src: report/chapters/05-single-gpu-optimisation.tex -->. A probe that changed only the prefill chunk, 4,096 to 256 tokens, raised SGLang's automatic memory fraction from 0.684 <!-- src: results/g2-baseline-qwen3-4b/20260927-151950/server.log --> to 0.827 and the pool from 154,343 to 199,770 (measured). Our reading, not tested: a smaller chunk needs less working memory, so SGLang reserves less. A manual memory fraction did not help: 0.8 did not change attainment, 0.85 ran out of memory (bf16).
+The pool grew 3.8 times <!-- calc: 200084 / 52311 = 3.8 -->. In a feasibility test FP8 weights gave 77,171 tokens and an FP8 cache on top 154,343 <!-- src: docs/report/chapters/05-single-gpu-optimisation.tex -->. A probe that changed only the prefill chunk, 4,096 to 256 tokens, raised SGLang's automatic memory fraction from 0.684 <!-- src: results/g2-baseline-qwen3-4b/20260927-151950/server.log --> to 0.827 and the pool from 154,343 to 199,770 (measured). Our reading, not tested: a smaller chunk needs less working memory, so SGLang reserves less. A manual memory fraction did not help: 0.8 did not change attainment, 0.85 ran out of memory (bf16).
 
 The pool is not the limit: 200,000 tokens hold 95 requests of the mean size, but at 225 users at most 9 ran at once.
 
@@ -143,11 +143,11 @@ The staggered start matters: without it, a 0.6B model scored 30 users at strict 
 
 ### 2.3 Two edges: 16 and 225
 
-![SLO attainment against users. Left, bf16, synthetic load, 30 s think time: standard 0.966 at 16 users, 0.699 at 17. Right, FP8, assistant mix: standard 0.906 at 225 users, 0.886 at 260; strict never reaches 0.90.](figures/01_slo_vs_users.png) <!-- src: report/chapters/05-single-gpu-optimisation.tex -->
+![SLO attainment against users. Left, bf16, synthetic load, 30 s think time: standard 0.966 at 16 users, 0.699 at 17. Right, FP8, assistant mix: standard 0.906 at 225 users, 0.886 at 260; strict never reaches 0.90.](figures/01_slo_vs_users.png) <!-- src: docs/report/chapters/05-single-gpu-optimisation.tex -->
 
 *Figure 2. SLO attainment against users on two different workloads, so the x scales differ. Dashed: the 0.90 pass line.*
 
-The baseline ran bf16 with Triton attention on a synthetic load: 1,000 prompt and 250 output tokens, one turn per user, Z = 30 s. Standard passed at 16 users. Strict served 0, because one request alone had a TPOT of about 31 ms. Relaxed passes at 28 users (0.948); our first write-up said 30, but 0.897 at 30 users misses the rule at three decimals <!-- src: report/chapters/05-single-gpu-optimisation.tex -->.
+The baseline ran bf16 with Triton attention on a synthetic load: 1,000 prompt and 250 output tokens, one turn per user, Z = 30 s. Standard passed at 16 users. Strict served 0, because one request alone had a TPOT of about 31 ms. Relaxed passes at 28 users (0.948); our first write-up said 30, but 0.897 at 30 users misses the rule at three decimals <!-- src: docs/report/chapters/05-single-gpu-optimisation.tex -->.
 
 The final configuration adds FP8, a prefill chunk of 256 tokens, FlashInfer attention kernels and mixed chunks (prefill chunks batched with decode); the assistant mix is multi-turn chat, rag and code with lengths from public traces. Think time is a lognormal fitted to request gaps in a public trace: median 116 s (raw trace median 103 s), mean 351.5 s, cut at 3,600 s. At 225 users standard is 0.906 ± 0.017, so mean minus sd is 0.889: borderline. At 260 it fails (0.886 ± 0.021); 240 was never run. Strict fails even at 150 users (0.752).
 
@@ -192,7 +192,7 @@ Our runs, September and October 2026, on one NVIDIA L4 (24 GB): Qwen3-4B-Instruc
 - Wang et al., "BurstGPT: A Real-world Workload Dataset to Optimize LLM Serving Systems", 2024 (session gaps behind the think-time fit): https://arxiv.org/abs/2401.17644.
 - Azure LLM inference traces, 2024 (prompt and answer lengths of the assistant mix): https://github.com/Azure/AzurePublicDataset.
 - Our runs, September and October 2026: SGLang start-up logs, `nvidia-smi` and per-request records behind every measured number above.
-<!-- src: docs/reports/results-slo-table.md, docs/reports/final-capacity-summary.md, docs/notes/04-gpu-session-2-baseline.md, docs/notes/06-gpu-session-3-assistant-mix.md, docs/notes/11-analysis-l4-knee-gpu-strict-answers.md, docs/notes/13-trace-analysis-rq1-4v.md, docs/notes/15-final-1xl4-capacity.md, docs/notes/20-kv-reuse-offload.md, docs/notes/26-embedding-colocation.md, CHANGELOG.md, report/chapters/04-performance-model.tex, report/chapters/05-single-gpu-optimisation.tex, report/chapters/09-evaluation.tex, results/g2-baseline-qwen3-4b/20260927-151950/server.log -->
+<!-- src: docs/reports/results-slo-table.md, docs/reports/final-capacity-summary.md, docs/notes/04-gpu-session-2-baseline.md, docs/notes/06-gpu-session-3-assistant-mix.md, docs/notes/11-analysis-l4-knee-gpu-strict-answers.md, docs/notes/13-trace-analysis-rq1-4v.md, docs/notes/15-final-1xl4-capacity.md, docs/notes/20-kv-reuse-offload.md, docs/notes/26-embedding-colocation.md, docs/CHANGELOG.md, docs/report/chapters/04-performance-model.tex, docs/report/chapters/05-single-gpu-optimisation.tex, docs/report/chapters/09-evaluation.tex, results/g2-baseline-qwen3-4b/20260927-151950/server.log -->
 <!-- runs (stripped on sync): bf16 baseline g2-baseline-qwen3-4b/20260927-151950; final edge 24a; FP8 memory log 29a; chunk probe 20261009-1254_session4_quant-cache/probe (fp8 and fp8-chunk256 server logs, gitignored); 8a (misses at U=225, 294 to 1,305 requests per level); 12a; 3 (U=214). CHANGELOG Steps 5, 12, 98, 115, 164. -->
 
 Written with Claude Code. Numbers checked against the runs under Sources.

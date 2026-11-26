@@ -30,7 +30,7 @@ A decode step produces one token for every running request. A static batch holds
 
 *Worked example: assumed answer lengths 10, 80, 20, 40, 10, 30, 20, 40; busy share and step counts computed.*
 
-The catch: a newly joined request must first be read. This **prefill** processes the whole prompt in one pass and is compute-bound, while a decode step is memory-bound. On our L4 (Qwen3-4B, FP8) a 2,004-token prefill took 0.395 s and one decode step 21.6 ms (measured, single request). <!-- src: report/chapters/02-background.tex --> <!-- calc: 395 / 1000 = 0.395 -->
+The catch: a newly joined request must first be read. This **prefill** processes the whole prompt in one pass and is compute-bound, while a decode step is memory-bound. On our L4 (Qwen3-4B, FP8) a 2,004-token prefill took 0.395 s and one decode step 21.6 ms (measured, single request). <!-- src: docs/report/chapters/02-background.tex --> <!-- calc: 395 / 1000 = 0.395 -->
 
 ## 2. The stall
 
@@ -107,7 +107,7 @@ Our runs, October 2026: SGLang 0.5.20 on one NVIDIA L4, Qwen3-4B-Instruct-2507 F
 - vLLM optimization and chunked prefill docs: https://docs.vllm.ai/en/latest/configuration/optimization.html.
 - SGLang server arguments (`--chunked-prefill-size`, `--enable-mixed-chunk`): https://docs.sglang.io/advanced_features/server_arguments.html.
 - Our runs, October 2026: SGLang logs and per-request records behind every measured number above.
-<!-- src: CHANGELOG.md, docs/notes/06-gpu-session-3-assistant-mix.md, docs/notes/07-gpu-session-4-quant-cache.md, report/chapters/02-background.tex -->
+<!-- src: docs/CHANGELOG.md, docs/notes/06-gpu-session-3-assistant-mix.md, docs/notes/07-gpu-session-4-quant-cache.md, docs/report/chapters/02-background.tex -->
 <!-- runs (stripped on sync): 4d (default, U 300/450), 4e (chunk 256), 4f (512), 4g (1024); session 4 probe (fp8 vs fp8-chunk256); session 3 probe (flashinfer-mixed vs chunk512-mixed). CHANGELOG Steps 31, 33; note 07 sections 1, 7, 8, 9; note 06 section 1. -->
 
 Written with Claude Code. Numbers checked against the runs under Sources.

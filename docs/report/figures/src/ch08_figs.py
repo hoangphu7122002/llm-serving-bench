@@ -1,7 +1,7 @@
-"""Chapter 8 figures. Re-draw with (from report/figures/src):  python ch08_extract.py && python ch08_figs.py
+"""Chapter 8 figures. Re-draw with (from docs/report/figures/src):  python ch08_extract.py && python ch08_figs.py
 
-Inputs : report/figures/data/ch08-*.csv (ch08_extract.py) and the constants in the sketches, each named in a comment.
-Outputs: report/figures/fig-ch08-*.png
+Inputs : docs/report/figures/data/ch08-*.csv (ch08_extract.py) and the constants in the sketches, each named in a comment.
+Outputs: docs/report/figures/fig-ch08-*.png
 Sketches draw only components and numbers that exist in endpoint/ (code, configs, Terraform) or in the notes cited in the comments.
 """
 from __future__ import annotations

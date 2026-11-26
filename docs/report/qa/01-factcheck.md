@@ -1,6 +1,6 @@
-# Fact-check: report/chapters/01-introduction.tex (revised 2026-10-23 after the audit; 11 pages, was 16)
+# Fact-check: docs/report/chapters/01-introduction.tex (revised 2026-10-23 after the audit; 11 pages, was 16)
 
-Recomputed by hand/Python from the sources, not copied. Sources: "RM" = docs/plan/roadmap.md, "CAP" = docs/reports/final-capacity-summary.md, "SLO" = docs/reports/results-slo-table.md, "N04..N40" = docs/notes/NN-*.md, "CL" = CHANGELOG.md step, "HW/MOD/SLOC" = config/hardware.yaml, models.yaml, slo.yaml, "KVY" = config/kv_reuse.yaml. Model config (layers, KV heads, head dim) from tests/unit/predict/test_model_spec.py (copy of the Qwen3-4B config.json: 36, 8, 128) and N12 section 5; the HF cache has only the tokenizer, not config.json.
+Recomputed by hand/Python from the sources, not copied. Sources: "RM" = docs/plan/roadmap.md, "CAP" = docs/reports/final-capacity-summary.md, "SLO" = docs/reports/results-slo-table.md, "N04..N40" = docs/notes/NN-*.md, "CL" = docs/CHANGELOG.md step, "HW/MOD/SLOC" = config/hardware.yaml, models.yaml, slo.yaml, "KVY" = config/kv_reuse.yaml. Model config (layers, KV heads, head dim) from tests/unit/predict/test_model_spec.py (copy of the Qwen3-4B config.json: 36, 8, 128) and N12 section 5; the HF cache has only the tokenizer, not config.json.
 
 Edge cases resolved first:
 
@@ -83,7 +83,7 @@ Items verified and not applied as written:
 - The 199,770-token pool is only in N20 and config/kv_reuse.yaml (raw SGLang logs of 4e/4h/4i/8a are on HF, not in git); the FP8 byte-per-token check above used the 154,343-token log that is in results/explore.
 - "Q5, Q6" naming: chapter 10 (not written) must answer RQ1 to RQ4 plus Q5 and Q6 with the same labels.
 - Course framing of the 4V ("the course frames big data by four properties") is a course statement, not in the repo sources.
-- `make -C report pdf` also copies the PDF to the main checkout's report/report-draft.pdf (Makefile behaviour, git-ignored).
+- `make -C docs/report pdf` also copies the PDF to the main checkout's docs/report/report-draft.pdf (Makefile behaviour, git-ignored).
 
 ## Step 195 update (2026-11-01)
 

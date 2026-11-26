@@ -82,7 +82,7 @@ Our runs, October 2026: SGLang 0.5.20, Qwen3-4B-Instruct-2507 FP8 weights and KV
 - RFC 9110, `Retry-After` and 503 Service Unavailable: https://www.rfc-editor.org/rfc/rfc9110.
 - Qwen3-4B-Instruct-2507 FP8 model card: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507-FP8.
 - Our runs, October 2026: per-request router and client logs behind every number above.
-<!-- src: CHANGELOG.md, docs/notes/16-two-gpu-design.md, docs/reports/results-slo-table.md -->
+<!-- src: docs/CHANGELOG.md, docs/notes/16-two-gpu-design.md, docs/reports/results-slo-table.md -->
 <!-- runs (stripped on sync): 18h, 18i (baseline 1,500), 18g, 18m (1,200), 18n (capped). CHANGELOG Steps 82, 83, 92, 94; note 16 sections 9.2 and 9.7. -->
 
 Written with Claude Code. Numbers checked against the runs under Sources.

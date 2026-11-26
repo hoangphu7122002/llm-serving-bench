@@ -78,7 +78,7 @@ Expect the `IndexError` unless the pdmux config file (`--pdmux-config-path`) set
 - SGLang server arguments: https://docs.sglang.io/advanced_features/server_arguments.html.
 - NVIDIA CUDA green contexts: https://docs.nvidia.com/cuda/cuda-driver-api/group__CUDA__GREEN__CONTEXTS.html.
 - Our runs, October 2026: engine logs of each attempt, and the reference run without pdmux.
-<!-- src: CHANGELOG.md, docs/notes/09-gpu-session-7-vllm-pdmux.md -->
+<!-- src: docs/CHANGELOG.md, docs/notes/09-gpu-session-7-vllm-pdmux.md -->
 <!-- runs (stripped on sync): CHANGELOG Steps 40, 42, 45, 46, 47; note 09 sections 2, 8 and 9; sessions 4j, 4k, 4l, 4m, 4n. -->
 
 Written with Claude Code. Numbers checked against the runs under Sources.

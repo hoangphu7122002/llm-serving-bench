@@ -1,9 +1,9 @@
-"""Figures of slides/mini-project.md, drawn large for a 1920x1080 slide.
+"""Figures of docs/slides/mini-project.md, drawn large for a 1920x1080 slide.
 
-Re-draw all:   .venv/bin/python slides/figures/make_mini_figures.py
-Inputs : results/traces/*.csv, report/figures/data/*.csv (committed), and numbers copied by hand from a note or a
+Re-draw all:   .venv/bin/python docs/slides/figures/make_mini_figures.py
+Inputs : results/traces/*.csv, docs/report/figures/data/*.csv (committed), and numbers copied by hand from a note or a
          CHANGELOG step; every hand-copied number carries its source in a comment next to it.
-Outputs: slides/figures/mini-*.png  (about 12 x 5.5 inch at 200 dpi, fonts 17-20 pt so they read on a slide)
+Outputs: docs/slides/figures/mini-*.png  (about 12 x 5.5 inch at 200 dpi, fonts 17-20 pt so they read on a slide)
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
-REPO = HERE.parents[1]
+REPO = HERE.parents[2]
 TRACES = REPO / "results" / "traces"
 DATA = REPO / "report" / "figures" / "data"
 
@@ -76,7 +76,7 @@ def bar_labels(ax, bars, fmt="{:.2f}", dy=0.012, fs=17, color=INK):
 
 # ------------------------------------------------------------------ data (slides 5 to 9)
 def fig_lengths():
-    """Slide 5: prompt-length CDF of the three traces (report/figures/data/ch03-cdf.csv, in_tok)."""
+    """Slide 5: prompt-length CDF of the three traces (docs/report/figures/data/ch03-cdf.csv, in_tok)."""
     fig, ax = plt.subplots(figsize=(11, 5.8))
     for src in ("azure-conv", "azure-code", "burstgpt"):
         pts = [
@@ -225,7 +225,7 @@ def fig_prefill_decode():
 
 
 def fig_engines():
-    """Slide 9: median seconds per query and engine (report/figures/data/ch03-engine-compare.csv = note 40 sec 3)."""
+    """Slide 9: median seconds per query and engine (docs/report/figures/data/ch03-engine-compare.csv = note 40 sec 3)."""
     data = rows(DATA / "ch03-engine-compare.csv")
     fig, ax = plt.subplots(figsize=(10.5, 6.2))
     queries = ["Q1", "Q2", "Q3"]
@@ -314,7 +314,7 @@ def fig_paper_vs_measured():
 
 # ------------------------------------------------------------------ single GPU (slides 13 to 17)
 def fig_techniques():
-    """Slide 13: standard-tier share at U=450 for each variant (report/figures/data/ch05-u450-variants.csv)."""
+    """Slide 13: standard-tier share at U=450 for each variant (docs/report/figures/data/ch05-u450-variants.csv)."""
     data = rows(DATA / "ch05-u450-variants.csv")
     pick = [
         ("SGLang default chunk", "default\nchunk", GREY),
@@ -655,7 +655,7 @@ def fig_ttft_budget():
 
 
 def fig_autoscale():
-    """Slide 25: cost per day, autoscaling against a fixed 4 x L4 (report/chapters/08-serving-system.tex tab:ch08-sim, simulation at USD 0.80 per L4-hour)."""
+    """Slide 25: cost per day, autoscaling against a fixed 4 x L4 (docs/report/chapters/08-serving-system.tex tab:ch08-sim, simulation at USD 0.80 per L4-hour)."""
     profiles = ["weekday", "weekend", "spike\n(100 to 1200 in 5 min)"]
     auto = [42, 19, 21]
     static = [77, 77, 77]

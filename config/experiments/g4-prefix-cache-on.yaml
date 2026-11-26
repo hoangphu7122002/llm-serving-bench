@@ -1,4 +1,4 @@
-# F9 prefix cache, radix cache ON — TEMPLATE for plan quant-cache, step cache (scripts/plan_steps.py).
+# F9 prefix cache, radix cache ON — TEMPLATE for plan quant-cache, step cache (scripts/ops/plan_steps.py).
 # Question: real multi-turn chat re-sends ~90 % of its prompt (F3 s5). How much of that does the radix cache serve,
 # and how many users does it buy? Closed loop with REAL think time at one fixed U (the standard-tier U of the
 # winner's capacity), users starting in steady state, so the cache has to survive minutes between a user's turns

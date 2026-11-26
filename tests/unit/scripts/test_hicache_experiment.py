@@ -14,7 +14,7 @@ import pytest
 import yaml
 from script_loader import load_script
 
-steps = load_script("plan_steps")
+steps = load_script("ops/plan_steps")
 acc = load_script("vendors/modal/accounts")
 cmp = load_script("analysis/hicache_compare")
 mem = load_script("vendors/modal/hostmem_check")
@@ -89,7 +89,7 @@ def test_the_sglang_flags_are_in_the_0_5_20_help_of_session_4():
         assert f"--{flag}" in help_txt
     assert "write_through" in help_txt
     record = (
-        ROOT / "scripts/steps/record.sh"
+        ROOT / "scripts/ops/steps/record.sh"
     ).read_text()  # the machine's own help is checked again before the run
     assert "enable-hierarchical-cache hicache-size hicache-write-policy" in record
 
@@ -109,9 +109,9 @@ def test_validate_warmup_sets_the_level_warmup_and_unset_keeps_the_reused_config
 
 
 def test_the_validate_step_passes_the_warmup_and_the_dry_run_shrinks_it():
-    sh = (ROOT / "scripts/steps/validate.sh").read_text()
+    sh = (ROOT / "scripts/ops/steps/validate.sh").read_text()
     assert '${VALIDATE_WARMUP_S:+--warmup-s "$VALIDATE_WARMUP_S"}' in sh
-    assert '"VALIDATE_WARMUP_S": "0.2"' in (ROOT / "scripts/plan_steps.py").read_text()
+    assert '"VALIDATE_WARMUP_S": "0.2"' in (ROOT / "scripts/ops/plan_steps.py").read_text()
 
 
 # ---- Modal: container RAM, cost ----------------------------------------------------------------------------------

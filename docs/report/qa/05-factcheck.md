@@ -1,6 +1,6 @@
-# Fact-check: report/chapters/05-single-gpu-optimisation.tex
+# Fact-check: docs/report/chapters/05-single-gpu-optimisation.tex
 
-Checked against docs/notes (04-12, 14, 15, 21, 22, 40), docs/reports (final-capacity-summary, results-slo-table), docs/plan/roadmap.md, docs/ADR/0004, config/*.yaml, CHANGELOG.md, results/** (levels JSON, capacity.json, probe.parquet via ch05 CSVs, server logs, smoke.json, metadata.json). Figure data: report/figures/data/ch05-*.csv re-compared with the SLO table and run files; all 11 PNGs opened and read. "SLO" = results-slo-table.md, "CAP" = final-capacity-summary.md, "N04" = note 04, etc., "CSV" = report/figures/data. Derived numbers recomputed by hand.
+Checked against docs/notes (04-12, 14, 15, 21, 22, 40), docs/reports (final-capacity-summary, results-slo-table), docs/plan/roadmap.md, docs/ADR/0004, config/*.yaml, docs/CHANGELOG.md, results/** (levels JSON, capacity.json, probe.parquet via ch05 CSVs, server logs, smoke.json, metadata.json). Figure data: docs/report/figures/data/ch05-*.csv re-compared with the SLO table and run files; all 11 PNGs opened and read. "SLO" = results-slo-table.md, "CAP" = final-capacity-summary.md, "N04" = note 04, etc., "CSV" = docs/report/figures/data. Derived numbers recomputed by hand.
 
 ## Conflicts resolved (which source decides)
 
@@ -200,7 +200,7 @@ Checked against docs/notes (04-12, 14, 15, 21, 22, 40), docs/reports (final-capa
 - "The repository glossary words this as p90 ..." (same).
 
 ## Needs human check
-- docs/plan/roadmap.md still says TensorRT-LLM "dropped 2026-10-11" (lines 11, 27, 119, 159, 172, 262) although it was run on 2026-10-13/14; also ADR-0004, GLOSSARY.md ("all at p90") and note 04 ("30 users", "3.95 GB left for KV") carry the old wording. The chapter now follows results and notes 22 / 15.
+- docs/plan/roadmap.md still says TensorRT-LLM "dropped 2026-10-11" (lines 11, 27, 119, 159, 172, 262) although it was run on 2026-10-13/14; also ADR-0004, docs/GLOSSARY.md ("all at p90") and note 04 ("30 users", "3.95 GB left for KV") carry the old wording. The chapter now follows results and notes 22 / 15.
 - Relaxed baseline 28 vs 30 users: other documents (slides, note 04, ADR-0004) quote 30.
 - Tier-3 quality benchmark (GSM8K): chapter says dropped 2026-10-09 (CHANGELOG step 15 says "no GSM8K" in F19); roadmap line 78 still lists it.
 - vLLM block-FP8 kernel order (sm90 only before Marlin) is from source reading in note 09, never re-checked; stated as such in the chapter.
@@ -239,7 +239,7 @@ Removed from the chapter (not results of this chapter, or duplicated):
 - Table of the baseline levels (same data as Figure baseline (b); paper numbers 25 / 140 / 203 kept in text).
 - Figures heatmap and quality: heat map duplicated Table final and Figure engines (a); the quality figure drew the quote gate at -3 while the caption said 8.5. Table quality now states the gates and the widening.
 
-Figures redrawn (`report/figures/src/ch05_figs.py`): method (load generator, 1 × L4, tiers by reference), baseline (users U, 1,000), ladder (single seed open, three seeds filled with error bars, legend and label moved), probe (legends below, plain log ticks), chunk (axis from 0, 3 decimals, 4,096 / 1,024), split ("% before 1st token"), engines (invalid U = 2,700 dropped, label and legend moved, plain ticks). All PNGs opened after redraw; values unchanged (same CSVs).
+Figures redrawn (`docs/report/figures/src/ch05_figs.py`): method (load generator, 1 × L4, tiers by reference), baseline (users U, 1,000), ladder (single seed open, three seeds filled with error bars, legend and label moved), probe (legends below, plain log ticks), chunk (axis from 0, 3 decimals, 4,096 / 1,024), split ("% before 1st token"), engines (invalid U = 2,700 dropped, label and legend moved, plain ticks). All PNGs opened after redraw; values unchanged (same CSVs).
 
 > Reprice (2026-10-23): every price-dependent number in this file (1.1 USD/h, users per USD/h, USD per 100 users, scaling-simulation costs, "27 % lower") is superseded by `reprice.md`; the base is now 0.80 USD per L4-hour, GPU only.
 

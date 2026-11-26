@@ -1,10 +1,10 @@
 """Chapter 2 figures (background: prefill and decode, KV cache, paging, batching, prefix reuse, PD split, speculation).
 
-    python3 report/figures/src/ch02_figs.py            (from the repository root; needs numpy, matplotlib)
+    python3 docs/report/figures/src/ch02_figs.py            (from the repository root; needs numpy, matplotlib)
 
 Most figures are sketches. The numbers that appear in them come from the constants below, each marked as
 measured (a run), modelled (arithmetic on the model architecture or a formula) or assumed (a choice made to draw
-the picture). Outputs: report/figures/fig-ch02-*.png and report/figures/data/ch02-*.csv (see data/SOURCES.txt).
+the picture). Outputs: docs/report/figures/fig-ch02-*.png and docs/report/figures/data/ch02-*.csv (see data/SOURCES.txt).
 """
 from __future__ import annotations
 

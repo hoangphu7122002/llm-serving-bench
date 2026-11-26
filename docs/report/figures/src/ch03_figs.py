@@ -1,8 +1,8 @@
-"""Chapter 3 figures. Re-draw with:  python3 report/figures/src/ch03_figs.py
+"""Chapter 3 figures. Re-draw with:  python3 docs/report/figures/src/ch03_figs.py
 
-Inputs : results/traces/*.csv (committed outputs of the seven analysis steps) and report/figures/data/ch03-*.csv
+Inputs : results/traces/*.csv (committed outputs of the seven analysis steps) and docs/report/figures/data/ch03-*.csv
          (made by ch03_extract.py from the Parquet, or copied from notes 32 and 40; see data/SOURCES.txt).
-Outputs: report/figures/fig-ch03-*.png
+Outputs: docs/report/figures/fig-ch03-*.png
 """
 from __future__ import annotations
 

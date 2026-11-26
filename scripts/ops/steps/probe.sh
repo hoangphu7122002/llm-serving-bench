@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # probe — which engine variant serves the most concurrent requests inside the SLO on the real request mix?
-# Run alone:  PLAN=<plan> SESSION_DIR=results/runs/x_session<N>_<plan> bash scripts/steps/probe.sh      (GPU: ~40–80 min)
+# Run alone:  PLAN=<plan> SESSION_DIR=results/runs/x_session<N>_<plan> bash scripts/ops/steps/probe.sh      (GPU: ~40–80 min)
 # Inputs:   $PROBE_EXP: variants × concurrency (REUSE_FROM: identical variants of earlier runs are copied,
 #           see reuse.json). Plan param PROBE_MODE:
 #             plain    (backends, g3-probe-v2: 9 variants, Z = 0, ~40 min) → run as is.

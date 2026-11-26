@@ -14,10 +14,10 @@ Each deck is one Markdown file. You edit text, run one command, get PDF + HTML +
 ## Build
 
 ```
-make slides         # all decks -> slides/build/<deck>.pdf, .html, .pptx
+make slides         # all decks -> docs/slides/build/<deck>.pdf, .html, .pptx
 make slides-todo    # list every [TBD ...] left; exit code 1 while any remains
-make slides-clean   # delete slides/build/
-make -C slides DECKS=intro-0811   # one deck only
+make slides-clean   # delete docs/slides/build/
+make -C docs/slides DECKS=intro-0811   # one deck only
 ```
 
 Needs Node 22 (the Makefile runs `npx @marp-team/marp-cli@4.5.1`, downloaded once) and Google Chrome
@@ -146,12 +146,12 @@ Flow (boxes with red arrows): see slide 1 of `intro-0811.md`. Tiles (short tinte
 
 ## Add a figure
 
-Put the image anywhere in the repo (usually `results/traces/` or `report/figures/`, or a new file in `slides/figures/`)
+Put the image anywhere in the repo (usually `results/traces/` or `docs/report/figures/`, or a new file in `docs/slides/figures/`)
 and point to it with a path **relative to the `.md` file**:
 
 ```markdown
 <figure>
-<img src="../results/traces/fig_arrivals.png" alt="what the picture shows" width="900" height="400">
+<img src="../../results/traces/fig_arrivals.png" alt="what the picture shows" width="900" height="400">
 <figcaption>Requests per minute: bursts</figcaption>
 </figure>
 ```

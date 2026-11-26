@@ -1,8 +1,8 @@
-"""Chapter 8 data tables. Re-create with (from report/figures/src):  python ch08_extract.py
+"""Chapter 8 data tables. Re-create with (from docs/report/figures/src):  python ch08_extract.py
 
 Reads  : results/spike/*.json (Modal spike S2 in region and S7), scripts/analysis/autoscale_sim.py (the scaling simulation of note 25),
          and hand-copied numbers of notes 26, 29, 32 and CHANGELOG steps 143 to 148 (each with its source in the rows).
-Writes : report/figures/data/ch08-*.csv  (listed in report/figures/data/SOURCES.txt)
+Writes : docs/report/figures/data/ch08-*.csv  (listed in docs/report/figures/data/SOURCES.txt)
 """
 from __future__ import annotations
 

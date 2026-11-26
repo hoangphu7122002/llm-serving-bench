@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # validate — does the predicted number of users really hold the SLO in a closed loop with real think time?
-# Run alone:  PLAN=<plan> SESSION_DIR=results/runs/x_session<N>_<plan> bash scripts/steps/validate.sh   (GPU: ~15–18 min)
+# Run alone:  PLAN=<plan> SESSION_DIR=results/runs/x_session<N>_<plan> bash scripts/ops/steps/validate.sh   (GPU: ~15–18 min)
 # Inputs:   U = Little's-law users (standard tier) from the capacity step: backends → best.txt names the config
 #           ($SESSION_DIR/<best>/capacity.json, configs/<best>.yaml); quant-cache → capacity-best/capacity.json +
 #           configs/capacity-best.yaml. Plan param VALIDATE_FROM: best-txt | capacity-best | <earlier run dir>
@@ -12,18 +12,18 @@
 #           the fake engine.
 #           VALIDATE_SEARCH='{"start": 1350, "max_users": 4096, "rel_tol": 0.05, "tiers": ["standard", "relaxed"],
 #           "known": {"450": {...}}, "confirm": true}' (plans capacity-*): find the MAX U instead of fixed levels (ramp from
-#           start, bisect), see scripts/plan_steps.py search_settings. Stops cleanly before SESSION_DEADLINE − margin_s
+#           start, bisect), see scripts/ops/plan_steps.py search_settings. Stops cleanly before SESSION_DEADLINE − margin_s
 #           (status ok-partial + bracket in metadata.json). Plans leave VALIDATE_USERS out (the two are exclusive).
 #           VALIDATE_REPEATS='{"levels": [260, 560], "seeds": [1, 2, 3]}' (plans final-l4-*): those levels (ascending, one
 #           engine start), each once per seed (another request stream of the same load) → levels/rep<seed>_U=<n>.*;
 #           the report shows mean ± sd per level and tier (error bars). Deadline-aware like the search (ok-partial).
-#           Exclusive with VALIDATE_USERS / VALIDATE_SEARCH; see scripts/plan_steps.py repeat_settings.
+#           Exclusive with VALIDATE_USERS / VALIDATE_SEARCH; see scripts/ops/plan_steps.py repeat_settings.
 #           LoRA (plans lora-*): VALIDATE_LORA='{"rank": 16, "n": 16, "dist": "zipf", "s": 1.0}' serves adapters
 #           $LORA_ROOT/r<rank>/a<i> and gives each user one; LORA_BASE_FROM=<preflight plan> reads that plan's
 #           lora-base.json in this session (same SESSION_ID) and runs on its base (bf16 when FP8 + LoRA failed);
 #           VALIDATE_IF_FALLBACK=1 (the preflight plan's own no-LoRA baseline): measure only on a fallback base.
 #           With VALIDATE_ENGINE=vllm-default the adapters go to vLLM: --lora-modules, --max-loras, --max-cpu-loras and the
-#           request's `model` = the adapter name (experiment lora.style "model"), see scripts/plan_steps.py lora_settings.
+#           request's `model` = the adapter name (experiment lora.style "model"), see scripts/ops/plan_steps.py lora_settings.
 #           Several GPUs (plans two-l4-*, G3): VALIDATE_REPLICAS='{"n": 2, "policy": "least_loaded"}' runs n copies of
 #           the engine, one per GPU (CUDA_VISIBLE_DEVICES), behind the replica router (cli.route; policies
 #           round_robin | least_loaded | length_aware | prefix_hash); the load generator talks to the router.

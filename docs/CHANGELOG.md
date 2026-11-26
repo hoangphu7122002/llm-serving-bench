@@ -137,7 +137,7 @@ Details live in `docs/notes/NN-*.md`; this file is the storyline for the report 
 - **MoE kept:** 30B-A3B does not fit 1×L4 in FP8; FP8 TP=2 on 2×L4 is the main option. Fast at few users,
   approaches a dense 30B as the batch touches more experts (1 − (15/16)^B).
 - **3-model platform is core** (Instruct + Embedding + VL behind a minimal gateway) — F21a–d in
-  [roadmap-features.md](docs/plan/roadmap-features.md).
+  [roadmap-features.md](plan/roadmap-features.md).
 - **Status:** GPU session #3 approved in principle, not started.
 
 ## Step 10 — Working mode: PRs, worktrees, parallel agents (2026-10-08)
@@ -598,7 +598,7 @@ Vendors (PRs #43 + this one): `scripts/vendors/<lightning|modal>/cli.py` have th
   Modal still uses the same venv by default.
 - `results/runs/` (light files only) is mounted into the container: `validate-*` plans read `VALIDATE_FROM` there.
 - `vllm-requirements.txt` is a `uv pip compile` freeze (vllm / torch / flashinfer pins = the Studio's; other packages as resolved on
-  2026-10-11), not a copy of the Studio venv. Runbook: [runbook-gpu-session-modal.md](docs/ops/runbook-gpu-session-modal.md).
+  2026-10-11), not a copy of the Studio venv. Runbook: [runbook-gpu-session-modal.md](ops/runbook-gpu-session-modal.md).
 - Tests: `tests/unit/scripts/test_modal_app.py`, `test_vendor_cli.py`, `tests/integration/scripts/test_engine_python.py`. Not run on Modal yet (image build untested).
 
 ## Step 44 — Watcher: launch errors show stderr (+ safe retry), copy-back is light-only and short (2026-10-11)
@@ -1343,7 +1343,7 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 ## Step 97 — Design note 25 (auto-scaling endpoint: LLM + VLM + embedding) and an offline autoscale simulation (2026-10-15)
 
 - `docs/notes/25-autoscaling-design.md`: requirements (standard SLO, peak ~1200, 1 replica 24/7), architecture (gateway + long / short pools, replica = 1 GPU, 1 / 2 / 4 states only, SGLang, one VLM for text and image, LoRA 16 adapters, embedding co-located), scaling policy (in-flight, up at 70% of the edge, down after 10 min, no rejection), assumptions not measured.
-- `scripts/analysis/autoscale_sim.py` + tests: weekday autoscale $57 vs static 4 x L4 $106 per day (0 minutes over the edge), weekend $26, spike 4 violating minutes ([autoscale-sim.md](docs/reports/autoscale-sim.md)).
+- `scripts/analysis/autoscale_sim.py` + tests: weekday autoscale $57 vs static 4 x L4 $106 per day (0 minutes over the edge), weekend $26, spike 4 violating minutes ([autoscale-sim.md](reports/autoscale-sim.md)).
 ## Step 98 — Result: 1 x L4 standard at U=225, 3 seeds (24a, partial: U=240 not measured) (2026-10-15)
 
 - Standard 0.889 / 0.923 / 0.907 = 0.906 ± 0.017 (mean - sd 0.889: just under the 0.90 rule; mean above), strict 0.647, relaxed 0.986; lag p99 <= 6.8 ms. The 1 x L4 edge is ~225, on the line (12a: 0.886 ± 0.021 at 260).
@@ -2031,3 +2031,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 ## Step 201 — Intro deck: group line on slide 1 (2026-11-01)
 
 - **Did:** slide 1 of `slides/intro-0811.md` names the group: Rename, 1 member, Nguyễn Đắc Hoàng Phú, 2670352. Built PDF and PPTX for submission.
+
+## Step 202 — Repo layout like law-rag, part 1: root and scripts (2026-11-26) · `docs/MOVED.md`
+
+- **Did:** the root keeps only entry files (AGENTS, CLAUDE, README, Makefile, pyproject); everything to read moved to `docs/` (GLOSSARY, CHANGELOG, notebooks, report, slides; the first HTML intro deck → `docs/slides/legacy-html/`); `scripts/` grouped by purpose: `ops/` (run_plan.sh, steps/, plan_steps.py, spike) and `data/` (data_hub, make_random_lora). One pure `git mv` commit, then reference fixes: markdown links re-relativised, live paths rewritten, path-depth code (`parents[N]`, `_lib.sh` cd) adjusted. History text keeps old paths; `docs/MOVED.md` maps them. AGENTS.md: numbered hard rules, new rule 9 (test first, `tdd`).
+- **Checked:** `make lint` (only the 2 old E501 in `tpot_tail.py`), unit + architecture 903 passed; dry run of every plan (`tests/integration/scripts/test_dry_run_plans.py`) 22 passed; report PDF builds from `docs/report/`; intro deck builds with the trace figures.
+- **Next:** part 2 `config/` → `configs/` (base + diff-only experiments + backends), part 3 `src/` in the law-rag style.

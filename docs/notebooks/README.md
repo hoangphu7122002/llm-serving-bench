@@ -1,7 +1,7 @@
 # Session notebooks — one folder per GPU session, results apart from experiments
 
 ```
- notebooks/
+ docs/notebooks/
  ├─ nblib.py                       shared helpers: read a run, tables, plots, mini_probe (= cli.probe, small)
  ├─ session1_spike/                 #1 2026-09-27  does the stack work on an L4?
  ├─ session2_baseline/              #2 2026-09-27  steady-state measurement, first baseline

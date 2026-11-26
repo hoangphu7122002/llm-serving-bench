@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # pd-debug — the PD debug matrix (plans pd-debug / pd-debug-nixl, docs/notes/18): one prefill (GPU0) + decode (GPU1)
 #   pair per variant, behind the router (policy pd), probed, stopped, cleaned up; which KV-transfer setting survives load?
-# Run alone:  PLAN=pd-debug SESSION_DIR=results/runs/x_session16b_pd-debug bash scripts/steps/pd-debug.sh   (GPU: ~4 min / variant)
+# Run alone:  PLAN=pd-debug SESSION_DIR=results/runs/x_session16b_pd-debug bash scripts/ops/steps/pd-debug.sh   (GPU: ~4 min / variant)
 # Inputs:   VALIDATE_FROM's capacity-best config + best.env + VALIDATE_ENGINE_ARGS (the validated engine, as validate.sh) ·
 #           PD_DEBUG = JSON {replicas, engine_args, probe, variants, sysctl} (measure/domain/pd_debug.py).
 # Outputs:  $SESSION_DIR/pd-debug/<variant>/{replica0-prefill,replica1-decode,router}.server.log, requests.jsonl, result.json ·

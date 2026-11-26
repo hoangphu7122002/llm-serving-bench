@@ -118,6 +118,6 @@ Method: closed-loop users with think time, 10-minute windows, 3 seeds, A B B A i
 - vLLM docs, scheduling policy and chunked prefill: https://docs.vllm.ai.
 - guidellm, rate types (concurrent, constant, poisson, sweep): https://github.com/vllm-project/guidellm.
 - Our runs, October 2026.
-<!-- src: docs/plan/gpu-optimization-plan.md, CHANGELOG.md, docs/reports/results-slo-table.md -->
+<!-- src: docs/plan/gpu-optimization-plan.md, docs/CHANGELOG.md, docs/reports/results-slo-table.md -->
 
 Written with Claude Code. Numbers checked against the runs under Sources.

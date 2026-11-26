@@ -18,7 +18,7 @@ python scripts/vendors/modal/cli.py <verb>          (or make session|score VENDO
 
 `-n` prints the commands only. Internals: `app.py` (image, volumes, entrypoints) · `sglang-requirements.txt`
 (exact Studio freeze) · `vllm-requirements.txt` (vllm 0.30.0, torch 2.13.0; `uv pip compile`, header says how).
-Plans with `VALIDATE_ENGINE=vllm-default` run in `/opt/vllm` (`engine_python` in `scripts/steps/_lib.sh` reads
+Plans with `VALIDATE_ENGINE=vllm-default` run in `/opt/vllm` (`engine_python` in `scripts/ops/steps/_lib.sh` reads
 `ENGINE_PYTHON_<KIND>`); the Volume `bench-cache` keeps FlashInfer / Triton / torch.compile caches. Runbook: `docs/ops/runbook-gpu-session-modal.md`.
 `--gpu L4:2` (plans `two-l4-*`, note 16): CPU / RAM scale with the GPU count (8 cores, 32 GB), `BENCH_GPU_COUNT` is set; the
 replica router runs in the bench venv (stdlib + httpx), so the image is unchanged. PD disaggregation (`two-l4-pd`, note 17)

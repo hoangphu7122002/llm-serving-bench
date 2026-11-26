@@ -72,11 +72,11 @@ No think time, token counts only: modelled
 
 <div class="figs">
 <figure>
-<img src="../results/traces/fig_lengths_cdf.png" alt="Cumulative distribution of prompt lengths for the three traces, showing a long tail" width="825" height="300">
+<img src="../../results/traces/fig_lengths_cdf.png" alt="Cumulative distribution of prompt lengths for the three traces, showing a long tail" width="825" height="300">
 <figcaption>Prompt length: a long tail</figcaption>
 </figure>
 <figure>
-<img src="../results/traces/fig_arrivals.png" alt="Requests per minute over the day for the three traces, showing bursts" width="700" height="300">
+<img src="../../results/traces/fig_arrivals.png" alt="Requests per minute over the day for the three traces, showing bursts" width="700" height="300">
 <figcaption>Requests per minute: bursts</figcaption>
 </figure>
 </div>

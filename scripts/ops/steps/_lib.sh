@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Shared helpers of every step in scripts/steps/ — `source` it, don't run it. (Merge of the former
+# Shared helpers of every step in scripts/ops/steps/ — `source` it, don't run it. (Merge of the former
 # scripts/session3/_lib.sh and scripts/session4/_lib.sh.)
 #
 # Gives every step: strict mode, repo root as cwd, the plan's params as env defaults, and
 #   log MSG            timestamped line          cli NAME ARGS…    PYTHONPATH=src python -m cli.NAME ARGS…
-#   steps ARGS…        scripts/plan_steps.py     engine_python [KIND]  export ENGINE_PYTHON: the staged venv's python
+#   steps ARGS…        scripts/ops/plan_steps.py     engine_python [KIND]  export ENGINE_PYTHON: the staged venv's python
 #                      (KIND sglang by default | vllm | trtllm; skipped when DRY=1; a missing vllm archive stops the step;
 #                      ENGINE_PYTHON_<KIND>, e.g. ENGINE_PYTHON_VLLM, names a ready venv instead of staging — Modal)
 #   begin STEP         skip the step if .done/STEP exists (FORCE=1 redoes)
@@ -19,14 +19,14 @@
 #   PYTHON_CMD (default "uv run python", what the Makefile uses) · and every key of the plan's `params:`
 #   (PROBE_EXP, BASE_EXP, SESSION_EXP, … — an env value wins over the plan's default).
 set -euo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
 
-PLAN="${PLAN:?PLAN is not set (run: bash scripts/run_plan.sh <plan>, or PLAN=<plan> bash scripts/steps/<step>.sh)}"
+PLAN="${PLAN:?PLAN is not set (run: bash scripts/ops/run_plan.sh <plan>, or PLAN=<plan> bash scripts/ops/steps/<step>.sh)}"
 DRY="${DRY:-0}"
 SESSION_ID="${SESSION_ID:-$(date +%Y%m%d-%H%M)}"
 read -r -a PYTHON_CMD <<<"${PYTHON_CMD:-uv run python}"
 # the plan's steps / params as shell: PLAN_STEPS … and `: "${KEY:=default}"; export KEY` for each param
-eval "$(PYTHONPATH=src "${PYTHON_CMD[@]}" scripts/plan_steps.py plan-env "$PLAN")"
+eval "$(PYTHONPATH=src "${PYTHON_CMD[@]}" scripts/ops/plan_steps.py plan-env "$PLAN")"
 SESSION_DIR="${SESSION_DIR:-results/runs/${SESSION_ID}_session${SESSION_NO}_$PLAN}"
 # a dry run must never write into the repo's results/ (runs.csv, default run dirs): keep it inside the session
 [ "$DRY" = "1" ] && export BENCH_RESULTS_DIR="${BENCH_RESULTS_DIR:-$SESSION_DIR/.dry-results}"
@@ -39,7 +39,7 @@ echo "$PLAN" >"$SESSION_DIR/PLAN.txt"
 
 log() { printf '\n[%s %s] %s\n' "$PLAN" "$(date +%H:%M:%S)" "$*"; }
 cli() { local m="$1"; shift; PYTHONPATH=src "${PYTHON_CMD[@]}" -m "cli.$m" "$@"; }
-steps() { PYTHONPATH=src "${PYTHON_CMD[@]}" scripts/plan_steps.py "$@"; }
+steps() { PYTHONPATH=src "${PYTHON_CMD[@]}" scripts/ops/plan_steps.py "$@"; }
 begin() {
   STEP_NAME="$1"
   if [ -e "$SESSION_DIR/.done/$STEP_NAME" ] && [ "${FORCE:-0}" != "1" ]; then

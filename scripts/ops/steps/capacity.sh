@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # capacity — how many concurrent requests C (and users U, by Little's law) per SLO tier?
-# Run alone:  PLAN=<plan> SESSION_DIR=results/runs/x_session<N>_<plan> bash scripts/steps/capacity.sh   (GPU: ~20–45 min per config)
+# Run alone:  PLAN=<plan> SESSION_DIR=results/runs/x_session<N>_<plan> bash scripts/ops/steps/capacity.sh   (GPU: ~20–45 min per config)
 # Mode (plan param CAPACITY_MODE):
 #   baseline-fp8 (backends)  baseline vs best (vs best + FP8)
 #     Inputs:   $BASE_EXP (bf16 baseline), configs/capacity-best.yaml, configs/capacity-best-fp8.yaml (only if

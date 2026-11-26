@@ -7,7 +7,7 @@
 #   with the same thresholds as SGLang FP8 (quality_gate.json).
 # What runs: vllm-fp8 = Qwen3-4B-Instruct-2507-FP8 + --kv-cache-dtype fp8_e4m3 + --linear-backend triton + max-num-batched-tokens 256 (config/engines/
 #   vllm-default.yaml + capacity-l40s-vllm's args), via `cli quality pack --api vllm`: lm and code_line use /v1/completions (prompt_logprobs: 1 /
-#   stop "\n") instead of SGLang's /generate; the chat kinds are unchanged. scripts/steps/quality.sh mode `engine`.
+#   stop "\n") instead of SGLang's /generate; the chat kinds are unchanged. scripts/ops/steps/quality.sh mode `engine`.
 # Reused, NEVER re-measured (REUSE_FROM, copied into quality/raw, listed in reuse.json): bf16 + fp8 from #4c (results/runs/20261009-1555_session4c_int4),
 #   bf16-noise from #4 (results/runs/20261009-1254_session4_quant-cache). #4's own bf16 is unusable (OOM, 353 of 450 tasks failed). The raw files are
 #   git-ignored heavy files: they stay on the Studio when the PULL step runs `git reset --hard` (tracked paths only, no `git clean`); the step

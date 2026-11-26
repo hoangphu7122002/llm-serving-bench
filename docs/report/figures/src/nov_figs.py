@@ -1,16 +1,16 @@
 """Figures of the November report update (CHANGELOG steps 186 to 192). Re-draw with:
 
-    uv run --with matplotlib --with pandas --with pyarrow --with polars --with pyyaml python report/figures/src/nov_figs.py
+    uv run --with matplotlib --with pandas --with pyarrow --with polars --with pyyaml python docs/report/figures/src/nov_figs.py
 
 Inputs (every number comes from a file in the repository; hand-copied numbers name their CHANGELOG step or note):
   - results/runs/2026103*_session34{a,b,c}_*/report/report.md          (TensorRT-LLM budget 2,048 on one L4; 60-minute soak)
-  - report/figures/data/ch05-slo-rows.csv                             (SGLang reference levels 8a, 24a, 12a)
+  - docs/report/figures/data/ch05-slo-rows.csv                             (SGLang reference levels 8a, 24a, 12a)
   - results/analysis/report/length-wait.md                             (Step 188, parsed)
   - results/runs/20261008-2029_session3_backends/capacity-{baseline,best}/levels/U=*.parquet (Step 186 fit, per request)
   - results/analysis/report/cost-fit.txt                               (Step 186 ceiling rows, parsed)
-  - CHANGELOG.md steps 190, 191 and 192 (soak windows, telemetry, TPOT tail; hand-copied below, each constant names its step)
-Outputs: report/figures/data/ch04-fit.csv, ch04-ceiling.csv, ch05-trtllm-l4.csv, ch05-tpot-tail.csv, ch09-length-wait.csv,
-         ch09-soak.csv, ch09-telemetry.csv and report/figures/fig-ch04-fit.png, fig-ch05-trtllm-l4.png,
+  - docs/CHANGELOG.md steps 190, 191 and 192 (soak windows, telemetry, TPOT tail; hand-copied below, each constant names its step)
+Outputs: docs/report/figures/data/ch04-fit.csv, ch04-ceiling.csv, ch05-trtllm-l4.csv, ch05-tpot-tail.csv, ch09-length-wait.csv,
+         ch09-soak.csv, ch09-telemetry.csv and docs/report/figures/fig-ch04-fit.png, fig-ch05-trtllm-l4.png,
          fig-ch09-length-wait.png, fig-ch09-soak.png
 """
 # ruff: noqa: E501  (figure script: wide caption and data lines, as cost_fit.py)
@@ -67,7 +67,7 @@ def trtllm_data() -> pd.DataFrame:
     parts.append(pd.DataFrame({
         "run": ref["session"], "engine": "SGLang", "U": ref["U"], "seed": ref["seeds"].astype(str),
         "strict": ref["strict"], "standard": ref["standard"], "relaxed": ref["relaxed"], "n": ref["n"],
-        "source": "report/figures/data/ch05-slo-rows.csv", "standard_sd": ref["standard_sd"]}))
+        "source": "docs/report/figures/data/ch05-slo-rows.csv", "standard_sd": ref["standard_sd"]}))
     out = pd.concat(parts, ignore_index=True)
     out.to_csv(DATA / "ch05-trtllm-l4.csv", index=False)
     return out

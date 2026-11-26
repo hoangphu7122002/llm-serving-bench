@@ -1,6 +1,6 @@
-"""Chapter 5 data extraction: reads results/** (light JSON/Parquet, the SLO table) and writes report/figures/data/ch05-*.csv.
+"""Chapter 5 data extraction: reads results/** (light JSON/Parquet, the SLO table) and writes docs/report/figures/data/ch05-*.csv.
 
-    python3 report/figures/src/ch05_extract.py
+    python3 docs/report/figures/src/ch05_extract.py
 
 Every CSV is a small aggregate that ch05_figs.py draws; hand-copied numbers (from repository notes) are marked in
 data/SOURCES.txt. Nothing here talks to a GPU or the network.

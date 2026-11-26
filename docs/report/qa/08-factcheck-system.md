@@ -2,7 +2,7 @@
 
 Checked on 2026-10-24 against `endpoint/` in this worktree, not against note 33. "CH" = CHANGELOG. Verdict: ok = matches the source; fixed = the chapter text was changed to match; fig-note = the PNG differs from the code and the LaTeX caption says so (PNGs not regenerated).
 
-## Figures inserted (report/figures/system/*-color.png)
+## Figures inserted (docs/report/figures/system/*-color.png)
 
 | Label | File | Where | Replaces |
 |---|---|---|---|

@@ -4,7 +4,7 @@
 #   `cli.py check --engine vllm` must print "vllm nixl ok" and "vllm mooncake ok"); ~35-40 min, cap 0.85 h ~ $1.9):
 #   python scripts/vendors/modal/cli.py session --plan pd-debug-vllm --session 17b --gpu L4:2 --hours 0.85
 #   fewer variants:  --env 'PD_MATRIX_VARIANTS={"push": {}, "pull": {"kv_connector": "NixlConnector"}}'
-# What runs (scripts/steps/pd-vllm-matrix.sh → cli.pd_vllm_matrix): 1) GPU link probe (nvidia-smi topo -m / -p2p r / -p2p w, torch
+# What runs (scripts/ops/steps/pd-vllm-matrix.sh → cli.pd_vllm_matrix): 1) GPU link probe (nvidia-smi topo -m / -p2p r / -p2p w, torch
 #   can_device_access_peer, GPU0->GPU1 and host copy GB/s, CUDA IPC across processes) → pd-matrix/probe.json; 2) per variant, in the
 #   order below (most important first, the deadline drops the tail): start prefill (GPU0) + decode (GPU1) + router, one smoke request,
 #   then stages seq (3 one at a time) → concurrency 4 (8 req) → 16 (32) → 64 (64) → ~4 req/s for 45 s; prompts 512 / 2048 / 6000 tokens

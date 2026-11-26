@@ -11,7 +11,7 @@ run in a Modal container. Commands: [`scripts/vendors/modal/cli.py`](../../scrip
    checkout (+ .git) mounted at /root/bench   /models  ← Volume bench-models  (setup once)
                                               /results ← Volume bench-results (commit every 60 s + at the end)
                                               /cache   ← Volume bench-cache   (FlashInfer JIT, Triton, vLLM torch.compile)
-                                              bash scripts/run_plan.sh <plan>   (engine + client in one container)
+                                              bash scripts/ops/run_plan.sh <plan>   (engine + client in one container)
                                               timeout = --hours → container ends → billing stops
  modal volume get bench-results … ◀──────── results
 ```
@@ -49,7 +49,7 @@ modal volume get bench-results runs/<name> results/runs/
 
 Modal may preempt a container ("Container terminated due to preemption"; seen on L4:4, 18e) and then restarts the
 SAME input with the SAME arguments. The session entry sets `BENCH_RESUME=1`, `BENCH_LAUNCH_ID` (one id per
-`cli.py session` call) and `BENCH_HOURS`; `scripts/run_plan.sh` then keeps `$SESSION_DIR/resume.json` on the Volume:
+`cli.py session` call) and `BENCH_HOURS`; `scripts/ops/run_plan.sh` then keeps `$SESSION_DIR/resume.json` on the Volume:
 
 ```
  launch (id L) ─► attempt 1: resume.json {launch L, first_start T0, restarts 0}  deadline = T0 + hours
@@ -86,7 +86,7 @@ SAME input with the SAME arguments. The session entry sets `BENCH_RESUME=1`, `BE
 
 The image holds both engines in separate venvs (`/opt/sglang`: SGLang 0.5.20 · `/opt/vllm`: vLLM 0.30.0, torch 2.13.0,
 [`vllm-requirements.txt`](../../scripts/vendors/modal/vllm-requirements.txt)). A plan step picks its venv the same way as
-on the Studio — `engine_python <kind>` in `scripts/steps/_lib.sh`, kind from the plan's `VALIDATE_ENGINE` preset
+on the Studio — `engine_python <kind>` in `scripts/ops/steps/_lib.sh`, kind from the plan's `VALIDATE_ENGINE` preset
 (`config/engines/vllm-default.yaml` → `vllm`). On Modal the venvs are ready, so `ENGINE_PYTHON_SGLANG` / `ENGINE_PYTHON_VLLM`
 (set in the image) replace the Studio's `stage_env.sh` archive. No `setup_studio.sh` step, no archive.
 
@@ -144,7 +144,7 @@ modal run --detach scripts/vendors/modal/app.py::session --plan capacity-l40s-vl
   `hf://datasets/<repo>/runs/<id>_session4_<plan> @ <commit sha>`, which git keeps:
 
   ```bash
-  make runs-push SESSION=results/runs/<id>_session4_<plan>          # = scripts/data_hub.py push-run --session …
+  make runs-push SESSION=results/runs/<id>_session4_<plan>          # = scripts/data/data_hub.py push-run --session …
   make runs-pull SESSION=runs/<id>_session4_<plan> ARGS="--include 'report/*' '*.json'"   # only what you need
   ```
 

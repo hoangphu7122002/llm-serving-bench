@@ -6,7 +6,7 @@ import json
 import pytest
 from script_loader import load_script
 
-steps = load_script("plan_steps")
+steps = load_script("ops/plan_steps")
 
 
 # ---- steps.txt -------------------------------------------------------------------------------------------

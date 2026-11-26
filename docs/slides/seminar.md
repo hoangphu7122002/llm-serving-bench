@@ -5,8 +5,8 @@ title: Seminar slides, KV cache management
 paginate: true
 size: 16:9
 # Seminar deck: KV Cache Management Techniques for Efficient LLM Inference (Big Data, HCMUT).
-# Separate from the mini-project deck; the serving endpoint is excluded. Layouts: slides/README.md.
-# Figures: slides/figures/make_seminar_figures.py (run with .venv/bin/python). `make slides-todo` lists what is left.
+# Separate from the mini-project deck; the serving endpoint is excluded. Layouts: docs/slides/README.md.
+# Figures: docs/slides/figures/make_seminar_figures.py (run with .venv/bin/python). `make slides-todo` lists what is left.
 # Rule: paper results are written as "paper reports X on model Y"; every UNVERIFIED mark stays on the slide or in its note.
 ---
 

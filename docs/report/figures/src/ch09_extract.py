@@ -1,6 +1,6 @@
-"""Chapter 9 data: reads results/** (levels JSON, report.md, the SLO table) and writes report/figures/data/ch09-*.csv.
+"""Chapter 9 data: reads results/** (levels JSON, report.md, the SLO table) and writes docs/report/figures/data/ch09-*.csv.
 
-    python3 report/figures/src/ch09_extract.py
+    python3 docs/report/figures/src/ch09_extract.py
 
 Every CSV is a small aggregate that ch09_figs.py draws. Hand-copied numbers (from repository notes) are listed in
 data/SOURCES.txt. Nothing here talks to a GPU, Modal or AWS.

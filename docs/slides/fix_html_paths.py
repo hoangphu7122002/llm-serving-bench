@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make a Marp HTML file work from build/: file paths in it are relative to slides/, so add one '../'.
+"""Make a Marp HTML file work from build/: file paths in it are relative to docs/slides/, so add one '../'.
 
 Usage: fix_html_paths.py build/<deck>.html   (the PDF and PPTX do not need this)
 """

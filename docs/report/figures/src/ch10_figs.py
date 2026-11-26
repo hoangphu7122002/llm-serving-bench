@@ -1,8 +1,8 @@
-"""Chapter 10 figures. Re-draw with:  python3 report/figures/src/ch10_figs.py
+"""Chapter 10 figures. Re-draw with:  python3 docs/report/figures/src/ch10_figs.py
 
 Inputs : numbers copied with their source in the constants below (docs/reports/final-capacity-summary.md,
-         docs/reports/results-slo-table.md, CHANGELOG steps 158, 167, 168); report/figures/data/ch09-curves.csv.
-Outputs: report/figures/data/ch10-*.csv and report/figures/fig-ch10-*.png
+         docs/reports/results-slo-table.md, CHANGELOG steps 158, 167, 168); docs/report/figures/data/ch09-curves.csv.
+Outputs: docs/report/figures/data/ch10-*.csv and docs/report/figures/fig-ch10-*.png
 """
 from __future__ import annotations
 

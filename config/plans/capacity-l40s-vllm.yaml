@@ -4,7 +4,7 @@
 #   modal run --detach scripts/vendors/modal/app.py::session --plan capacity-l40s-vllm   --session-no 10b --session-id <id> --gpu L40S --hours 3 --env-json '{}'
 # Why: on the L40S the limits were NOT reached at U = 1350 (SGLang chunk 256: standard 0.982 / relaxed 1.0; vLLM triton 256: 0.985 / 1.0), so the fixed
 # level lists of validate-u-* (<= 900) say nothing about the real maximum. A fixed list would need guesses; the search finds it by itself.
-# What the search does (VALIDATE_SEARCH, scripts/plan_steps.py search_settings; CapacitySearch, src/measure/domain/search.py), real think time,
+# What the search does (VALIDATE_SEARCH, scripts/ops/plan_steps.py search_settings; CapacitySearch, src/measure/domain/search.py), real think time,
 # stationary start, 10-min levels, ONE engine start:
 #   ramp   from U = 1350 (known to pass): 2700, then 4096 (the cap). A tier that passes at 4096 is reported as "at least 4096".
 #   bisect between the last passing and the first failing U until the gap is within 5 % of the passing U (a 2700 fail needs ~4-5 levels per tier;

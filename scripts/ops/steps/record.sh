@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # record — which code and which SGLang did this run use, and does it know the flags we pass?
-# Run alone:  PLAN=backends SESSION_DIR=results/runs/x_session<N>_<plan> bash scripts/steps/record.sh        (on the Studio)
+# Run alone:  PLAN=backends SESSION_DIR=results/runs/x_session<N>_<plan> bash scripts/ops/steps/record.sh        (on the Studio)
 # Inputs:   the checkout, the staged venv ($ENGINE_PYTHON, default from stage_env.sh), the GPU.
 # Outputs:  $SESSION_DIR/{git-log.txt, nvidia-smi.txt (+ topo -m), sglang-help.txt}
 #           TensorRT-LLM plans (VALIDATE_ENGINE of kind trtllm, note 22): trtllm-help.txt + trtllm-versions.txt instead
@@ -50,7 +50,7 @@ fi
 "$ENGINE_PYTHON" -m sglang.launch_server --help >"$SESSION_DIR/sglang-help.txt" 2>&1 || true
 [ -s "$SESSION_DIR/sglang-help.txt" ] || { echo "no sglang --help output"; exit 1; }
 FLAGS="attention-backend sampling-backend kv-cache-dtype mem-fraction-static chunked-prefill-size"
-# an embedding sidecar (VALIDATE_SIDECAR, note 26) adds its own flags (scripts/plan_steps.py SIDECAR_EMBED_FLAGS)
+# an embedding sidecar (VALIDATE_SIDECAR, note 26) adds its own flags (scripts/ops/plan_steps.py SIDECAR_EMBED_FLAGS)
 [ -n "${VALIDATE_SIDECAR:-}" ] && FLAGS="$FLAGS is-embedding disable-radix-cache context-length"
 # a VLM sidecar too (SIDECAR_VLM_FLAGS; plans one-l4-embed-vlm-sidecar*)
 case "${VALIDATE_SIDECAR:-}" in *'"vlm"'*) FLAGS="$FLAGS mm-attention-backend max-running-requests" ;; esac

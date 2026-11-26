@@ -354,7 +354,7 @@ Size of the KV cache per token = **layers × KV heads × head dim × 2 (K and V)
 > FP8 halves the bytes both ways, and the measured numbers are 1.2 to 6 × slower than the datasheet
 
 <!--
-Two formulas explain most of the memory story. The KV cache stores keys and values for every past token; its size per token is layers times KV heads times head dimension times two times bytes per element. For Qwen3-4B that is 36 layers, 8 KV heads and a head dimension of 128, so 72 KiB per token in FP8 and 144 KiB in bf16. SGLang's FP8 pool on one L4 holds 199,770 tokens, about 14.7 GB. The weights are 8 GB in bf16 and 4 GB in FP8. Decode reads all weights each step, so the floor is 27.4 milliseconds in bf16 and 13.8 in FP8 at 300 GB per second; we measured 33.9 and 21.6. Prefill is worse: the datasheet says 0.033 milliseconds per token, we measured 0.197, which is 17 percent of the FP8 peak. Sources: GLOSSARY.md, docs/notes/12 sections 1 to 2, docs/notes/20.
+Two formulas explain most of the memory story. The KV cache stores keys and values for every past token; its size per token is layers times KV heads times head dimension times two times bytes per element. For Qwen3-4B that is 36 layers, 8 KV heads and a head dimension of 128, so 72 KiB per token in FP8 and 144 KiB in bf16. SGLang's FP8 pool on one L4 holds 199,770 tokens, about 14.7 GB. The weights are 8 GB in bf16 and 4 GB in FP8. Decode reads all weights each step, so the floor is 27.4 milliseconds in bf16 and 13.8 in FP8 at 300 GB per second; we measured 33.9 and 21.6. Prefill is worse: the datasheet says 0.033 milliseconds per token, we measured 0.197, which is 17 percent of the FP8 peak. Sources: docs/GLOSSARY.md, docs/notes/12 sections 1 to 2, docs/notes/20.
 -->
 
 ---

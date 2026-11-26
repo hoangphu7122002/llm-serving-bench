@@ -1,14 +1,14 @@
 """Chapter 3, Step 3 again: the prefill share of GPU time with datasheet speeds and with the calibration of note 12.
 
-    PYTHONPATH=src python3 report/figures/src/ch03_calibrated.py
+    PYTHONPATH=src python3 docs/report/figures/src/ch03_calibrated.py
 
 Inputs : results/traces/prefill_decode.csv (requests, prompt and output tokens per class x hour of day, Step 3),
          results/traces/class_lengths.csv (class median prompt / output, as Step 3 uses them),
          config/hardware.yaml, config/models.yaml (+ cached HF config.json), src/predict (the paper model).
-Output : report/figures/data/ch03-pd-costs.csv   per-token cost per variant and class (ms)
-         report/figures/data/ch03-pd-shares.csv  prefill share by tokens and by GPU time, per variant and class
-         report/figures/data/ch03-pd-hourly.csv  the same per hour of day (pooled and per class)
-         report/figures/data/ch03-pd-batch.csv   pooled GPU-time share at decode batch 2 to 64 (batch 16 is an assumption)
+Output : docs/report/figures/data/ch03-pd-costs.csv   per-token cost per variant and class (ms)
+         docs/report/figures/data/ch03-pd-shares.csv  prefill share by tokens and by GPU time, per variant and class
+         docs/report/figures/data/ch03-pd-hourly.csv  the same per hour of day (pooled and per class)
+         docs/report/figures/data/ch03-pd-batch.csv   pooled GPU-time share at decode batch 2 to 64 (batch 16 is an assumption)
 
 Method (the same as src/workload/analysis/s3_prefill_decode, only the GPU and model change):
   prefill cost per token = prefill_s(class median prompt) / median prompt
@@ -28,7 +28,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[3]
+REPO = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(REPO / "src"))
 
 from predict.adapters import load_gpu, load_model_spec  # noqa: E402

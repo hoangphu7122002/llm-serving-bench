@@ -78,7 +78,7 @@ Our runs, October 2026: Qwen3-4B-Instruct-2507 FP8 on one L4 and one L40S, SGLan
 - vLLM `serve` arguments: https://docs.vllm.ai/en/latest/cli/serve/; SGLang server arguments: https://docs.sglang.io/advanced_features/server_arguments.html.
 - Qwen3-4B-Instruct-2507 FP8 model card: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507-FP8.
 - Our runs, October 2026: per-request records behind every measured number above.
-<!-- src: CHANGELOG.md, docs/notes/12-paper-model-vs-measured.md -->
+<!-- src: docs/CHANGELOG.md, docs/notes/12-paper-model-vs-measured.md -->
 <!-- runs (stripped on sync): CHANGELOG Step 55; note 12 sections 1 to 4; runs 8a, 8b (L4), 9a, 9b, 9c (L40S). -->
 
 Written with Claude Code. Numbers checked against the runs under Sources.

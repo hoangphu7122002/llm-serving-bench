@@ -1,4 +1,4 @@
-# Bibliography check: report/common/references.bib
+# Bibliography check: docs/report/common/references.bib
 
 Audit date 2026-10-24. No entry was edited or deleted in the .bib file. Nothing was verified online; this is a static check plus the earlier factcheck notes.
 
@@ -36,7 +36,7 @@ Required-field check (author/title/year, journal/booktitle) passes for all 45 no
 
 ## Project-added entries needing human check
 
-Source of statements: report/STATUS.md and report/qa/0{2,3,5,6,7}-factcheck.md. "Not checked" means no source check is recorded in those files.
+Source of statements: docs/report/STATUS.md and docs/report/qa/0{2,3,5,6,7}-factcheck.md. "Not checked" means no source check is recorded in those files.
 
 | Key | Ch | Short title | Status | What to verify |
 |---|---|---|---|---|

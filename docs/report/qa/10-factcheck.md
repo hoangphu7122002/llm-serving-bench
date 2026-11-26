@@ -1,6 +1,6 @@
 # Chapter 10 fact-check (2026-10-24)
 
-Sources: chapters 1, 3, 4, 5, 6, 7, 8, 9 of this branch and their qa files, `docs/reports/final-capacity-summary.md` (FCS), `results-slo-table.md` (SLO), CHANGELOG steps 152, 158, 166, 167, 168 (steps 167 and 168 read with `git show origin/feat/trtllm-dynamo-results:CHANGELOG.md`; PR 227, not on main yet), `report/figures/data/ch09-*.csv`, `report/qa/reprice.md`. No new measurement; every number below is copied from a chapter or a source file, or is a division of such numbers (marked "ours").
+Sources: chapters 1, 3, 4, 5, 6, 7, 8, 9 of this branch and their qa files, `docs/reports/final-capacity-summary.md` (FCS), `results-slo-table.md` (SLO), CHANGELOG steps 152, 158, 166, 167, 168 (steps 167 and 168 read with `git show origin/feat/trtllm-dynamo-results:docs/CHANGELOG.md`; PR 227, not on main yet), `docs/report/figures/data/ch09-*.csv`, `docs/report/qa/reprice.md`. No new measurement; every number below is copied from a chapter or a source file, or is a division of such numbers (marked "ours").
 
 | Claim | Source | Result |
 |---|---|---|
@@ -63,7 +63,7 @@ Sources: chapters 1, 3, 4, 5, 6, 7, 8, 9 of this branch and their qa files, `doc
 - FIXED: Ch1 Table rq, row RQ2, said "0, 16 and 30 users"; Ch5 section baseline (0.948 at 28, 0.897 at 30) and Ch9 Table edges (28 -> 30) give 28. Ch1 now says 28. Still open: Ch4 Table gap, row "1 x L4, bf16, synthetic, relaxed", says "30, 32" (note 04 rounds 0.897 to 0.90).
 - Ch5 and Ch9 describe the TensorRT-LLM screen on the L4 as a failed gate with an unknown cause, which stays true; they do not mention the L40S result of CHANGELOG step 167 (budget 256 is a setting). Chapter 10 states it. One sentence in Ch5 section engines and in Ch9 section failed would keep the report consistent. Ch1 contribution 3 says TensorRT-LLM "was screened ... and stopped".
 - Ch7 section notrun says Dynamo was not run; Step 168 ran the KV-aware router against round robin on A100 (not KVBM, not NIXL). Chapter 10 says so in the limitations. Ch7 could add that sentence.
-- CHANGELOG steps 167 and 168 are on branch `feat/trtllm-dynamo-results` (PR 227) and not on main; cited here by step number. Figure data in `report/figures/data/ch10-*.csv` is git-ignored (rule `data/`) and needs `git add -f`.
+- CHANGELOG steps 167 and 168 are on branch `feat/trtllm-dynamo-results` (PR 227) and not on main; cited here by step number. Figure data in `docs/report/figures/data/ch10-*.csv` is git-ignored (rule `data/`) and needs `git add -f`.
 - Dynamo bf16 and "two aggregated workers" are from the plan of step 165 and the title of step 168; step 168 gives no per-level request counts, so none are quoted.
 - The strict-tier and L40S per-USD values in Figure 87 (462 and 865) are our divisions at 1.95 USD per hour; they appear in no other chapter.
 
@@ -91,7 +91,7 @@ Open for the student (not fixed here, outside Ch10):
 - Ch9 conclusion says the paper model is "13 to 24 times" too optimistic; Ch1, Ch4, Ch5, Ch10 say 17 to 24 for one L4.
 - Ch5 section engines and Ch9 section failed still do not mention step 167.
 
-Build: `make -C report pdf` 0 errors, 0 undefined references, 0 Overfull.
+Build: `make -C docs/report pdf` 0 errors, 0 undefined references, 0 Overfull.
 
 ## Step 195 update (2026-11-01)
 

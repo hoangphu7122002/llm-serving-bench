@@ -1,6 +1,6 @@
-# Fact-check: report/chapters/04-performance-model.tex
+# Fact-check: docs/report/chapters/04-performance-model.tex
 
-Recomputed from `config/hardware.yaml`, `config/models.yaml`, the cached `config.json` of Qwen3-4B-Instruct-2507 and Qwen3-30B-A3B-Instruct-2507 (`~/.cache/llm-serving-bench/hf`, via `src/shared/hf.py`) and the formulas of `src/predict/domain/{capacity,model_spec,engine_sim,calibration}.py`; simulator outputs are parsed, not re-run (the level parquets are on HF). "HW" = hardware.yaml, "MS" = models.yaml + config.json, "MP" = `results/analysis/predict/make-predict.txt`, "CAL" = `calibration.txt`, "USR" = `users.txt`, "RP" = `replay.txt`, "SC" = `scale.txt`, "SLO" = `docs/reports/results-slo-table.md`, "N04/N07/N10/N11/N12/N14/N20/N26/N32" = docs/notes, "SCR" = `scripts/analysis/predict_vs_measured.py`, "FIG" = `report/figures/src/ch04_figs.py` and `report/figures/data/ch04-*.csv`.
+Recomputed from `config/hardware.yaml`, `config/models.yaml`, the cached `config.json` of Qwen3-4B-Instruct-2507 and Qwen3-30B-A3B-Instruct-2507 (`~/.cache/llm-serving-bench/hf`, via `src/shared/hf.py`) and the formulas of `src/predict/domain/{capacity,model_spec,engine_sim,calibration}.py`; simulator outputs are parsed, not re-run (the level parquets are on HF). "HW" = hardware.yaml, "MS" = models.yaml + config.json, "MP" = `results/analysis/predict/make-predict.txt`, "CAL" = `calibration.txt`, "USR" = `users.txt`, "RP" = `replay.txt`, "SC" = `scale.txt`, "SLO" = `docs/reports/results-slo-table.md`, "N04/N07/N10/N11/N12/N14/N20/N26/N32" = docs/notes, "SCR" = `scripts/analysis/predict_vs_measured.py`, "FIG" = `docs/report/figures/src/ch04_figs.py` and `docs/report/figures/data/ch04-*.csv`.
 
 | # | claim (short) | value in text | source | verdict |
 |---|---|---|---|---|
@@ -121,7 +121,7 @@ Figures checked against their CSVs and sources (Read of every PNG): roofline (ri
 
 ## Step 195 update (2026-11-01): fit, ceiling, engine limits, power cap
 
-Checked against the repo on 2026-11-01. "CF" = `results/analysis/report/cost-fit.txt`; "FP" = `report/figures/data/ch04-fit-params.csv` (written by `report/figures/src/nov_figs.py` from the run 3 parquet files, recomputed in this pass); N43/N44 = notes 43/44.
+Checked against the repo on 2026-11-01. "CF" = `results/analysis/report/cost-fit.txt`; "FP" = `docs/report/figures/data/ch04-fit-params.csv` (written by `docs/report/figures/src/nov_figs.py` from the run 3 parquet files, recomputed in this pass); N43/N44 = notes 43/44.
 
 | # | claim (short) | value in text | source | verdict |
 |---|---|---|---|---|

@@ -5,7 +5,7 @@ import json
 import pytest
 from script_loader import load_script
 
-hub = load_script("data_hub")
+hub = load_script("data/data_hub")
 
 
 def test_run_path_mirrors_results():

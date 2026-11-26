@@ -1,8 +1,8 @@
 """Modal side of the spike (docs/notes/34-modal-spike-plan.md): one fake-engine pool per deployment.
 
 Variants come from the environment at deploy time, so each probe deploys its own app:
-    PROBE_VARIANT=s3 PROBE_START_DELAY=240 PROBE_MIN=0 modal deploy scripts/spike/modal_probe/app.py
-    PROBE_VARIANT=s2 PROBE_MAX_INPUTS=64 PROBE_MIN=1 modal deploy scripts/spike/modal_probe/app.py
+    PROBE_VARIANT=s3 PROBE_START_DELAY=240 PROBE_MIN=0 modal deploy scripts/ops/spike/modal_probe/app.py
+    PROBE_VARIANT=s2 PROBE_MAX_INPUTS=64 PROBE_MIN=1 modal deploy scripts/ops/spike/modal_probe/app.py
     modal app stop probe-<variant>        # always, at the end
 Env: PROBE_VARIANT (app name probe-<v>), PROBE_START_DELAY seconds (emulates the engine cold start),
 PROBE_MIN, PROBE_MAX (containers), PROBE_MAX_INPUTS (modal.concurrent), PROBE_SCALEDOWN seconds,

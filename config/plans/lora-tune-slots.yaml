@@ -4,7 +4,7 @@
 # Why: the default 8 slots miss ~90 % of uniform requests over 64 adapters; 16 slots halve the miss rate and let a batch hold more distinct adapters (fewer waits). One knob, one level, compared with lora-cap-c at the same U.
 # Base: the #4 FP8 winner as is (FP8 weights + FP8 KV, flashinfer, mixed chunk, chunk 256). The FP8 + LoRA preflight
 # (#6a, note 08 §1) already said OK on this stack, so these plans leave LORA_BASE_FROM out: validate.sh then keeps the
-# config's own FP8 base (no preflight step, no bf16 fallback). Adapters: random weights (scripts/make_random_lora.py,
+# config's own FP8 base (no preflight step, no bf16 fallback). Adapters: random weights (scripts/data/make_random_lora.py,
 # loras step), each user session keeps one adapter (Zipf / uniform pick). Slots: 16 (max_per_batch in VALIDATE_LORA; default min(8, n + 1) = 8). Memory: the slot pool = slots x rank x 1.5 MB (Qwen3-4B q/k/v/o, 36 layers) = 16 x 16 x 1.5 = 0.38 GB (r16; 0.19 GB at 8 slots) next to ~4.5 GB FP8 weights and the FP8 KV pool on 24 GB: ~1 % of the card, fine.
 # Reused (not measured again): #4's winner config and env (VALIDATE_FROM); the NO-LoRA reference at the same engine
 # config (FP8, chunk 256, real think time, 10 min per level): 8a standard 0.898 @ U 150 / 0.956 @ U 225, 12a (3 seeds)

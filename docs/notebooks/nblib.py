@@ -1,4 +1,4 @@
-"""Helpers of the session notebooks (notebooks/session*.ipynb): read a session's results, run a mini probe.
+"""Helpers of the session notebooks (docs/notebooks/session*.ipynb): read a session's results, run a mini probe.
 
 Every notebook has two halves:
   results  CPU: the session's own files (results/…, or the HF runs repo after `make runs-pull`) → tables, plots
@@ -19,7 +19,7 @@ from pathlib import Path
 import polars as pl
 import yaml
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 RESULTS = ROOT / "results"
 NB_RESULTS = RESULTS / "notebooks"
 if str(ROOT / "src") not in sys.path:

@@ -1,5 +1,5 @@
 """Chapter 7 figures: KV bytes and pools, tiers, HiCache against radix, prediction against measurement, retention,
-break-even, PD time budget. Reads report/figures/data/ch07-*.csv (written by ch07_extract.py). Run from report/figures/src:
+break-even, PD time budget. Reads docs/report/figures/data/ch07-*.csv (written by ch07_extract.py). Run from docs/report/figures/src:
     python ch07_figs.py
 """
 from __future__ import annotations

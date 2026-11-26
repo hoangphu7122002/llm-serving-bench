@@ -1,9 +1,9 @@
 """Chapter 3: small aggregate tables from the 49.1 M-row trace, so the figures can be re-drawn without the 353 MB Parquet.
 
-    python3 report/figures/src/ch03_extract.py [/path/to/requests.parquet]
+    python3 docs/report/figures/src/ch03_extract.py [/path/to/requests.parquet]
 
 Input : data/traces/requests.parquet (make traces; columns ts, source, kind, in_tok, out_tok, session_id, elapsed_s).
-Output: report/figures/data/ch03-*.csv (small). Needs duckdb, numpy.
+Output: docs/report/figures/data/ch03-*.csv (small). Needs duckdb, numpy.
 Every query follows the definitions of src/workload/analysis/s1..s7 (cited in the chapter).
 """
 from __future__ import annotations
@@ -16,7 +16,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "data"
-PARQ = sys.argv[1] if len(sys.argv) > 1 else str(HERE.parents[2] / "data/traces/requests.parquet")
+PARQ = sys.argv[1] if len(sys.argv) > 1 else str(HERE.parents[3] / "data/traces/requests.parquet")
 if not Path(PARQ).exists():
     PARQ = "/Users/hoangphu/Triton/data/traces/requests.parquet"
 SRC = f"read_parquet('{PARQ}')"

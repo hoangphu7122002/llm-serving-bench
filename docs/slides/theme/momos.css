@@ -4,7 +4,7 @@
    Poppins only (400 body, 600 titles and figures, never 700), body >= 24px, red is an accent
    and never body text, no emoji, no icon fonts, one red takeaway band per slide at most.
    Markdown map:  ###### eyebrow   # title   ## subtitle   ### card heading   > takeaway band
-   Student guide: slides/README.md */
+   Student guide: docs/slides/README.md */
 
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap');
 

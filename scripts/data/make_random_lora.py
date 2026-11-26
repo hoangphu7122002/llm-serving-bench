@@ -1,10 +1,10 @@
 """Write a random-weight LoRA adapter (PEFT format) for a model — same compute as a trained one, no training.
 
-    $ENGINE_PYTHON scripts/make_random_lora.py --model-dir ~/models/qwen3-0.6b --rank 16 --out ~/loras/r16-a
+    $ENGINE_PYTHON scripts/data/make_random_lora.py --model-dir ~/models/qwen3-0.6b --rank 16 --out ~/loras/r16-a
 
 Many adapters at once (a0 … a{N-1}, seed + i, existing ones skipped):
 
-    $ENGINE_PYTHON scripts/make_random_lora.py --model-dir ~/models/qwen3-4b \
+    $ENGINE_PYTHON scripts/data/make_random_lora.py --model-dir ~/models/qwen3-4b \
         --count 16 --out-root ~/loras/multi
 
 Run with the engine venv's python (needs torch + safetensors). Targets the attention projections

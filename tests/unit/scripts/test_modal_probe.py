@@ -7,7 +7,7 @@ from pathlib import Path
 
 import httpx
 
-D = Path(__file__).resolve().parents[3] / "scripts" / "spike" / "modal_probe"
+D = Path(__file__).resolve().parents[3] / "scripts" / "ops" / "spike" / "modal_probe"
 
 
 def load(name):

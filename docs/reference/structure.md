@@ -17,8 +17,6 @@ llm-serving-bench/
 ├── AGENTS.md                   # entry point for every agent: read-before table, layout, rules, commands
 ├── CLAUDE.md                   # points to AGENTS.md
 ├── README.md                   # what this is + how to reproduce
-├── GLOSSARY.md                 # the vocabulary — prefill, decode, TTFT, TPOT, KV cache, capacity, …
-├── CHANGELOG.md                # study journal: each step, result and why (storyline for the report)
 ├── Makefile                    # named commands — `make` lists them
 ├── pyproject.toml              # deps (uv groups) + ruff / pytest config
 │
@@ -84,24 +82,29 @@ llm-serving-bench/
 │
 ├── workloads/specs/            # synthetic-1000x250.yaml (matches make predict) · assistant-mix.yaml (placeholder)
 │
-├── scripts/                    # ops, not library code
-│   ├── data_hub.py             #   push / pull data/corpus ↔ public HF dataset (tag = data version);
-│   │                           #   push-run / pull-run: session outputs ↔ HF runs repo (+ HF.txt pointer)
-│   ├── run_plan.sh             #   run_plan.sh <plan>: runs config/plans/<plan>.yaml — steps in order, deadline margin,
-│   │                           #   a failed step is logged in steps.txt and the next runs, DONE / FAILED markers;
-│   │                           #   BENCH_RESUME=1 (Modal): a preemption restart resumes (resume.json, cap from 1st start)
-│   ├── steps/                  #   one file per step, shared by every plan: record · preflight · quality · probe · winner ·
-│   │                           #   capacity · validate · cache · loras · lora-preflight · pd-debug · best-case · pd-vllm-matrix · smoke · report · push (+ _lib.sh); each runs
-│   │                           #   alone, resumable, DRY=1; plan dynamo-a100: topo (NVLink gate) · dynamo-matrix · dynamo-report
-│   ├── plan_steps.py           #   python helpers of the steps (configs from winner.json, quality f7 / pack + gate, preflight,
-│   │                           #   cache configs, LoRA flags + FP8/bf16 LoRA preflight, time guards, dry-run configs,
-│   │                           #   resume-init after a preemption)
+├── scripts/                    # ops, not library code; grouped by purpose like law-rag (docs/MOVED.md: old → new)
+│   ├── data/                   #   data_hub.py: push / pull data/corpus ↔ public HF dataset (tag = data version);
+│   │                           #     push-run / pull-run: session outputs ↔ HF runs repo (+ HF.txt pointer) · make_random_lora.py
+│   ├── analysis/               #   CPU analyses of results (slo_table, levels, engine_compare, …)
+│   ├── ops/                    #   what runs a plan on a GPU machine:
+│   │   ├── run_plan.sh         #     run_plan.sh <plan>: runs config/plans/<plan>.yaml — steps in order, deadline margin,
+│   │   │                       #     a failed step is logged in steps.txt and the next runs, DONE / FAILED markers;
+│   │   │                       #     BENCH_RESUME=1 (Modal): a preemption restart resumes (resume.json, cap from 1st start)
+│   │   ├── steps/              #     one file per step, shared by every plan: record · preflight · quality · probe · winner ·
+│   │   │                       #     capacity · validate · cache · loras · lora-preflight · pd-debug · best-case · pd-vllm-matrix ·
+│   │   │                       #     smoke · report · push (+ _lib.sh); each runs alone, resumable, DRY=1;
+│   │   │                       #     plan dynamo-a100: topo (NVLink gate) · dynamo-matrix · dynamo-report
+│   │   ├── plan_steps.py       #     python helpers of the steps (configs from winner.json, quality f7 / pack + gate, preflight,
+│   │   │                       #     cache configs, LoRA flags + FP8/bf16 LoRA preflight, time guards, dry-run configs,
+│   │   │                       #     resume-init after a preemption)
+│   │   └── spike.py · spike/   #     GPU session 1 spike · Modal probes (notes 34–38)
+│   ├── lessons_check.py        #   checks blog drafts in docs/lessons/
 │   └── vendors/                #   everything that only makes sense on one GPU provider; SAME verbs in each cli.py:
 │       │                       #   setup · check · session --plan P --session N --id ID · status · stop · score
 │       ├── lightning/          #     Lightning AI Studio (VM + SSH, credits)
 │       │   ├── README.md       #       what · cost · when to use · commands
 │       │   ├── cli.py          #       the six verbs (`make session|dry|score VENDOR=lightning`)
-│       │   ├── watch.py        #       laptop: start Studio → `scripts/run_plan.sh <plan>` in tmux → always stop
+│       │   ├── watch.py        #       laptop: start Studio → `scripts/ops/run_plan.sh <plan>` in tmux → always stop
 │       │   ├── studio.py       #       create · status · start · switch · stop · exec
 │       │   ├── setup_studio.sh #       on a Studio (CPU): SGLang venv + models + venv archive; idempotent
 │       │   ├── stage_env.sh    #       on a GPU machine: extract the venv archive to local /tmp
@@ -124,19 +127,23 @@ llm-serving-bench/
 │   └── runs/<id>_session<N>_<plan>/ # one run of a plan as GPU session N (PLAN.txt names the plan): light files
 │                               #   + HF.txt; heavy files in the HF runs repo under the same path (runs/<name>/…)
 │
-├── notebooks/                  # one folder per GPU session: results.ipynb (CPU, measured numbers + plots) ·
-│                               #   experiment.ipynb (Studio L4, small replay via nblib.mini_probe) — README.md
-│
-└── docs/
+└── docs/                       # ── EVERYTHING TO READ ──
+    ├── GLOSSARY.md             # the vocabulary — prefill, decode, TTFT, TPOT, KV cache, capacity, …
+    ├── CHANGELOG.md            # study journal: each step, result and why (storyline for the report)
+    ├── MOVED.md                # old path → new path of the 2026-11-26 reorganisation
+    ├── notebooks/              # one folder per GPU session: results.ipynb (CPU, measured numbers + plots) ·
+    │                           #   experiment.ipynb (Studio L4, small replay via nblib.mini_probe) — README.md
+    ├── report/                 # the LaTeX report (make -C docs/report pdf): chapters/ · figures/{src,data}/ · qa/
+    ├── slides/                 # Marp decks (make slides) · legacy-html/ (first HTML intro deck)
+    ├── lessons/                # blog drafts (scripts/lessons_check.py)
     ├── plan/roadmap.md         # the plan: scenario, decisions, techniques, trace analysis, schedule, extensions
     ├── plan/roadmap-features.md # the same plan as features F0–F22 + dependency graph + waves
     ├── ADR/                    # decisions: 0001 project key · 0002 work mode · 0003 capacity planning first · 0004 optimization order
     ├── reference/              # structure.md (this) · architecture.md (diagrams) · project-brief.md (course context)
     ├── reports/                # generated result tables: results-slo-table.md (scripts/analysis/slo_table.py) · session3-overview.md
     ├── ops/                    # runbook-gpu-session.md · plans/<plan>.md · compute-log.md
-    ├── notes/                  # learning journal: 01 env · 02 verl · 03 spike · 04 baseline · 05 techniques · 06 GPU #3 · 07 GPU #4/#4c ·
-    │                           #   … · 15 final 1xL4 · 16 two-L4 design (+ img/) · … · 27 model selection method · 28 VLM pool capacity · 29 embedding capacity · 30 system design v1 · 31 system design diagrams · 32 free log analysis · 33 system design v2 (proxy + queue) · 34 Modal spike plan · 35 Modal spike results · 36 spike in region · 37 S7 plan · 38 S7 results
-    └── course/                 # (planned) report ↔ course-criteria mapping, slides
+    └── notes/                  # learning journal: 01 env · 02 verl · 03 spike · 04 baseline · 05 techniques · 06 GPU #3 · 07 GPU #4/#4c ·
+                                #   … · 15 final 1xL4 · 16 two-L4 design (+ img/) · … · 27 model selection method · 28 VLM pool capacity · 29 embedding capacity · 30 system design v1 · 31 system design diagrams · 32 free log analysis · 33 system design v2 (proxy + queue) · 34 Modal spike plan · 35 Modal spike results · 36 spike in region · 37 S7 plan · 38 S7 results
 ```
 
 ## 2. Layers and dependency rules (enforced by `tests/test_architecture.py`)
@@ -164,10 +171,10 @@ In practice:
 
 | I have… | Put it in |
 |---|---|
-| A new term we keep using | `GLOSSARY.md` |
+| A new term we keep using | `docs/GLOSSARY.md` |
 | A choice between alternatives, with a reason | `docs/ADR/NNNN-*.md` (Status · Context · Decision · Consequences) |
 | A procedure I'll repeat | `docs/ops/runbook-*.md` |
-| A finished step (what, result, why) | one section in `CHANGELOG.md` |
+| A finished step (what, result, why) | one section in `docs/CHANGELOG.md` |
 | Something I just understood / an experiment's takeaway (with the command to re-run it) | `docs/notes/NN-*.md` |
 | Pure logic | `src/<area>/<feature>/domain.py` (or `domain/`) + a test in `tests/unit/<area>/` |
 | Code that touches HTTP, processes, files, git, the Hub | `src/<area>/<feature>/adapters.py` (+ integration test if it spawns something) |
@@ -201,7 +208,7 @@ In practice:
     → `make answers` (`report/answers.md`)
 - **Heavy files are not in git** (from session #4, `.gitignore`): `*.answers.parquet`, `*.canary.jsonl`,
   `*.server.log`, `levels/*.parquet`, `gpu_U=*.parquet`, `quality/raw/` live in the public HF dataset
-  `hoangphu7122002ai/llm-serving-bench-runs` under the same path (`scripts/data_hub.py push-run` / `pull-run`);
+  `hoangphu7122002ai/llm-serving-bench-runs` under the same path (`scripts/data/data_hub.py push-run` / `pull-run`);
   `<session>/HF.txt` records `hf://datasets/<repo>/<path> @ <commit>`. `results/traces/` and `report/` stay in git.
 - **Run index `results/runs.csv`** — one row appended per run: run_id, experiment, date, platform, GPU, model,
   command, status, users per SLO tier

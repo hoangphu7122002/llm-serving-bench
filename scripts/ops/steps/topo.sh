@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # topo — how are GPU0 and GPU1 linked? NVLink gate of plan dynamo-a100 (runbook docs/ops/plans/dynamo-a100.md). GPU: ~1 min.
-# Run alone:  PLAN=dynamo-a100 SESSION_DIR=results/runs/x_session31a_dynamo-a100 bash scripts/steps/topo.sh
+# Run alone:  PLAN=dynamo-a100 SESSION_DIR=results/runs/x_session31a_dynamo-a100 bash scripts/ops/steps/topo.sh
 # Inputs:   the GPUs; VALIDATE_ENGINE's venv for the probe (ENGINE_PYTHON_<KIND>, torch + nixl in the Dynamo image).
 # Outputs:  $SESSION_DIR/{topo.txt (nvidia-smi topo -m), nvlink.txt (nvidia-smi nvlink -s), link-probe.txt (link_probe.py: copy GB/s
 #           both ways, peer access, one NIXL / UCX WRITE GPU1 -> GPU0), topo.json {ok, nvlink, source, …}}. All printed to the log.
 # Read it:  ok true only when NVLink is shown: topo -m "NV<n>" between GPU0 and GPU1, else `nvlink -s` active links on both, else
-#           copy >= 80 GB/s both ways (scripts/plan_steps.py topo_verdict). ok false or unknown → this step FAILS and the validate /
+#           copy >= 80 GB/s both ways (scripts/ops/plan_steps.py topo_verdict). ok false or unknown → this step FAILS and the validate /
 #           dynamo-matrix steps skip themselves (they read topo.json): the run ends after report / push, ~5 min of GPU.
 #           link-probe "nixl": ok false = NIXL / UCX does not start here (note 19: gVisor, scandir(/sys/class/net)) → the disagg
 #           variant will not start either; the agg variants still run. Dry run: skipped (plan dry_skip).

@@ -1,7 +1,7 @@
 # Plan `backends` — which engine variant holds the most users, and is FP8 safe?
 
 `config/plans/backends.yaml` · steps `record · probe · winner · quality · capacity · validate` · run:
-`bash scripts/run_plan.sh backends` (dry: `DRY=1 bash scripts/run_plan.sh backends`).
+`bash scripts/ops/run_plan.sh backends` (dry: `DRY=1 bash scripts/ops/run_plan.sh backends`).
 History: **this plan was run as GPU session #3 on 2026-10-08** (`results/runs/…_session3_backends`, [note 06](../../notes/06-gpu-session-3-assistant-mix.md),
 [overview](../../reports/session3-overview.md)). The generic loop (vendors, start → copy back → stop) is in
 [runbook-gpu-session.md](../runbook-gpu-session.md); the long original runbook with every check is

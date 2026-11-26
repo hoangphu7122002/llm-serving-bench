@@ -10,7 +10,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-# Source: CHANGELOG.md Step 152 (one run per level, 22-158 requests per level).
+# Source: docs/CHANGELOG.md Step 152 (one run per level, 22-158 requests per level).
 USERS = [4, 8, 16, 32]
 STANDARD = [0.73, 0.83, 0.83, 0.87]
 RELAXED = [1.00, 1.00, 0.96, 1.00]

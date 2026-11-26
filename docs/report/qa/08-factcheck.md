@@ -1,4 +1,4 @@
-# Fact-check: report/chapters/08-serving-system.tex
+# Fact-check: docs/report/chapters/08-serving-system.tex
 
 Checked against the repo, not copied from the draft. "Nxx" = docs/notes/xx, "CL n" = CHANGELOG step n, "SIM" = docs/reports/autoscale-sim.md and a rerun of `scripts/analysis/autoscale_sim.py` (offline, stdlib), "CAP" = docs/reports/final-capacity-summary.md, "EP" = `endpoint/` code and configs (read only), "CH1/CH6" = chapters 1 and 6.
 
@@ -24,7 +24,7 @@ Checked against the repo, not copied from the draft. "Nxx" = docs/notes/xx, "CL 
 | 16 | queue: priority then arrival, T = 30 s, lease 120 s renewed every 30 s, cold wait 90 s (Modal config) | | EP `core/admission/ledger.py`, `core/gateway/gate.py`, `settings.py`, `config/modal/gateway.tmpl.yaml`; CL 148 | ok |
 | 17 | 0.087 lost (0.838 -> 0.751); T = 30 s is a choice | | N16 §9.7; N30 decision 1 | ok |
 | 18 | Modal 303 after ~150 s; 200 after 246 s for 240 s start | | N35 S3 | ok |
-| 19 | entry overhead: run A +0.13 s at 8 streams; run B +0.30 / 0.43 / 0.49 s; TPOT p95 25.3 vs 26.1, 46.5 vs 45.1 ms | | N38; `report/figures/data/ch08-s7.csv` (0.8147 - 0.3252 = 0.4895) | ok |
+| 19 | entry overhead: run A +0.13 s at 8 streams; run B +0.30 / 0.43 / 0.49 s; TPOT p95 25.3 vs 26.1, 46.5 vs 45.1 ms | | N38; `docs/report/figures/data/ch08-s7.csv` (0.8147 - 0.3252 = 0.4895) | ok |
 | 20 | fig 2 caption "run A measured only the Modal path" | | N38 (run A also kept direct level 8 = 0.12 s, used in the text) | **fixed** caption |
 | 21 | 13-49 % of 1 s budget; ~1 USD per level | | N38 §2-3 | ok |
 | 22 | endpoint ADR-0003 requires pinned region; check pool not pinned | | `endpoint/docs/adr/0003-*.md` Consequences ("every pool definition pins a region"); pool.py has no `region=`; CL 132 (no pin, latency not under test) | ok (writer's inference confirmed). ADR text also says "region is not pinned unless asked" = Modal's default, not a contradiction. Text now says "the endpoint's ADR-0003" (project ADR-0003 in docs/adr is a different decision, cited by CH1) |

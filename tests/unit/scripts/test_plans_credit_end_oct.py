@@ -11,7 +11,7 @@ from script_loader import load_script
 
 from measure.domain.search import level_estimate_s
 
-steps = load_script("plan_steps")
+steps = load_script("ops/plan_steps")
 
 ROOT = Path(__file__).parents[3]
 BASE = yaml.safe_load(

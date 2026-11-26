@@ -1,6 +1,7 @@
 """Probes S1-S6 of docs/notes/34-modal-spike-plan.md against a deployed probe app.
 
-    python scripts/spike/modal_probe/client.py s1 --url https://<ws>--probe-s1-serve.modal.run --minutes 1 5
+    python scripts/ops/spike/modal_probe/client.py s1 \
+        --url https://<ws>--probe-s1-serve.modal.run --minutes 1 5
     ... s2 --levels 100 300 600 --duration 30 | s3 | s5 --calls 200 | s6 --calls 50
     ... s4 --app probe-s4 --account backup --target 3        (needs the modal SDK and the account's token)
 Each probe has a time cap and writes results/spike/<utc>_<probe>.json (light JSON, goes to git).
@@ -21,7 +22,7 @@ from pathlib import Path
 import httpx
 
 _P = Path(__file__).resolve().parents
-ROOT = _P[3] if len(_P) > 3 else Path("/tmp")
+ROOT = _P[4] if len(_P) > 4 else Path("/tmp")
 OUT = ROOT / "results" / "spike"
 
 

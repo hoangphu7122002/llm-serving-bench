@@ -95,8 +95,8 @@ the **Roofline** model: prefill is compute-bound, decode is memory-bandwidth-bou
 ## Run organisation
 
 - **Plan** — a named list of steps plus their parameters in `config/plans/<plan>.yaml` (`backends`, `quant-cache`); run by
-  `scripts/run_plan.sh <plan>`. A plan answers one question; plans are named by what they test, not by run order.
-- **Step** — one script in `scripts/steps/` (`record · preflight · quality · probe · winner · capacity · validate · cache ·
+  `scripts/ops/run_plan.sh <plan>`. A plan answers one question; plans are named by what they test, not by run order.
+- **Step** — one script in `scripts/ops/steps/` (`record · preflight · quality · probe · winner · capacity · validate · cache ·
   report · push`), written once and shared by every plan: runs alone, is resumable, runs on the fake engine with `DRY=1`.
 - **Vendor** — where a plan runs: Lightning Studio or Modal (`scripts/vendors/<vendor>/`).
 - **Run** — one execution of a plan on a vendor, kept in `results/runs/<id>_session<N>_<plan>/` (N = the GPU-session number given at

@@ -1,6 +1,6 @@
-# Fact-check: report/chapters/03-workload-trace-analysis.tex
+# Fact-check: docs/report/chapters/03-workload-trace-analysis.tex
 
-Recomputed from `data/traces/requests.parquet` and `data/traces/raw/*.csv` (duckdb/pandas), not copied from notes. "P" = parquet recompute, "CSV" = results/traces or report/figures/data CSV, "N13/N32/N40/N11/N07/N09" = docs/notes, "CAP" = docs/reports/final-capacity-summary.md.
+Recomputed from `data/traces/requests.parquet` and `data/traces/raw/*.csv` (duckdb/pandas), not copied from notes. "P" = parquet recompute, "CSV" = results/traces or docs/report/figures/data CSV, "N13/N32/N40/N11/N07/N09" = docs/notes, "CAP" = docs/reports/final-capacity-summary.md.
 
 | # | claim (short) | value in text | source | verdict |
 |---|---|---|---|---|
@@ -119,8 +119,8 @@ Recomputed from `data/traces/requests.parquet` and `data/traces/raw/*.csv` (duck
 | 113 | 4V: no think time, session id only in BurstGPT, no text | table | P (session_id only on 231,761 conversation rows) | ok |
 | 114 | limits: max prompt of our runs ~8k | text | N11 section E (8.2k) | ok |
 | 115 | all \ref targets exist (sec:ch01-ch09, tab:*, fig:*) | n/a | grep \label + \fig 4th argument | ok |
-| 116 | cite keys stojkovic2025dynamollm, wang2024burstgpt, raasveldt2019duckdb, zaharia2012rdd | n/a | report/common/references.bib | ok |
-| 117 | 15 \fig files exist in report/figures | n/a | all 15 present | ok |
+| 116 | cite keys stojkovic2025dynamollm, wang2024burstgpt, raasveldt2019duckdb, zaharia2012rdd | n/a | docs/report/common/references.bib | ok |
+| 117 | 15 \fig files exist in docs/report/figures | n/a | all 15 present | ok |
 
 ## Fixed
 - Table and 4V table: code share 34.3 % -> 34.2 % (16,803,695 / 49,063,752 = 34.249 %).
@@ -153,7 +153,7 @@ Recomputed from `data/traces/requests.parquet` and `data/traces/raw/*.csv` (duck
 
 ## Revision after the audit (2026-10-23): new or changed numbers
 
-"S" = `report/figures/src/ch03_calibrated.py` output (`report/figures/data/ch03-pd-*.csv`); "SPEC" = 200,000 draws of `workloads/specs/assistant-mix.yaml` with `src/workload/spec/domain/spec.py`, seed 0.
+"S" = `docs/report/figures/src/ch03_calibrated.py` output (`docs/report/figures/data/ch03-pd-*.csv`); "SPEC" = 200,000 draws of `workloads/specs/assistant-mix.yaml` with `src/workload/spec/domain/spec.py`, seed 0.
 
 | # | claim (short) | value in text | source | verdict |
 |---|---|---|---|---|

@@ -1,4 +1,4 @@
-"""Sequence diagrams of the serving endpoint (output: report/figures/system/fig-seq-*-{color,bw}.png|pdf).
+"""Sequence diagrams of the serving endpoint (output: docs/report/figures/system/fig-seq-*-{color,bw}.png|pdf).
 
 Simple on purpose: <= 8 messages, 2-5 words per label, one caption line, at most one alt frame.
 Status of each step comes from the code in endpoint/src (checked 2026-10-24) and notes 30, 31, 33.

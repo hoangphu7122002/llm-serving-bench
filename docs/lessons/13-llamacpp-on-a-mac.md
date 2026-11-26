@@ -81,7 +81,7 @@ Our runs, October 2026: llama.cpp build 5150, `unsloth/Qwen3-4B-Instruct-2507-GG
 - Qwen3-4B-Instruct-2507 GGUF (unsloth): https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF.
 - AWS EC2 Mac instances and Dedicated Host pricing: https://aws.amazon.com/ec2/instance-types/mac/.
 - Our runs, October 2026: per-level logs behind every measured number above.
-<!-- src: CHANGELOG.md, docs/notes/39-mac-llamacpp-bench.md -->
+<!-- src: docs/CHANGELOG.md, docs/notes/39-mac-llamacpp-bench.md -->
 <!-- runs (stripped on sync): CHANGELOG Step 147; note 39. -->
 
 Written with Claude Code. Numbers checked against the runs under Sources.

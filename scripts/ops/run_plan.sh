@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# run_plan.sh <plan> — run config/plans/<plan>.yaml: its steps in order, each from scripts/steps/<step>.sh.
-#   bash scripts/run_plan.sh quant-cache                 real run (one GPU start; the vendor's watcher enforces the time cap)
-#   DRY=1 bash scripts/run_plan.sh quant-cache           fake engine (plan_steps.write_dry_configs), no push; `make dry PLAN=…`
+# run_plan.sh <plan> — run config/plans/<plan>.yaml: its steps in order, each from scripts/ops/steps/<step>.sh.
+#   bash scripts/ops/run_plan.sh quant-cache                 real run (one GPU start; the vendor's watcher enforces the time cap)
+#   DRY=1 bash scripts/ops/run_plan.sh quant-cache           fake engine (plan_steps.write_dry_configs), no push; `make dry PLAN=…`
 # A failed step NEVER ends the run: it is logged in $SESSION_DIR/steps.txt and the next step runs (each step reads
 # what the earlier ones left and falls back). Plans with deadline_guard: true also bound every non-final step with
 # `timeout` to end margin_s before SESSION_DEADLINE (epoch s), so the final steps (report, push) always run.
@@ -16,7 +16,7 @@
 #   cost cap of the FIRST start (SESSION_DEADLINE = first start + BENCH_HOURS), skips the non-final steps already
 #   `ok` in steps.txt, logs "RESUMED after preemption" and adds a `resume restart=N left_min=M` line to steps.txt;
 #   validate re-reads its finished levels from disk (cli.run). A run with DONE is not run again.
-PLAN="${1:?usage: bash scripts/run_plan.sh <plan>  (plans: config/plans/*.yaml)}"
+PLAN="${1:?usage: bash scripts/ops/run_plan.sh <plan>  (plans: config/plans/*.yaml)}"
 export PLAN
 if [ "${DRY:-0}" = 1 ] && [ -z "${PROBE_EXP:-}" ]; then  # `make dry`: fake-engine experiments (tests pass their own)
   export DRY_CONFIGS="$(mktemp -d)"
@@ -50,7 +50,7 @@ bg_push() {  # heavy files → HF runs repo while the next step runs: a stop mid
   [ "${PUSH_EVERY_STEP:-1}" = 1 ] || return 0
   [ "$DRY" = 1 ] && [ -z "${PUSH_CMD:-}" ] && return 0
   if [ -n "$PUSH_PID" ] && kill -0 "$PUSH_PID" 2>/dev/null; then return 0; fi  # previous push still uploading
-  ( ${PUSH_CMD:-${PYTHON_CMD[*]} scripts/data_hub.py push-run --session} "$SESSION_DIR" >>"$SESSION_DIR/push.log" 2>&1 \
+  ( ${PUSH_CMD:-${PYTHON_CMD[*]} scripts/data/data_hub.py push-run --session} "$SESSION_DIR" >>"$SESSION_DIR/push.log" 2>&1 \
       || echo "[push $(date +%H:%M:%S)] failed (the final push step retries)" >>"$SESSION_DIR/push.log" ) &
   PUSH_PID=$!
 }
@@ -64,10 +64,10 @@ for s in $PLAN_STEPS; do
     if [ "$left" -le 0 ]; then
       log "$s skipped: deadline reached"; echo "$s skipped (deadline) 0 s" >>"$SESSION_DIR/steps.txt"; continue
     fi
-    if [ -n "$TIMEOUT" ]; then "$TIMEOUT" -k 30 "$left" bash "scripts/steps/$s.sh" || rc=$?
-    else bash "scripts/steps/$s.sh" || rc=$?; fi
+    if [ -n "$TIMEOUT" ]; then "$TIMEOUT" -k 30 "$left" bash "scripts/ops/steps/$s.sh" || rc=$?
+    else bash "scripts/ops/steps/$s.sh" || rc=$?; fi
   else
-    bash "scripts/steps/$s.sh" || rc=$?
+    bash "scripts/ops/steps/$s.sh" || rc=$?
   fi
   if [ "$PLAN_GUARD" = 1 ]; then cleanup_engines; fi
   if [ "$rc" -eq 124 ]; then st="killed at its time bound"

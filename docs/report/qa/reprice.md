@@ -26,7 +26,7 @@ Decision (coordinator): cost basis = L4 at 0.80 USD per GPU-hour, GPU only, Moda
 | Ch8 | best-case L4 USD per million tokens | 0.27 | 0.20 |
 | Ch8 "27 % lower" sentence | removed; replaced by "all-in raises every figure by 40 %" (1.12/0.80) | | |
 
-Simulation: `scripts/analysis/autoscale_sim.py` has a module constant PRICE_GPU_H = 1.1 and no price argument. `report/figures/src/ch08_extract.py` now sets `sim.PRICE_GPU_H = 0.80` before running the same code (cost = GPU-minutes/60 x price, so exact; checked: 41.52, 19.2, 21.2267, static 76.8 / 19.2). The script, `docs/reports/autoscale-sim.md` and the notes were NOT changed (outside report/); they still say 1.1.
+Simulation: `scripts/analysis/autoscale_sim.py` has a module constant PRICE_GPU_H = 1.1 and no price argument. `docs/report/figures/src/ch08_extract.py` now sets `sim.PRICE_GPU_H = 0.80` before running the same code (cost = GPU-minutes/60 x price, so exact; checked: 41.52, 19.2, 21.2267, static 76.8 / 19.2). The script, `docs/reports/autoscale-sim.md` and the notes were NOT changed (outside report/); they still say 1.1.
 L40S price: 1.95 USD/h GPU only is in the runbook table and `accounts.py`; "about 2.3" (with 4 CPU, 16 GiB) is in the runbook table and line 104. Both sourced; 2.3 is the sensitivity.
 Not sourced / not touched: the repo-wide uses of 1.1 outside report/ (docs/reports/final-capacity-summary.md, autoscale-sim.md, note 25, config/plans comments, CHANGELOG step note). Not a report problem; the coordinator may fix them.
 

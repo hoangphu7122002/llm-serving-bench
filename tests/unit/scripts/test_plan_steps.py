@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from script_loader import load_script
 
-steps = load_script("plan_steps")
+steps = load_script("ops/plan_steps")
 
 PROBE = {
     "engine_args": {"mem-fraction-static": 0.8},

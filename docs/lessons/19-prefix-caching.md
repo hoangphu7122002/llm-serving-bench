@@ -21,7 +21,7 @@ Two requests that start with the same 1,000-token system prompt should not both 
 | prefix hit, one vLLM engine | 20.1 % at 150 users, 8.3 % at 900 | measured |
 | 64 GiB host tier | hit +11.5 to +13.2 points, vLLM attainment inside noise | measured, 1 seed |
 | 4 GPUs, 520 users, sticky vs round-robin routing | hit 39.4 % vs 14.1 % | simulated (replay) |
-<!-- src: docs/notes/07-gpu-session-4-quant-cache.md, docs/notes/20-kv-reuse-offload.md, CHANGELOG.md -->
+<!-- src: docs/notes/07-gpu-session-4-quant-cache.md, docs/notes/20-kv-reuse-offload.md, docs/CHANGELOG.md -->
 
 ## 1. Two ways to find a shared prefix
 
@@ -46,7 +46,7 @@ Take a chat service whose system prompt is 1,000 tokens (hypothetical) and a use
 
 *Tokens prefilled per request, computed from round numbers. The two designs differ by 8 tokens here, under 1 % of the 1,100 saved.*
 
-On an idle L4 a prompt token cost 0.197 ms of prefill (measured), so the 992 reused tokens are worth roughly 0.2 s of GPU time per request (computed: 992 x 0.197 ms). <!-- src: report/chapters/02-background.tex --> <!-- calc: 992 * 0.197 / 1000 = 0.195 --> That is the whole gain: prefill time, not decode. The difference between the designs is at most 15 tokens per prefix, so for a long system prompt the choice matters little; what matters is how often the prefix is still in the cache when the next request comes.
+On an idle L4 a prompt token cost 0.197 ms of prefill (measured), so the 992 reused tokens are worth roughly 0.2 s of GPU time per request (computed: 992 x 0.197 ms). <!-- src: docs/report/chapters/02-background.tex --> <!-- calc: 992 * 0.197 / 1000 = 0.195 --> That is the whole gain: prefill time, not decode. The difference between the designs is at most 15 tokens per prefix, so for a long system prompt the choice matters little; what matters is how often the prefix is still in the cache when the next request comes.
 
 The same lookup serves multi-turn chat. Turn 2 re-sends turn 1 plus the answer, so the history is the prefix.
 
@@ -66,7 +66,7 @@ Our reading, backed by a CPU replay of the same request stream: the GPU pool hol
 
 **Cache on or off.** At 498 users the 14.9 % hit went with standard attainment (first token within 1 s for chat or 2 s for rag and code, and at most 50 ms per output token) of 0.777 against 0.695 with the cache off, +8.2 points, one seed each. <!-- calc: 0.777 - 0.695 = 0.082 --> The replay says about 15 % less prefill work, which fits the direction; it has no queue, so it cannot predict attainment.
 
-**More hits from a host tier.** A 64 GiB host-RAM tier lifted the hit rate by 11.5 to 12.7 points on vLLM at 320 and 520 users (0.233 -> 0.348, 0.162 -> 0.289) and by 13.2 on SGLang at 520 (16.0 % -> 29.2 %, one seed). Standard attainment moved +0.011 and +0.016 on vLLM, inside the 0.02 to 0.05 noise of one L4 run. On SGLang at 520 users it rose 0.19, from 0.582 to 0.770, with one seed and a weaker baseline; we do not count it as confirmed. So the first 15 % of hits bought 8 points and the next 12 points of hits bought nothing we can see on vLLM (a loose comparison: the on/off pair is SGLang with a shorter warm-up). Our reading is that at 520 users most misses are queueing, and the prefill a hit saves is small beside the wait; we did not split queue time from prefill time. <!-- calc: 0.799 - 0.783 = 0.016 --> <!-- src: CHANGELOG.md -->
+**More hits from a host tier.** A 64 GiB host-RAM tier lifted the hit rate by 11.5 to 12.7 points on vLLM at 320 and 520 users (0.233 -> 0.348, 0.162 -> 0.289) and by 13.2 on SGLang at 520 (16.0 % -> 29.2 %, one seed). Standard attainment moved +0.011 and +0.016 on vLLM, inside the 0.02 to 0.05 noise of one L4 run. On SGLang at 520 users it rose 0.19, from 0.582 to 0.770, with one seed and a weaker baseline; we do not count it as confirmed. So the first 15 % of hits bought 8 points and the next 12 points of hits bought nothing we can see on vLLM (a loose comparison: the on/off pair is SGLang with a shorter warm-up). Our reading is that at 520 users most misses are queueing, and the prefill a hit saves is small beside the wait; we did not split queue time from prefill time. <!-- calc: 0.799 - 0.783 = 0.016 --> <!-- src: docs/CHANGELOG.md -->
 
 **Routing affinity.** With several GPUs, a session's turns must return to the GPU that holds its history, otherwise each cache sees only a fraction of the repeats. In the replay at 520 users with 4 L4s, round-robin gave a 14.1 % hit and routing by prefix hash (sticky) 39.4 %; for 2 L4s, 17.9 % and 30.6 % (simulated). A shared host pool substitutes for stickiness rather than adding to it. Our disaggregated prefill/decode layout used least-loaded routing and measured a 4.8 % hit against about 15 % for non-disaggregated layouts. <!-- src: docs/notes/20-kv-reuse-offload.md, docs/notes/18-pd-debug.md -->
 
@@ -114,7 +114,7 @@ Our runs, October 2026, one NVIDIA L4, Qwen3-4B-Instruct-2507 FP8: closed-loop u
 - SGLang hierarchical cache design: https://docs.sglang.io/advanced_features/hicache_design.html.
 - BurstGPT trace: https://github.com/HPMLL/BurstGPT.
 - Our runs, October 2026.
-<!-- src: CHANGELOG.md, docs/notes/07-gpu-session-4-quant-cache.md, docs/notes/13-trace-analysis-rq1-4v.md, docs/notes/16-two-gpu-design.md, docs/notes/18-pd-debug.md, docs/notes/20-kv-reuse-offload.md -->
+<!-- src: docs/CHANGELOG.md, docs/notes/07-gpu-session-4-quant-cache.md, docs/notes/13-trace-analysis-rq1-4v.md, docs/notes/16-two-gpu-design.md, docs/notes/18-pd-debug.md, docs/notes/20-kv-reuse-offload.md -->
 <!-- runs (stripped on sync): note 07 section 4 (radix on/off, U 498); note 20 sections 2-3 (replay, vLLM 8b levels, routing); 29a/29b and 32/33 (host tier); 18i vs 18h (sticky screen); CHANGELOG Steps 158, 169, 170. -->
 
 Written with Claude Code. Numbers checked against the runs under Sources.

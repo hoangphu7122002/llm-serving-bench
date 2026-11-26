@@ -1,9 +1,9 @@
 """Push / pull the project's derived data to a public Hugging Face dataset repo.
 
-    uv run python scripts/data_hub.py push --tag v2     # data/corpus + data/traces → HF, tagged
-    uv run python scripts/data_hub.py pull --tag v2     # HF → data/  (GPU machines, other laptops)
-    uv run python scripts/data_hub.py push-run --session results/runs/<name>        # run outputs → HF
-    uv run python scripts/data_hub.py pull-run --session runs/<name> --dest results [--include "report/*"]
+    uv run python scripts/data/data_hub.py push --tag v2     # data/corpus + data/traces → HF, tagged
+    uv run python scripts/data/data_hub.py pull --tag v2     # HF → data/  (GPU machines, other laptops)
+    uv run python scripts/data/data_hub.py push-run --session results/runs/<name>        # run outputs → HF
+    uv run python scripts/data/data_hub.py pull-run --session runs/<name> --dest results [--include "report/*"]
 
 Input data lives in llm-serving-bench-data (tagged). From GPU session #4 on, every heavy run output (answers,
 canary, server logs, level parquets, quality raw files) lives in ONE public dataset repo,
@@ -29,7 +29,7 @@ from dotenv import dotenv_values
 from huggingface_hub import HfApi, snapshot_download
 from huggingface_hub.errors import EntryNotFoundError
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = ROOT / "data"
 RESULTS_DIR = ROOT / "results"
 OWNER = "hoangphu7122002ai"
@@ -43,7 +43,7 @@ license: cc-by-4.0
 Heavy outputs of the GPU sessions of https://github.com/hoangphu7122002/llm-serving-bench (answers, canary,
 server logs, per-level parquets, quality-pack raw files). Paths mirror `results/` in the repo; the git repo
 keeps the reports and an `HF.txt` pointer. Pull one session:
-`uv run python scripts/data_hub.py pull-run --session runs/<name> --dest results`.
+`uv run python scripts/data/data_hub.py pull-run --session runs/<name> --dest results`.
 
 ## Sessions
 

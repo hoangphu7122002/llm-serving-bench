@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # lora-preflight — does the FP8 winner serve LoRA at all? If not, which bf16 base does? (~3 min, ≤ ~10 on fallback)
-# Run alone:  PLAN=lora-preflight SESSION_DIR=results/runs/x_session<N>_lora-preflight bash scripts/steps/lora-preflight.sh
+# Run alone:  PLAN=lora-preflight SESSION_DIR=results/runs/x_session<N>_lora-preflight bash scripts/ops/steps/lora-preflight.sh
 # Inputs:   VALIDATE_FROM's capacity-best config + VALIDATE_ENGINE_ARGS (the exact validation engine) ·
 #           LORA_PREFLIGHT='{"rank": 16, "n": 4}' (adapters loaded; made by the loras step) ·
 #           VALIDATE_ENGINE=vllm-default (+ its VALIDATE_ENGINE_ARGS): the vLLM preflight, as in validate.sh (vLLM venv, its

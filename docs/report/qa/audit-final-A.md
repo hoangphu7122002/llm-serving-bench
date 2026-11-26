@@ -1,6 +1,6 @@
 # Final audit, group A: Chapters 1, 2, 3, 4
 
-Date: 2026-10-24. Scope: `report/chapters/01-introduction.tex`, `02-background.tex`, `03-workload-trace-analysis.tex`, `04-performance-model.tex`, their figures (`report/figures/src/ch0{1,2,3,4}_figs.py`, 34 PNGs viewed) and this file. Checked against `report/STYLE.md`, `report/qa/audit-ch01-ch03.md`, `audit-ch04.md`, `docs/reports/final-capacity-summary.md`, `docs/reports/results-slo-table.md`, notes 04, 06, 07, 12, 20, 32, 39, 42, CHANGELOG steps 147 to 168, the level files of `results/g2-baseline-qwen3-4b/20260927-151950/`, and the final text of chapters 5 to 10. No GPU, Modal or AWS command was run.
+Date: 2026-10-24. Scope: `docs/report/chapters/01-introduction.tex`, `02-background.tex`, `03-workload-trace-analysis.tex`, `04-performance-model.tex`, their figures (`docs/report/figures/src/ch0{1,2,3,4}_figs.py`, 34 PNGs viewed) and this file. Checked against `docs/report/STYLE.md`, `docs/report/qa/audit-ch01-ch03.md`, `audit-ch04.md`, `docs/reports/final-capacity-summary.md`, `docs/reports/results-slo-table.md`, notes 04, 06, 07, 12, 20, 32, 39, 42, CHANGELOG steps 147 to 168, the level files of `results/g2-baseline-qwen3-4b/20260927-151950/`, and the final text of chapters 5 to 10. No GPU, Modal or AWS command was run.
 
 Final truth used: 1 x L4 standard about 225 (borderline, 0.906 +- 0.017), relaxed 260 (three seeds) with a single-seed pass at 450; bf16 baseline 0 / 16 / 28 users; 2 x L4 640; 4 x L4 1,200; 0.80 USD per L4-hour (GPU only), 281 / 400 / 375 users per USD per hour, 1.1 USD all-in as sensitivity; FP8 2.3 times in the search over requests in flight; prefix cache +8.2 points at 14.9 % hits; chunk 256 inside the 5-point noise; TensorRT-LLM budget-256 failure was a setting (L40S budget 2,048 holds 1,518); HiCache 64 GB gain at one seed; Dynamo router gain from load balance.
 
@@ -37,7 +37,7 @@ Final truth used: 1 x L4 standard about 225 (borderline, 0.906 +- 0.017), relaxe
 
 Numbers re-checked and correct: ch1 attainment ladder (8a), pass-rule examples, strict values (0.599 / 0.546 to 0.632 / 0.668), 17.5 to 1 sent-mix ratio (94.6 / 5.4), 205 = 225 / 1.1; ch2 2,285 requests per hour and 2,856 per USD, batching 17 / 14 steps, speculative 2.53 / 1.95 / 1.01; ch3 tables against `results/traces/*.csv` as in `03-factcheck.md`; ch4 ratios 140/16-17, 203/28-30, 5,933/450-560, 17,661/900-1,350, 19,087/1,434-2,025, replay 33 L4 points (mean 6.3, max 38 points) and 18 L40S cells (max 1.5) printed by `ch04_figs.py`. No company name or logo in any of the 34 figures (the page header carries the university logo only).
 
-Build: `make -C report pdf` exit 0, and a private `latexmk -xelatex` copy (the shared build raced with other agents once): 0 errors, 0 undefined references or citations, 0 Overfull and 0 Underfull boxes in chapters 1 to 4. The only sparse pages in pages 28 to 88 are full float pages (pp. 31 and 65), not half-empty.
+Build: `make -C docs/report pdf` exit 0, and a private `latexmk -xelatex` copy (the shared build raced with other agents once): 0 errors, 0 undefined references or citations, 0 Overfull and 0 Underfull boxes in chapters 1 to 4. The only sparse pages in pages 28 to 88 are full float pages (pp. 31 and 65), not half-empty.
 
 ## Residual items for a human
 

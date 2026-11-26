@@ -1,12 +1,12 @@
-"""System-architecture figures for the report and the slides. Re-draw with (from report/figures/src):
+"""System-architecture figures for the report and the slides. Re-draw with (from docs/report/figures/src):
     python sysdiag_overview.py            # four figures, colour and B/W
     python sysdiag_overview.py --audit    # also print the layout audit (text in boxes, crossings, labels)
 
-Outputs: report/figures/system/fig-sys-{overview,api,batch,aws}-{color,bw}.{png,pdf}
+Outputs: docs/report/figures/system/fig-sys-{overview,api,batch,aws}-{color,bw}.{png,pdf}
 Every box and number comes from the repo; where the code and the notes disagree, the figure follows the code:
   endpoint/src/core/ (gateway, admission, ratelimit, routing, scaling, batch), endpoint/src/adapters/,
   endpoint/config/, endpoint/deploy/aws/terraform/, endpoint/deploy/modal/pool.py, config/slo.yaml,
-  docs/notes/30, 31, 33 and report/chapters/08-serving-system.tex.
+  docs/notes/30, 31, 33 and docs/report/chapters/08-serving-system.tex.
 Only boxes that are not built carry a mark (dotted border, cross hatch, DESIGN ONLY); detail goes in the caption.
 """
 from __future__ import annotations

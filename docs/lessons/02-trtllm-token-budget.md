@@ -54,7 +54,7 @@ With only `max_num_tokens` changed to 2048, TTFT p90 at light load fell under 0.
 
 Single runs move by 0.02 to 0.05, so at 1,518 and 1,687 users TRT-LLM and vLLM tie within noise; SGLang trails both.
 
-Why the same 256 hurt only TRT-LLM is our reading, not a profile: SGLang's median TPOT on the L40S, roughly one decode step, was 8.8 to 10.7 ms, <!-- src: report/chapters/04-performance-model.tex --> against about 30 ms per TRT-LLM step.
+Why the same 256 hurt only TRT-LLM is our reading, not a profile: SGLang's median TPOT on the L40S, roughly one decode step, was 8.8 to 10.7 ms, <!-- src: docs/report/chapters/04-performance-model.tex --> against about 30 ms per TRT-LLM step.
 
 The new budget left TPOT unsolved. At light load standard was 0.79 and 0.96, with TPOT p90 at 66 ms against the 50 ms limit. A single stream ran at 28.6 ms per token, slow for an L40S; per-step or CPU overhead is an untested hypothesis.
 
@@ -96,7 +96,7 @@ Our runs, October 2026: TensorRT-LLM 1.3.0rc29, vLLM 0.30.0 and SGLang 0.5.20, Q
 - SGLang server arguments (`--chunked-prefill-size`): https://docs.sglang.io/advanced_features/server_arguments.html.
 - Qwen3-4B-Instruct-2507 FP8 model card: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507-FP8.
 - Our runs, October 2026: per-request records, engine commands and a single-stream smoke test behind every measured number above.
-<!-- src: CHANGELOG.md, docs/notes/22-trtllm.md, docs/notes/15-final-1xl4-capacity.md, docs/ops/compute-log.md, report/chapters/02-background.tex, report/chapters/04-performance-model.tex, report/chapters/05-single-gpu-optimisation.tex, report/chapters/07-kv-cache-frameworks-offloading.tex, results/runs/20261014-0200_session19b_trtllm-l4-screen/smoke.json, results/runs/20261014-0200_session19b_trtllm-l4-screen/validate/engine_cmd.txt -->
+<!-- src: docs/CHANGELOG.md, docs/notes/22-trtllm.md, docs/notes/15-final-1xl4-capacity.md, docs/ops/compute-log.md, docs/report/chapters/02-background.tex, docs/report/chapters/04-performance-model.tex, docs/report/chapters/05-single-gpu-optimisation.tex, docs/report/chapters/07-kv-cache-frameworks-offloading.tex, results/runs/20261014-0200_session19b_trtllm-l4-screen/smoke.json, results/runs/20261014-0200_session19b_trtllm-l4-screen/validate/engine_cmd.txt -->
 <!-- runs (stripped on sync): L4 screen 19b (budget 256); L40S 30a and 30c (budget 256), 30d and 30e (budget 2,048). CHANGELOG Steps 80 and 167; note 22 sections 1 and 6 to 8; GPU optimization plan item 1.2 (L4 rerun, not run). -->
 
 Written with Claude Code. Numbers checked against the runs under Sources.

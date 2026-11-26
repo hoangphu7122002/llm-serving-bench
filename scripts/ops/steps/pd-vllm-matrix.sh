@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # pd-vllm-matrix — which vLLM KV transfer variant works between the two L4 of one container, and how well (note 19).
-# Run alone:  PLAN=pd-debug-vllm SESSION_DIR=results/runs/x_session17b_pd-debug-vllm bash scripts/steps/pd-vllm-matrix.sh
+# Run alone:  PLAN=pd-debug-vllm SESSION_DIR=results/runs/x_session17b_pd-debug-vllm bash scripts/ops/steps/pd-vllm-matrix.sh
 #             (GPU: 2 x L4, ~30-40 min for the plan's 9 variants)
 # Inputs:   VALIDATE_FROM's capacity-best config (the model) · VALIDATE_ENGINE=vllm-default + VALIDATE_ENGINE_ARGS (both
 #           engines' shared flags; the plan adds enforce-eager for a faster start) · VALIDATE_REPLICAS = the base pd spec

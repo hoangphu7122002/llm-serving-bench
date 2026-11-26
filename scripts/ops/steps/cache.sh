@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # cache (F9 + F25) — what do the radix prefix cache and HiCache buy at the same number of users?
-# Run alone:  PLAN=quant-cache SESSION_DIR=results/runs/x_session<N>_<plan> bash scripts/steps/cache.sh   (GPU: ~17 min per run, 3 runs)
+# Run alone:  PLAN=quant-cache SESSION_DIR=results/runs/x_session<N>_<plan> bash scripts/ops/steps/cache.sh   (GPU: ~17 min per run, 3 runs)
 # Inputs:   configs/capacity-best.yaml (winner flags + weights), capacity-best/capacity.json (standard U; missing →
 #           session 3's 214), $CACHE_ON_TEMPLATE / $CACHE_OFF_TEMPLATE, preflight.json (HiCache run only if it started).
 # Outputs:  configs/cache-{on,off,hicache}.yaml · $SESSION_DIR/cache-{on,off,hicache}/{levels/U=<U>.json, summary.parquet, …}

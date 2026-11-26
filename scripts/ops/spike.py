@@ -8,7 +8,7 @@ Each case starts SGLang with one feature, waits until ready, then runs its check
   metrics    /metrics is exposed and a repeated prompt reports cached tokens (prefix-cache hit rate)
   lora_all   every registered adapter answers (more adapters than max-loras-per-batch → swapping)
 
-    ENGINE_PYTHON=/tmp/venvs/sglang/bin/python PYTHONPATH=src uv run python scripts/spike.py
+    ENGINE_PYTHON=/tmp/venvs/sglang/bin/python PYTHONPATH=src uv run python scripts/ops/spike.py
     … --only kv-fp8,lora   (a subset)
 
 Output: results/explore/<date>_spike_<gpu>/report.md + report.json + one server log per case.

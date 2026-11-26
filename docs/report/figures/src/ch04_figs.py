@@ -1,13 +1,13 @@
 """Chapter 4 figures (the paper model and how far it is from the measurements).
 
-    PYTHONPATH=src python3 report/figures/src/ch04_figs.py            (from the repository root)
+    PYTHONPATH=src python3 docs/report/figures/src/ch04_figs.py            (from the repository root)
 
 Inputs : config/hardware.yaml, config/models.yaml (+ the cached HF config.json) through src/predict,
          results/analysis/predict/{make-predict,calibration,replay,users,scale}.txt (note 12; the level files that
          produced them are on HF, so these tables are parsed, not recomputed),
-         report/figures/data/ch01-attainment.csv (measured attainment per level, results-slo-table.md),
+         docs/report/figures/data/ch01-attainment.csv (measured attainment per level, results-slo-table.md),
          and the constants below, each with its source.
-Outputs: report/figures/fig-ch04-*.png and report/figures/data/ch04-*.csv (see data/SOURCES.txt).
+Outputs: docs/report/figures/fig-ch04-*.png and docs/report/figures/data/ch04-*.csv (see data/SOURCES.txt).
 Every number is measured, modelled or assumed; the comment on each constant says which.
 """
 from __future__ import annotations
@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch, Rectangle
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "src"))
 from predict.adapters import load_gpu, load_model_spec  # noqa: E402
 from predict.domain.capacity import decode_step_s, kv_capacity_tokens, prefill_s  # noqa: E402
 

@@ -10,7 +10,7 @@ from script_loader import load_script
 from measure.domain.pd_vllm_matrix import variant_spec
 
 ROOT = Path(__file__).parents[3]
-steps = load_script("plan_steps")
+steps = load_script("ops/plan_steps")
 
 
 def test_two_l4_pd_vllm_plan_screens_the_same_levels_as_16a_on_the_vllm_1xl4_config():
@@ -42,7 +42,7 @@ def test_pd_debug_vllm_plan_runs_the_matrix_in_one_short_session():
     plan = steps.load_plan("pd-debug-vllm")
     p = plan["params"]
     assert plan["session_no"] == "17b" and plan["steps"] == ["record", "pd-vllm-matrix", "report", "push"]
-    assert (ROOT / "scripts" / "steps" / "pd-vllm-matrix.sh").exists()
+    assert (ROOT / "scripts" / "ops" / "steps" / "pd-vllm-matrix.sh").exists()
     assert plan["final_steps"] == ["report", "push"] and plan["deadline_guard"] and plan["time_cap_h"] <= 1.0
     assert (
         p["VALIDATE_ENGINE"] == "vllm-default"

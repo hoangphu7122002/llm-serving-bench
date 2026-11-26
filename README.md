@@ -7,12 +7,12 @@ Big Data course project (HCMUT, HK1 2026–2027). We benchmark and optimize LLM 
 - **Decode**: generate one token at a time, re-reading the KV cache → memory-bandwidth-bound.
 
 Realistic traffic comes from large public workload traces (Azure LLM traces, BurstGPT, ShareGPT).
-Terms are defined in [GLOSSARY.md](GLOSSARY.md); scope and experiments in [docs/reference/project-brief.md](docs/reference/project-brief.md).
+Terms are defined in [docs/GLOSSARY.md](docs/GLOSSARY.md); scope and experiments in [docs/reference/project-brief.md](docs/reference/project-brief.md).
 
 ## Start here
 | Read | For |
 |---|---|
-| [GLOSSARY.md](GLOSSARY.md) | the vocabulary |
+| [docs/GLOSSARY.md](docs/GLOSSARY.md) | the vocabulary |
 | [AGENTS.md](AGENTS.md) | **start here** — what to read for each task, layout, rules, commands |
 | [docs/plan/roadmap.md](docs/plan/roadmap.md) | the plan: scenario, techniques, schedule, extensions |
 | [docs/reference/project-brief.md](docs/reference/project-brief.md) | course context, metrics, experiments |

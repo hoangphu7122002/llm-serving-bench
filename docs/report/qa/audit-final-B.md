@@ -1,6 +1,6 @@
 # Final audit, group B: Chapters 5, 6, 7
 
-Date: 2026-10-24. Scope: `report/chapters/05-single-gpu-optimisation.tex`, `06-multi-gpu.tex`, `07-kv-cache-frameworks-offloading.tex`, their figures (`report/figures/src/ch0{5,6,7}_figs.py`, 29 PNGs viewed) and this file. Checked against `report/STYLE.md`, `report/qa/audit-ch05.md`, `docs/reports/final-capacity-summary.md`, `docs/reports/results-slo-table.md`, notes 08, 16, 20, 22, 41 (incl. section 9), CHANGELOG steps 156 to 168. No GPU, Modal or AWS command was run.
+Date: 2026-10-24. Scope: `docs/report/chapters/05-single-gpu-optimisation.tex`, `06-multi-gpu.tex`, `07-kv-cache-frameworks-offloading.tex`, their figures (`docs/report/figures/src/ch0{5,6,7}_figs.py`, 29 PNGs viewed) and this file. Checked against `docs/report/STYLE.md`, `docs/report/qa/audit-ch05.md`, `docs/reports/final-capacity-summary.md`, `docs/reports/results-slo-table.md`, notes 08, 16, 20, 22, 41 (incl. section 9), CHANGELOG steps 156 to 168. No GPU, Modal or AWS command was run.
 
 Final truth used: 1 x L4 standard about 225 (borderline, 0.906 +- 0.017), bf16 baseline 0 / 16 / 28 users, 2 x L4 640, 4 x L4 1,200, 0.80 USD per L4-hour (GPU only; 1.1 all-in only as sensitivity), TensorRT-LLM: L4 screen failed at budget 256, L40S budget 2,048 holds 1,518 (Step 167), HiCache 8 GB no gain, 64 GB gain at one seed.
 
@@ -26,7 +26,7 @@ Final truth used: 1 x L4 standard about 225 (borderline, 0.906 +- 0.017), bf16 b
 
 Numbers spot-checked and correct: ch5 tables against results-slo-table rows 4/4d/8a/12a/12b/24a and notes 06/07; ch6 four-L4 three-seed means (strict 0.669 +- 0.032, standard 0.924 +- 0.006, relaxed 0.974 recomputed from 18g + 18m), per-USD 281 / 400 / 375, note 16 (29 % / 60 %, 15 times, lag 43.6 / 58.8 ms, 1.8 ms); ch7 note 20 (841 tokens/s, p90 1,570 s, 48-59 %, 28 % / 58 %, 45 %, section 3e rows), Step 158 table, Step 167 table, Step 168 table, memory price arithmetic (0.48 / 1.02 USD per hour). Bib keys of ch5-7 all present in `common/references.bib`. No company name or logo in the chapter figures.
 
-Build: `latexmk -xelatex` into a private outdir (the shared `report/build` was being rebuilt concurrently by another agent and raced): 0 errors, 0 undefined references, 0 Overfull boxes in chapters 5-7 (remaining two Overfull are in the list of figures / appendix, not owned here).
+Build: `latexmk -xelatex` into a private outdir (the shared `docs/report/build` was being rebuilt concurrently by another agent and raced): 0 errors, 0 undefined references, 0 Overfull boxes in chapters 5-7 (remaining two Overfull are in the list of figures / appendix, not owned here).
 
 ## Residual human checks
 
@@ -34,4 +34,4 @@ Build: `latexmk -xelatex` into a private outdir (the shared `report/build` was b
 2. Ch5 says vLLM and SGLang are equal on one L4 and ch7 shows SGLang well behind at 1,518 to 1,687 users on the L40S (one seed). Both are stated; whether to add an L40S engine verdict to the ch5 summary is a judgement call.
 3. The TensorRT-LLM L4 screen was never rerun with budget 2,048; the text says so. If a rerun happens, update ch5 Table `tab:ch05-engine-facts` and ch9.
 4. Ch6 uses 29 % of requests >= 3,000 tokens (note 16, mix spec), ch5 uses 24 % (run 24a, note 32) and ch7 28 % (simulated stream, note 20). Each names its source; a reader may still want one number.
-5. Re-run the shared `make -C report pdf` once the other agents stop editing, so `report-draft.pdf` in the main checkout picks up these chapters.
+5. Re-run the shared `make -C docs/report pdf` once the other agents stop editing, so `report-draft.pdf` in the main checkout picks up these chapters.

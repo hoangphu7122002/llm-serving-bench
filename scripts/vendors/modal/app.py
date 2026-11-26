@@ -20,7 +20,7 @@ Mapping from the Studio (docs/ops/runbook-gpu-session-modal.md):
                                    (shortens the cold start from the 2nd run on)
     git pull                     → the local checkout is mounted at /root/bench on every run (incl. .git)
     tmux + timeout + deadman     → function timeout: the container ends and billing stops, whatever happens
-Heavy outputs from session #4 on: HF runs repo (scripts/data_hub.py push-run / pull-run); `score` pulls a
+Heavy outputs from session #4 on: HF runs repo (scripts/data/data_hub.py push-run / pull-run); `score` pulls a
 session from there, scores it on CPU and pushes the reports back.
 Cost (2026-10): L4 $0.80/h + CPU $0.047/core/h + RAM $0.008/GiB/h, per second; $30/month credit.
 Several GPUs (`--gpu L4:2`, plans two-l4-*): CPU / RAM scale with the count (_remote), BENCH_GPU_COUNT is set;
@@ -58,7 +58,8 @@ ROOT = HERE.parents[2] if modal.is_local() else Path(REPO)
 SGLANG_PY = "/opt/sglang/bin/python"
 VLLM_PY = "/opt/vllm/bin/python"
 BENCH_PY = "/opt/bench/bin/python"
-# one python per engine kind (config/engines/*.yaml `kind`): scripts/steps/_lib.sh engine_python <kind> reads
+# one python per engine kind (config/engines/*.yaml `kind`):
+# scripts/ops/steps/_lib.sh engine_python <kind> reads
 # ENGINE_PYTHON_<KIND>, so the same plan step picks the venv here as it stages one on the Studio
 ENGINE_PYTHONS = {"sglang": SGLANG_PY, "vllm": VLLM_PY}
 # PyPI 2026-09-30; the cu13 wheel bundles UCX (with its CUDA transports), libibverbs and libnuma
@@ -278,7 +279,8 @@ def _commit_every(seconds: int, stop: threading.Event) -> None:
 
 def _attempt_s(hours: float, env: dict[str, str], now: float | None = None) -> int:
     """Hard stop (s) of THIS attempt. First start: the whole cap. A restart of the same launch after a
-    preemption (resume.json on the Volume has this BENCH_LAUNCH_ID; scripts/run_plan.sh writes it): only what
+    preemption (resume.json on the Volume has this BENCH_LAUNCH_ID;
+    scripts/ops/run_plan.sh writes it): only what
     is left of the cap since the first start, at least FINAL_GRACE_S (report + push), at most the cap."""
     cap = int(hours * 3600)
     if env.get("BENCH_RESUME") != "1" or not env.get("SESSION_DIR"):
@@ -530,7 +532,7 @@ DYNAMO_VLLM_FLAGS = (
 
 def _dynamo_check_cmd() -> str:
     """Dynamo image (plan dynamo-a100): GPUs, the NVLink verdict between GPU0 and GPU1 (topo -m, nvlink -s,
-    copy GB/s; scripts/plan_steps.py topo = the plan's own gate), one NIXL / UCX WRITE GPU1 -> GPU0 (the
+    copy GB/s; scripts/ops/plan_steps.py topo = the plan's own gate), one NIXL / UCX WRITE GPU1 -> GPU0 (the
     start-up that failed under gVisor on L4, note 19), versions, imports and the launcher's flags. Says
     MISSING instead of stopping."""
     py = (
@@ -542,7 +544,8 @@ def _dynamo_check_cmd() -> str:
         "nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader; "
         "nvidia-smi topo -m 2>&1 | tee /tmp/topo.txt; nvidia-smi nvlink -s 2>&1 | tee /tmp/nvlink.txt; "
         f"timeout 300 {DYNAMO_PY} scripts/vendors/dynamo/link_probe.py --nixl 2>&1 | tee {probe}; "
-        f"PYTHONPATH=src {BENCH_PY} scripts/plan_steps.py topo --topo /tmp/topo.txt --nvlink /tmp/nvlink.txt"
+        f"PYTHONPATH=src {BENCH_PY} scripts/ops/plan_steps.py topo"
+        " --topo /tmp/topo.txt --nvlink /tmp/nvlink.txt"
         f" --probe {probe} --out /tmp/topo.json | sed 's/^/NVLINK VERDICT /'; "
         f'{{ {DYNAMO_PY} -c "{py}" || echo "dynamo venv MISSING ({DYNAMO_PY})"; }}; '
         f"{{ {DYNAMO_PY} -c 'import dynamo.vllm, dynamo.frontend; print(\"dynamo import ok\")'"
@@ -633,14 +636,14 @@ def session(
     image: str = "",
     memory_gb: float = 0.0,
 ) -> None:
-    """`bash scripts/run_plan.sh <plan>` (same driver as on the Studio) into /results/runs/<run name>.
+    """`bash scripts/ops/run_plan.sh <plan>` (same driver as on the Studio) into /results/runs/<run name>.
 
     --env-json '{"VALIDATE_USERS": "300,450"}': plan params for this run (env beats the plan's default).
     --image trtllm: in the TensorRT-LLM image (plan trtllm-l4-screen, note 22; needs BENCH_TRTLLM=1).
     --memory-gb N: container RAM in GiB (cli.py passes the plan's `memory_gb:` key; 0 = the default)."""
     name = f"{session_id}_session{session_no}_{plan}"
     env = _session_env(name, session_id, session_no, hours, uuid.uuid4().hex)
-    cmd = f"mkdir -p $SESSION_DIR && bash {driver or 'scripts/run_plan.sh'} {_quote(plan)}"
+    cmd = f"mkdir -p $SESSION_DIR && bash {driver or 'scripts/ops/run_plan.sh'} {_quote(plan)}"
     # spawn, not a blocking call: that call is owned by this process, so when the laptop sleeps (lid closed)
     # Modal cancels the running input ~2 min later ("Received a cancellation signal", 24a, 25c);
     # a spawned call lives on Modal.
@@ -654,7 +657,8 @@ def session(
 def _session_env(name: str, session_id: str, session_no: str, hours: float, launch_id: str) -> dict[str, str]:
     """The session's env. Modal re-invokes a preempted input with the SAME arguments, so `launch_id` (made
     once on the laptop) tells run_plan.sh a restart of this launch from a new launch with the same --id
-    (BENCH_RESUME=1: scripts/run_plan.sh resumes, the cap counts from the first start; docs/ops runbook)."""
+    (BENCH_RESUME=1: scripts/ops/run_plan.sh resumes, the cap counts from the first start;
+    docs/ops runbook)."""
     d = f"/results/runs/{name}"
     return {
         "SESSION_ID": session_id,
@@ -677,7 +681,7 @@ SCORE_INPUTS = ("*metadata.json", "*.answers.parquet", "*.canary.jsonl", "qualit
 def score_session(session: str, reference: str, quality_reference: str) -> str:
     """CPU only: pull the session's answers / canary / quality raw files from the HF runs repo, write
     report/quality.md (quality pack) and report/answers.md (load-test answers), push them back."""
-    hub = f"{BENCH_PY} scripts/data_hub.py"
+    hub = f"{BENCH_PY} scripts/data/data_hub.py"
     local = f"{RUNS_DIR}/{session}"
     include = " ".join(f"'{g}'" for g in SCORE_INPUTS)
     if _sh(f"{hub} pull-run --session {session} --dest {RUNS_DIR} --include {include}"):
@@ -702,4 +706,5 @@ def score_session(session: str, reference: str, quality_reference: str) -> str:
 def score(session: str, reference: str = "", quality_reference: str = "bf16") -> None:
     """`--session runs/<name>`: score a pushed session on CPU; reports go to the HF runs repo (report/)."""
     print(score_session.remote(session, reference, quality_reference))
-    print(f"reports: uv run python scripts/data_hub.py pull-run --session {session} --include 'report/*'")
+    hub = "uv run python scripts/data/data_hub.py"
+    print(f"reports: {hub} pull-run --session {session} --include 'report/*'")

@@ -1,6 +1,6 @@
-# Fact-check: report/chapters/07-kv-cache-frameworks-offloading.tex
+# Fact-check: docs/report/chapters/07-kv-cache-frameworks-offloading.tex
 
-Checked against the repo, not copied from memory. "N07/N18/N19/N20/N22/N41" = docs/notes; "CH" = CHANGELOG; "RUN29a/b" = results/runs/20261023-1225_session29{a,b}_one-l4-hicache-{radix,64} (not in git; they sit in the main checkout and on the HF dataset; read with report/figures/src/ch07_extract.py); "CSV" = report/figures/data/ch07-*.csv. Verdict: ok = matches the source; fixed = the draft was corrected while writing.
+Checked against the repo, not copied from memory. "N07/N18/N19/N20/N22/N41" = docs/notes; "CH" = CHANGELOG; "RUN29a/b" = results/runs/20261023-1225_session29{a,b}_one-l4-hicache-{radix,64} (not in git; they sit in the main checkout and on the HF dataset; read with docs/report/figures/src/ch07_extract.py); "CSV" = docs/report/figures/data/ch07-*.csv. Verdict: ok = matches the source; fixed = the draft was corrected while writing.
 
 | # | claim (short) | value in text | source | verdict |
 |---|---|---|---|---|
@@ -84,7 +84,7 @@ vLLM default block size; `--enable-prefix-caching` default in v1; SGLang HiCache
 
 - The seven web-page bib entries were fetched 2026-10-23 (WebFetch, summarising tool) and all URLs resolve; titles replaced with the page titles: sglang2025hicacheblog ("SGLang HiCache: Fast Hierarchical KV Caching with Your Favorite Storage Backends", 2025-09-10), sglang2026hicachedocs ("HiCache System Design and Optimization", undated), vllm2026offloadblog ("Inside vLLM's New KV Offloading Connector: ...", 2026-01-08), vllm2026docs ("KV Offloading Usage Guide", undated latest), nvidia2024gh200offload ("NVIDIA GH200 Superchip Accelerates Inference by 2x in Multiturn Interactions with Llama Models", 2024-10-28), nvidia2025dynamoblog ("NVIDIA Dynamo, A Low-Latency Distributed Inference Framework for Scaling Reasoning AI Models", 2025-03-18; the URL slug says "introducing", the title does not), nvidia2026nixl ("NVIDIA Inference Xfer Library (NIXL)"). Not verifiable: year of the two undated doc pages (2026 = year read) and the NIXL release version (no release listed on the page). Titles came through a summariser; a human should glance at each page once.
 - vLLM blog: the web check says the 6 % loss at 0 % hit is for a small model (Llama-3.2-1B) and the custom-kernel variant; only "custom kernel" is in note 41, so only that is in the text.
-- Figure data: report/figures/data/ is ignored by .gitignore (rule `data/`); the ch07-*.csv files need `git add -f` like the other chapters' CSVs, else ch07_figs.py cannot run (RUN29a/b are not in git).
+- Figure data: docs/report/figures/data/ is ignored by .gitignore (rule `data/`); the ch07-*.csv files need `git add -f` like the other chapters' CSVs, else ch07_figs.py cannot run (RUN29a/b are not in git).
 - SGLang version of plans 29a/29b (0.5.20 only by the requirements file).
 - Chapter 1, research-question table, row Q6 says "Not so far" and gives the simulation only; after this chapter the row should say that HiCache with 64 GB raised the hit rate by 11.5 and 13.2 points and the prefill busy share by -15 % on one seed (and that 8 GB gave nothing). Ch1 and the Ch1 contributions are not edited here.
 - Ch2 (offloading section) says "20 to 24 %" saving at 64 GB (simulation, steady state); this chapter keeps that and adds the measured -15 % at a 20-minute warm-up.
@@ -131,6 +131,6 @@ New subsection `sec:ch07-vllm-offload` with `tab:ch07-vllm-offload`; the `[TBD f
 |---|---|---|---|---|
 | 1 | TensorRT-LLM on one L4 at 2,048 | 0.767 to 0.789 at 150-300 users; 18.5-19.5 % of requests at 225 users with TPOT > 50 ms vs 1.0 % SGLang; tail grows with prompt length | light reports 34a/34c; CHANGELOG steps 190-192 | ok |
 | 2 | L40S TPOT p90 66 ms "points the same way" | reading | CHANGELOG step 167 (run 30d) | marked "our reading ... untested" |
-| 3 | `[TBD]` marks | none in the chapter source at the start of this pass (`grep -n TBD report/chapters/*.tex` empty); the last one was replaced in Step 172 | git history of the chapter | nothing to resolve |
+| 3 | `[TBD]` marks | none in the chapter source at the start of this pass (`grep -n TBD docs/report/chapters/*.tex` empty); the last one was replaced in Step 172 | git history of the chapter | nothing to resolve |
 | 4 | float 16 pt too tall | `tab:ch07-frameworks` (input line 52); fixed with `\tabcolsep` 3 pt inside the float, no text cut | build log: no "Float too large" after the change | fixed |
 | 5 | HiCache 64 GB one-seed caveat | kept in the result, "what this supports" and summary paragraphs | chapter text | ok, unchanged |

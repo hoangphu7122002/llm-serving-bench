@@ -1,6 +1,6 @@
 """Chapter 7 data: the HiCache 64 GB run (Step 158), KV bytes per token, pool sizes, simulation table, PD time budget.
 
-Writes report/figures/data/ch07-*.csv. Run (from report/figures/src):
+Writes docs/report/figures/data/ch07-*.csv. Run (from docs/report/figures/src):
     python ch07_extract.py
 The two run folders (plans 29a / 29b) are not tracked in git; the script looks in results/runs/ of this checkout and then
 of the main checkout (git common dir). Hand-copied tables carry their note and section in the comments.

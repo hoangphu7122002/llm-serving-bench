@@ -3,7 +3,8 @@
 import importlib.util
 from pathlib import Path
 
-spec = importlib.util.spec_from_file_location("spike", Path(__file__).parents[2] / "scripts" / "spike.py")
+SPIKE = Path(__file__).parents[2] / "scripts" / "ops" / "spike.py"
+spec = importlib.util.spec_from_file_location("spike", SPIKE)
 spike = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(spike)
 

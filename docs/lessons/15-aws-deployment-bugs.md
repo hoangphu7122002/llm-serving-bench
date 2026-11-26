@@ -96,7 +96,7 @@ Our runs, October 2026: Terraform on AWS Lambda (Function URLs, SQS, DynamoDB, E
 - AWS Lambda Web Adapter: https://github.com/awslabs/aws-lambda-web-adapter
 - Terraform `replace` function: https://developer.hashicorp.com/terraform/language/functions/replace
 - Our runs, October 2026.
-<!-- src: CHANGELOG.md, docs/notes/42-aws-serverless-results.md -->
+<!-- src: docs/CHANGELOG.md, docs/notes/42-aws-serverless-results.md -->
 <!-- runs (stripped on sync): CHANGELOG Steps 131, 141, 142, 150, 151, 159, 163; note 42. -->
 
 Written with Claude Code. Numbers checked against the runs under Sources.

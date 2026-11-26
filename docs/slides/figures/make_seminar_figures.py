@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Draw every figure of the seminar deck (slides/seminar.md) into slides/figures/*.png.
+"""Draw every figure of the seminar deck (docs/slides/seminar.md) into docs/slides/figures/*.png.
 
-Run from the repo root:   .venv/bin/python slides/figures/make_seminar_figures.py
+Run from the repo root:   .venv/bin/python docs/slides/figures/make_seminar_figures.py
 Outputs (PNG, 11 x 5.5 inch at 200 dpi, large fonts, theme colours):
   fig_kv_growth.png    prefill fills the KV cache at once, decode adds one token per step
   fig_kv_bytes.png     KV bytes per token by model and precision (computed from model configs)
@@ -15,7 +15,7 @@ Outputs (PNG, 11 x 5.5 inch at 200 dpi, large fonts, theme colours):
   fig_sim_host.png     note 20 simulation: prefix hit versus host pool size (1 x L4, U = 520)
   fig_ours_pd.png      our negative result: prefill/decode split on 2 x L4 (notes 16 and 18)
 
-Every number is either computed from a model config (formula in GLOSSARY.md) or copied from the repo note named in
+Every number is either computed from a model config (formula in docs/GLOSSARY.md) or copied from the repo note named in
 the docstring of its function. Diagrams marked "illustration" carry no data.
 """
 from pathlib import Path
@@ -114,7 +114,7 @@ def fig_kv_growth():
 
 # --------------------------------------------------------------------------------------------------------------
 def kv_bytes(layers, kv_heads, head_dim, elem_bytes):
-    """GLOSSARY.md: layers x kv_heads x head_dim x 2 (K and V) x bytes per element."""
+    """docs/GLOSSARY.md: layers x kv_heads x head_dim x 2 (K and V) x bytes per element."""
     return layers * kv_heads * head_dim * 2 * elem_bytes
 
 

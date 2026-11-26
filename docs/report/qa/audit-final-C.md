@@ -2,7 +2,7 @@
 
 Date: 2026-10-24. Worktree `report-audit`, branch `feat/report-audit`. Nothing was committed or pushed, and no GPU, Modal or AWS command was run.
 
-Sources checked: `docs/reports/final-capacity-summary.md`, `results-slo-table.md` and `autoscale-sim.md`; CHANGELOG steps 143 to 168 (167 and 168 read from the main checkout); `report/figures/data/ch08-*`, `ch09-*` and `ch10-*`; `results/runs/*/validate/metadata.json`; `endpoint/src/core/gateway/relay.py`; and Chapters 1, 4, 5, 6 and 7, for consistency.
+Sources checked: `docs/reports/final-capacity-summary.md`, `results-slo-table.md` and `autoscale-sim.md`; CHANGELOG steps 143 to 168 (167 and 168 read from the main checkout); `docs/report/figures/data/ch08-*`, `ch09-*` and `ch10-*`; `results/runs/*/validate/metadata.json`; `endpoint/src/core/gateway/relay.py`; and Chapters 1, 4, 5, 6 and 7, for consistency.
 
 ## 1. Numbers
 
@@ -71,12 +71,12 @@ The appendix is now written, and every number in it comes from a file:
 
 ## 8. Build
 
-`make -C report pdf` exits 0 and gives 205 pages. Chapters 8, 9 and 10, the abstract, the appendix and `common/` have 0 errors, 0 undefined references or citations, 0 overfull boxes and no float warnings. The only warning left in the whole document is "Float too large by 16 pt" in Chapter 7, line 52, which belongs to another group. One intermediate build failed because another agent was editing Ch1 at the same time; the rebuild was clean.
+`make -C docs/report pdf` exits 0 and gives 205 pages. Chapters 8, 9 and 10, the abstract, the appendix and `common/` have 0 errors, 0 undefined references or citations, 0 overfull boxes and no float warnings. The only warning left in the whole document is "Float too large by 16 pt" in Chapter 7, line 52, which belongs to another group. One intermediate build failed because another agent was editing Ch1 at the same time; the rebuild was clean.
 
 ## Files changed
 
-- `report/chapters/08-serving-system.tex`, `09-evaluation.tex`, `appendix.tex`, `abstract.tex` (new)
-- `report/main.tex`, `report/common/abbreviations.tex`, `report/common/references.bib`, `report/STATUS.md`
-- `report/figures/src/ch08_figs.py`, `ch09_figs.py`
-- `report/figures/fig-ch08-flow-request.png`, `fig-ch08-flow-scaler.png`, `fig-ch08-coldstart.png`, `fig-ch09-cost.png`
-- `report/qa/bib-check.md` (new), `report/qa/audit-final-C.md` (new)
+- `docs/report/chapters/08-serving-system.tex`, `09-evaluation.tex`, `appendix.tex`, `abstract.tex` (new)
+- `docs/report/main.tex`, `docs/report/common/abbreviations.tex`, `docs/report/common/references.bib`, `docs/report/STATUS.md`
+- `docs/report/figures/src/ch08_figs.py`, `ch09_figs.py`
+- `docs/report/figures/fig-ch08-flow-request.png`, `fig-ch08-flow-scaler.png`, `fig-ch08-coldstart.png`, `fig-ch09-cost.png`
+- `docs/report/qa/bib-check.md` (new), `docs/report/qa/audit-final-C.md` (new)

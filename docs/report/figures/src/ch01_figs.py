@@ -1,8 +1,8 @@
-"""Chapter 1 figures. Re-draw with:  python3 report/figures/src/ch01_figs.py   (after ch01_extract.py)
+"""Chapter 1 figures. Re-draw with:  python3 docs/report/figures/src/ch01_figs.py   (after ch01_extract.py)
 
-Inputs : report/figures/data/ch01-attainment.csv and ch01-capacity.csv (see data/SOURCES.txt) and the constants below,
+Inputs : docs/report/figures/data/ch01-attainment.csv and ch01-capacity.csv (see data/SOURCES.txt) and the constants below,
          each with its source. No GPU number is invented: sketches use only the numbers named in the comments.
-Outputs: report/figures/fig-ch01-*.png
+Outputs: docs/report/figures/fig-ch01-*.png
 """
 from __future__ import annotations
 

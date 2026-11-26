@@ -146,8 +146,9 @@ def test_repo_internal_refs_fail_anywhere_visible(tmp_path):
         assert any("repo-internal" in x for x in out), ref
     fenced = GOOD.replace("python run.py --rate 0.123", "make dry PLAN=one-l4-edge-seeds")
     assert any("repo-internal" in x for x in _check(fenced, tmp_path))
-    (tmp_path / "CHANGELOG.md").write_text("Step 167", encoding="utf-8")
-    hidden = GOOD.replace("One seed.", "One seed. <!-- src: CHANGELOG.md --> <!-- calc: 1 + 1 = 2 -->")
+    (tmp_path / "docs").mkdir(exist_ok=True)
+    (tmp_path / "docs/CHANGELOG.md").write_text("Step 167", encoding="utf-8")
+    hidden = GOOD.replace("One seed.", "One seed. <!-- src: docs/CHANGELOG.md --> <!-- calc: 1 + 1 = 2 -->")
     assert _check(hidden, tmp_path) == []
 
 

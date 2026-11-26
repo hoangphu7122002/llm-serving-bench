@@ -1,7 +1,7 @@
-"""Chapter 9 figures. Re-draw with:  python3 report/figures/src/ch09_figs.py   (after ch09_extract.py)
+"""Chapter 9 figures. Re-draw with:  python3 docs/report/figures/src/ch09_figs.py   (after ch09_extract.py)
 
-Inputs : report/figures/data/ch09-*.csv (see data/SOURCES.txt) and the constants below, each with its source.
-Outputs: report/figures/fig-ch09-*.png
+Inputs : docs/report/figures/data/ch09-*.csv (see data/SOURCES.txt) and the constants below, each with its source.
+Outputs: docs/report/figures/fig-ch09-*.png
 """
 from __future__ import annotations
 

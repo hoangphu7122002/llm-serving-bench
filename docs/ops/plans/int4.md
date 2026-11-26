@@ -22,7 +22,7 @@ template, fixed in PR #50) and its bf16 quality reference OOMed (fixed in PR #51
 
 Total ~1 h 05, cap 1 h 30 (~0.9 credits). Lean on purpose (2026-10-09): no bf16-noise label (one engine start
 saved; session #4's complete bf16-noise raw file can be the floor when re-scoring on CPU), no plain `int4`
-(bf16 KV), no chunk-256 or NVFP4-KV probe — those are single cells in `notebooks/session4_quant_cache/experiment.ipynb`.
+(bf16 KV), no chunk-256 or NVFP4-KV probe — those are single cells in `docs/notebooks/session4_quant_cache/experiment.ipynb`.
 No capacity / validate / cache: if INT4 wins, its capacity run goes in the next session.
 
 Failed preflight engine → dropped everywhere (`plan_steps.failed_keys`): `int4` drops all INT4 labels / variants;

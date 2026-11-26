@@ -1,4 +1,4 @@
-"""Python helpers of the plan steps (scripts/steps/*.sh), for every plan in config/plans/.
+"""Python helpers of the plan steps (scripts/ops/steps/*.sh), for every plan in config/plans/.
 
 Merge of the former scripts/session_steps.py (plan backends) and scripts/session4_steps.py (plan quant-cache).
 Same helpers, same logic; only the names that collided got a suffix. One command line:
@@ -22,8 +22,9 @@ Same helpers, same logic; only the names that collided got a suffix. One command
   resume       resume-init --session-dir D --launch-id L --hours H --steps S   (run_plan.sh, BENCH_RESUME=1:
                Modal restarted the launch after a preemption → deadline from the FIRST start, ok steps skip)
 
-Run: PYTHONPATH=src python scripts/plan_steps.py <command> --help
-Outputs per command: see the step header that calls it (scripts/steps/<step>.sh). Every GPU helper fails soft.
+Run: PYTHONPATH=src python scripts/ops/plan_steps.py <command> --help
+Outputs per command: see the step header that calls it (scripts/ops/steps/<step>.sh).
+Every GPU helper fails soft.
 The pure builders are importable and unit-tested (tests/unit/scripts/test_plan_steps.py); engines are only
 started by `quality-f7`, `preflight` and `quality`.
 """
@@ -143,7 +144,7 @@ def lora_engine_kind(experiment: dict, engine: str | None = None) -> str:
 def lora_settings(spec: dict, root: str, kind: str = "sglang") -> tuple[dict, dict]:
     """(experiment `lora` key, engine flags) of a plan's VALIDATE_LORA {rank, n, dist, s, max_per_batch}.
 
-    Adapters are a0 … a{n-1} under <root>/r<rank>/ (scripts/steps/loras.sh makes them).
+    Adapters are a0 … a{n-1} under <root>/r<rank>/ (scripts/ops/steps/loras.sh makes them).
     SGLang: default slots = min(8, n + 1): n adapters + the base (canary requests) all fit when n is small.
     vLLM (`kind`, flags verified in v0.30.0, note 08): `--lora-modules a{i}=<path>` (each adapter is loaded at
     start), `--max-loras` GPU slots (default min(8, n): base-only requests take no slot), `--max-cpu-loras` =
@@ -511,7 +512,7 @@ def build_validation(
         from workload.spec.domain.spec import WorkloadSpec
 
         path = (
-            Path(workload) if Path(workload).is_absolute() else Path(__file__).resolve().parents[1] / workload
+            Path(workload) if Path(workload).is_absolute() else Path(__file__).resolve().parents[2] / workload
         )
         if not path.is_file():
             raise ValueError(f"VALIDATE_WORKLOAD: no workload spec at {workload!r}")
@@ -1252,7 +1253,7 @@ def write_dry_configs(out: Path) -> dict[str, str]:
     """Session-4 experiments on the fake engine (tiny windows); returns the driver's env overrides."""
     import importlib.util
 
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).resolve().parents[2]
     out.mkdir(parents=True, exist_ok=True)
     spec_mod = importlib.util.spec_from_file_location(
         "fake_corpus", root / "tests" / "fakes" / "fake_corpus.py"
@@ -1395,8 +1396,8 @@ def write_dry_configs(out: Path) -> dict[str, str]:
 
 # ---- plans ----------------------------------------------------------------------------------------------
 
-PLANS_DIR = Path(__file__).resolve().parents[1] / "config" / "plans"
-ENGINES_DIR = Path(__file__).resolve().parents[1] / "config" / "engines"
+PLANS_DIR = Path(__file__).resolve().parents[2] / "config" / "plans"
+ENGINES_DIR = Path(__file__).resolve().parents[2] / "config" / "engines"
 
 
 def engine_kind(preset: str) -> str:

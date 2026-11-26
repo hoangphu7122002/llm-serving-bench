@@ -11,7 +11,7 @@ same, so every plan driver skips its finished steps (.done/<step>) and resumable
 Normally called through `python scripts/vendors/lightning/cli.py session …` (or `make session`).
 
 Flow: start L4 → `ssh -A` sync to origin/main (fail → stop) → the chain script in tmux: each plan in order,
-`bash scripts/run_plan.sh <plan>` with env SESSION_ID / SESSION_NO / SESSION_DIR / SESSION_LOG /
+`bash scripts/ops/run_plan.sh <plan>` with env SESSION_ID / SESSION_NO / SESSION_DIR / SESSION_LOG /
 SESSION_DEADLINE (= its own start + the plan's time_cap_h) under `timeout`; then a short grace for the
 laptop's copy and Studio().stop() ON the Studio (+ a separate deadman tmux), so the Studio stops itself even
 when the laptop is gone. The laptop polls the LAST plan's DONE / FAILED marker and the Studio state (stopped
@@ -51,7 +51,8 @@ DEFAULT_STUDIO = (
 )
 HERE = Path(__file__).resolve().parent  # scripts/vendors/lightning
 ROOT = HERE.parents[2]
-HEAVY = [  # = the heavy-output patterns of .gitignore: they live in the HF runs repo (scripts/data_hub.py)
+# = the heavy-output patterns of .gitignore: they live in the HF runs repo (scripts/data/data_hub.py)
+HEAVY = [
     "*.answers.parquet",
     "*.canary.jsonl",
     "*.server.log",
@@ -76,7 +77,8 @@ PULL = (
 )
 
 DRIVER = (
-    "scripts/run_plan.sh"  # run from the repo root as `bash <driver> <plan>`; DRIVER env / --driver override
+    # run from the repo root as `bash <driver> <plan>`; DRIVER env / --driver override
+    "scripts/ops/run_plan.sh"
 )
 
 

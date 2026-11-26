@@ -1,6 +1,6 @@
 """Shared style and helpers for the system-architecture figures (boxes, groups, numbered steps, coded arrows).
 
-Import from another script (run from report/figures/src):
+Import from another script (run from docs/report/figures/src):
     from sysdiag import Diagram, PALETTE, KIND, ARROW, HATCH, DASH, kind_style
 
 Two variants from one layout: Diagram(mode="color") uses the Okabe-Ito palette; Diagram(mode="bw") is drawn natively

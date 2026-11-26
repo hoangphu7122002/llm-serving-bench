@@ -1,5 +1,5 @@
 # KV-offload check, BASELINE: radix cache only, one L4 (note 20 §5 item 3). Plan one-l4-hicache-radix (session 29a) builds exactly this
-# experiment from session 4's capacity-best.yaml + the plan's params (scripts/plan_steps.py build_validation); tests/unit/scripts/
+# experiment from session 4's capacity-best.yaml + the plan's params (scripts/ops/plan_steps.py build_validation); tests/unit/scripts/
 # test_hicache_experiment.py checks the two stay equal. `make run EXP=config/experiments/hicache-radix-l4.yaml` runs it by hand on a GPU box.
 # Twin: hicache-64-l4.yaml (+ enable-hierarchical-cache, hicache-size 64, hicache-write-policy write_through). Nothing else differs.
 # Load: assistant-mix, real think time, users start mid-think (stationary_start), U 260 then 520 on ONE engine start, each U once per seed

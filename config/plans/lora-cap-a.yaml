@@ -4,7 +4,7 @@
 # Why: the LoRA cost was measured only at U = 450 (note 08), already above capacity. The company question is how many USERS multi-LoRA costs, so we need standard attainment around the knee (U 150-300), not at overload. r16 x 16 Zipf s = 1 is the realistic multi-department case (a few hot adapters, a long tail).
 # Base: the #4 FP8 winner as is (FP8 weights + FP8 KV, flashinfer, mixed chunk, chunk 256). The FP8 + LoRA preflight
 # (#6a, note 08 §1) already said OK on this stack, so these plans leave LORA_BASE_FROM out: validate.sh then keeps the
-# config's own FP8 base (no preflight step, no bf16 fallback). Adapters: random weights (scripts/make_random_lora.py,
+# config's own FP8 base (no preflight step, no bf16 fallback). Adapters: random weights (scripts/data/make_random_lora.py,
 # loras step), each user session keeps one adapter (Zipf / uniform pick). Slots: min(8, n + 1) = 8 (default).
 # Reused (not measured again): #4's winner config and env (VALIDATE_FROM); the NO-LoRA reference at the same engine
 # config (FP8, chunk 256, real think time, 10 min per level): 8a standard 0.898 @ U 150 / 0.956 @ U 225, 12a (3 seeds)

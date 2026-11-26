@@ -77,7 +77,7 @@ make session VENDOR=lightning PLAN=… SESSION_NO=… ID=<same id>           # r
 make session VENDOR=modal PLAN=quant-cache SESSION_NO=4 ID=<id> HOURS=3 ARGS="--gpu L4:2"
 make score VENDOR=modal SESSION_NO=4 PLAN=quant-cache ID=<id>                             # CPU scoring of a pushed run
 ```
-- Both vendors call the same driver, `bash scripts/run_plan.sh <plan>` from the repo root, with env `SESSION_ID`,
+- Both vendors call the same driver, `bash scripts/ops/run_plan.sh <plan>` from the repo root, with env `SESSION_ID`,
   `SESSION_NO`, `SESSION_DIR` (`results/runs/<id>_session<N>_<plan>`), `SESSION_LOG`, `SESSION_DEADLINE` (epoch s = start + cap),
   `DRY`. It writes `$SESSION_DIR/DONE` or `FAILED` and `HF.txt` after pushing the heavy files to the HF runs repo.
 - Lightning watcher (laptop): start L4 → `ssh -A` `git pull` (a `results/runs.csv` row is stashed first) → a chain
@@ -143,7 +143,7 @@ ssh <name> 'cd llm-serving-bench && SLIM=1 bash scripts/vendors/lightning/setup_
 | Run on GPU | `bash scripts/vendors/lightning/stage_env.sh` (archive → `/tmp`, as always) | ~1 min |
 | venv on the Studio (to change deps) | `bash scripts/vendors/lightning/setup_studio.sh` (restores from the archive, then repacks if changed) | ~1 min |
 | Missing model | `bash scripts/vendors/lightning/setup_studio.sh` (default `MODELS` = the study models) or `MODELS="org/repo=dir"` | ~1–3 min / model |
-| Missing random LoRAs | `scripts/make_random_lora.py` | seconds |
+| Missing random LoRAs | `scripts/data/make_random_lora.py` | seconds |
 | Studio lost entirely | §4 (fresh install ~15 min on free CPU) | ~20 min |
 
 Rules: after installs → `uv cache clean` (setup does it) · delete a model as soon as it is out of the plan ·

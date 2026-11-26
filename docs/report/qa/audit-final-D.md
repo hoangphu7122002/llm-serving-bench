@@ -2,7 +2,7 @@
 
 Date: 2026-11-01. Worktree `Triton-wt-factcheck`, branch `docs/report-factcheck-final` (from `origin/main` at `e3dcdfe`). No GPU, Modal, AWS or HF call. Four checkers (abstract + Ch1-3, Ch4-5, Ch6-7, Ch8-10 + appendix) traced each number to the repo; the lead merged the results, applied the source corrections and built the PDF.
 
-Sources: CHANGELOG steps (up to 195), `docs/notes/` 04-44, `docs/reports/` (final-capacity-summary, results-slo-table, cost-per-user, autoscale-sim), `results/runs/*/` light reports, level and metadata JSON, `results/analysis/report/` (cost-fit, length-wait, calibration, replay, users, strict), `report/figures/data/*.csv` with `SOURCES.txt` and `figures/src/*.py`, `config/` (slo, models, hardware, plans), `endpoint/` config, the Makefile, and the trace parquet (read-only from the main checkout).
+Sources: CHANGELOG steps (up to 195), `docs/notes/` 04-44, `docs/reports/` (final-capacity-summary, results-slo-table, cost-per-user, autoscale-sim), `results/runs/*/` light reports, level and metadata JSON, `results/analysis/report/` (cost-fit, length-wait, calibration, replay, users, strict), `docs/report/figures/data/*.csv` with `SOURCES.txt` and `figures/src/*.py`, `config/` (slo, models, hardware, plans), `endpoint/` config, the Makefile, and the trace parquet (read-only from the main checkout).
 
 ## Totals
 
@@ -88,7 +88,7 @@ Sources: CHANGELOG steps (up to 195), `docs/notes/` 04-44, `docs/reports/` (fina
 - `docs/notes/16-two-gpu-design.md` §3: "~15x" was against 260; 15 to 17 times against 225.
 - `docs/reports/final-capacity-summary.md`: 4 x L4 relaxed holds at 1,800 (0.930); price base 0.80 → 281 / 400 / 375.
 - `docs/reports/cost-per-user.md`: strict never passes on an L4 layout; one L40S holds it at 900 (1 seed).
-- `CHANGELOG.md`: correction lines under steps 169 (GPU pool "2 %"), 186 (52-58 %), 188 (78-92 %), 190 (24a has no power file) and a fix of "7 data files" (8) in step 195.
+- `docs/CHANGELOG.md`: correction lines under steps 169 (GPU pool "2 %"), 186 (52-58 %), 188 (78-92 %), 190 (24a has no power file) and a fix of "7 data files" (8) in step 195.
 
 Not applied (outside the report's sources or not checked here): `docs/ops/runbook-gpu-session-modal.md` 2 / 4 x L4 CPU and RAM rows; note 26 "peak use ~1.4k tokens"; step 141 sweeper interval.
 
