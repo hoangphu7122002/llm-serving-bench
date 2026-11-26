@@ -253,3 +253,8 @@ def test_push_also_sends_the_prompt_corpus_the_load_tests_read(box, cfg):
     assert (Path(cmd[-2]) / "rag.jsonl").exists() or not Path(cmd[-2]).parent.exists()
     assert [c[0] for c in box.push_steps(cfg)] == [box.push_cmd(cfg), cmd]
 
+
+def test_cuda_home_adds_the_curand_headers_flashinfer_sampling_includes():
+    sh = (CLI.parent / "cuda_home.sh").read_text()  # 40e (vLLM): "curand.h: No such file or directory"
+    assert '"nvidia-curand==$CURAND"' in sh and "nvidia_curand-*.dist-info" in sh
+

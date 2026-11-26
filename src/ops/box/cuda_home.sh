@@ -7,14 +7,17 @@
 #    lib64/stubs/libcuda.so -> the driver's libcuda.so.1); links ninja (from VENV) into <parent of OUT>/tools.
 # Idempotent; writes only under OUT, its wheel dir and tools.
 # usage: cuda_home.sh <venv with ninja> <out dir> [cuda version, default 13.0]
-# 2026-11-27: 40a failed on "Could not find nvcc", then "-lcudart", then the 13.5/13.0 header mismatch.
+# 2026-11-27: 40a failed on "Could not find nvcc", then "-lcudart", then the 13.5/13.0 header mismatch; 40e on curand.h.
 set -euo pipefail
 VENV=$1 OUT=$2 VER=${3:-13.0}
 WHEELS="$OUT-$VER-wheels"
-if [ ! -x "$WHEELS/nvidia/cu13/bin/nvcc" ]; then
-  uv pip install --python "$VENV/bin/python" --target "$WHEELS" \
-    "nvidia-cuda-nvcc==$VER.*" "nvidia-cuda-crt==$VER.*" "nvidia-nvvm==$VER.*" \
-    "nvidia-cuda-runtime==$VER.*" "nvidia-cuda-cccl==$VER.*"
+# curand headers for FlashInfer's sampling kernels (vLLM 40e: "curand.h: No such file"), same version as the venv
+CURAND=$(ls -d "$VENV"/lib/python3.*/site-packages/nvidia_curand-*.dist-info | head -1 | sed 's/.*nvidia_curand-//; s/.dist-info//')
+PKGS=("nvidia-cuda-nvcc==$VER.*" "nvidia-cuda-crt==$VER.*" "nvidia-nvvm==$VER.*" "nvidia-cuda-runtime==$VER.*"
+      "nvidia-cuda-cccl==$VER.*" "nvidia-curand==$CURAND")
+if [ "$(cat "$WHEELS/.pkgs" 2>/dev/null)" != "${PKGS[*]}" ]; then
+  uv pip install --python "$VENV/bin/python" --target "$WHEELS" "${PKGS[@]}"
+  echo "${PKGS[*]}" > "$WHEELS/.pkgs"
 fi
 CU="$WHEELS/nvidia/cu13"
 rm -rf "$OUT"
