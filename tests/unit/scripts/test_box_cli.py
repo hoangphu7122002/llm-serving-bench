@@ -116,7 +116,7 @@ def test_setup_on_the_shared_box_never_sudos_never_archives_and_fetches_one_mode
     assert f"ENGINE={engine}" in remote and "NO_SUDO=1" in remote and "NO_ARCHIVE=1" in remote
     assert "MODELS=Qwen/Qwen3-4B-Instruct-2507-FP8" in remote  # ~5 GB, not the Studio's 20 GB list
     assert "sudo" not in remote.replace("NO_SUDO", "")
-    assert f"UV_PYTHON_INSTALL_DIR={cfg['root']}/home/.uv/python uv sync" in remote  # no python outside our root
+    assert f"UV_PYTHON_INSTALL_DIR={cfg['root']}/home/.uv/python uv sync" in remote
 
 
 def test_session_names_the_trtllm_venv_too(box, cfg):
