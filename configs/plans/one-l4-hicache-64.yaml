@@ -1,9 +1,9 @@
 # Plan one-l4-hicache-64 — KV offload check (note 20 §5 item 3): SGLang radix + HiCache with a 64 GB host pool (write-through), ONE L4, U = 260 and 520, 3 seeds, 20 min warm-up.
-# Twin of one-l4-hicache-radix (the baseline: run it first). Needs a Modal container with 128 GiB RAM: `memory_gb: 128` below (read by scripts/vendors/modal/cli.py;
+# Twin of one-l4-hicache-radix (the baseline: run it first). Needs a Modal container with 128 GiB RAM: `memory_gb: 128` below (read by src/ops/modal/cli.py;
 #   no other plan has the key, so no other plan changes). Before paying for the session:
-#   python scripts/vendors/modal/cli.py check --gpu L4 --memory-gb 128      # ~1 min: versions, flags, the RAM the container sees
-#   modal run scripts/vendors/modal/app.py::probe --engine "" --memory-gb 128 --minutes 8 --cmd "/opt/sglang/bin/python scripts/vendors/modal/hostmem_check.py --pin-gb 64"
-#   python scripts/vendors/modal/cli.py session --plan one-l4-hicache-64 --session 29b --gpu L4 --hours 3.6
+#   python src/ops/modal/cli.py check --gpu L4 --memory-gb 128      # ~1 min: versions, flags, the RAM the container sees
+#   modal run src/ops/modal/app.py::probe --engine "" --memory-gb 128 --minutes 8 --cmd "/opt/sglang/bin/python src/ops/modal/hostmem_check.py --pin-gb 64"
+#   python src/ops/modal/cli.py session --plan one-l4-hicache-64 --session 29b --gpu L4 --hours 3.6
 #   one seed only (about a third of the cost): add  --env 'VALIDATE_REPEATS={"levels": [260, 520], "seeds": [1]}'  --hours 1.4
 # Runbook, cost table, pre-paid checks, stop rules: docs/ops/plans/hicache-offload.md. Read the result: scripts/analysis/hicache_compare.py RADIX_RUN THIS_RUN.
 # Why / flags / timing: see one-l4-hicache-radix (same). The only difference of the engine command: + enable-hierarchical-cache, hicache-size 64 (GB of pinned host RAM,

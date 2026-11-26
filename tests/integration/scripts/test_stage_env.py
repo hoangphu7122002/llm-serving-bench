@@ -17,7 +17,7 @@ BUGGY = (
 
 def stage(tmp_path: Path) -> subprocess.CompletedProcess:
     env = {**os.environ, "ARCHIVE": str(tmp_path / "a.tar.zst"), "LOCAL_ROOT": str(tmp_path / "venvs")}
-    script = ROOT / "scripts/vendors/lightning/stage_env.sh"
+    script = ROOT / "src/ops/lightning/stage_env.sh"
     return subprocess.run(["bash", str(script)], env=env, capture_output=True, text=True, check=True)
 
 

@@ -1,10 +1,10 @@
 # Plan trtllm-l4-screen — TensorRT-LLM (trtllm-serve, PyTorch backend) on ONE L4: does a third engine beat vLLM at the same U?  (note 22)
 # DO NOT run before the owner says so. Gate: image / setup check first (no GPU plan before it passes):
-#   Lightning (pip, no docker):  on the CPU Studio  ENGINE=trtllm SLIM=1 bash scripts/vendors/lightning/setup_studio.sh  → must end without
+#   Lightning (pip, no docker):  on the CPU Studio  ENGINE=trtllm SLIM=1 bash src/ops/lightning/setup_studio.sh  → must end without
 #                                "trtllm install FAILED"; then the record step below is the GPU-side check (import + `serve --help` flags).
-#   Modal (NGC docker image):    python scripts/vendors/modal/cli.py check --engine trtllm   (~1 min L4; builds the gated trtllm image once)
+#   Modal (NGC docker image):    python src/ops/modal/cli.py check --engine trtllm   (~1 min L4; builds the gated trtllm image once)
 # Run (one GPU start):  make session VENDOR=lightning PLAN=trtllm-l4-screen SESSION_NO=19a
-#                       python scripts/vendors/modal/cli.py session --plan trtllm-l4-screen --session 19a --image trtllm --hours 1.5
+#                       python src/ops/modal/cli.py session --plan trtllm-l4-screen --session 19a --image trtllm --hours 1.5
 # Why: vLLM 0.30.0 (FP8 + FP8 KV, triton linear backend, budget 256) and SGLang (FP8, chunk 256) are the same within noise on one L4
 #   (note 15: standard 0.861 +- 0.045 at U 320 vs 0.886 +- 0.021 at U 260). TensorRT-LLM is NVIDIA's own engine; on Ada it may have FP8
 #   GEMM / attention kernels the other two lack. Screen only: 1 seed, the two levels the others were measured at.

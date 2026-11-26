@@ -1,8 +1,8 @@
 """Does this container really give a 64 GB pinned host pool? (pre-flight of plan one-l4-hicache-64, GPU, ~3 min)
 
-    /opt/sglang/bin/python scripts/vendors/modal/hostmem_check.py --pin-gb 64 [--need-free-gb 90]
-    modal run scripts/vendors/modal/app.py::probe --engine "" --memory-gb 128 --minutes 8 \\
-        --cmd "/opt/sglang/bin/python scripts/vendors/modal/hostmem_check.py --pin-gb 64"
+    /opt/sglang/bin/python src/ops/modal/hostmem_check.py --pin-gb 64 [--need-free-gb 90]
+    modal run src/ops/modal/app.py::probe --engine "" --memory-gb 128 --minutes 8 \\
+        --cmd "/opt/sglang/bin/python src/ops/modal/hostmem_check.py --pin-gb 64"
 
 Prints MemTotal / MemAvailable (what the container sees), then allocates --pin-gb GB of PINNED (page-locked) host
 memory in 1 GB chunks, the way SGLang's HiCache does for `--hicache-size`, and prints seconds and GB/s. Exit 0 =

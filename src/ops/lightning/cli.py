@@ -1,12 +1,12 @@
-"""Lightning vendor CLI — the same six verbs as scripts/vendors/modal/cli.py.
+"""Lightning vendor CLI — the same six verbs as src/ops/modal/cli.py.
 
-    python scripts/vendors/lightning/cli.py setup                         env + models on the Studio (once)
-    python scripts/vendors/lightning/cli.py check                         GPU, versions, flags
-    python scripts/vendors/lightning/cli.py session --plan P[,P2] --session N[,N2] [--id ID] [--hours H]
+    python src/ops/lightning/cli.py setup                         env + models on the Studio (once)
+    python src/ops/lightning/cli.py check                         GPU, versions, flags
+    python src/ops/lightning/cli.py session --plan P[,P2] --session N[,N2] [--id ID] [--hours H]
         [--dry-run]                                   several plans = one GPU start; same --id = resume
-    python scripts/vendors/lightning/cli.py status                        Studio state
-    python scripts/vendors/lightning/cli.py stop                          stop the Studio
-    python scripts/vendors/lightning/cli.py score --run NAME            CPU scoring (HF runs repo, on Modal)
+    python src/ops/lightning/cli.py status                        Studio state
+    python src/ops/lightning/cli.py stop                          stop the Studio
+    python src/ops/lightning/cli.py score --run NAME            CPU scoring (HF runs repo, on Modal)
 
 Outputs: command output on stdout; `session` copies the run to results/runs-back/. `-n` prints the
 commands instead of running them. `session` needs scripts/ops/run_plan.sh (the plan driver); real runs start a
@@ -44,15 +44,15 @@ def score_args(a: argparse.Namespace) -> list[str]:
 def commands(a: argparse.Namespace) -> list[list[str]]:
     """The processes a verb runs, in order (pure: the tests read these, nothing is started)."""
     if a.verb == "setup":
-        return [on_studio(a.host, "bash scripts/vendors/lightning/setup_studio.sh")]
+        return [on_studio(a.host, "bash src/ops/lightning/setup_studio.sh")]
     if a.verb == "check":
-        return [on_studio(a.host, "PREFLIGHT_ONLY=1 bash scripts/vendors/lightning/smoke_test.sh")]
+        return [on_studio(a.host, "PREFLIGHT_ONLY=1 bash src/ops/lightning/smoke_test.sh")]
     if a.verb == "status":
         return [studio_py(a.studio, "status")]
     if a.verb == "stop":
         return [studio_py(a.studio, "stop")]
     if a.verb == "score":
-        modal = str(ROOT / "scripts/vendors/modal/cli.py")
+        modal = str(ROOT / "src/ops/modal/cli.py")
         return [[sys.executable, modal, "score", *score_args(a)]]
     raise ValueError(a.verb)
 
@@ -109,7 +109,7 @@ def main(argv: list[str] | None = None) -> int:
         import watch
 
         if a.print_only:
-            print("python scripts/vendors/lightning/watch.py", shlex.join(session_argv(a)))
+            print("python src/ops/lightning/watch.py", shlex.join(session_argv(a)))
             return 0
         return watch.main(session_argv(a))
     rc = 0

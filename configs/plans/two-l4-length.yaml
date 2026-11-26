@@ -1,6 +1,6 @@
 # Plan two-l4-length — G3 layout E4: two SGLang replicas behind a LENGTH-AWARE router: long prompts -> replica 0, short -> replica 1.
 # Run (Modal, 2 x L4 in ONE container; DO NOT start before the owner says so; ~3.4 h, see cost below):
-#   python scripts/vendors/modal/cli.py session --plan two-l4-length --session 15c --gpu L4:2 --hours 3.6
+#   python src/ops/modal/cli.py session --plan two-l4-length --session 15c --gpu L4:2 --hours 3.6
 #   cheaper first pass (1 seed, ~1.2 h): add  --env 'VALIDATE_REPEATS={"levels": [400, 520, 640, 800, 1100], "seeds": [1]}'
 #   other threshold:  --env 'VALIDATE_REPLICAS={"n": 2, "policy": "length_aware", "long_threshold_tokens": 4000}'
 # Why: note 11 §A: on one L4 the standard misses are TTFT, and short requests miss mostly when a 4-8k prompt prefill (~1-1.4 s) is in front of them

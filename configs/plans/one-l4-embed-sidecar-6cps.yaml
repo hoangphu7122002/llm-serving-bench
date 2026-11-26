@@ -4,7 +4,7 @@
 # BEFORE the run: the embedding model in the Volume of the account that runs it (cli.py stages it; the main account may need `app.py::setup --models qwen3-embedding-0.6b`, CPU, seconds).
 # Run (Modal, 1 x L4, detached; on the MAIN account, ~$1.36 left on 2026-10-15, so one run at a time, cap 0.6 h ~ $0.66):
 #   MODAL_TOKEN_ID / MODAL_TOKEN_SECRET of main in the environment, then
-#   python scripts/vendors/modal/cli.py session --plan one-l4-embed-sidecar-6cps --session 25f --gpu L4 --hours 0.6
+#   python src/ops/modal/cli.py session --plan one-l4-embed-sidecar-6cps --session 25f --gpu L4 --hours 0.6
 # Criteria (owner): LLM standard >= 0.886 (24a U=225 0.906 - 0.02; one seed, so read it against 24a's sd 0.017) AND embedding p95 <= 100 ms.
 # Memory split: as 25a / 25b (LLM 0.75, sidecar 0.12, sidecar started first; no VLM here).
 # Cost (estimate): ~0.4 h x $1.1/h ~ $0.45; cap 0.6 h. Laptop: keep it awake and the lid open (two runs were cancelled when it slept, note 26).

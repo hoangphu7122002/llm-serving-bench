@@ -12,14 +12,14 @@ from unittest.mock import MagicMock
 
 import pytest
 import yaml
-from script_loader import load_script
+from script_loader import load_ops, load_script
 
 from shared.config import load_experiment
 
 steps = load_script("ops/plan_steps")
-acc = load_script("vendors/modal/accounts")
+acc = load_ops("modal/accounts")
 cmp = load_script("analysis/hicache_compare")
-mem = load_script("vendors/modal/hostmem_check")
+mem = load_ops("modal/hostmem_check")
 
 ROOT = Path(__file__).parents[3]
 RADIX, HIC = steps.load_plan("one-l4-hicache-radix"), steps.load_plan("one-l4-hicache-64")
@@ -124,7 +124,7 @@ def app(monkeypatch):
     stub = MagicMock()
     stub.is_local.return_value = True
     monkeypatch.setitem(sys.modules, "modal", stub)
-    spec = importlib.util.spec_from_file_location("modal_app_hicache", ROOT / "scripts/vendors/modal/app.py")
+    spec = importlib.util.spec_from_file_location("modal_app_hicache", ROOT / "src/ops/modal/app.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -144,13 +144,13 @@ def test_check_with_memory_prints_what_the_container_sees(app):
 
 
 def load_modal_cli():
-    spec = importlib.util.spec_from_file_location("modal_cli_hicache", ROOT / "scripts/vendors/modal/cli.py")
+    spec = importlib.util.spec_from_file_location("modal_cli_hicache", ROOT / "src/ops/modal/cli.py")
     mod = importlib.util.module_from_spec(spec)
     path = list(sys.path)
     try:
         spec.loader.exec_module(mod)
     finally:
-        sys.path[:] = path  # cli.py puts scripts/vendors/modal first: `import cli` would find IT, not src/cli
+        sys.path[:] = path  # cli.py puts src/ops/modal first: `import cli` would find IT, not src/cli
     return mod
 
 

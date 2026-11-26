@@ -12,7 +12,7 @@ A Modal Server, not a Function: no request queue (the gateway has one; no contai
 (`min_containers`, adapters/modal_scaler.py). `max_containers` is the hard ceiling that holds even if the
 scaler misbehaves; `max_concurrency` = slots per replica is a second guard.
 Weights come from the Volume `bench-models` (filled once by
-scripts/vendors/modal/app.py::setup), so a cold start loads from the Volume, not from HuggingFace.
+src/ops/modal/app.py::setup), so a cold start loads from the Volume, not from HuggingFace.
 Operator knobs have no defaults: a missing env var fails at deploy time.
 """
 
@@ -35,12 +35,12 @@ SLOTS = int(os.environ.get("LLMEP_SLOTS", "8"))  # = max_inflight_per_replica of
 SCALEDOWN_S = int(os.environ.get("LLMEP_SCALEDOWN_S", "60"))
 SNAPSHOT = os.environ.get("LLMEP_SNAPSHOT", "0") == "1"  # GPU memory snapshot (alpha)
 PORT = 30000
-CPU, MEMORY_MB = 4.0, 16384  # like the runner of the earlier sessions (scripts/vendors/modal/app.py)
+CPU, MEMORY_MB = 4.0, 16384  # like the runner of the earlier sessions (src/ops/modal/app.py)
 # only the laptop needs the file (it is baked into the image at deploy); in the container this
 # module sits at /root/pool.py and has no repo around it
 _HERE = Path(__file__).resolve()
 REQUIREMENTS = (
-    _HERE.parents[3] / "scripts" / "vendors" / "modal" / "sglang-requirements.txt"
+    _HERE.parents[3] / "src" / "ops" / "modal" / "sglang-requirements.txt"
     if len(_HERE.parents) > 3
     else _HERE
 )

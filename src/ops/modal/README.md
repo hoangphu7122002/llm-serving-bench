@@ -6,7 +6,7 @@ the container, so billing always stops.
 **When to use:** multi-GPU (`--gpu L4:2`, `L4:4`) and CPU scoring; no persistent disk to pay for.
 
 ```
-python scripts/vendors/modal/cli.py <verb>          (or make session|score VENDOR=modal)
+python src/ops/modal/cli.py <verb>          (or make session|score VENDOR=modal)
   setup [--models qwen3-4b,qwen3-4b-fp8]          models → Volume bench-models (CPU, once)
   check [--gpu L4] [--engine sglang|vllm|all]     GPU, versions, flags (~1 min)
   session --plan P --session N --id ID [--gpu L4:2|L40S] [--hours 3] [--env KEY=VALUE …]

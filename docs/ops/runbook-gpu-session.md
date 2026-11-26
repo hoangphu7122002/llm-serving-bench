@@ -43,13 +43,13 @@ Budget: **30 free credits** (org pool). A Studio is bound to one cloud; scripts 
 ## 3. The session
 ```bash
 # laptop — S = --studio inference-devbox-gcp (or omit for the AWS default)
-python scripts/vendors/lightning/studio.py --studio inference-devbox-gcp start --machine CPU     # prepare: free/cheap
+python src/ops/lightning/studio.py --studio inference-devbox-gcp start --machine CPU     # prepare: free/cheap
 ssh -A inference-devbox-gcp                                                     # git pull, edit, setup_studio.sh
-python scripts/vendors/lightning/studio.py --studio inference-devbox-gcp stop                     # flush disk (~8 min) if big files changed
-python scripts/vendors/lightning/studio.py --studio inference-devbox-gcp start --machine L4       # GPU billing starts
-ssh inference-devbox-gcp 'cd ~/llm-serving-bench && tmux new -d -s run "bash scripts/vendors/lightning/smoke_test.sh 2>&1 | tee ~/run.log"'
+python src/ops/lightning/studio.py --studio inference-devbox-gcp stop                     # flush disk (~8 min) if big files changed
+python src/ops/lightning/studio.py --studio inference-devbox-gcp start --machine L4       # GPU billing starts
+ssh inference-devbox-gcp 'cd ~/llm-serving-bench && tmux new -d -s run "bash src/ops/lightning/smoke_test.sh 2>&1 | tee ~/run.log"'
 # …wait for the batch; copy results/ back (scp) or commit from the Studio (ssh -A for GitHub)
-python scripts/vendors/lightning/studio.py --studio inference-devbox-gcp stop                     # ALWAYS
+python src/ops/lightning/studio.py --studio inference-devbox-gcp stop                     # ALWAYS
 ```
 - The GPU-side scripts stage the venv (`stage_env.sh`) and run a **preflight** that aborts in seconds if the env is broken.
 - If something fails: fix on CPU, not on the GPU clock.
@@ -57,7 +57,7 @@ python scripts/vendors/lightning/studio.py --studio inference-devbox-gcp stop   
 
 ### The loop: a plan on a vendor
 
-A **plan** (`configs/plans/<plan>.yaml`) is a list of steps; a **vendor** (`scripts/vendors/<vendor>/`) is where it runs.
+A **plan** (`configs/plans/<plan>.yaml`) is a list of steps; a **vendor** (`src/ops/<vendor>/`) is where it runs.
 Every vendor has the same verbs (`cli.py`, README per vendor):
 
 | Verb | What | lightning | modal |
@@ -110,12 +110,12 @@ make score VENDOR=modal SESSION_NO=4 PLAN=quant-cache ID=<id>                   
 
 ## 4. New Studio from scratch
 ```bash
-python scripts/vendors/lightning/studio.py --studio <name> create --cloud GCP
-python scripts/vendors/lightning/studio.py --studio <name> start --machine CPU
+python src/ops/lightning/studio.py --studio <name> create --cloud GCP
+python src/ops/lightning/studio.py --studio <name> start --machine CPU
 set -a; source <(grep -E '^LIGHTNING_(USER_ID|API_KEY)=' .env); set +a       # personal key for ssh-gen
 .venv/bin/lightning ssh configure --name <name> --teamspace hoangphu7122002ai/inference-optimization-project
 ssh -A <name> 'ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts; git clone git@github.com:hoangphu7122002/llm-serving-bench.git'
-ssh <name> 'cd llm-serving-bench && SLIM=1 bash scripts/vendors/lightning/setup_studio.sh'    # venv + archive + study models
+ssh <name> 'cd llm-serving-bench && SLIM=1 bash src/ops/lightning/setup_studio.sh'    # venv + archive + study models
 ```
 
 ## 5. What is stored where
@@ -124,7 +124,7 @@ ssh <name> 'cd llm-serving-bench && SLIM=1 bash scripts/vendors/lightning/setup_
 | Code, scripts, configs, docs, small results | GitHub (`results/`) |
 | Secrets | `.env` (git-ignored) / platform secrets; read via `os.environ`, never printed |
 | SGLang venv | **archive only**: `~/cache/sglang-venv.tar.zst` (3.5 GB); staged to `/tmp` on GPU; `~/venvs/sglang` restored from it by `setup_studio.sh` when needed |
-| vLLM venv (plan `validate-vllm`, #7a) | **archive only**: `~/cache/vllm-venv.tar.zst`, built once on the Studio CPU (~15 min): `ssh inference-devbox-gcp 'cd llm-serving-bench && git pull --ff-only && ENGINE=vllm SLIM=1 bash scripts/vendors/lightning/setup_studio.sh'` (vllm 0.30.0, torch 2.13.0; staged to `/tmp/venvs/vllm`; without it that plan's validate step stops at once, the rest of the chain is not affected) |
+| vLLM venv (plan `validate-vllm`, #7a) | **archive only**: `~/cache/vllm-venv.tar.zst`, built once on the Studio CPU (~15 min): `ssh inference-devbox-gcp 'cd llm-serving-bench && git pull --ff-only && ENGINE=vllm SLIM=1 bash src/ops/lightning/setup_studio.sh'` (vllm 0.30.0, torch 2.13.0; staged to `/tmp/venvs/vllm`; without it that plan's validate step stops at once, the rest of the chain is not affected) |
 | Model weights | Studio disk `~/models/` — re-downloadable, never committed |
 | TRT-LLM engines | rebuilt by script (tied to GPU + TRT-LLM version), never committed |
 | Large logs / profiles | private HF dataset repo or Drive, never committed |
@@ -140,9 +140,9 @@ ssh <name> 'cd llm-serving-bench && SLIM=1 bash scripts/vendors/lightning/setup_
 
 | Need | Command | Time |
 |---|---|---|
-| Run on GPU | `bash scripts/vendors/lightning/stage_env.sh` (archive → `/tmp`, as always) | ~1 min |
-| venv on the Studio (to change deps) | `bash scripts/vendors/lightning/setup_studio.sh` (restores from the archive, then repacks if changed) | ~1 min |
-| Missing model | `bash scripts/vendors/lightning/setup_studio.sh` (default `MODELS` = the study models) or `MODELS="org/repo=dir"` | ~1–3 min / model |
+| Run on GPU | `bash src/ops/lightning/stage_env.sh` (archive → `/tmp`, as always) | ~1 min |
+| venv on the Studio (to change deps) | `bash src/ops/lightning/setup_studio.sh` (restores from the archive, then repacks if changed) | ~1 min |
+| Missing model | `bash src/ops/lightning/setup_studio.sh` (default `MODELS` = the study models) or `MODELS="org/repo=dir"` | ~1–3 min / model |
 | Missing random LoRAs | `scripts/data/make_random_lora.py` | seconds |
 | Studio lost entirely | §4 (fresh install ~15 min on free CPU) | ~20 min |
 

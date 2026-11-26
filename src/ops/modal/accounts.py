@@ -7,7 +7,7 @@
       MODAL_CREDIT_USD=30                  free credit per account per month (Starter plan; resets monthly)
       MODAL_RESERVE_USD=1                  never start a run that would leave less than this
 
-    python scripts/vendors/modal/accounts.py status     spend this month per account and which one runs next
+    python src/ops/modal/accounts.py status     spend this month per account and which one runs next
 
 Every account runs with spend limit $0, so Modal itself refuses work past the credit; this module avoids
 starting a run that would hit that wall: spent this month (`modal billing summary --json`, metered cost) +

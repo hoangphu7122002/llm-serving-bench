@@ -2,9 +2,9 @@
 
 from decimal import Decimal as D
 
-from script_loader import load_script
+from script_loader import load_ops
 
-acc = load_script("vendors/modal/accounts")
+acc = load_ops("modal/accounts")
 
 ENV = {
     "MODAL_ACCOUNTS": "main,backup",

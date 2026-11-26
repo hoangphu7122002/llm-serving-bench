@@ -1,6 +1,6 @@
 """GPU0 <-> GPU1 link probe for plan dynamo-a100 (step topo; runbook docs/ops/plans/dynamo-a100.md). Prints LINK <json>.
 
-    python scripts/vendors/dynamo/link_probe.py [--gib 1] [--nixl]
+    python src/ops/dynamo/link_probe.py [--gib 1] [--nixl]
 
 1. torch: can_device_access_peer both ways, copy bandwidth GPU0 -> GPU1 and back (GB/s, best of 5 copies of --gib GiB).
    NVLink on an A100 SXM board moves well over 100 GB/s per direction; PCIe 4.0 x16 at most ~25 GB/s. The topo step

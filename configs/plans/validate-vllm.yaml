@@ -1,7 +1,7 @@
 # Plan validate-vllm — vLLM 0.30.0 on the same model and load as validate-lpm (FP8 weights + FP8 KV, U = 450, real think time).
 # Run (last of the chain, one GPU start):  make session VENDOR=lightning PLAN=validate-pdmux,lora-r16-n16-zipf-triton,validate-vllm SESSION_NO=4j,6g,7a
 # ONE-TIME setup first, on the Studio (CPU, ~15 min, own venv + archive; SGLang's is not touched):
-#   ssh inference-devbox-gcp 'cd llm-serving-bench && git pull --ff-only && ENGINE=vllm SLIM=1 bash scripts/vendors/lightning/setup_studio.sh'
+#   ssh inference-devbox-gcp 'cd llm-serving-bench && git pull --ff-only && ENGINE=vllm SLIM=1 bash src/ops/lightning/setup_studio.sh'
 #   Without ~/cache/vllm-venv.tar.zst this plan's validate step stops at once with that command in its log (the other plans are not affected).
 # Why: every number so far is SGLang's. Is the engine itself a lever? vLLM serves the same checkpoint with the same FP8 KV, prefix cache and
 # chunked prefill (V1: always on; max-num-batched-tokens = the per-step token budget, decode tokens included, so 256 ~ SGLang's chunk 256).

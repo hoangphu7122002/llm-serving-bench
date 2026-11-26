@@ -51,13 +51,32 @@ llm-serving-bench/
 │   │                           #     adapters/{logprobs,gsm8k_data,pack}.py — quality pack: docs/ops/quality-pack.md
 │   ├── report/                 #   ⑤ one page per GPU session: domain.py (tables, verdicts) · adapters.py (figure, md)
 │   ├── shared/                 #   types.py (PURE: RequestRecord · SLO · …) · config.py · hf.py
-│   └── gateway/                #   replica router (G3, note 16): domain.py (policies round_robin · least_loaded ·
-│                               #     length_aware · prefix_hash · pd = prefill/decode disaggregation, note 17) ·
-│                               #     adapters.py (asyncio HTTP proxy, streams SSE; pd: SGLang bootstrap protocol);
-│                               #     vllm_pd.py (PURE: vLLM PD spec, --kv-transfer-config, bodies) · vllm_pd_proxy.py
-│                               #     (vLLM's PD flows: NIXL prefill-then-decode, Mooncake concurrent; note 19);
-│                               #     admission control (length_aware `admit`: per-group in-flight cap → 503 +
-│                               #     Retry-After, note 16 §9.2); later (F21c) routing by model / LoRA / session
+│   ├── gateway/                #   replica router (G3, note 16): domain.py (policies round_robin · least_loaded ·
+│   │                           #     length_aware · prefix_hash · pd = prefill/decode disaggregation, note 17) ·
+│   │                           #     adapters.py (asyncio HTTP proxy, streams SSE; pd: SGLang bootstrap protocol);
+│   │                           #     vllm_pd.py (PURE: vLLM PD spec, --kv-transfer-config, bodies) · vllm_pd_proxy.py
+│   │                           #     (vLLM's PD flows: NIXL prefill-then-decode, Mooncake concurrent; note 19);
+│   │                           #     admission control (length_aware `admit`: per-group in-flight cap → 503 +
+│   │                           #     Retry-After, note 16 §9.2); later (F21c) routing by model / LoRA / session
+│   └── ops/                    #   GPU-vendor code (was scripts/vendors/): everything that only makes sense on one GPU provider; SAME verbs in each cli.py:
+│       │                       #   run as scripts (not a package); science never imports ops (test_architecture)
+│       │                       #   setup · check · session --plan P --session N --id ID · status · stop · score
+│       ├── lightning/          #     Lightning AI Studio (VM + SSH, credits)
+│       │   ├── README.md       #       what · cost · when to use · commands
+│       │   ├── cli.py          #       the six verbs (`make session|dry|score VENDOR=lightning`)
+│       │   ├── watch.py        #       laptop: start Studio → `scripts/ops/run_plan.sh <plan>` in tmux → always stop
+│       │   ├── studio.py       #       create · status · start · switch · stop · exec
+│       │   ├── setup_studio.sh #       on a Studio (CPU): SGLang venv + models + venv archive; idempotent
+│       │   ├── stage_env.sh    #       on a GPU machine: extract the venv archive to local /tmp
+│       │   └── smoke_test.sh   #       on a GPU machine: preflight + docker GPU + server + bench_serving
+│       ├── dynamo/             #     NVIDIA Dynamo, any vendor (plan dynamo-a100): launch.sh (frontend + 2 vLLM workers =
+│       │                       #       one engine, kind dynamo) · scrape.py (/metrics → jsonl) · link_probe.py (GPU0↔GPU1, NIXL)
+│       └── modal/              #     Modal (serverless containers, per-second billing, $30/month credit)
+│           ├── README.md · cli.py   # the six verbs (`make session|score VENDOR=modal`)
+│           ├── app.py          #       image (pinned SGLang + vLLM venvs; gated trtllm / dynamo images) · volumes · setup / check / session
+│           │                   #       (same driver) · score (CPU: pull from the HF runs repo, score, push reports)
+│           ├── sglang-requirements.txt  # exact package versions of the Studio SGLang venv
+│           └── vllm-requirements.txt    # vllm 0.30.0 venv (uv pip compile; pins torch 2.13.0 like SGLang)
 │
 ├── tests/
 │   ├── unit/<area>/            # pure and fast (no processes, no network) — `make test`
@@ -100,25 +119,7 @@ llm-serving-bench/
 │   │   │                       #     cache configs, LoRA flags + FP8/bf16 LoRA preflight, time guards, dry-run configs,
 │   │   │                       #     resume-init after a preemption)
 │   │   └── spike.py · spike/   #     GPU session 1 spike · Modal probes (notes 34–38)
-│   ├── lessons_check.py        #   checks blog drafts in docs/lessons/
-│   └── vendors/                #   everything that only makes sense on one GPU provider; SAME verbs in each cli.py:
-│       │                       #   setup · check · session --plan P --session N --id ID · status · stop · score
-│       ├── lightning/          #     Lightning AI Studio (VM + SSH, credits)
-│       │   ├── README.md       #       what · cost · when to use · commands
-│       │   ├── cli.py          #       the six verbs (`make session|dry|score VENDOR=lightning`)
-│       │   ├── watch.py        #       laptop: start Studio → `scripts/ops/run_plan.sh <plan>` in tmux → always stop
-│       │   ├── studio.py       #       create · status · start · switch · stop · exec
-│       │   ├── setup_studio.sh #       on a Studio (CPU): SGLang venv + models + venv archive; idempotent
-│       │   ├── stage_env.sh    #       on a GPU machine: extract the venv archive to local /tmp
-│       │   └── smoke_test.sh   #       on a GPU machine: preflight + docker GPU + server + bench_serving
-│       ├── dynamo/             #     NVIDIA Dynamo, any vendor (plan dynamo-a100): launch.sh (frontend + 2 vLLM workers =
-│       │                       #       one engine, kind dynamo) · scrape.py (/metrics → jsonl) · link_probe.py (GPU0↔GPU1, NIXL)
-│       └── modal/              #     Modal (serverless containers, per-second billing, $30/month credit)
-│           ├── README.md · cli.py   # the six verbs (`make session|score VENDOR=modal`)
-│           ├── app.py          #       image (pinned SGLang + vLLM venvs; gated trtllm / dynamo images) · volumes · setup / check / session
-│           │                   #       (same driver) · score (CPU: pull from the HF runs repo, score, push reports)
-│           ├── sglang-requirements.txt  # exact package versions of the Studio SGLang venv
-│           └── vllm-requirements.txt    # vllm 0.30.0 venv (uv pip compile; pins torch 2.13.0 like SGLang)
+│   └── lessons_check.py        #   checks blog drafts in docs/lessons/
 │
 ├── results/
 │   ├── runs.csv                # run index: one row per run

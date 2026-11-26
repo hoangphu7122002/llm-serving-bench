@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # S1 smoke test — run ON the Studio after switching to a GPU machine. ~5–10 min on L4.
 #
-#   bash scripts/vendors/lightning/smoke_test.sh                        # Qwen2.5-0.5B
-#   MODEL=~/models/qwen2.5-1.5b-instruct bash scripts/vendors/lightning/smoke_test.sh
+#   bash src/ops/lightning/smoke_test.sh                        # Qwen2.5-0.5B
+#   MODEL=~/models/qwen2.5-1.5b-instruct bash src/ops/lightning/smoke_test.sh
 #
 # Cases (see docs/plan/roadmap.md S1):
 #   1. nvidia-smi — driver new enough for torch cu130 (>= 580)? aborts if not
@@ -19,7 +19,7 @@ cd "$(dirname "$0")/../../.."
 
 MODEL="${MODEL:-$HOME/models/qwen2.5-0.5b-instruct}"
 # local-disk copy of the venv (fast imports, see stage_env.sh); fall back to the synced venv (slow first import)
-PY="${PY:-$(bash scripts/vendors/lightning/stage_env.sh || echo "$HOME/venvs/sglang/bin/python")}"
+PY="${PY:-$(bash src/ops/lightning/stage_env.sh || echo "$HOME/venvs/sglang/bin/python")}"
 PORT="${PORT:-30000}"
 # FlashInfer (SGLang's default attention) JIT-compiles kernels with nvcc, which the Studio doesn't have → use
 # Triton kernels (compiled by Triton's bundled ptxas). Override e.g. SERVER_ARGS="" to try the defaults.

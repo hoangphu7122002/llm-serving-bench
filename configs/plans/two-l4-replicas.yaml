@@ -1,6 +1,6 @@
 # Plan two-l4-replicas — G3 layout E2: TWO independent SGLang replicas (one per L4, CUDA_VISIBLE_DEVICES) behind the replica router, round robin.
 # Run (Modal, 2 x L4 in ONE container; DO NOT start before the owner says so; ~3.4 h, see cost below):
-#   python scripts/vendors/modal/cli.py session --plan two-l4-replicas --session 15a --gpu L4:2 --hours 3.6
+#   python src/ops/modal/cli.py session --plan two-l4-replicas --session 15a --gpu L4:2 --hours 3.6
 #   cheaper first pass (1 seed, ~1.2 h): add  --env 'VALIDATE_REPEATS={"levels": [400, 520, 640, 800, 1100], "seeds": [1]}'
 # Why: roadmap G3 "TP vs replicas" (technique 11) and RQ "how many users do 2 L4 serve at the SLO, which layout". Design + hypotheses: docs/notes/16.
 #   Same engine config as the best 1xL4 config (FP8 weights + FP8 KV, chunked-prefill-size 256, #4's winner), so the only change is the layout.

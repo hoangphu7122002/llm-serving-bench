@@ -2,7 +2,7 @@
 # G3 on 4 x L4, 2 long + 2 short replicas (variant of four-l4-length = B; B at U=800 smoke 18s: standard 0.883, long replica saturated, note 16 §9.1/§9.3).
 # SCREEN first (1 level, 1 seed, ~$1.3): --env 'VALIDATE_SEARCH={"start": 800, "max_users": 800, "rel_tol": 0.25, "tiers": ["standard"]}'; search only if standard >= B + 0.05 (0.93).
 # Run (Modal, 4 x L4 in ONE container; ~1.1 h of GPU, cap 1.8 h):
-#   python scripts/vendors/modal/cli.py session --plan four-l4-length-2x2 --session 18e --gpu L4:4 --hours 1.0
+#   python src/ops/modal/cli.py session --plan four-l4-length-2x2 --session 18e --gpu L4:4 --hours 1.0
 #   --hours 1.0 for every 4 x L4 run (Modal preempted a 4-GPU container once; a restart needs time). Load generator: add
 #   --env VALIDATE_WORKERS=4 (4 client processes, one core each; same users as 1 process, note 16 §9.4) when client lag
 #   p99 nears 50 ms (18e: 42.6 ms at U=800).

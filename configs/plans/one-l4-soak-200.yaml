@@ -8,7 +8,7 @@
 #   validate/levels/smi_U=200.rep1.parquet (VALIDATE_TELEMETRY=1, Step 187), the level json for the whole-hour attainment.
 # Run (ngocle Modal profile; plain shell without .env tokens exported: MODAL_TOKEN_* in the env beat the profile):
 #   ID=$(date +%Y%m%d-%H%M); env -u MODAL_TOKEN_ID -u MODAL_TOKEN_SECRET MODAL_PROFILE=ngocle-31211022553 \
-#     modal run --detach scripts/vendors/modal/app.py::session --plan one-l4-soak-200 --session-no 34b --session-id $ID \
+#     modal run --detach src/ops/modal/app.py::session --plan one-l4-soak-200 --session-no 34b --session-id $ID \
 #     --gpu L4 --hours 1.4 --env-json '{}'
 # Cost (Modal L4 0.80 USD/h + 4 CPU + 16 GiB = ~1.12 USD/h): container ~2 min + SGLang start ~3 + warm-up 0.5 + 60 + drain ~1 +
 #   report / push ~3 = ~1.17 h = ~1.3 USD expected; hard stop --hours 1.4 = 1.57 USD at most. Deadline guard: the level starts only

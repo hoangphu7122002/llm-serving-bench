@@ -14,17 +14,17 @@ from unittest.mock import MagicMock
 
 import pytest
 import yaml
-from script_loader import load_script
+from script_loader import load_ops, load_script
 
 from measure.adapters.engine import build_command
 from shared.config import load_experiment
 
 steps = load_script("ops/plan_steps")
-acc = load_script("vendors/modal/accounts")
+acc = load_ops("modal/accounts")
 cmp = load_script("analysis/dynamo_compare")
 
 ROOT = Path(__file__).parents[3]
-MODAL = ROOT / "scripts" / "vendors" / "modal"
+MODAL = ROOT / "src" / "ops" / "modal"
 BASE = yaml.safe_load(
     (ROOT / "results/runs/20261009-1254_session4_quant-cache/configs/capacity-best.yaml").read_text()
 )
@@ -268,7 +268,7 @@ def test_dynamo_preset_is_a_launcher_formatted_with_python_port_and_model():
     cmd = build_command(preset, "/opt/dynamo/bin/python", "/models/m", 8000, {"layout": "disagg"})
     assert cmd[:8] == [
         "bash",
-        "scripts/vendors/dynamo/launch.sh",
+        "src/ops/dynamo/launch.sh",
         "--python",
         "/opt/dynamo/bin/python",
         "--port",
@@ -278,7 +278,7 @@ def test_dynamo_preset_is_a_launcher_formatted_with_python_port_and_model():
     ]
     assert cmd[cmd.index("--layout") + 1] == "disagg" and cmd[cmd.index("--router") + 1] == "kv"
     assert cmd[cmd.index("--served-model-name") + 1] == "default"
-    launch = (ROOT / "scripts/vendors/dynamo/launch.sh").read_text()
+    launch = (ROOT / "src/ops/dynamo/launch.sh").read_text()
     for flag in preset["args"]:  # every preset flag is one the launcher parses
         assert f"--{flag})" in launch
 
@@ -332,7 +332,7 @@ def test_dynamo_compare_splits_queue_prefill_and_transfer_inside_the_window():
 
 
 def test_scraper_keeps_only_the_named_series():
-    scrape = load_script("vendors/dynamo/scrape")
+    scrape = load_ops("dynamo/scrape")
     text = '# HELP x\nvllm:request_queue_time_seconds_sum 1\nvllm:request_queue_time_seconds_bucket{le="1"} 1\nvllm:other 2\ndynamo_frontend_queued_requests 3\n'
     assert scrape.keep(text) == ["vllm:request_queue_time_seconds_sum 1", "dynamo_frontend_queued_requests 3"]
 

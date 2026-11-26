@@ -2043,3 +2043,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **Did:** `config/` → `configs/` (pure `git mv`, then references). New `configs/base.yaml` holds the experiment defaults (model `qwen3-4b`, engine `sglang-default`, `engine_args: {}`, prompts `corpus`, seed 0: keys whose absence already meant these values). `shared.config.load_experiment` merges an experiment on top of it; every reader of an experiment uses it (`cli.run/capacity/probe/best_case/pd_debug/pd_vllm_matrix`, `closed_loop`, `plan_steps`). The 26 experiment files drop 76 lines equal to the base; each loads to exactly base + its old content (checked by script). Full configs in run folders read unchanged.
 - **Checked:** `make lint` (only the 2 old E501), full `pytest tests` 993 passed (unit, architecture, integration with the dry run of every plan).
 - **Not done:** plans stay flat in `configs/plans/` (looked up by name in three places); `workloads/specs/` stays (paths are stored in old run configs that later plans reuse).
+
+## Step 204 — Repo layout like law-rag, part 3a: vendors → `src/ops/` (2026-11-26)
+
+- **Did:** `scripts/vendors/{lightning,modal,dynamo}` → `src/ops/` (pure `git mv`, then references: Makefile, plans, steps, docs, tests, `endpoint/deploy/modal/pool.py`). Same depth, so every `parents[N]` stays. `tests/test_architecture.py` gains the law-rag rule: `ops` may import anything, nothing else may import `ops`. Tests load vendor scripts with `load_ops(...)`.
+- **Next:** part 3b flat class-per-file packages, part 3c `endpoint/` → `src/serve` + `docker/`.
+

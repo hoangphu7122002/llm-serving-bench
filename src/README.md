@@ -27,3 +27,6 @@ Inside every feature the same two layers (rules enforced by `tests/test_architec
 
 Reading one feature = open its folder: `domain` first (the rules), then `adapters` (how data gets in and out),
 then its test in `tests/unit/<area>/`.
+
+`ops/` — GPU-vendor code (Lightning, Modal, Dynamo), run as scripts, not imported. Science code never imports `ops`
+(`tests/test_architecture.py`).

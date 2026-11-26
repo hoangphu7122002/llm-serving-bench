@@ -5,9 +5,9 @@
 **When to use:** default for 1×L4 runs and all CPU prep (setup, models). Multi-GPU → modal.
 
 ```
-python scripts/vendors/lightning/cli.py <verb>      (or make session|dry|score VENDOR=lightning, make studio-*)
+python src/ops/lightning/cli.py <verb>      (or make session|dry|score VENDOR=lightning, make studio-*)
   setup                               env + models on the Studio (once; Studio running, CPU is enough);
-                                      vLLM venv instead: ENGINE=vllm SLIM=1 bash scripts/vendors/lightning/setup_studio.sh
+                                      vLLM venv instead: ENGINE=vllm SLIM=1 bash src/ops/lightning/setup_studio.sh
   check                               GPU, versions, flags (needs the GPU machine)
   session --plan P --session N --id ID [--hours 5.5] [--dry-run]
                                       start L4 → run_plan.sh <plan> in tmux → poll DONE/FAILED

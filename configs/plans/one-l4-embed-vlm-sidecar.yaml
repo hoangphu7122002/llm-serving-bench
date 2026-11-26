@@ -4,9 +4,9 @@
 #   image (1024 image tokens) + a 200-token text, 300 streamed answer tokens. 0.05/s is an ASSUMPTION (rare use): no published share of
 #   image-bearing requests was found for an internal assistant. Note 26.
 # BEFORE the run (CPU only, ~6 GB into the models Volume, ~2 min; the embedding model is there since 25a):
-#   MODAL_TOKEN_ID=... modal run scripts/vendors/modal/app.py::setup --models qwen3-vl-4b-fp8
+#   MODAL_TOKEN_ID=... modal run src/ops/modal/app.py::setup --models qwen3-vl-4b-fp8
 # Run (Modal, 1 x L4, detached):
-#   python scripts/vendors/modal/cli.py session --plan one-l4-embed-vlm-sidecar --session 25c --gpu L4 --hours 1.2
+#   python src/ops/modal/cli.py session --plan one-l4-embed-vlm-sidecar --session 25c --gpu L4 --hours 1.2
 # Baselines (NOT re-measured), U=225, 3 seeds: 24a LLM alone 0.906 +- 0.017; 25a LLM + embedding 0.904 +- 0.019 (embedding p95 54-63 ms).
 # Criteria (owner): LLM standard mean >= 0.884 (25a 0.904 - 0.02; read it against 25a's sd 0.019) AND embedding p95 <= 100 ms in every repeat
 #   AND VLM attainment (TTFT <= 2 s and TPOT <= 50 ms) >= 0.90 in every repeat (levels/sidecar/rep<seed>_U=225.{embed,vlm}.json). ~30 VLM

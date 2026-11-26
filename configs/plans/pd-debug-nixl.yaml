@@ -1,10 +1,10 @@
 # Plan pd-debug-nixl — the PD debug matrix (note 18) with NIXL (UCX) as the KV transfer backend instead of Mooncake TCP.
 # NIXL is the only workaround the community reported for our exact error (sglang #23272: "--disaggregation-transfer-backend
-#   nixl fixed it"). Needs the nixl wheels in the SGLang venv (image change, scripts/vendors/modal/app.py: a late,
+#   nixl fixed it"). Needs the nixl wheels in the SGLang venv (image change, src/ops/modal/app.py: a late,
 #   non-failing layer `uv pip install --no-deps nixl==1.5.0 nixl-cu12==1.5.0 nixl-cu13==1.5.0`).
 # GATE (owner approves each): 1) image rebuild = the next `modal run` of anything (that layer only, CPU, ~1-2 min);
-#   2) python scripts/vendors/modal/cli.py check --gpu L4:2  must print "nixl ok" (~$0.05); only then:
-#   python scripts/vendors/modal/cli.py session --plan pd-debug-nixl --session 16c --gpu L4:2 --hours 0.4
+#   2) python src/ops/modal/cli.py check --gpu L4:2  must print "nixl ok" (~$0.05); only then:
+#   python src/ops/modal/cli.py session --plan pd-debug-nixl --session 16c --gpu L4:2 --hours 0.4
 #   (a variant whose `nixl._api` does not import is SKIPPED with the import error, it never crashes the run)
 # Same probes, same engine config and same "not the measured config" caveats as pd-debug (16b): --disable-decode-cuda-graph --disable-prefill-cuda-graph,
 #   max-running-requests 128. UCX inside the Modal gVisor sandbox: shared-memory / CUDA-IPC transports may be refused, so

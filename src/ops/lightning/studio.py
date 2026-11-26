@@ -4,12 +4,12 @@ Authenticates with LIGHTNING_PROJECT_KEY from .env (teamspace-scoped, budget-cap
 docs/ADR/0001-project-key-for-automation.md). Studio/teamspace names come from .env with defaults.
 
 Usage:
-    python scripts/vendors/lightning/studio.py [--studio NAME] status  # default studio from .env / DEFAULTS
-    python scripts/vendors/lightning/studio.py --studio inference-devbox-gcp create --cloud GCP  # new Studio
-    python scripts/vendors/lightning/studio.py start [--machine L4]   # costs credits while running
-    python scripts/vendors/lightning/studio.py switch CPU             # change machine, keep disk
-    python scripts/vendors/lightning/studio.py stop
-    python scripts/vendors/lightning/studio.py exec "nvidia-smi"
+    python src/ops/lightning/studio.py [--studio NAME] status  # default studio from .env / DEFAULTS
+    python src/ops/lightning/studio.py --studio inference-devbox-gcp create --cloud GCP  # new Studio
+    python src/ops/lightning/studio.py start [--machine L4]   # costs credits while running
+    python src/ops/lightning/studio.py switch CPU             # change machine, keep disk
+    python src/ops/lightning/studio.py stop
+    python src/ops/lightning/studio.py exec "nvidia-smi"
 
 Outputs: human-readable status / command output on stdout. Never prints secrets.
 """

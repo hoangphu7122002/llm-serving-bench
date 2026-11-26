@@ -76,9 +76,9 @@ Rate 30a: 0.000541667 + 4 x 0.0000131 + 16 x 0.00000222 = 0.00062959 USD/s = **2
 
 1. Laptop, free: `make lint` · `make test` · `make dry PLAN=trtllm-l40s SESSION_NO=30a` · `make dry PLAN=trtllm-l40s-host SESSION_NO=30b` (the PR did these).
    `grep -A4 engine_args results/runs/dry-*_session30b_*/configs/validation.yaml` shows `host_cache_size: 68719476736`.
-2. Credit: Modal usage page >= 5 USD left on the account that will run (`python scripts/vendors/modal/accounts.py status`); `cli.py status` shows nothing running.
+2. Credit: Modal usage page >= 5 USD left on the account that will run (`python src/ops/modal/accounts.py status`); `cli.py status` shows nothing running.
 3. **Image + versions + flags on an L40S** (~2 min, ~0.1 USD; first call on an account pulls the NGC image):
-   `python scripts/vendors/modal/cli.py check --engine trtllm --gpu L40S` — expect `NVIDIA L40S`, `tensorrt_llm 1.3.0rc29`, `trtllm import ok`,
+   `python src/ops/modal/cli.py check --engine trtllm --gpu L40S` — expect `NVIDIA L40S`, `tensorrt_llm 1.3.0rc29`, `trtllm import ok`,
    every `trtllm flag --… ok`, `bench venv ok`, `/models` lists `qwen3-4b-instruct-2507-fp8` and `qwen3-4b-instruct-2507`. Any MISSING = stop.
 4. Ask the owner: estimate above, run > 20 min (AGENTS.md cost rule). 30b is a second, separate approval after 30a's result.
 
@@ -86,17 +86,17 @@ Rate 30a: 0.000541667 + 4 x 0.0000131 + 16 x 0.00000222 = 0.00062959 USD/s = **2
 
 ```bash
 ID=$(date +%Y%m%d-%H%M)
-python scripts/vendors/modal/cli.py session --plan trtllm-l40s --session 30a --id $ID --gpu L40S --image trtllm --hours 1.1
+python src/ops/modal/cli.py session --plan trtllm-l40s --session 30a --id $ID --gpu L40S --image trtllm --hours 1.1
 # only after 30a passed (smoke ok, U 1350 standard >= 0.80); if 30a's smoke fell back to bf16 add --env VALIDATE_MODEL=qwen3-4b
-python scripts/vendors/modal/cli.py session --plan trtllm-l40s-host --session 30b --id $ID --gpu L40S --image trtllm --hours 0.8
-python scripts/vendors/modal/cli.py status        # `stop` ends everything
+python src/ops/modal/cli.py session --plan trtllm-l40s-host --session 30b --id $ID --gpu L40S --image trtllm --hours 0.8
+python src/ops/modal/cli.py status        # `stop` ends everything
 ```
 
 First 10 minutes of 30a (Modal log / `session.log`): `record ok`; `smoke.json` `ok: true`, `model: qwen3-4b-fp8`, `tpot_s` (vLLM single stream on L4 was ~0.023 s;
 the L40S should be lower); `validate/engine_cmd.txt` has `--max_num_tokens 256`; `server.log` names the KV pool size (compare with SGLang's 521,720 tokens).
 30b: `validate/server.trtllm-options.yaml` has `host_cache_size: 68719476736`; `server.log` mentions the secondary / host pool (grep -i "host\|secondary").
 
-Stop rules (any one = `python scripts/vendors/modal/cli.py stop` now, then diagnose; never re-run the same id blindly):
+Stop rules (any one = `python src/ops/modal/cli.py stop` now, then diagnose; never re-run the same id blindly):
 - **Smoke gate fired** (automatic): `smoke.json` `gate` = single-stream TPOT > 50 ms. The validate step skips itself; the run ends with report / push (~12 min, ~0.45 USD).
   Do NOT run 30b. Record "TRT-LLM on L40S: TPOT x ms single stream" in note 22.
 - **U 1350 standard < 0.80** after its level (~20 min in; both baselines are 0.98 there): owner's call to stop. 1518 / 1687 can only be lower.

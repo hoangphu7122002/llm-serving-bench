@@ -2,8 +2,8 @@
 # disaggregated (1 prefill + 1 decode, KV over NIXL), aggregated with round-robin; same trace, same levels, ONE container.
 # Runbook (gates, stop rules, cost, what the result can and cannot say): docs/ops/plans/dynamo-a100.md.
 # DO NOT run before the owner says so. Gate first (~3 min, ~0.3 USD), it prints the NVLink verdict and a NIXL WRITE:
-#   python scripts/vendors/modal/cli.py check --engine dynamo --gpu A100-80GB:2
-# Run:  python scripts/vendors/modal/cli.py session --plan dynamo-a100 --session 31a --gpu A100-80GB:2 --image dynamo --hours 1.5
+#   python src/ops/modal/cli.py check --engine dynamo --gpu A100-80GB:2
+# Run:  python src/ops/modal/cli.py session --plan dynamo-a100 --session 31a --gpu A100-80GB:2 --image dynamo --hours 1.5
 # Steps: topo (FIRST: prints `nvidia-smi topo -m`, `nvidia-smi nvlink -s`, a copy-bandwidth + NIXL probe → topo.json; no NVLink or unknown
 #          = the step fails and every later measuring step skips itself: the run ends after the reports, ~5 min of GPU)
 #        record (versions, `--help` flags of dynamo.frontend / dynamo.vllm)

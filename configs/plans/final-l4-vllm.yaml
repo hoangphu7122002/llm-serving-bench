@@ -16,7 +16,7 @@
 # Reused (not measured again): #4's winner config and env (VALIDATE_FROM). Not reused: single-run levels of notes 10 / 11 (kept apart on purpose:
 #   the error bar is these 3 repeats only).
 # vLLM: engine preset configs/engines/vllm-default.yaml; --linear-backend triton = real FP8 GEMMs on the L4 (note 09: Marlin was #7a's loss). Cold start ~7 min
-#   + venv stage ~2 min (setup: ENGINE=vllm SLIM=1 bash scripts/vendors/lightning/setup_studio.sh).
+#   + venv stage ~2 min (setup: ENGINE=vllm SLIM=1 bash src/ops/lightning/setup_studio.sh).
 # Expected GPU time ~1.4 h ~ 1.1 credits (Lightning L4, 0.79/h) for this plan alone; both plans in one start ~2.9 h ~ 2.3 credits.
 # Risks: an edge is a knife edge (U 320 / 615 were measured once): a "fails" verdict is information, not a bug; if the load generator lags at U 615
 #   the report warns (TTFT / TPOT then include client delay); vLLM's cold start is longer and less predictable than SGLang's (time_cap_h has room for it);

@@ -1,6 +1,6 @@
 # Chapter 9 fact-check (2026-10-23)
 
-Sources: `docs/reports/final-capacity-summary.md` (FCS), `results-slo-table.md` (SLO), `autoscale-sim.md`, notes 06, 10, 12, 14, 15, 16, 21, 22, 38, 39, CHANGELOG step 152, `docs/report/figures/data/ch09-*.csv` (recomputed from level files), `workloads/specs/assistant-mix*.yaml`, `docs/ops/runbook-gpu-session*.md`, `scripts/vendors/modal/app.py`. Cross-chapter: Ch1, 3, 5 (this branch), Ch4 (report-ch04b), Ch6 (report-ch06b), Ch8 (report-ch08b).
+Sources: `docs/reports/final-capacity-summary.md` (FCS), `results-slo-table.md` (SLO), `autoscale-sim.md`, notes 06, 10, 12, 14, 15, 16, 21, 22, 38, 39, CHANGELOG step 152, `docs/report/figures/data/ch09-*.csv` (recomputed from level files), `workloads/specs/assistant-mix*.yaml`, `docs/ops/runbook-gpu-session*.md`, `src/ops/modal/app.py`. Cross-chapter: Ch1, 3, 5 (this branch), Ch4 (report-ch04b), Ch6 (report-ch06b), Ch8 (report-ch08b).
 
 | Claim | Source | Result |
 |---|---|---|

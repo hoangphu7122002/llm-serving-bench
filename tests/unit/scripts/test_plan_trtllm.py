@@ -12,7 +12,7 @@ from script_loader import load_script
 
 ROOT = Path(__file__).parents[3]
 steps = load_script("ops/plan_steps")
-MODAL = ROOT / "scripts" / "vendors" / "modal"
+MODAL = ROOT / "src" / "ops" / "modal"
 
 
 def test_plan_screens_the_vllm_edge_levels_with_seed_1_on_the_same_config():
@@ -108,7 +108,7 @@ def test_validate_and_record_only_change_for_a_smoke_file_or_a_trtllm_engine():
 
 
 def test_lightning_setup_has_a_separate_non_failing_trtllm_stage():
-    s = (ROOT / "scripts" / "vendors" / "lightning" / "setup_studio.sh").read_text()
+    s = (ROOT / "src" / "ops" / "lightning" / "setup_studio.sh").read_text()
     assert "sglang | vllm | trtllm)" in s and 'TRTLLM_VERSION="${TRTLLM_VERSION:-1.3.0rc29}"' in s
     assert "download.pytorch.org/whl/cu130" in s and "libopenmpi-dev" in s
     assert "trtllm install FAILED" in s and "exit 3" in s

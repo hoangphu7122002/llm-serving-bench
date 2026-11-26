@@ -3,7 +3,7 @@
 # runbook docs/ops/plans/dynamo-a100.md). Started by measure/adapters/engine.py (preset configs/engines/dynamo-vllm.yaml, kind dynamo)
 # in its own process group: stopping the engine kills this script AND every child below (SIGTERM to the group).
 #
-#   bash scripts/vendors/dynamo/launch.sh --python PY --port P --model PATH [--layout agg|disagg] [--router kv|round-robin]
+#   bash src/ops/dynamo/launch.sh --python PY --port P --model PATH [--layout agg|disagg] [--router kv|round-robin]
 #        [--served-model-name default] [--block-size 64] [--max-num-batched-tokens 256] [--prefill-max-num-batched-tokens 2048]
 #        [--gpu-memory-utilization 0.90] [--max-model-len 32768] [--kv-connector NixlConnector] [--metrics-every-s 5]
 #
@@ -82,7 +82,7 @@ else
     --kv-transfer-config "{\"kv_connector\":\"$CONNECTOR\",\"kv_role\":\"kv_producer\"}" --kv-events-config "$(events $((PORT + 12)))"
 fi
 run frontend -- "$PY" -m dynamo.frontend --http-port "$PORT" --router-mode "$ROUTER" --discovery-backend file
-run scrape -- "$PY" scripts/vendors/dynamo/scrape.py --every-s "$EVERY" --out "$OUT" \
+run scrape -- "$PY" src/ops/dynamo/scrape.py --every-s "$EVERY" --out "$OUT" \
   "frontend=http://127.0.0.1:$PORT/metrics" "gpu0=http://127.0.0.1:$((PORT + 1))/metrics" \
   "gpu1=http://127.0.0.1:$((PORT + 2))/metrics"
 echo "[launch] layout=$LAYOUT router=$ROUTER port=$PORT metrics=$OUT discovery=$DYN_FILE_KV"

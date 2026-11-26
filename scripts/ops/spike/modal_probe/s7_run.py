@@ -22,7 +22,7 @@ from pathlib import Path
 import httpx
 
 ROOT = Path(__file__).resolve().parents[4]
-sys.path.insert(0, str(ROOT / "scripts" / "vendors" / "modal"))
+sys.path.insert(0, str(ROOT / "src" / "ops" / "modal"))
 import accounts  # noqa: E402
 
 HERE = Path(__file__).resolve().parent

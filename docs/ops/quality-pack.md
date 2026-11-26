@@ -87,7 +87,7 @@ they are in the HF runs repo `hoangphu7122002ai/llm-serving-bench-runs` under `r
 (`scripts/data/data_hub.py push-run`; `<session>/HF.txt` points there). Score without a GPU:
 
 ```bash
-modal run scripts/vendors/modal/app.py::score --session runs/<name> --reference base   # pull → score → push reports
+modal run src/ops/modal/app.py::score --session runs/<name> --reference base   # pull → score → push reports
 # or on the laptop:
 make runs-pull SESSION=runs/<name> ARGS="--include 'quality/raw/*' '*.answers.parquet' '*.canary.jsonl'"
 make quality ARGS="score --raw-dir results/runs/<name>/quality/raw --out results/runs/<name>/report/quality.md"

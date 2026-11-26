@@ -2,7 +2,7 @@
 # G3 on 4 x L4, 2 long + 2 short replicas (variant of four-l4-length = B; B at U=800 smoke 18s: standard 0.883, long replica saturated, note 16 §9.1/§9.3).
 # SEEDS (this plan): the best 4 x L4 layout (2 long + 2 short, threshold 3000) at U=1200 with seeds 2 and 3; seed 1 is session 18g (same config), so 18g + this run = 3 seeds. Use --hours 1.0 and --env VALIDATE_WORKERS=4. The edge rule: mean - sd >= 0.90.
 # Run (Modal, 4 x L4 in ONE container; ~1.1 h of GPU, cap 1.8 h):
-#   python scripts/vendors/modal/cli.py session --plan four-l4-length-2x2-seeds --session 18l --gpu L4:4 --hours 1.0
+#   python src/ops/modal/cli.py session --plan four-l4-length-2x2-seeds --session 18l --gpu L4:4 --hours 1.0
 #   --hours 1.0 for every 4 x L4 run (Modal preempted a 4-GPU container once; a restart needs time). Load generator: add
 #   --env VALIDATE_WORKERS=4 (4 client processes, one core each; same users as 1 process, note 16 §9.4) when client lag
 #   p99 nears 50 ms (18e: 42.6 ms at U=800).

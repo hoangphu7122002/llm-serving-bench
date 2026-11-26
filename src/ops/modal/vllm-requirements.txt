@@ -2,7 +2,7 @@
 # ENGINE=vllm setup_studio.sh on the Studio). Generated 2026-10-11, no GPU needed:
 #   printf 'vllm==0.30.0\nhuggingface_hub\n' > v.in
 #   uv pip compile --python-platform x86_64-unknown-linux-gnu --python-version 3.12 --prerelease=allow \
-#     --no-annotate --no-header v.in -o scripts/vendors/modal/vllm-requirements.txt
+#     --no-annotate --no-header v.in -o src/ops/modal/vllm-requirements.txt
 # NOT the Studio's own freeze (the Studio venv was never frozen): vllm / torch / flashinfer are the Studio's pins,
 # the transitive packages are what PyPI resolved on that date. Regenerate with the same command to bump.
 agent-detector==2.0.0

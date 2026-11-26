@@ -1,14 +1,14 @@
 """Laptop side of a lightning GPU session: start the L4 Studio, run plan(s), and ALWAYS stop the Studio.
 
-    python scripts/vendors/lightning/watch.py --plan quant-cache --session 4 --id 20261010-0900
+    python src/ops/lightning/watch.py --plan quant-cache --session 4 --id 20261010-0900
         [--hours H] [--studio NAME] [--host ALIAS] [--dest DIR] [--driver PATH]
-    python scripts/vendors/lightning/watch.py --plan quant-cache,int4 --session 4,4c   # ONE GPU start
-    python scripts/vendors/lightning/watch.py --plan quant-cache --session 4 --dry-run  # no Studio
+    python src/ops/lightning/watch.py --plan quant-cache,int4 --session 4,4c   # ONE GPU start
+    python src/ops/lightning/watch.py --plan quant-cache --session 4 --dry-run  # no Studio
 
 Resume an interrupted session: run it again with the SAME --id (and plans / numbers). The run dirs are the
 same, so every plan driver skips its finished steps (.done/<step>) and resumable steps go on.
 
-Normally called through `python scripts/vendors/lightning/cli.py session …` (or `make session`).
+Normally called through `python src/ops/lightning/cli.py session …` (or `make session`).
 
 Flow: start L4 → `ssh -A` sync to origin/main (fail → stop) → the chain script in tmux: each plan in order,
 `bash scripts/ops/run_plan.sh <plan>` with env SESSION_ID / SESSION_NO / SESSION_DIR / SESSION_LOG /
@@ -49,7 +49,7 @@ MACHINE = "L4"
 DEFAULT_STUDIO = (
     "inference-devbox-gcp"  # same as the Makefile's STUDIO ?=; studio.py's own default is deleted
 )
-HERE = Path(__file__).resolve().parent  # scripts/vendors/lightning
+HERE = Path(__file__).resolve().parent  # src/ops/lightning
 ROOT = HERE.parents[2]
 # = the heavy-output patterns of .gitignore: they live in the HF runs repo (scripts/data/data_hub.py)
 HEAVY = [

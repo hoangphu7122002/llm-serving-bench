@@ -1,4 +1,4 @@
-"""scripts/vendors/dynamo/launch.sh through measure.adapters.engine (preset dynamo-vllm, kind dynamo), with a
+"""src/ops/dynamo/launch.sh through measure.adapters.engine (preset dynamo-vllm, kind dynamo), with a
 stub python: `-m dynamo.frontend` runs the fake engine on the frontend port, `-m dynamo.vllm` prints its
 arguments and sleeps, anything else (the metrics scraper) runs for real. Checks the commands each layout
 starts (GPU, ports, connector roles, budgets), readiness by a chat answer, the scraper's file, and that
@@ -97,7 +97,7 @@ def test_a_child_that_exits_stops_the_launcher(stub, tmp_path):
     preset = read_yaml(CONFIG_DIR / "engines" / "dynamo-vllm.yaml")
     env = {**os.environ, "DYNAMO_METRICS_OUT": str(tmp_path / "m")}
     proc = subprocess.run(
-        ["bash", "scripts/vendors/dynamo/launch.sh", "--python", str(bad), "--port", "18731", "--model", "-"],
+        ["bash", "src/ops/dynamo/launch.sh", "--python", str(bad), "--port", "18731", "--model", "-"],
         capture_output=True, text=True, timeout=60, env=env,
     )  # fmt: skip
     assert proc.returncode == 1 and "exited (rc=3)" in proc.stdout
