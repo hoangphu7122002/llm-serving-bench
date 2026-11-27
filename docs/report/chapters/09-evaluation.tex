@@ -286,7 +286,7 @@ TensorRT-LLM, 1~$\times$~L4, budget 256 & $-18.9$ & 0.667 and 0.672 at 260 and 3
 TensorRT-LLM, 1~$\times$~L4, budget 2,048 & $-13.4$, $-11.7$ & 0.772 and 0.789 at 225 users (runs 34a, 34c, same seed) against $0.906 \pm 0.017$ for SGLang; 0.767 to 0.789 from 150 to 300 users; 18.5 to 19.5\,\% of requests over the TPOT limit & cause of the TPOT tail (other budgets, chunked prefill off); other releases \\
 PD 1P+1D, 2~$\times$~L4 & $-68.8$ & 0.243 at 520 users, 0.000 from 800; prefill GPU queue of 0.9 to 4~s (400 and 520 users) and 85 to 315~s from 800 & more prefill GPUs, sticky prefill, NIXL on SGLang \\
 PD 2P+2D, 4~$\times$~L4 & $-83.8$ & 0.000 at 1,500 users, 2,416 of 2,629 requests failed & queue against transfer errors (no per-request analysis) \\
-TP=2, 2~$\times$~L4 & $-25.3$ & 0.641 at 800 users against $0.894 \pm 0.009$; fails already at 400 users & why (no profile of the all-reduce was taken) \\
+TP=2, 2~$\times$~L4 & $-25.3$ & 0.641 at 800 users against $0.894 \pm 0.009$; fails already at 400 users & why on L4 (no profile there; on 2 $\times$ L40S the all-reduce is about 15\,\% of a decode step, Section~\ref{sec:ch06-box}) \\
 MoE 30B-A3B, 2~$\times$~L4 & -- & 0.669 at 160 users, the only level run & levels below 160; quality of answers \\
 Admission control, 4~$\times$~L4 & $-8.7$ & 14.9\,\% of requests refused, 0.751 at 1,500 users & other caps \\
 Sticky routing, 4~$\times$~L4 & $-0.4$ & 0.834 against 0.838 at 1,500 users; simulation predicted a hit rate of 39.4\,\% against 14.1\,\% & the hit rate of the run \\

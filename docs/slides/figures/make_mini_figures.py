@@ -726,6 +726,41 @@ def fig_cost():
     save(fig, "cost")
 
 
+
+def fig_box():
+    """Slide 'Two L40S on one box': 2-GPU capacity and the measured all-reduce (CHANGELOG steps 227 and 228)."""
+    # standard-tier edge, 1 seed each: runs 0908 (40b), 1228 (40f), 1025 (40c); 1 GPU = 40a / 10a (U 1434 holds, 0.934)
+    labels = ["1 x L40S\nSGLang", "2 x L40S TP 2\nSGLang", "2 replicas\nSGLang", "2 replicas\nvLLM", "2 replicas\nTRT-LLM"]
+    holds = [1434, 1702, 3223, 3548, 0]
+    colors = [LIGHT["blue"], GREY, BLUE, SAGE, RED]
+    fig, (ax, ax2) = plt.subplots(1, 2, figsize=(16, 6.2), gridspec_kw={"width_ratios": [1.45, 1]})
+    bars = ax.bar(range(5), holds, color=colors, edgecolor=INK, linewidth=0.6, width=0.62)
+    bars[0].set_hatch("//")
+    for i, h in enumerate(holds):
+        if h:
+            ax.text(i, h + 60, f"{h:,}", ha="center", va="bottom", fontsize=21, fontweight="bold")
+        else:  # 40h: U 3000 / 1500 / 750 = 0.892 / 0.865 / 0.832, run stopped (CHANGELOG step 228)
+            ax.text(i, 120, "none\n(fails\n750-3,000)", ha="center", va="bottom", fontsize=16, color=RED)
+    ax.set_xticks(range(5), labels, fontsize=15)
+    ax.set_ylim(0, 4100)
+    ax.set_ylabel("users at the standard tier")
+    ax.set_title("2 x L40S, PCIe only (no P2P), 1 seed")
+    # 40i allreduce.csv, CUDA-graph mode: 72 all-reduces of [b, 2560] bf16 per decode step
+    b = [1, 2, 4, 8, 16, 32, 64, 128, 256]
+    ms = [1.28, 1.37, 1.52, 1.72, 2.10, 3.11, 4.21, 6.15, 9.04]
+    ax2.plot(b, ms, "o-", color=RED, lw=2.5, ms=8, label="all-reduce per decode step")
+    ax2.axhspan(9.9, 12.1, color=LIGHT["blue"], label="TP 2 TPOT p50 (U 1,434-1,702)")
+    ax2.axvspan(5, 10, color=LIGHT["cream"], label="running batch p50-p90")
+    ax2.set_xscale("log", base=2)
+    ax2.set_xticks(b, [str(x) for x in b])
+    ax2.set_xlabel("decode batch")
+    ax2.set_ylabel("ms")
+    ax2.set_ylim(0, 13)
+    ax2.set_title("NCCL via host memory, 14.7 GB/s")
+    ax2.legend(loc="center left", fontsize=14)
+    fig.tight_layout()
+    save(fig, "box")
+
 ALL = [
     fig_lengths,
     fig_arrivals,
@@ -739,6 +774,7 @@ ALL = [
     fig_prefix,
     fig_attainment,
     fig_capacity,
+    fig_box,
     fig_layouts,
     fig_moe_lora,
     fig_hicache,

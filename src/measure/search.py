@@ -6,7 +6,8 @@ Every measured load level is cached and reused by all SLO tiers (each measuremen
 Optional (all off by default): `known` pre-fills the cache with levels measured in an EARLIER run (never
 measured again, listed in `reused`); probe_below=False: a failing `start` ends the tier at 0 with
 bracket {pass: None, fail: start} instead of halving below it (start/2, /4, … until a pass) and bisecting
-(note 16 §9.1: ~10 min lost when the start was simply too high; note 28); `measure` may raise SearchStop (no time left): the search ends cleanly
+(note 16 §9.1: ~10 min lost when the start was simply too high; note 28); `measure` may raise SearchStop
+(no time left): the search ends cleanly
 and `bracket` says, per tier, the largest passing U and the smallest failing U seen so far.
 """
 

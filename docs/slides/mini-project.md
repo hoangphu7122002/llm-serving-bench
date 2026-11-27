@@ -736,7 +736,7 @@ One prefill GPU queued: wait 0.9 to 4 s at U = 400 to 520. The KV transfer took 
 
 ### Tensor parallel 2
 
-Suspected cause: all-reduce over PCIe (not measured)
+All-reduce over PCIe: measured on 2 × L40S, next slide
 
 </div>
 <p class="small">vLLM with NIXL did not start on Modal L4. On 4 × L4, 2P+2D scored 0.000 at 1,500.</p>
@@ -748,6 +748,24 @@ Suspected cause: all-reduce over PCIe (not measured)
 
 <!--
 Three layouts that looked good on paper did not work on two L4. Tensor parallel across the two GPUs scored 0.880 and 0.872 at 400 and 520 users, below plain replicas; we suspect the all-reduce over PCIe, because there is no NVLink on the L4, but we did not measure it. Splitting prefill and decode on separate GPUs was far worse: 0.569 and 0.243. The cause was not the KV transfer, which took only 0.03 seconds. It was the single prefill GPU, whose queue waited 0.9 to 4 seconds at these loads and minutes later, so one prefill GPU is the bottleneck. With a bigger prefill chunk it improved to 0.736 and 0.617, still far behind length-aware routing. On four GPUs, 2 prefill plus 2 decode, it scored zero at 1,500 users. vLLM with NIXL did not even start on Modal L4. More prefill GPUs with sticky routing, or NVLink hardware, remain to test. Sources: notes 16, 17, 18, 19.
+-->
+
+---
+
+###### Several GPUs
+
+# Two L40S on one box: replicas win, TP 2 pays for PCIe
+
+<figure>
+<img src="figures/mini-box.png" alt="Left: users at the standard tier on 2 x L40S without P2P: one GPU 1,434, tensor parallel 2 1,702, two SGLang replicas 3,223, two vLLM replicas 3,548, two TensorRT-LLM replicas none from 750 to 3,000. Right: all-reduce time per decode step from 1.3 ms at batch 1 to 9 ms at batch 256, against a TP 2 time per token of 10 to 12 ms" width="1500">
+</figure>
+
+<p class="small">1 seed each. NCCL goes through host memory (no GPU-to-GPU path); SGLang turns its own all-reduce off, so both TP arms tie (0.922 / 0.914 at 1,702). First a parity check: one box GPU matches Modal L40S within 0.02 for all 3 engines.</p>
+
+> Two replicas: 2.2–2.5 × one GPU. TP 2: only 1.2 ×
+
+<!--
+In the last days we got two L40S on one shared machine, linked only by PCIe, without a direct GPU-to-GPU path. First we checked that one GPU there matches the Modal L40S: SGLang, vLLM and TensorRT-LLM all came within 0.02 of the Modal numbers, once we let the engine warm up at a low level. Then the layouts. Two independent replicas behind the length-aware router hold 3,223 users with SGLang and 3,548 with vLLM, 2.2 to 2.5 times one GPU. Tensor parallel 2 holds only 1,702, 1.2 times one GPU. We measured why. Every all-reduce goes through host memory at about 15 gigabytes per second; one decode step needs 72 of them, 1.3 to 2 milliseconds at the batch sizes we saw and 9 at batch 256, against a time per token of 10 to 12 milliseconds; a step that also carries a 256-token prefill chunk pays about 9 milliseconds more. SGLang switches its own all-reduce off without a GPU-to-GPU path, so turning it off by flag changed nothing. So the all-reduce explains a good part, and a 4-billion-parameter model is too small to gain much from splitting. TensorRT-LLM with two replicas missed the tier at 3,000, 1,500 and 750 users, and lower load was worse: 0.892, 0.865, 0.832, always on time per token, which matches its slow tokens at low load on one GPU. One seed each. Sources: CHANGELOG steps 217 to 228, runs on Hugging Face.
 -->
 
 ---
