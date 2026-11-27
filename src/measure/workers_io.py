@@ -164,10 +164,17 @@ class _Collector:
 
 
 async def run_workers(
-    k: int, job: dict, load_fn: LoadFn = users_load, ready_timeout_s: float = READY_TIMEOUT_S
+    k: int,
+    job: dict,
+    load_fn: LoadFn = users_load,
+    ready_timeout_s: float = READY_TIMEOUT_S,
+    on_start: Callable[[float], None] | None = None,
+    stop: asyncio.Event | None = None,
 ) -> tuple[list[RequestRecord], dict]:
     """Run job["n_users"] users over k spawned processes → (records sent in the window, stats) exactly as
-    one run_users call returns them (stats: window_s, window_start, window_end, all_records, client_lag)."""
+    one run_users call returns them (stats: window_s, window_start, window_end, all_records, client_lag).
+    Background-load use (plan l40s-box-side-channel): on_start(t0) is called with the shared start
+    (perf_counter s) once every worker is ready; `stop` set → the window ends now (else its own rule)."""
     kw = job["users_kwargs"]
     warmup_s, measure_s = kw.get("warmup_s", 30), kw.get("measure_s", 120)
     min_requests = kw.get("min_requests", 0) or 0
@@ -194,8 +201,10 @@ async def run_workers(
         t0 = time.perf_counter() + START_MARGIN_S
         ctl.t0.value = t0
         ctl.start.set()
+        if on_start is not None:
+            on_start(t0)
         window_start = t0 + warmup_s
-        while not window_done(
+        while not (stop is not None and stop.is_set()) and not window_done(
             time.perf_counter(), window_start, measure_s, cap, sum(ctl.counts), min_requests
         ):
             col.poll()

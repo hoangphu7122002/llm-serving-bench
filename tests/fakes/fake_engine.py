@@ -4,6 +4,8 @@ note 26; chat content may hold image_url parts = the VLM sidecar, base64 data UR
 with the number of requests in flight, like a real memory-bound engine: step = decode_s × (1 + active /
 slowdown_at), so it has a finite capacity.
 
+A /v1/completions prompt of token ids (side-channel probes) goes through a toy prefix cache
+(token_completion).
 For the quality pack it also answers vLLM's POST /v1/completions (prompt_logprobs: 1 →
 choices[0].prompt_logprobs = [None, {token_id: {logprob, rank, decoded_token}}, …]; plain prompts → text)
 and SGLang's POST /generate (prompt logprobs, one "token" per word; raw completion "x = 1") and non-stream
@@ -93,9 +95,35 @@ def generate(body: dict) -> dict:
     return {"text": "", "meta_info": {"input_token_logprobs": tokens, "input_top_logprobs": tops}}
 
 
+prefix_cache: set[tuple] = set()  # (cache_salt, length, crc of the first `length` token ids)
+
+
+def token_completion(body: dict) -> dict:
+    """/v1/completions with token ids (plan l40s-box-side-channel): a toy prefix cache like SGLang's radix
+    tree (page 1) — the longest already-seen prefix of the SAME cache_salt is cached; prefill sleeps
+    --prefill-s per 256 uncached tokens; usage reports cached_tokens (SGLang / vLLM cache report)."""
+    ids, salt = body["prompt"], body.get("cache_salt")
+    keys, crc = [], 0
+    for n, t in enumerate(ids, 1):
+        crc = zlib.crc32(t.to_bytes(4, "little"), crc)
+        keys.append((salt, n, crc))
+    with lock:
+        cached = max((k[1] for k in keys if k in prefix_cache), default=0)
+        prefix_cache.update(keys)
+    time.sleep(a.prefill_s * (len(ids) - cached) / 256)
+    usage = {
+        "prompt_tokens": len(ids),
+        "completion_tokens": 1,
+        "prompt_tokens_details": {"cached_tokens": cached},
+    }
+    return {"choices": [{"index": 0, "text": "t0", "finish_reason": "length"}], "usage": usage}
+
+
 def completions(body: dict) -> dict:
     """vLLM /v1/completions: the same fake words as generate(), in vLLM's shape. With prompt_logprobs=1 each
     position holds the real token and, when it is not the top-1, the top-1 token as rank 1."""
+    if isinstance(body.get("prompt"), list) and all(isinstance(t, int) for t in body["prompt"]):
+        return token_completion(body)
     if not body.get("prompt_logprobs"):
         stop = body.get("stop") or []
         text = "x = = 1" if _spoiled(body["prompt"]) else "x = 1"
