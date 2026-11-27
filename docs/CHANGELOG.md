@@ -2187,3 +2187,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **Why:** the slides say the prefix cache gives "+9 points standard SLO at a 14.9 % hit". That number is one seed on one L4 at U 498 (note 07 §4).
 - **Did:** two one-GPU plans, `dynamo-matrix` arms `radix-on` (40a's config + `--enable-cache-report`, which fills `prefix_hit`) and `radix-off` (`--disable-radix-cache`), with `VALIDATE_REPEATS` seeds 1, 2, 3 (the same streams in both arms). 41c runs U 1350 and 41d runs U 1434, one L40S's edge. Each takes ~90 min (`--hours 1.7`). Two parts because 2 arms × 2 U × 3 seeds × 13 min fills 3 h with no margin. `record` checks `--disable-radix-cache`. `arm-report` gives prefix hit and attainment per arm, mean ± sd over seeds, plus Δ standard.
 - **Not run yet:** needs the owner's go; local dry runs pass.
+
+## Step TBD — plans l40s-box-prefix-vllm-a / -b (41e / 41f): vLLM prefix cache on vs off, 3 seeds (2026-11-27)
+
+- **Why:** the same claim as 41c / 41d, tested on vLLM. Running both engines on the same streams separates the engine's cache from the workload's reuse.
+- **Did:** two one-GPU plans with 40e's config (vLLM 0.30.0, budget 256, triton linear backend). The preset already passes `--enable-prompt-tokens-details`, which gives `prefix_hit`. Arms: `prefix-on` and `prefix-off`. `prefix-off` passes `--no-enable-prefix-caching`, because V1 caches by default and dropping the positive flag would not turn the cache off. A test checks the built command line. Seeds 1, 2, 3; 41e runs U 1350 and 41f runs U 1434. Each takes ~100 min (`--hours 1.9`; vLLM engine start ~9 min).
+- **Not run yet:** needs the owner's go; local dry runs pass.

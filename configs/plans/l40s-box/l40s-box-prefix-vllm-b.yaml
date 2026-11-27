@@ -1,0 +1,29 @@
+# Plan l40s-box-prefix-vllm-b (E6d) — part b of vLLM's prefix cache on / off (part a = 41e at U 1350): the same 2 arms
+# x 3 seeds at U 1434, the level of SGLang's part b (41d), so the two engines are compared on the same streams.
+# Run (box, GPU 0 or 1, one GPU; ASK the owner first):
+#   make box ARGS="session --plan l40s-box-prefix-vllm-b --session 41f --gpus 0 --hours 1.9"
+# Steps (~100 min of GPU):
+#   record         git log + nvidia-smi (1 min)
+#   dynamo-matrix  prefix-on (40e's config), then prefix-off (--no-enable-prefix-caching). Each arm: engine start ~9 min
+#                  + U 1434 x seeds 1, 2, 3 x (120 s warm-up + 600 s window + ~1 min drain) ~48 min.
+#   arm-report     report/arm-compare.md: prefix hit and attainment per arm, mean ± sd over 3 seeds, Δ standard (1 min)
+# Read it: as 41e. vLLM holds U 1518 on one L40S (40e 0.957), so U 1434 is below its edge: a smaller Δ here than in
+# SGLang's 41d would say the cache matters most where the engine is already short of prefill time.
+name: l40s-box-prefix-vllm-b
+session_no: 41f
+question: How many standard-SLO points does vLLM's prefix cache add at U 1434 on one L40S, over 3 seeds, and at what prefix hit rate?
+time_cap_h: 1.9
+steps: [record, dynamo-matrix, arm-report, report]
+final_steps: [arm-report, report]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE: vllm-default
+  VALIDATE_ENGINE_ARGS: '{"max-num-batched-tokens": 256, "linear-backend": "triton"}'  # 40e / capacity-l40s-vllm
+  DYNAMO_VARIANTS: '[{"name": "prefix-on", "args": {}}, {"name": "prefix-off", "args": {"enable-prefix-caching": false, "no-enable-prefix-caching": true}}]'
+  VALIDATE_REPEATS: '{"levels": [1434], "seeds": [1, 2, 3]}'  # seed 1 = 40e's stream
+  VALIDATE_WARMUP_S: 120  # the box's first ~90 s after engine start are cold (40e: minute-0 TTFT p90 9 s)
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""

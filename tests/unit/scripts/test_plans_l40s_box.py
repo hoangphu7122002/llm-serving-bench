@@ -300,6 +300,8 @@ def test_matrix_waits_only_for_the_runs_own_gpus():
 PREFIX = {  # plan -> (engine, U)
     "l40s-box-prefix-sglang-a": ("sglang", 1350),
     "l40s-box-prefix-sglang-b": ("sglang", 1434),
+    "l40s-box-prefix-vllm-a": ("vllm", 1350),
+    "l40s-box-prefix-vllm-b": ("vllm", 1434),
 }
 
 
@@ -337,6 +339,29 @@ def test_sglang_prefix_arms_differ_only_by_the_radix_cache_and_report_hits(name)
     assert "VALIDATE_ENGINE" not in p  # SGLang, the reused config's engine
     record = (STEPS_DIR / "record.sh").read_text()
     assert "*disable-radix-cache*" in record and "*enable-cache-report*" in record
+
+
+@pytest.mark.parametrize("name", [n for n, (e, _) in PREFIX.items() if e == "vllm"])
+def test_vllm_prefix_arms_turn_the_cache_really_off_and_keep_the_40e_config(name):
+    import importlib.util
+
+    import yaml
+
+    p, parity = steps.load_plan(name)["params"], steps.load_plan("l40s-box-parity-vllm")["params"]
+    assert p["VALIDATE_ENGINE"] == parity["VALIDATE_ENGINE"] == "vllm-default"
+    arms = prefix_arms(name)
+    assert list(arms) == ["prefix-on", "prefix-off"]
+    assert arms["prefix-on"] == json.loads(parity["VALIDATE_ENGINE_ARGS"])
+    spec = importlib.util.spec_from_file_location("engine_mod", ROOT / "src/measure/engine.py")
+    eng = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(eng)
+    preset = yaml.safe_load((ROOT / "configs/engines/vllm-default.yaml").read_text())
+    on = eng.build_command(preset, "py", "/m", 1, arms["prefix-on"])
+    off = eng.build_command(preset, "py", "/m", 1, arms["prefix-off"])
+    # V1 caches by default: the off arm must pass the negative flag, not just drop the positive one
+    assert "--enable-prefix-caching" in on and "--no-enable-prefix-caching" not in on
+    assert "--no-enable-prefix-caching" in off and "--enable-prefix-caching" not in off
+    assert "--enable-prompt-tokens-details" in on and "--enable-prompt-tokens-details" in off  # prefix_hit
 
 
 @pytest.mark.parametrize("name", sorted(PREFIX))
