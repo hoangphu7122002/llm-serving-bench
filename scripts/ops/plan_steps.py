@@ -16,7 +16,7 @@ Same helpers, same logic; only the names that collided got a suffix. One command
   engine       engine-kind PRESET                 → sglang | vllm | trtllm | dynamo (which venv to stage)
   smoke        smoke --engine P --models a,b --out DIR [--max-tpot-s S] · smoke-ok FILE   (trtllm-*, note 22)
   topo         topo --topo T --nvlink N [--probe P] --out FILE · topo-ok FILE   (dynamo-a100: NVLink gate)
-  matrix       matrix-variants SPEC --base-args JSON → name + engine args per variant (dynamo-matrix)
+  matrix       matrix-variants SPEC --base-args JSON → name + engine args + model per variant (dynamo-matrix)
   best case    best-case-engines SPEC_JSON               → "<name> <kind>" per entry of BEST_CASE
   both         time-left --step NAME [--plan P]   exit 1 = skip; estimates + margin are per plan, P = $PLAN
   resume       resume-init --session-dir D --launch-id L --hours H --steps S   (run_plan.sh, BENCH_RESUME=1:
@@ -1634,11 +1634,27 @@ def matrix_variants(spec: list[dict], base_args: dict) -> list[tuple[str, dict]]
         name = str(v.get("name", ""))
         if not name or not all(c.isalnum() or c in "-_" for c in name) or name in {n for n, _ in out}:
             raise ValueError(f"DYNAMO_VARIANTS: bad or repeated name {name!r}")
-        if set(v) - {"name", "args"}:
-            raise ValueError(f"DYNAMO_VARIANTS: only name + args per variant, got {sorted(v)}")
+        if set(v) - {"name", "args", "model"}:
+            raise ValueError(f"DYNAMO_VARIANTS: only name + args (+ model) per variant, got {sorted(v)}")
         out.append((name, {**base_args, **(v.get("args") or {})}))
     if not out:
         raise ValueError("DYNAMO_VARIANTS: no variant")
+    return out
+
+
+def matrix_models(spec: list[dict]) -> dict[str, str | None]:
+    """DYNAMO_VARIANTS → {name: model}: a variant's optional `model` (a configs/models.yaml key, e.g. qwen3-4b
+    for the bf16 checkpoint, plan l40s-box-kv-dtype) becomes VALIDATE_MODEL for that variant only; None = the
+    plan's VALIDATE_MODEL or the reused config's model. An unknown key fails on the laptop."""
+    from shared.config import CONFIG_DIR, read_yaml
+
+    known = read_yaml(CONFIG_DIR / "models.yaml")
+    out: dict[str, str | None] = {}
+    for v in spec:
+        model = v.get("model")
+        if model is not None and model not in known:
+            raise ValueError(f"DYNAMO_VARIANTS: unknown model {model!r} (configs/models.yaml)")
+        out[str(v.get("name", ""))] = model
     return out
 
 
@@ -1920,7 +1936,9 @@ def main(argv: list[str] | None = None) -> None:
     tp.add_argument("--out", type=Path, required=True)
     to = sub.add_parser("topo-ok", help="exit 0 when topo.json says NVLink, else 1")
     to.add_argument("topo_json", type=Path)
-    mv = sub.add_parser("matrix-variants", help="DYNAMO_VARIANTS JSON → '<name>\\t<engine args JSON>' lines")
+    mv = sub.add_parser(
+        "matrix-variants", help="DYNAMO_VARIANTS JSON → '<name>\\t<engine args JSON>\\t<model|empty>' lines"
+    )
     mv.add_argument("spec")
     mv.add_argument("--base-args", default="", help="VALIDATE_ENGINE_ARGS (JSON), merged under each variant")
     be = sub.add_parser("best-case-engines", help="BEST_CASE JSON -> '<name> <kind>' per entry")
@@ -2142,8 +2160,10 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd == "topo-ok":
         sys.exit(0 if (_read(a.topo_json) or {}).get("ok") else 1)
     elif a.cmd == "matrix-variants":
-        for name, args in matrix_variants(json.loads(a.spec), json.loads(a.base_args or "{}")):
-            print(f"{name}\t{json.dumps(args)}")
+        spec = json.loads(a.spec)
+        models = matrix_models(spec)
+        for name, args in matrix_variants(spec, json.loads(a.base_args or "{}")):
+            print(f"{name}\t{json.dumps(args)}\t{models[name] or ''}")
     elif a.cmd == "reuse":
         sources = [Path(x) for x in a.sources.split(",") if x.strip()]
         missing = [str(x) for x in sources if not x.is_dir()]

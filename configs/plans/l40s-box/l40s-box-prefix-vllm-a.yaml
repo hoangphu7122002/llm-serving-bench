@@ -1,0 +1,33 @@
+# Plan l40s-box-prefix-vllm-a (E6c) — what is vLLM's prefix cache worth near one L40S's edge? Same question as
+# 41c / 41d (SGLang radix; slides: "+9 points at a 14.9 % hit", 1 seed on L4), on vLLM: --enable-prefix-caching vs
+# --no-enable-prefix-caching, 3 seeds, same request streams. Part a = U 1350; part b (41f) = U 1434.
+# Run (box, GPU 0 or 1, one GPU; after 40e passed; ASK the owner first):
+#   make box ARGS="session --plan l40s-box-prefix-vllm-a --session 41e --gpus 0 --hours 1.9"
+# Steps (~100 min of GPU):
+#   record         git log + nvidia-smi (record checks SGLang flags only; a bad vLLM flag stops the engine in seconds) (1 min)
+#   dynamo-matrix  the validate step once per arm (validate-<arm>/): 40e's config (vLLM 0.30.0, FP8 + FP8 KV, budget 256,
+#                  triton linear backend; the preset already passes --enable-prompt-tokens-details → prefix_hit).
+#                  prefix-on (preset: --enable-prefix-caching), then prefix-off (--no-enable-prefix-caching; V1's
+#                  default is on, so leaving the flag out would not turn it off). Each arm: engine start ~9 min (compile
+#                  + graphs) + U 1350 x seeds 1, 2, 3 x (120 s warm-up + 600 s window + ~1 min drain) ~48 min.
+#   arm-report     report/arm-compare.md: prefix hit and attainment per arm, mean ± sd over 3 seeds, Δ standard (1 min)
+# Read it: as 41c. Prefix hit of prefix-off must read 0 (sanity: the flag really turned it off). vLLM vs SGLang Δ at
+# the same U and seeds says whether the gain is the engine's cache or the workload's reuse.
+name: l40s-box-prefix-vllm-a
+session_no: 41e
+question: How many standard-SLO points does vLLM's prefix cache add at U 1350 on one L40S, over 3 seeds, and at what prefix hit rate?
+time_cap_h: 1.9
+steps: [record, dynamo-matrix, arm-report, report]
+final_steps: [arm-report, report]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE: vllm-default
+  VALIDATE_ENGINE_ARGS: '{"max-num-batched-tokens": 256, "linear-backend": "triton"}'  # 40e / capacity-l40s-vllm
+  DYNAMO_VARIANTS: '[{"name": "prefix-on", "args": {}}, {"name": "prefix-off", "args": {"enable-prefix-caching": false, "no-enable-prefix-caching": true}}]'
+  VALIDATE_REPEATS: '{"levels": [1350], "seeds": [1, 2, 3]}'  # seed 1 = 40e's stream
+  VALIDATE_WARMUP_S: 120  # the box's first ~90 s after engine start are cold (40e: minute-0 TTFT p90 9 s)
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""

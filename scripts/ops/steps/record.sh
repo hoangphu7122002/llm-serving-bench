@@ -67,7 +67,14 @@ if [ "${PROBE_MODE:-}" = embedding ] && [ "${PROBE_ENGINE:-sglang}" = sglang ]; 
 fi
 # the TP=2 all-reduce arms (plan l40s-box-tp2-pcie: one variant passes --disable-custom-all-reduce)
 case "${VALIDATE_ENGINE_ARGS:-}${DYNAMO_VARIANTS:-}" in *disable-custom-all-reduce*) FLAGS="$FLAGS tp-size disable-custom-all-reduce" ;; esac
+# the prefix-cache arms (plans l40s-box-prefix-sglang-*: one variant passes --disable-radix-cache)
+case "${VALIDATE_ENGINE_ARGS:-}${DYNAMO_VARIANTS:-}" in *disable-radix-cache*) FLAGS="$FLAGS disable-radix-cache" ;; esac
 for flag in $FLAGS; do
   grep -q -- "--$flag" "$SESSION_DIR/sglang-help.txt" || { echo "flag --$flag missing in this sglang"; exit 1; }
 done
+# a bf16 KV arm (plan l40s-box-kv-dtype): this sglang must list bf16 among the --kv-cache-dtype choices
+case "${VALIDATE_ENGINE_ARGS:-}${DYNAMO_VARIANTS:-}" in *'"kv-cache-dtype": "bf16"'*)
+  grep -Eq -- '--kv-cache-dtype \{[^}]*bf16' "$SESSION_DIR/sglang-help.txt" \
+    || { echo "--kv-cache-dtype has no bf16 choice in this sglang"; exit 1; } ;;
+esac
 finish_step

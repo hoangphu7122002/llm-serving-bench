@@ -294,3 +294,137 @@ def test_arm_report_reads_every_arm_in_run_order():
 def test_matrix_waits_only_for_the_runs_own_gpus():
     # law-rag keeps embed + rerank on GPU 1: a one-GPU plan must not wait 120 s per arm for it
     assert '-i "$CUDA_VISIBLE_DEVICES"' in (STEPS_DIR / "dynamo-matrix.sh").read_text()
+
+
+# ---- E6 (41c-41f): prefix cache on / off, 3 seeds (slide: "+9 points at a 14.9 % hit", 1 seed, L4) ----
+PREFIX = {  # plan -> (engine, U)
+    "l40s-box-prefix-sglang-a": ("sglang", 1350),
+    "l40s-box-prefix-sglang-b": ("sglang", 1434),
+    "l40s-box-prefix-vllm-a": ("vllm", 1350),
+    "l40s-box-prefix-vllm-b": ("vllm", 1434),
+}
+
+
+def prefix_arms(name: str) -> dict[str, dict]:
+    p = steps.load_plan(name)["params"]
+    return dict(
+        steps.matrix_variants(json.loads(p["DYNAMO_VARIANTS"]), json.loads(p["VALIDATE_ENGINE_ARGS"]))
+    )
+
+
+@pytest.mark.parametrize("name", sorted(PREFIX))
+def test_prefix_plans_run_three_seeds_at_one_edge_level_per_part(name):
+    plan = steps.load_plan(name)
+    check_arm_plan_shape(plan)
+    rep = json.loads(plan["params"]["VALIDATE_REPEATS"])
+    steps.repeat_settings(rep)  # valid spec
+    assert rep == {"levels": [PREFIX[name][1]], "seeds": [1, 2, 3]}  # seed 1 = the parity run's stream
+    assert "VALIDATE_USERS" not in plan["params"] and "VALIDATE_SEARCH" not in plan["params"]
+
+
+def test_prefix_parts_together_cover_1350_and_1434_per_engine():
+    for engine in {e for e, _ in PREFIX.values()}:
+        assert sorted(u for e, u in PREFIX.values() if e == engine) == [1350, 1434]
+
+
+@pytest.mark.parametrize("name", [n for n, (e, _) in PREFIX.items() if e == "sglang"])
+def test_sglang_prefix_arms_differ_only_by_the_radix_cache_and_report_hits(name):
+    p, parity = steps.load_plan(name)["params"], steps.load_plan("l40s-box-parity")["params"]
+    arms = prefix_arms(name)
+    assert list(arms) == ["radix-on", "radix-off"]
+    on, off = arms["radix-on"], arms["radix-off"]
+    assert off == {**on, "disable-radix-cache": True}
+    # the parity config + the cache report (cached_tokens -> level json prefix_hit)
+    assert on == {**json.loads(parity["VALIDATE_ENGINE_ARGS"]), "enable-cache-report": True}
+    assert "VALIDATE_ENGINE" not in p  # SGLang, the reused config's engine
+    record = (STEPS_DIR / "record.sh").read_text()
+    assert "*disable-radix-cache*" in record and "*enable-cache-report*" in record
+
+
+@pytest.mark.parametrize("name", [n for n, (e, _) in PREFIX.items() if e == "vllm"])
+def test_vllm_prefix_arms_turn_the_cache_really_off_and_keep_the_40e_config(name):
+    import importlib.util
+
+    import yaml
+
+    p, parity = steps.load_plan(name)["params"], steps.load_plan("l40s-box-parity-vllm")["params"]
+    assert p["VALIDATE_ENGINE"] == parity["VALIDATE_ENGINE"] == "vllm-default"
+    arms = prefix_arms(name)
+    assert list(arms) == ["prefix-on", "prefix-off"]
+    assert arms["prefix-on"] == json.loads(parity["VALIDATE_ENGINE_ARGS"])
+    spec = importlib.util.spec_from_file_location("engine_mod", ROOT / "src/measure/engine.py")
+    eng = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(eng)
+    preset = yaml.safe_load((ROOT / "configs/engines/vllm-default.yaml").read_text())
+    on = eng.build_command(preset, "py", "/m", 1, arms["prefix-on"])
+    off = eng.build_command(preset, "py", "/m", 1, arms["prefix-off"])
+    # V1 caches by default: the off arm must pass the negative flag, not just drop the positive one
+    assert "--enable-prefix-caching" in on and "--no-enable-prefix-caching" not in on
+    assert "--no-enable-prefix-caching" in off and "--enable-prefix-caching" not in off
+    assert "--enable-prompt-tokens-details" in on and "--enable-prompt-tokens-details" in off  # prefix_hit
+
+
+@pytest.mark.parametrize("name", sorted(PREFIX))
+def test_prefix_parts_fit_their_time_cap(name):
+    plan = steps.load_plan(name)
+    start = 3 if PREFIX[name][0] == "sglang" else 9  # vLLM compiles + captures graphs (40e ~9 min)
+    assert fits(plan, arm_minutes(plan["params"], start_min=start), fixed_min=1 + 2)
+
+
+# ---- E7 (41g): FP8 KV vs bf16 KV, separated from FP8 weights (SGLang, 2 x 2 arms) ----
+KV = "l40s-box-kv-dtype"
+
+
+def test_matrix_variants_may_name_a_model_per_arm():
+    spec = [{"name": "a", "args": {"x": 1}}, {"name": "b", "args": {}, "model": "qwen3-4b"}]
+    assert steps.matrix_variants(spec, {"y": 2}) == [("a", {"y": 2, "x": 1}), ("b", {"y": 2})]
+    assert steps.matrix_models(spec) == {"a": None, "b": "qwen3-4b"}
+    with pytest.raises(ValueError, match="unknown model"):
+        steps.matrix_models([{"name": "a", "model": "no-such-model"}])
+    with pytest.raises(ValueError, match="only name"):
+        steps.matrix_variants([{"name": "a", "weights": "x"}], {})
+
+
+def test_matrix_variants_cli_prints_the_model_as_a_third_column(capsys):
+    spec = '[{"name": "a", "args": {}}, {"name": "b", "args": {"k": 1}, "model": "qwen3-4b"}]'
+    steps.main(["matrix-variants", spec, "--base-args", '{"c": 3}'])
+    lines = capsys.readouterr().out.splitlines()
+    assert lines == ['a\t{"c": 3}\t', 'b\t{"c": 3, "k": 1}\tqwen3-4b']
+    sh = (STEPS_DIR / "dynamo-matrix.sh").read_text()
+    assert "read -r name args model" in sh and 'VALIDATE_MODEL="${model:-${VALIDATE_MODEL:-}}"' in sh
+
+
+def test_kv_dtype_plan_crosses_weights_and_kv_dtype_on_the_parity_config():
+    plan = steps.load_plan(KV)
+    p, parity = plan["params"], steps.load_plan("l40s-box-parity")["params"]
+    check_arm_plan_shape(plan)
+    assert plan["session_no"] == "41g" and "VALIDATE_ENGINE" not in p  # SGLang
+    assert json.loads(p["VALIDATE_ENGINE_ARGS"]) == json.loads(parity["VALIDATE_ENGINE_ARGS"])
+    spec = json.loads(p["DYNAMO_VARIANTS"])
+    arms = dict(steps.matrix_variants(spec, json.loads(p["VALIDATE_ENGINE_ARGS"])))
+    models = steps.matrix_models(spec)
+    cells = {(models[n] or "qwen3-4b-fp8", a["kv-cache-dtype"]) for n, a in arms.items()}
+    assert cells == {(w, kv) for w in ("qwen3-4b-fp8", "qwen3-4b") for kv in ("fp8_e4m3", "bf16")}
+    # the reused config serves the FP8 checkpoint; bf16 arms run last (a missing download fails only them)
+    from shared.config import read_yaml
+
+    reused = read_yaml(ROOT / p["VALIDATE_FROM"] / "configs/capacity-best.yaml")
+    assert reused["model"] == "qwen3-4b-fp8"
+    assert [models[s["name"]] for s in spec] == [None, None, "qwen3-4b", "qwen3-4b"]
+    rep = json.loads(p["VALIDATE_REPEATS"])
+    steps.repeat_settings(rep)
+    assert rep == {"levels": [1350, 1700], "seeds": [1]}  # first pass: 1 seed (40a's stream)
+
+
+def test_kv_dtype_record_checks_the_bf16_kv_choice_and_the_bf16_model_is_fetchable():
+    record = (STEPS_DIR / "record.sh").read_text()
+    assert "bf16" in record and "kv-cache-dtype" in record
+    from shared.config import read_yaml
+
+    assert read_yaml(ROOT / "configs/models.yaml")["qwen3-4b"]["hf_id"] == "Qwen/Qwen3-4B-Instruct-2507"
+
+
+def test_kv_dtype_plan_fits_its_time_cap():
+    plan = steps.load_plan(KV)
+    # SGLang start ~3 min (FP8) / ~4 min (bf16 weights, 8 GB to load): 4 for every arm
+    assert fits(plan, arm_minutes(plan["params"], start_min=4), fixed_min=1 + 2)

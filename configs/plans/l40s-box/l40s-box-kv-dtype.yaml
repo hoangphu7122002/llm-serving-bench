@@ -1,0 +1,36 @@
+# Plan l40s-box-kv-dtype (E7) — how much of FP8's gain is the FP8 KV cache and how much the FP8 weights? Every
+# earlier FP8 number moved both at once (session 4: "FP8 weights + KV ~2x the users of bf16"). Here SGLang on one
+# L40S, 2 x 2 arms: weights {FP8, bf16} x KV {fp8_e4m3, bf16}, same request stream, same levels.
+# Box first (CPU, ~10 min, ~8 GB into root/home/models; > 5 GB: ASK first):
+#   make box ARGS="setup --model Qwen/Qwen3-4B-Instruct-2507"
+# Run (box, GPU 0 or 1, one GPU; ASK the owner first):
+#   make box ARGS="session --plan l40s-box-kv-dtype --session 41g --gpus 0 --hours 2.4"
+# Steps (~125 min of GPU):
+#   record         sglang --help has kv-cache-dtype with a bf16 choice (1 min)
+#   dynamo-matrix  the validate step once per arm (validate-<arm>/), 40a's config (FP8 KV, chunk 256, flashinfer) with:
+#                  fp8w-fp8kv = 40a itself; fp8w-bf16kv = --kv-cache-dtype bf16; bf16w-fp8kv / bf16w-bf16kv = the same on
+#                  the bf16 checkpoint (arm "model": qwen3-4b → VALIDATE_MODEL; last, so a missing download costs only
+#                  them). Each arm: engine start ~3-4 min + U 1350 and 1700 x (120 s warm-up + 600 s window + ~1 min
+#                  drain) ~26 min. Seed 1 only (40a's stream): a first pass; add seeds in VALIDATE_REPEATS for error bars.
+#   arm-report     report/arm-compare.md: KV pool tokens + dtype per arm (server.log "KV Cache is allocated"), attainment
+#                  per arm and U with Δ standard vs fp8w-fp8kv, TPOT tail (1 min)
+# Read it: KV pool first (FP8 KV ≈ 2x the bf16-KV tokens at the same weights; bf16 weights cost ~4 GB of pool). Then
+# Δ standard: weights effect = bf16w-fp8kv − fp8w-fp8kv (same KV dtype), KV effect = fp8w-bf16kv − fp8w-fp8kv (same
+# weights). U 1700 is above one L40S's SGLang edge (40a 0.934 at 1434), where a smaller pool shows as queueing / TTFT.
+name: l40s-box-kv-dtype
+session_no: 41g
+question: On one L40S at U 1350 and 1700, how much standard attainment and KV pool do FP8 weights and FP8 KV each give, separately (SGLang)?
+time_cap_h: 2.4
+steps: [record, dynamo-matrix, arm-report, report]
+final_steps: [arm-report, report]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache  # serves qwen3-4b-fp8 with kv-cache-dtype fp8_e4m3
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256}'  # 40a / l40s-box-parity
+  DYNAMO_VARIANTS: '[{"name": "fp8w-fp8kv", "args": {"kv-cache-dtype": "fp8_e4m3"}}, {"name": "fp8w-bf16kv", "args": {"kv-cache-dtype": "bf16"}}, {"name": "bf16w-fp8kv", "args": {"kv-cache-dtype": "fp8_e4m3"}, "model": "qwen3-4b"}, {"name": "bf16w-bf16kv", "args": {"kv-cache-dtype": "bf16"}, "model": "qwen3-4b"}]'
+  VALIDATE_REPEATS: '{"levels": [1350, 1700], "seeds": [1]}'  # seed 1 = 40a's stream; first pass
+  VALIDATE_WARMUP_S: 120  # the box's first ~90 s after engine start are cold (40a: minute-0 TTFT p90 10 s)
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""

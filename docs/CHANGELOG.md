@@ -2181,3 +2181,23 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **Did:** two one-GPU plans that reuse `dynamo-matrix` as a per-arm validate (40g's config: FP8 + FP8 KV, block reuse, seed 0, U 450 and 1350, 120 s warm-up, 600 s window). 41a: `max_num_tokens` 2048 (anchor) / 1024 / 512. 41b: 2048 (same-day anchor) / 4096 / 2048 with `enable_chunked_prefill: false` (last: TRT-LLM may refuse prompts over the budget). Each part ~110 min, `--hours 2.2`.
 - **New:** step `arm-report` → `report/arm-compare.md` from `scripts/analysis/arm_compare.py` (tested): per arm KV pool tokens from `server.log` (SGLang / vLLM / TRT-LLM lines), per arm and U mean ± sd over seeds of attainment and prefix hit, Δ standard vs the first arm, and TPOT p50 / p90 + share of requests with TPOT > 50 ms, overall and per prompt bin <1k / 1-3k / >=3k (`tpot_tail.py` definitions, read from the level parquet on the box). `dynamo-matrix` waits only for the run's GPUs to empty (`nvidia-smi -i $CUDA_VISIBLE_DEVICES`): law-rag keeps GPU 1 busy, so a one-GPU plan waited 120 s per arm for nothing.
 - **Not run yet:** needs the owner's go; local dry runs pass.
+
+## Step TBD — plans l40s-box-prefix-sglang-a / -b (41c / 41d): SGLang radix cache on vs off, 3 seeds (2026-11-27)
+
+- **Why:** the slides say the prefix cache gives "+9 points standard SLO at a 14.9 % hit". That number is one seed on one L4 at U 498 (note 07 §4).
+- **Did:** two one-GPU plans, `dynamo-matrix` arms `radix-on` (40a's config + `--enable-cache-report`, which fills `prefix_hit`) and `radix-off` (`--disable-radix-cache`), with `VALIDATE_REPEATS` seeds 1, 2, 3 (the same streams in both arms). 41c runs U 1350 and 41d runs U 1434, one L40S's edge. Each takes ~90 min (`--hours 1.7`). Two parts because 2 arms × 2 U × 3 seeds × 13 min fills 3 h with no margin. `record` checks `--disable-radix-cache`. `arm-report` gives prefix hit and attainment per arm, mean ± sd over seeds, plus Δ standard.
+- **Not run yet:** needs the owner's go; local dry runs pass.
+
+## Step TBD — plans l40s-box-prefix-vllm-a / -b (41e / 41f): vLLM prefix cache on vs off, 3 seeds (2026-11-27)
+
+- **Why:** the same claim as 41c / 41d, tested on vLLM. Running both engines on the same streams separates the engine's cache from the workload's reuse.
+- **Did:** two one-GPU plans with 40e's config (vLLM 0.30.0, budget 256, triton linear backend). The preset already passes `--enable-prompt-tokens-details`, which gives `prefix_hit`. Arms: `prefix-on` and `prefix-off`. `prefix-off` passes `--no-enable-prefix-caching`, because V1 caches by default and dropping the positive flag would not turn the cache off. A test checks the built command line. Seeds 1, 2, 3; 41e runs U 1350 and 41f runs U 1434. Each takes ~100 min (`--hours 1.9`; vLLM engine start ~9 min).
+- **Not run yet:** needs the owner's go; local dry runs pass.
+
+## Step TBD — plan l40s-box-kv-dtype (41g): FP8 KV vs bf16 KV, separated from FP8 weights (2026-11-27)
+
+- **Why:** every FP8 number so far changed weights and KV cache together (session 4: FP8 weights + KV ≈ 2× the users of bf16), so the slides cannot say which of the two gives the gain.
+- **Did:** a one-GPU SGLang plan with 2 × 2 arms on 40a's config: weights {FP8, bf16} × `--kv-cache-dtype` {fp8_e4m3, bf16}, at U 1350 and 1700, seed 1 (40a's stream; a first pass), ~125 min (`--hours 2.4`). The bf16-weight arms run last. `arm-report` reads each arm's KV pool from `server.log` ("KV Cache is allocated … #tokens").
+- **New:** a `DYNAMO_VARIANTS` entry may name a `"model"` (a configs/models.yaml key); `dynamo-matrix` passes it as `VALIDATE_MODEL` for that arm only (`plan_steps.matrix_models`, checked on the laptop). `make box ARGS="setup --model <repo>"` fetches a model next to the FP8 one into `root/home/models`. `record` checks that this SGLang lists `bf16` among the `--kv-cache-dtype` choices. Runbook `docs/ops/l40s-box.md` lists the 41a–41g commands.
+- **Box needs first:** `make box ARGS="setup --model Qwen/Qwen3-4B-Instruct-2507"` (CPU, ~8 GB; ask first, > 5 GB).
+- **Not run yet:** needs the owner's go; local dry run passes.

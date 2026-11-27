@@ -1,0 +1,29 @@
+# Plan l40s-box-prefix-sglang-b (E6b) — part b of SGLang's radix cache on / off (part a = 41c at U 1350): the same
+# 2 arms x 3 seeds at U 1434, one L40S's standard edge (40a 0.934, Modal 10a 0.914), where a few points decide pass
+# or fail. The slides' "+9 points at a 14.9 % hit" is one seed on one L4.
+# Run (box, GPU 0 or 1, one GPU; ASK the owner first):
+#   make box ARGS="session --plan l40s-box-prefix-sglang-b --session 41d --gpus 0 --hours 1.7"
+# Steps (~90 min of GPU):
+#   record         sglang --help has disable-radix-cache / enable-cache-report (1 min)
+#   dynamo-matrix  radix-on (40a's config + --enable-cache-report), then radix-off (--disable-radix-cache). Each arm:
+#                  engine start ~3 min + U 1434 x seeds 1, 2, 3 x (120 s warm-up + 600 s window + ~1 min drain) ~42 min.
+#   arm-report     report/arm-compare.md: prefix hit and attainment per arm, mean ± sd over 3 seeds, Δ standard (1 min)
+# Read it: as 41c. At the edge, radix-on passing (standard >= 0.90) and radix-off failing over all 3 seeds = the cache
+# moves the one-GPU capacity, not only the score.
+name: l40s-box-prefix-sglang-b
+session_no: 41d
+question: How many standard-SLO points does SGLang's radix cache add at U 1434 (one L40S's edge), over 3 seeds, and at what prefix hit rate?
+time_cap_h: 1.7
+steps: [record, dynamo-matrix, arm-report, report]
+final_steps: [arm-report, report]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256, "enable-cache-report": true}'
+  DYNAMO_VARIANTS: '[{"name": "radix-on", "args": {}}, {"name": "radix-off", "args": {"disable-radix-cache": true}}]'
+  VALIDATE_REPEATS: '{"levels": [1434], "seeds": [1, 2, 3]}'  # seed 1 = 40a's stream
+  VALIDATE_WARMUP_S: 120  # the box's first ~90 s after engine start are cold (40a: minute-0 TTFT p90 10 s)
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""
