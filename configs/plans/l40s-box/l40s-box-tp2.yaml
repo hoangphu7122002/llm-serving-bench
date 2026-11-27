@@ -17,5 +17,6 @@ params:
   VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
   VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256, "tp-size": 2, "enable-p2p-check": true}'
   VALIDATE_SEARCH: '{"start": 1434, "max_users": 4096, "rel_tol": 0.1, "tiers": ["standard"]}'
+  VALIDATE_WARMUP_S: 120  # the box's first ~90 s after engine start are cold (40c: TTFT p90 17 s -> 1 s)
   VALIDATION_MEASURE_S: 600
   ANSWERS_REFERENCE: ""

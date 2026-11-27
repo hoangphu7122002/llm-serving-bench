@@ -79,7 +79,7 @@ def test_a_skipped_tier_is_not_searched_so_no_probe_at_u1():
     assert 1 not in sys.measured and all(u >= 1350 for u in sys.measured)
     probe = FakeSystem({"strict": 800, "standard": 3000})
     CapacitySearch(probe.measure, 0.9, start=1350, max_users=4096).search(["strict"])
-    assert 1 in probe.measured  # searching the failing tier does probe U = 1: that is what the filter avoids
+    assert 675 in probe.measured  # searching the failing tier probes below the start: what the filter avoids
 
 
 def test_a_failing_start_uses_a_passing_known_level_instead_of_probing_u1():
@@ -172,3 +172,12 @@ def test_below_start_false_changes_nothing_when_the_start_passes():
     found = CapacitySearch(a.measure, 0.9, start=50, max_users=1600, rel_tol=0.25).max_users("standard")
     same = CapacitySearch(b.measure, 0.9, start=50, max_users=1600, rel_tol=0.25, probe_below=False)
     assert same.max_users("standard") == found and a.measured == b.measured
+
+
+def test_a_failing_start_halves_down_instead_of_probing_one_user():
+    # 40c (2026-11-27): start 1434 failed, the search measured U = 1; one user sent nothing in 600 s
+    # (think time), attainment 0, capacity "0". Halving keeps every probe at a load that sends requests.
+    sys = FakeSystem({"standard": 1000})
+    found = CapacitySearch(sys.measure, 0.9, start=1434, max_users=4096, rel_tol=0.1).max_users("standard")
+    assert sys.measured[:2] == [1434, 717] and 1 not in sys.measured
+    assert 900 <= found <= 1000

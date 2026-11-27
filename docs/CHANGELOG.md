@@ -2157,3 +2157,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **40g run 3 (run 0631, U 450 first):** standard 0.952 / 0.927 at U 1350 / 1518 vs 30e 0.950 / 0.933 (+0.002 / −0.006). Minute-0 TTFT p90 0.36 s (cold start gone). **Pass on attainment.** box_guard `interference` again from one `foreign_pid` sample (722 MiB) at engine stop: the MPI worker outlives the session's environ check; it does not overlap a measured window. Open: make box_guard ignore it (e.g. stop sampling at teardown).
 - **Odd:** TRT-LLM's warm level U 450 scores 0.782 standard: TPOT p90 64 ms (> 50 ms) vs 35 ms at U 1350, TTFT fine. Lower load, slower decode. Modal 30e has no U 450, so no reference. Guess (unchecked): CUDA graphs not captured for small batch sizes. To look into before using TRT-LLM at low load.
 - **Box summary:** one L40S of the shared box matches Modal L40S for SGLang (40a), vLLM (40e) and TRT-LLM (40g) within ±0.02 standard, after a warm level. `L40S_DONE` sent 07:08 (box time). Runs on HF.
+
+## Step 224 — 40c tp2 first try; box search plans warm up 120 s and halve below a failing start (2026-11-27)
+
+- **40c (SGLang tp2 over PCIe, run 0842, both GPUs; user stopped the `speechmind-diarization` container on GPU1):** start U 1434 standard 0.871 (< 0.90). TTFT p90 17 / 10 / 7 / 5 s in the first 15 s buckets after the 30 s warm-up, then ~1 s; TPOT p90 0.02 s. The search then probed U = 1: one user sent nothing in 600 s (think time), attainment 0, result "0". box_guard `clean`.
+- **Did:** the four box search plans (40b / 40f / 40h / 40c) set `VALIDATE_WARMUP_S: 120`; `CapacitySearch` halves below a failing start (start/2, /4, … until a pass) instead of probing U = 1.
+- **Also:** py-spy on the box works via `docker run --rm --pid=host --privileged python:3.12-slim` (ptrace_scope = 1 blocks it from our ssh shell).

@@ -16,6 +16,7 @@ params:
   VALIDATE_ENGINE_ARGS: '{"max_num_tokens": 2048}'
   VALIDATE_REPLICAS: '{"n": 2, "policy": "length_aware", "long_threshold_tokens": 3000, "long_replicas": 1}'
   VALIDATE_SEARCH: '{"start": 3000, "max_users": 4096, "rel_tol": 0.1, "tiers": ["standard"]}'
+  VALIDATE_WARMUP_S: 120  # the box's first ~90 s after engine start are cold (40c: TTFT p90 17 s -> 1 s)
   VALIDATION_MEASURE_S: 600
   SMOKE_MODELS: qwen3-4b-fp8
   SMOKE_READY_S: 1200
