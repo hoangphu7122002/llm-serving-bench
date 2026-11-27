@@ -1,0 +1,40 @@
+# Plan l40s-box-vllm-offload-native (42d) — vLLM 0.30.0 native CPU offload (OffloadingConnector) with an 11 GiB host tier,
+# ONE L40S, GPU KV pool CAPPED at 40,000 tokens, U = 520, 3 seeds, 20 min warm-up. Arm 2 of 4: the order, the claim, the
+# prediction, the flags and how to read them are in l40s-box-vllm-offload-base (42c, run it first).
+# Run (box, GPU 0; ASK the owner first; never next to another of our sessions, never next to a heavy law-rag job):
+#   make box ARGS="session --plan l40s-box-vllm-offload-native --session 42d --gpus 0 --hours 2"
+# Steps (~1.8 h of GPU, cap 2.0 h): record (flags kv-offloading-size / -backend in vllm-help.txt, 1 min) · validate
+#   (start ~10 min, 3 seeds x ~31 min) · report.
+# The only difference from 42c: + kv-offloading-size 11, kv-offloading-backend native = the shortcut that worked on L4
+#   (32b / 33b, Step 169: "starts OffloadingConnector (CPUOffloadingSpec, 64 GiB shm mmap)" next to FP8 KV and prefix
+#   caching). The long form is --kv-transfer-config '{"kv_connector": "OffloadingConnector", "kv_role": "kv_both",
+#   "kv_connector_extra_config": {"cpu_bytes_to_use": 11811160064}}' (note 41 §3.1); the shortcut is kept because it is
+#   the one verified on 0.30.0. 11 GiB = 160,199 tokens at 72 KiB = 4.0x the GPU pool (L4: ~4.5x).
+# RAM math (62 GB box; law-rag rule: >= 24 GB available before a heavy job; no swap):
+#   CPU tier 11 GiB (shared memory, counted in our cgroup) + vLLM API server + engine core ~8-10 GiB + load generator
+#   ~1-2 GiB at U 520 = ~20-23 GiB. `memory_gb: 24`: `make box` (PR #290) needs >= 24 GiB available
+#   before the gate and runs the session under MemoryMax=24G, so an overrun kills OUR engine, never law-rag. If it does:
+#   rerun with kv-offloading-size 9 (3.3x), not with a larger cap.
+#   The tier is a shm mmap: after the run (and after any crash) `ls -la /dev/shm` on the box must show no file of ours;
+#   delete only a file this run created (owner + time), never by pattern.
+# Read it: scripts/analysis/hicache_compare.py RUN_42c RUN_42d --prefill-ms 0.065. vLLM counts host-tier hits in
+#   cached_tokens (Step 169); server.log's "External prefix cache hit rate" is the host share alone.
+name: l40s-box-vllm-offload-native
+session_no: 42d
+question: Does an 11 GiB vLLM native CPU KV tier (4x the capped 40k-token GPU pool) lift the prefix hit and change TTFT at U = 520 on one L40S, over 3 seeds?
+time_cap_h: 2.0
+memory_gb: 24
+steps: [record, validate, report]
+final_steps: [report]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE: vllm-default
+  VALIDATE_ENGINE_ARGS: '{"max-num-batched-tokens": 256, "linear-backend": "triton", "num-gpu-blocks-override": 2500, "kv-offloading-size": 11, "kv-offloading-backend": "native"}'
+  VALIDATE_REPEATS: '{"levels": [520], "seeds": [1, 2, 3]}'
+  VALIDATE_WARMUP_S: 1200
+  VALIDATION_MEASURE_S: 600
+  VALIDATE_TELEMETRY: '{"noise_gate": false}'
+  ANSWERS_REFERENCE: ""
