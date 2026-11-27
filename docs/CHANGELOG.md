@@ -2151,3 +2151,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **40e vLLM (run 0528, U 450 first):** 0.999 / 0.977 / 0.955 at U 450 / 1350 / 1518 vs Modal 1.00 / 0.985 / 0.959 (−0.001 / −0.008 / −0.004). box_guard `clean`. **Pass.**
 - **40g TRT-LLM rerun (run 0602, unchanged plan):** 0.927 / 0.927 at U 1350 / 1518 vs 30e 0.950 / 0.933 (−0.023 / −0.006). Minute-0 TTFT p90 at U 1350 is 5.5 s again (then 0.4 s) although every disk cache was warm: the cold start is the engine, not the disk. box_guard `interference`: one `foreign_pid` sample (722 MiB) at engine stop (06:27:15), the MPI worker after the session's tree was gone.
 - **Did:** `l40s-box-parity-trtllm` measures U 450 first (`VALIDATE_USERS: 450,1350,1518`, seed 0 stays the 30e stream).
+
+## Step 223 — 40g TRT-LLM passes parity with the warm level; GPU0 returned (2026-11-27)
+
+- **40g run 3 (run 0631, U 450 first):** standard 0.952 / 0.927 at U 1350 / 1518 vs 30e 0.950 / 0.933 (+0.002 / −0.006). Minute-0 TTFT p90 0.36 s (cold start gone). **Pass on attainment.** box_guard `interference` again from one `foreign_pid` sample (722 MiB) at engine stop: the MPI worker outlives the session's environ check; it does not overlap a measured window. Open: make box_guard ignore it (e.g. stop sampling at teardown).
+- **Odd:** TRT-LLM's warm level U 450 scores 0.782 standard: TPOT p90 64 ms (> 50 ms) vs 35 ms at U 1350, TTFT fine. Lower load, slower decode. Modal 30e has no U 450, so no reference. Guess (unchecked): CUDA graphs not captured for small batch sizes. To look into before using TRT-LLM at low load.
+- **Box summary:** one L40S of the shared box matches Modal L40S for SGLang (40a), vLLM (40e) and TRT-LLM (40g) within ±0.02 standard, after a warm level. `L40S_DONE` sent 07:08 (box time). Runs on HF.
