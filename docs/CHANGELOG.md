@@ -2215,3 +2215,11 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **New:** a `DYNAMO_VARIANTS` entry may name a `"model"` (a configs/models.yaml key); `dynamo-matrix` passes it as `VALIDATE_MODEL` for that arm only (`plan_steps.matrix_models`, checked on the laptop). `make box ARGS="setup --model <repo>"` fetches a model next to the FP8 one into `root/home/models`. `record` checks that this SGLang lists `bf16` among the `--kv-cache-dtype` choices. Runbook `docs/ops/l40s-box.md` lists the 41a–41g commands.
 - **Box needs first:** `make box ARGS="setup --model Qwen/Qwen3-4B-Instruct-2507"` (CPU, ~8 GB; ask first, > 5 GB).
 - **Not run yet:** needs the owner's go; local dry run passes.
+
+## Step 233 — plans l40s-box-hicache-radix / -12 (42a / 42b): the HiCache slide claim on the box, 3 seeds, scaled to its RAM (2026-11-27)
+
+- **Why:** the slide says "a 64 GB host pool lifts standard share 0.582 -> 0.770 at 520 users" (Step 158: one L4, one seed). The box has 62 GB RAM and law-rag keeps >= 24 GB available, so 64 GB is impossible.
+- **Did:** two twin plans, one L40S each (`--gpus 0 --hours 2`, ~1.7 h GPU each, never at the same time): SGLang FP8 + FP8 KV, chunk 256 (= 40a), `enable-cache-report`, GPU KV pool capped with `max-total-tokens 40000`; 42b adds `enable-hierarchical-cache --hicache-size 12 --hicache-write-policy write_through` = 162,760 host tokens, 4.07x the GPU pool (L4: 4.35x). U 520, seeds 1-3 (the request stream of 29a / 29b), 20 min warm-up + 10 min window per seed, telemetry (engine + client RSS per second, no noise gate).
+- **RAM:** pinned 11.2 GiB + engine ~8-10 + client ~1-2 = ~20-23 GiB. New plan key on the box: `memory_gb: 24` (42b) makes `make box` need that much available before the gate and run the session under `MemoryMax=24G` instead of 32G (`src/ops/box/cli.py plan_memory_gb`); it never loosens the backend's floor or cap. `record` checks `--max-total-tokens`.
+- **Prediction (note 20 simulator at these pools, 3 seeds):** hit 3.8 -> 15.0 % at U 520, new prefill tokens -12 %; standard ~1.0 in both arms (U 520 is ~36 % of one L40S's edge), so the box tests the hit, the cached_tokens question and the TTFT cost, not the SLO lift. Read with `scripts/analysis/hicache_compare.py RUN_42a RUN_42b --prefill-ms 0.065`.
+- **Not run:** needs the owner's go. Dry runs of both pass on the fake engine.

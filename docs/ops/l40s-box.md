@@ -55,6 +55,9 @@ make box ARGS="session --plan l40s-box-prefix-vllm-a --session 41e --gpus 0 --ho
 make box ARGS="session --plan l40s-box-prefix-vllm-b --session 41f --gpus 0 --hours 1.9"    # same at U 1434
 make box ARGS="setup --model Qwen/Qwen3-4B-Instruct-2507"   # once, CPU: the bf16 checkpoint (~8 GB) for 41g; ASK first
 make box ARGS="session --plan l40s-box-kv-dtype --session 41g --gpus 0 --hours 2.4"         # weights x KV dtype, 4 arms
+# KV offload, scaled to the box RAM (GPU pool capped at 40k tokens, host 4x it; one at a time, never in parallel)
+make box ARGS="session --plan l40s-box-hicache-radix --session 42a --gpus 0 --hours 2"   # SGLang radix only, U 520, 3 seeds
+make box ARGS="session --plan l40s-box-hicache-12 --session 42b --gpus 0 --hours 2"      # + HiCache 12 GB (memory_gb 24)
 make box ARGS="status"                    # GPU use + our tmux sessions
 make box ARGS="stop --name triton-<plan>-<id>"
 make box ARGS="-n session --plan … --session …"   # print the commands, run nothing
@@ -75,6 +78,8 @@ Rehearse on the laptop first: `make dry PLAN=l40s-box-parity SESSION_NO=40a`.
 
 - PCIe only, no NVLink, and **no P2P** (`nvidia-smi topo -p2p r` = NS, checked 2026-11-27): TP all-reduce and the PD
   KV hop go through host memory, so E3 / E4 are expected to lose more than the research report assumed.
-- 62 GB host RAM, 84 GB free disk (shared): no host KV tier, one venv per engine, no venv archives.
+- 62 GB host RAM, 84 GB free disk (shared): one venv per engine, no venv archives. A host KV tier only scaled down
+  (≤ 12 GB, plans 42*): a plan that pins host RAM states `memory_gb:` (its whole budget, GiB); `make box` then needs that
+  much available before the gate and runs the session under `MemoryMax=<memory_gb>G`. Never two of them at once.
 - `utilization.gpu` is a coarse time fraction (nvidia-smi samples 1/6–1 s); the gate needs 30 s of it.
 - A neighbour can start between the gate and our engine start: the watcher catches it, the run is marked.

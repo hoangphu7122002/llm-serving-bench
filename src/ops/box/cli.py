@@ -13,7 +13,9 @@
 Settings: configs/backends/<backend>.yaml (default l40s-box). Shared-box rules: only `root` and tmux
 sessions named `tmux_prefix*` are created or killed; a session waits for an idle box (cli.box_guard wait,
 exit 3 = not idle in time, nothing run), is watched while it runs, and ends with RUN/box_guard.json
-(clean / interference). `-n` prints
+(clean / interference). A plan that pins host RAM (KV offload) states `memory_gb: N`: the session then
+needs N GiB available before the gate and runs under MemoryMax=NG (never looser than the backend's floor
+and cap). `-n` prints
 the commands instead of running them. A real session uses the box's GPUs: ask the owner first (AGENTS.md).
 """
 
@@ -160,22 +162,38 @@ def plan_needs_mpi(plan: str) -> bool:
     return str(params.get("VALIDATE_ENGINE", "")).startswith("trtllm")
 
 
-def resource_check(cfg: dict) -> str:
-    """Shell block: exit 4 (LOW_RESOURCES) when available RAM or free disk is under the backend's floor."""
+def plan_memory_gb(plan: str) -> int | None:
+    """The plan's top-level `memory_gb:` (GiB of host RAM its run may use; plans that pin a host KV pool),
+    None = the backend's defaults. Same key as the Modal container RAM (src/ops/modal/cli.py)."""
+    paths = sorted((ROOT / "configs" / "plans").glob(f"*/{plan}.yaml"))
+    if not paths:
+        raise FileNotFoundError(f"no plan {plan} under configs/plans/")
+    value = (yaml.safe_load(paths[0].read_text()) or {}).get("memory_gb")
+    return None if value is None else int(value)
+
+
+def resource_check(cfg: dict, memory_gb: int | None = None) -> str:
+    """Shell block: exit 4 (LOW_RESOURCES) when available RAM or free disk is under the backend's floor.
+    A plan's `memory_gb` raises the RAM floor to its whole budget (never lowers it)."""
     r, disk_path = cfg["resources"], cfg["root"].rsplit("/", 1)[0]
+    ram = max(int(r["min_ram_gb"]), memory_gb or 0)
     return (
         "{ avail=$(free -g | awk '/^Mem:/{print $7}'); "
         f"disk=$(df -BG --output=avail {disk_path} | tail -1 | tr -dc 0-9); "
-        f'if [ "$avail" -ge {r["min_ram_gb"]} ] && [ "$disk" -ge {r["min_disk_gb"]} ]; '
+        f'if [ "$avail" -ge {ram} ] && [ "$disk" -ge {r["min_disk_gb"]} ]; '
         'then echo "resources ok: ram ${avail}G disk ${disk}G"; '
         f'else echo "LOW_RESOURCES: ram ${{avail}}G disk ${{disk}}G '
-        f'(need {r["min_ram_gb"]} / {r["min_disk_gb"]})"; '
+        f'(need {ram} / {r["min_disk_gb"]})"; '
         "exit 4; fi; }"
     )
 
 
-def _capped(cfg: dict) -> str:
-    return f"systemd-run --user --scope -p MemoryMax={cfg['resources']['memory_max']}"
+def _capped(cfg: dict, memory_gb: int | None = None) -> str:
+    """systemd scope with the backend's MemoryMax, or the plan's `memory_gb` when that is tighter."""
+    cap = cfg["resources"]["memory_max"]
+    if memory_gb and memory_gb < int(str(cap).rstrip("G")):
+        cap = f"{memory_gb}G"
+    return f"systemd-run --user --scope -p MemoryMax={cap}"
 
 
 def _path_line(cfg: dict) -> list[str]:
@@ -196,6 +214,7 @@ def session_script(
     dry: bool = False,
     backend: str = "l40s-box",
     mpi: bool = False,
+    memory_gb: int | None = None,
 ) -> str:
     """The bash script one session runs on the box: gate → watch → plan driver → verdict."""
     run = run_name(plan, session_no, run_id)
@@ -214,7 +233,8 @@ def session_script(
         'mkdir -p "$SESSION_DIR"',
     ]
     if not dry:
-        lines.append(resource_check(cfg).replace("exit 4", 'touch "$SESSION_DIR/LOW_RESOURCES"; exit 4'))
+        check = resource_check(cfg, memory_gb)
+        lines.append(check.replace("exit 4", 'touch "$SESSION_DIR/LOW_RESOURCES"; exit 4'))
     if dry:
         lines += ["export DRY=1", f"bash scripts/ops/run_plan.sh {plan}; rc=$?"]
     else:
@@ -243,11 +263,11 @@ def upload_cmd(cfg: dict, run_id: str) -> list[str]:
     return ssh(cfg, f"mkdir -p {shlex.quote(str(Path(p).parent))} && cat > {shlex.quote(p)}")
 
 
-def launch_cmd(cfg: dict, plan: str, run_id: str) -> list[str]:
+def launch_cmd(cfg: dict, plan: str, run_id: str, memory_gb: int | None = None) -> list[str]:
     name = f"{cfg['tmux_prefix']}{plan}-{run_id}"
     script = script_path(cfg, run_id)
     log = f"{cfg['root']}/.box/session-{run_id}.log"
-    run = f"{_capped(cfg)} bash {script} > {log} 2>&1"  # an overrun kills our run, not the box
+    run = f"{_capped(cfg, memory_gb)} bash {script} > {log} 2>&1"  # an overrun kills our run, not the box
     return ssh(cfg, f"tmux new-session -d -s {name} {shlex.quote(run)}")
 
 
@@ -390,10 +410,11 @@ def main(argv: list[str] | None = None) -> int:
     run_id = a.id or time.strftime("%Y%m%d-%H%M")
     commit, dirty = git_state()
     gpus = pick_gpus(a.gpus, tuple(cfg["gpus"]))
-    script = session_script(cfg, a.plan, a.session, run_id, gpus, a.hours, commit, dirty,
-                            dry=a.dry_run, backend=a.backend, mpi=plan_needs_mpi(a.plan))  # fmt: skip
-    rc = _do([*push_steps(cfg), (upload_cmd(cfg, run_id), script), (launch_cmd(cfg, a.plan, run_id), None)],
-             a.dry_print)  # fmt: skip
+    mem = plan_memory_gb(a.plan)
+    script = session_script(cfg, a.plan, a.session, run_id, gpus, a.hours, commit, dirty, dry=a.dry_run,
+                            backend=a.backend, mpi=plan_needs_mpi(a.plan), memory_gb=mem)  # fmt: skip
+    rc = _do([*push_steps(cfg), (upload_cmd(cfg, run_id), script),
+              (launch_cmd(cfg, a.plan, run_id, memory_gb=mem), None)], a.dry_print)  # fmt: skip
     if rc == 0 and not a.dry_print:
         run = run_name(a.plan, a.session, run_id)
         print(f"started {cfg['tmux_prefix']}{a.plan}-{run_id} on {cfg['ssh']}; follow: "

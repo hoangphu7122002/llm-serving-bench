@@ -1,0 +1,49 @@
+# Plan l40s-box-hicache-12 (42b) — the box HiCache check: SGLang radix + HiCache with a 12 GB host pool (write-through),
+# ONE L40S, GPU KV pool CAPPED at 40,000 tokens, U = 520, 3 seeds, 20 min warm-up. Twin of l40s-box-hicache-radix (42a:
+# run it first; read both together). Slide claim under test (Step 158, L4, 1 seed): "64 GB host pool lifts standard share
+# 0.582 -> 0.770 at 520 users"; why the box test is scaled, the prediction and the flags: see 42a's header.
+# Run (box, GPU 0; ASK the owner first; never next to another of our sessions, never next to a heavy law-rag job):
+#   make box ARGS="session --plan l40s-box-hicache-12 --session 42b --gpus 0 --hours 2"
+# Steps (~1.7 h of GPU, cap 2.0 h):
+#   record    SGLang --help has enable-cache-report, max-total-tokens, enable-hierarchical-cache, hicache-size,
+#             hicache-write-policy (1 min)
+#   validate  engine start ~4 min (+ pinning 12 GB), then U 520 x seeds 1, 2, 3 on ONE engine start, each 20 min warm-up
+#             + 10 min window + ~1 min tail = ~31 min -> ~97 min
+#   report    report/report.md (~1 min)
+# The only difference from 42a: + enable-hierarchical-cache, hicache-size 12 (GB = 1e9 B of pinned host RAM; 29b's log:
+#   "868056 tokens, 64.00 GB" -> 162,760 tokens here = 4.07x the 40k GPU pool, L4 was 4.35x), hicache-write-policy
+#   write_through (the default, stated so the log shows it; as 29b).
+# RAM math (62 GB box; law-rag rule: >= 24 GB available before a heavy job; no swap):
+#   pinned host pool 12.0 GB = 11.2 GiB (allocated at engine start)  + SGLang engine without the pool ~8-10 GiB (29b runbook)
+#   + load generator at U 520 ~1-2 GiB  = ~20-23 GiB.  `memory_gb: 24` below: `make box` then (src/ops/box/cli.py)
+#   needs >= 24 GiB available before the gate and runs the whole session under MemoryMax=24G instead of 32G, so an
+#   overrun kills OUR engine (OOM in validate/server.log, no level files), never law-rag. 16 GB would need ~28 GiB: no.
+#   If 24G kills the engine at start: rerun with hicache-size 10 (3.4x), not with a larger cap.
+#   Telemetry rows (levels/host_U=520.rep<seed>.parquet, engine_rss_gb) show the real figure for the next plan.
+# Read it:
+#   1. box_guard.json clean; validate/server.log: "max_total_num_tokens=40000" and "Allocating ... host pool: 162760 tokens,
+#      12.00 GB" (else the cap or the pool did not take).
+#   2. scripts/analysis/hicache_compare.py RUN_42a RUN_42b --prefill-ms 0.065: prefix hit mean ± sd per arm, prefill busy,
+#      standard / relaxed attainment, verdict (thresholds are note 20's: supported = +6.5 points and busy <= -8 %).
+#   3. Does cached_tokens count host-tier hits? The GPU pool is identical in both arms, so a hit clearly above 42a's
+#      (more than the ±1 point seed spread) can only come from the host tier = counted. No rise: grep server.log for
+#      "#cached-token" and host / "load back" lines before calling the host tier useless.
+#   4. TTFT p50 / p90 per arm (report.md): the cost of reloading from host over PCIe (no P2P box, PHB).
+name: l40s-box-hicache-12
+session_no: 42b
+question: Does a 12 GB host KV pool (HiCache, write-through, 4x the capped 40k-token GPU pool) lift the prefix hit at U = 520 on one L40S, and is it counted in cached_tokens, over 3 seeds?
+time_cap_h: 2.0
+memory_gb: 24
+steps: [record, validate, report]
+final_steps: [report]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256, "enable-cache-report": true, "max-total-tokens": 40000, "enable-hierarchical-cache": true, "hicache-size": 12, "hicache-write-policy": "write_through"}'
+  VALIDATE_REPEATS: '{"levels": [520], "seeds": [1, 2, 3]}'
+  VALIDATE_WARMUP_S: 1200
+  VALIDATION_MEASURE_S: 600
+  VALIDATE_TELEMETRY: '{"noise_gate": false}'
+  ANSWERS_REFERENCE: ""

@@ -59,11 +59,20 @@ def test_the_load_is_u260_and_u520_with_three_seeds_and_a_20_minute_warmup_and_1
     assert 6 * 31 * 60 + 8 * 60 + HIC["margin_s"] < HIC["time_cap_h"] * 3600
 
 
+HOST_POOL_FLAGS = ("hicache-size", "host_cache_size", "kv-offloading-size")  # SGLang, TensorRT-LLM, vLLM
+
+
 def test_only_the_host_kv_pool_plans_ask_for_more_ram():
-    # one-l4-hicache-64: SGLang 64 GB host pool; trtllm-l40s-host: TensorRT-LLM 64 GiB host_cache_size; one-l4-vllm-offload-64: vLLM 64 GiB
-    pools = {"one-l4-hicache-64", "trtllm-l40s-host", "one-l4-vllm-offload-64", "one-l4-vllm-offload-hi-64"}
-    others = [p for p in (ROOT / "configs/plans").rglob("*.yaml") if p.stem not in pools]
-    assert others and not [p.name for p in others if "memory_gb" in yaml.safe_load(p.read_text())]
+    # memory_gb = container RAM on Modal (one-l4-hicache-64, trtllm-l40s-host, one-l4-vllm-offload-*-64) or the RAM
+    # budget on the shared box (l40s-box-hicache-12): only a plan that pins a host KV pool may state it
+    plans = [yaml.safe_load(p.read_text()) for p in (ROOT / "configs/plans").rglob("*.yaml")]
+    with_ram = [p for p in plans if "memory_gb" in p]
+    assert with_ram and len(with_ram) < len(plans)
+    for p in with_ram:
+        args = json.dumps(p["params"].get("VALIDATE_ENGINE_ARGS", "")) + json.dumps(
+            p["params"].get("DYNAMO_VARIANTS", "")
+        )
+        assert any(f in args for f in HOST_POOL_FLAGS), p["name"]
 
 
 @pytest.mark.parametrize(("plan", "exp_file"), [(RADIX, "hicache-radix-l4"), (HIC, "hicache-64-l4")])

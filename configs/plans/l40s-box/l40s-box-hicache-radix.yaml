@@ -1,0 +1,47 @@
+# Plan l40s-box-hicache-radix (42a) — BASELINE of the box HiCache check: SGLang radix cache only, ONE L40S, GPU KV pool
+# CAPPED at 40,000 tokens, U = 520, 3 seeds, 20 min warm-up. Twin of l40s-box-hicache-12 (42b, + 12 GB host pool).
+# Slide claim under test (Step 158, L4, 1 seed): "a 64 GB host pool lifts standard share 0.582 -> 0.770 at 520 users".
+# Run (box, GPU 0; after the parity gate 40a passed; ASK the owner first; this one first, it is the cheap one):
+#   make box ARGS="session --plan l40s-box-hicache-radix --session 42a --gpus 0 --hours 2"
+#   make box ARGS="session --plan l40s-box-hicache-12    --session 42b --gpus 0 --hours 2"
+#   NEVER both at once (one per GPU would fit the GPUs, not the RAM: see the RAM math in 42b).
+# Steps (~1.7 h of GPU, cap 2.0 h):
+#   record    SGLang --help has enable-cache-report and max-total-tokens (1 min)
+#   validate  engine start ~4 min, then U 520 x seeds 1, 2, 3 on ONE engine start, each 20 min warm-up + 10 min window
+#             + ~1 min tail = ~31 min -> ~97 min. deadline_guard: a seed that would end inside margin_s is not started.
+#   report    report/report.md (attainment mean ± sd over the seeds, prefix hit per seed) (~1 min)
+# Why scaled: the box has 62 GB RAM and law-rag keeps >= 24 GB available, so a 64 GB host pool is impossible. We keep
+#   the L4 RATIO instead: L4 = 868,056 host tokens over a 199,770-token GPU pool (4.35x); box = 162,760 host tokens
+#   (12 GB at 72 KiB / token, FP8 KV) over a 40,000-token GPU pool (max-total-tokens) = 4.07x. Same U and seeds as 29a/29b
+#   = the same request stream (the generator does not depend on the GPU).
+# Prediction (note 20 simulator at these pools, `src/cli/kv_reuse.py` code, 3 seeds, page 1, 20 min + 600 s):
+#   U 520 hit 3.8 % (sd 0.8) radix -> 15.0 % (sd 0.9) with the host pool, new prefill tokens -12 %. The simulator gave
+#   16.7 -> 30.1 % for the L4 pools; 29a/29b measured 16.0 -> 29.2 %. It counts the whole pool as cache; the running
+#   requests also live in the 40k pool, so the measured radix hit should be at or BELOW 3.8 %.
+#   SLO: U 520 is ~36 % of one L40S's standard edge (1434, 40a), prefill busy ~0.19 (2,942 new tokens/s x 0.065 ms):
+#   standard ~1.0 in BOTH arms is expected. The L4 lift came from an L4 at 2x its edge; the box tests the hit mechanism
+#   at the same host / GPU ratio, the cached_tokens question and the cost of the host tier (TTFT), not the SLO lift.
+# Flags: the reused FP8 + FP8-KV config of session 4 + chunked-prefill-size 256 (= 40a, the parity gate) +
+#   enable-cache-report (usage.prompt_tokens_details.cached_tokens -> levels/rep<seed>_U=520.json "prefix_hit") +
+#   max-total-tokens 40000 (the cap). Nothing else differs from 42b. Telemetry (no noise gate: the box guard does that):
+#   engine + client RSS per second -> levels/host_U=520.rep<seed>.parquet, level json telemetry.host.*_rss_gb_max.
+# RAM: engine ~8-10 GiB + load generator ~1-2 GiB at U 520, no host pool: ~12 GiB; the backend cap (32G) is enough.
+# Read it: scripts/analysis/hicache_compare.py RUN_42a RUN_42b --prefill-ms 0.065 (L40S, configs/kv_reuse.yaml); the
+#   validate/server.log says "max_total_num_tokens=40000" (the cap took). box_guard.json clean, else no number.
+name: l40s-box-hicache-radix
+session_no: 42a
+question: How much of its prompt does the radix cache alone serve at U = 520 on one L40S with the GPU KV pool capped at 40k tokens (baseline of the 12 GB HiCache check)?
+time_cap_h: 2.0
+steps: [record, validate, report]
+final_steps: [report]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256, "enable-cache-report": true, "max-total-tokens": 40000}'
+  VALIDATE_REPEATS: '{"levels": [520], "seeds": [1, 2, 3]}'
+  VALIDATE_WARMUP_S: 1200  # the cache must fill (29a/29b); also covers the box's ~90 s cold start
+  VALIDATION_MEASURE_S: 600
+  VALIDATE_TELEMETRY: '{"noise_gate": false}'
+  ANSWERS_REFERENCE: ""
