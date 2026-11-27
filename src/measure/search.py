@@ -4,9 +4,9 @@ Assumes attainment falls as U grows. Doubles U until a tier fails, then binary-s
 Every measured load level is cached and reused by all SLO tiers (each measurement costs GPU minutes).
 
 Optional (all off by default): `known` pre-fills the cache with levels measured in an EARLIER run (never
-measured again, listed in `reused`); probe_below=False: a failing `start` ends the tier at 0 with bracket
-{pass: None, fail: start} instead of probing U = 1 and bisecting below it (note 16 §9.1: ~10 min lost when the
-start was simply too high; note 28); `measure` may raise SearchStop (no time left): the search ends cleanly
+measured again, listed in `reused`); probe_below=False: a failing `start` ends the tier at 0 with
+bracket {pass: None, fail: start} instead of halving below it (start/2, /4, … until a pass) and bisecting
+(note 16 §9.1: ~10 min lost when the start was simply too high; note 28); `measure` may raise SearchStop (no time left): the search ends cleanly
 and `bracket` says, per tier, the largest passing U and the smallest failing U seen so far.
 """
 
@@ -106,11 +106,14 @@ class CapacitySearch:
             below = [k for k, a in self.known.items() if k < hi and a[tier] >= self.pass_ratio]
             if below:  # a passing level of the earlier run is as good as probing U = 1 (and costs nothing)
                 lo = max(below)
-            elif not self._passes(1, tier):
-                self._mark(tier, 0, 1)
-                return 0
-            else:
-                lo = 1
+            else:  # halve from the start (not U = 1: one user may send nothing in a window, 40c)
+                u = hi // 2
+                while u >= 1 and not self._passes(u, tier):
+                    hi, u = u, u // 2
+                    self._mark(tier, 0, hi)
+                if u < 1:
+                    return 0
+                lo = u
             self._mark(tier, lo, hi)
         while hi - lo > max(1, int(lo * self.rel_tol)):
             mid = (lo + hi) // 2

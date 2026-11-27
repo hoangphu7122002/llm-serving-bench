@@ -111,3 +111,12 @@ def test_parity_plans_warm_the_engine_with_a_low_level_first():
     # 40g: TRT-LLM's first level stayed cold on a rerun too (disk caches warm), so it is not a disk effect
     assert steps.load_plan("l40s-box-parity-trtllm")["params"]["VALIDATE_USERS"].split(",")[0] == "450"
 
+
+
+SEARCH_PLANS = ["l40s-box-length", "l40s-box-length-vllm", "l40s-box-length-trtllm", "l40s-box-tp2"]
+
+
+@pytest.mark.parametrize("name", SEARCH_PLANS)
+def test_search_plans_warm_up_past_the_cold_start(name):
+    # 40c: TTFT p90 17 / 10 / 7 / 5 s in the first four 15 s buckets after the 30 s warm-up, then ~1 s
+    assert float(steps.load_plan(name)["params"]["VALIDATE_WARMUP_S"]) >= 120
