@@ -1,0 +1,34 @@
+# Plan l40s-box-prefix-sglang-a (E6a) — what is SGLang's radix (prefix) cache worth near one L40S's edge? The slides
+# claim "+9 points standard SLO at a 14.9 % hit" from ONE seed on one L4 at U 498 (note 07 §4). Here: 3 seeds, radix
+# on vs --disable-radix-cache, same request streams. Part a = U 1350; part b (41d) = U 1434 (one-GPU edge, 40a).
+# Run (box, GPU 0 or 1, one GPU; after 40a passed; ASK the owner first):
+#   make box ARGS="session --plan l40s-box-prefix-sglang-a --session 41c --gpus 0 --hours 1.7"
+# Steps (~90 min of GPU):
+#   record         sglang --help has disable-radix-cache / enable-cache-report (1 min)
+#   dynamo-matrix  the validate step once per arm (validate-<arm>/): 40a's config (FP8 + FP8 KV, chunk 256) plus
+#                  --enable-cache-report (fills cached_tokens → level json prefix_hit); radix-on, then radix-off
+#                  (--disable-radix-cache). Each arm: engine start ~3 min + U 1350 x seeds 1, 2, 3 (VALIDATE_REPEATS:
+#                  same three request streams in both arms) x (120 s warm-up + 600 s window + ~1 min drain) ~42 min.
+#   arm-report     report/arm-compare.md: prefix hit and strict / standard / relaxed per arm, mean ± sd over the
+#                  3 seeds, Δ standard radix-off vs radix-on, KV pool, TPOT tail (1 min)
+# Read it: the claim holds on this box if Δ standard (on − off) is clearly above the seed sd (the parity runs saw
+# ±0.02). Prefix hit of radix-off must read 0 (sanity); radix-on's hit vs the L4's 14.9 % says how much reuse a
+# 10-minute level sees at this U (more users per minute → more second turns inside the window).
+name: l40s-box-prefix-sglang-a
+session_no: 41c
+question: How many standard-SLO points does SGLang's radix cache add at U 1350 on one L40S, over 3 seeds, and at what prefix hit rate?
+time_cap_h: 1.7
+steps: [record, dynamo-matrix, arm-report, report]
+final_steps: [arm-report, report]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  # 40a's flags + the cache report (prefix_hit); report only, the radix tree is on by default
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256, "enable-cache-report": true}'
+  DYNAMO_VARIANTS: '[{"name": "radix-on", "args": {}}, {"name": "radix-off", "args": {"disable-radix-cache": true}}]'
+  VALIDATE_REPEATS: '{"levels": [1350], "seeds": [1, 2, 3]}'  # seed 1 = 40a's stream
+  VALIDATE_WARMUP_S: 120  # the box's first ~90 s after engine start are cold (40a: minute-0 TTFT p90 10 s)
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""

@@ -294,3 +294,53 @@ def test_arm_report_reads_every_arm_in_run_order():
 def test_matrix_waits_only_for_the_runs_own_gpus():
     # law-rag keeps embed + rerank on GPU 1: a one-GPU plan must not wait 120 s per arm for it
     assert '-i "$CUDA_VISIBLE_DEVICES"' in (STEPS_DIR / "dynamo-matrix.sh").read_text()
+
+
+# ---- E6 (41c-41f): prefix cache on / off, 3 seeds (slide: "+9 points at a 14.9 % hit", 1 seed, L4) ----
+PREFIX = {  # plan -> (engine, U)
+    "l40s-box-prefix-sglang-a": ("sglang", 1350),
+    "l40s-box-prefix-sglang-b": ("sglang", 1434),
+}
+
+
+def prefix_arms(name: str) -> dict[str, dict]:
+    p = steps.load_plan(name)["params"]
+    return dict(
+        steps.matrix_variants(json.loads(p["DYNAMO_VARIANTS"]), json.loads(p["VALIDATE_ENGINE_ARGS"]))
+    )
+
+
+@pytest.mark.parametrize("name", sorted(PREFIX))
+def test_prefix_plans_run_three_seeds_at_one_edge_level_per_part(name):
+    plan = steps.load_plan(name)
+    check_arm_plan_shape(plan)
+    rep = json.loads(plan["params"]["VALIDATE_REPEATS"])
+    steps.repeat_settings(rep)  # valid spec
+    assert rep == {"levels": [PREFIX[name][1]], "seeds": [1, 2, 3]}  # seed 1 = the parity run's stream
+    assert "VALIDATE_USERS" not in plan["params"] and "VALIDATE_SEARCH" not in plan["params"]
+
+
+def test_prefix_parts_together_cover_1350_and_1434_per_engine():
+    for engine in {e for e, _ in PREFIX.values()}:
+        assert sorted(u for e, u in PREFIX.values() if e == engine) == [1350, 1434]
+
+
+@pytest.mark.parametrize("name", [n for n, (e, _) in PREFIX.items() if e == "sglang"])
+def test_sglang_prefix_arms_differ_only_by_the_radix_cache_and_report_hits(name):
+    p, parity = steps.load_plan(name)["params"], steps.load_plan("l40s-box-parity")["params"]
+    arms = prefix_arms(name)
+    assert list(arms) == ["radix-on", "radix-off"]
+    on, off = arms["radix-on"], arms["radix-off"]
+    assert off == {**on, "disable-radix-cache": True}
+    # the parity config + the cache report (cached_tokens -> level json prefix_hit)
+    assert on == {**json.loads(parity["VALIDATE_ENGINE_ARGS"]), "enable-cache-report": True}
+    assert "VALIDATE_ENGINE" not in p  # SGLang, the reused config's engine
+    record = (STEPS_DIR / "record.sh").read_text()
+    assert "*disable-radix-cache*" in record and "*enable-cache-report*" in record
+
+
+@pytest.mark.parametrize("name", sorted(PREFIX))
+def test_prefix_parts_fit_their_time_cap(name):
+    plan = steps.load_plan(name)
+    start = 3 if PREFIX[name][0] == "sglang" else 9  # vLLM compiles + captures graphs (40e ~9 min)
+    assert fits(plan, arm_minutes(plan["params"], start_min=start), fixed_min=1 + 2)
