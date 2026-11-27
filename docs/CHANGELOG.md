@@ -2175,26 +2175,40 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **Why:** the three architecture figures of the mini-project deck and report Ch8 drew an older design: four pools as built, the sweeper, SSM, the DLQ alarm and the budget missing, and the DLQ alert marked "design only" although `alarms.tf` deploys it.
 - **Did:** the deck and Ch8 now use the figures of `docs/serve/figures/src/make_aws_figs.py` (checked against the code 2026-11-26): laptop stack (`serve-stack`), AWS batch path (`serve-batch`), AWS as Terraform applies it (`serve-aws`). Report copies in `docs/report/figures/system/fig-sys-{stack-laptop,batch-aws,aws-tf}-color.png`. Captions and speaker notes follow the numbered steps; Ch8 notes that AWS allows 6 batch tries (base 15 s, cap 300 s) against 4 on the laptop; the speaker notes' Terraform path is now `src/ops/serve/aws/terraform`.
 
-## Step TBD — plans l40s-box-trtllm-tail-a / -b (41a / 41b): is TensorRT-LLM's TPOT tail its token budget? (2026-11-27)
+## Step 227 — 2 x L40S box: length-aware replicas 3,223 (SGLang), tp2 1,702 (2026-11-27)
+
+- **40b (SGLang, 2 replicas, length-aware router, run 0908):** standard 0.984 / 0.958 / **0.928** / 0.898 / 0.729 at U 2700 / 3049 / **3223** / 3398 / 4096 → capacity **3223**, ~2.25 × one GPU (1434). The short replica (GPU1) took ~430 req/min against ~160 on the long one. box_guard `clean`.
+- **40c rerun (SGLang tp2, run 1025, after Step 224's fixes):** 0.969 / 0.918 / **0.923** / 0.885 / 0.385 / 0.0 at U 1434 / 1613 / **1702** / 1792 / 2151 / 2868 → capacity **1702**, 1.2 × one GPU. `clean`.
+- Both on HF (`llm-serving-bench-runs`). One seed each.
+
+## Step 228 — 2 x L40S box: vLLM replicas 3,548, TRT-LLM replicas fail, tp2 all-reduce measured; slide + report section (2026-11-27)
+
+- **40f (vLLM, 2 replicas, length-aware, run 1228):** 0.971 / **0.939** / 0.858 / 0.797 at U 3000 / **3548** / 3822 / 4096 → capacity **3548**. `clean`.
+- **40h (TRT-LLM, 2 replicas, length-aware, run 1141):** 0.892 / 0.865 / 0.832 at U 3000 / 1500 / 750: lower load is worse; TPOT > 50 ms for 13.5 % of requests at 1500 against 10.5 % at 3000, high through the whole window (not cold). Stopped by hand after U 750 (the search would have halved to U 1 for ~1.5 h): own tmux + own SESSION_ID PIDs only; no box_guard verdict, no report page. Cause not found; matches 40g's slow TPOT at U 450.
+- **40i (plan l40s-box-tp2-pcie, Step 225, run 1319):** NCCL all-reduce via SHM (no P2P), 14.7 GB/s at 64 MiB; 72 all-reduces per decode step = 1.3 / 1.7 / 2.1 / 4.2 / 9.0 ms at batch 1 / 8 / 16 / 64 / 256 (CUDA graph); a 256-token prefill chunk ~9 ms. SGLang logged "CustomAllReduceV2 is disabled … lacks GPU P2P", so arm `default` = arm `no-custom-ar`: 0.958 / 0.955 at U 1434, 0.922 / 0.914 at 1702, TPOT p50 9.9–12.1 ms in both. Running batch p50 5, p90 10 → all-reduce ≈ 15 % of a decode step. `clean`.
+- **Did:** mini-project slide "Two L40S on one box" (figure `mini-box.png`, `fig_box` in `make_mini_figures.py`); the TP2 card no longer says "not measured"; report Ch6 new Section "Two L40S on one box" (parity, layouts, all-reduce) + a paragraph in the TP section; Ch9 TP row updated.
+- **Box block ended 14:11:** `speechmind-diarization` started again, L40S_DONE sent to law-rag. All runs on HF.
+
+## Step 229 — plans l40s-box-trtllm-tail-a / -b (41a / 41b): is TensorRT-LLM's TPOT tail its token budget? (2026-11-27)
 
 - **Why:** the mini-project slide "TensorRT-LLM" says "decode-stall tail on long prompts" (inferred, not tested). On one L40S (40g) TRT-LLM got worse at LOWER load: TPOT p90 64 ms at U 450 vs 35 ms at U 1350 (U 450 ran first after engine start with a 30 s warm-up).
 - **Did:** two one-GPU plans that reuse `dynamo-matrix` as a per-arm validate (40g's config: FP8 + FP8 KV, block reuse, seed 0, U 450 and 1350, 120 s warm-up, 600 s window). 41a: `max_num_tokens` 2048 (anchor) / 1024 / 512. 41b: 2048 (same-day anchor) / 4096 / 2048 with `enable_chunked_prefill: false` (last: TRT-LLM may refuse prompts over the budget). Each part ~110 min, `--hours 2.2`.
 - **New:** step `arm-report` → `report/arm-compare.md` from `scripts/analysis/arm_compare.py` (tested): per arm KV pool tokens from `server.log` (SGLang / vLLM / TRT-LLM lines), per arm and U mean ± sd over seeds of attainment and prefix hit, Δ standard vs the first arm, and TPOT p50 / p90 + share of requests with TPOT > 50 ms, overall and per prompt bin <1k / 1-3k / >=3k (`tpot_tail.py` definitions, read from the level parquet on the box). `dynamo-matrix` waits only for the run's GPUs to empty (`nvidia-smi -i $CUDA_VISIBLE_DEVICES`): law-rag keeps GPU 1 busy, so a one-GPU plan waited 120 s per arm for nothing.
 - **Not run yet:** needs the owner's go; local dry runs pass.
 
-## Step TBD — plans l40s-box-prefix-sglang-a / -b (41c / 41d): SGLang radix cache on vs off, 3 seeds (2026-11-27)
+## Step 230 — plans l40s-box-prefix-sglang-a / -b (41c / 41d): SGLang radix cache on vs off, 3 seeds (2026-11-27)
 
 - **Why:** the slides say the prefix cache gives "+9 points standard SLO at a 14.9 % hit". That number is one seed on one L4 at U 498 (note 07 §4).
 - **Did:** two one-GPU plans, `dynamo-matrix` arms `radix-on` (40a's config + `--enable-cache-report`, which fills `prefix_hit`) and `radix-off` (`--disable-radix-cache`), with `VALIDATE_REPEATS` seeds 1, 2, 3 (the same streams in both arms). 41c runs U 1350 and 41d runs U 1434, one L40S's edge. Each takes ~90 min (`--hours 1.7`). Two parts because 2 arms × 2 U × 3 seeds × 13 min fills 3 h with no margin. `record` checks `--disable-radix-cache`. `arm-report` gives prefix hit and attainment per arm, mean ± sd over seeds, plus Δ standard.
 - **Not run yet:** needs the owner's go; local dry runs pass.
 
-## Step TBD — plans l40s-box-prefix-vllm-a / -b (41e / 41f): vLLM prefix cache on vs off, 3 seeds (2026-11-27)
+## Step 231 — plans l40s-box-prefix-vllm-a / -b (41e / 41f): vLLM prefix cache on vs off, 3 seeds (2026-11-27)
 
 - **Why:** the same claim as 41c / 41d, tested on vLLM. Running both engines on the same streams separates the engine's cache from the workload's reuse.
 - **Did:** two one-GPU plans with 40e's config (vLLM 0.30.0, budget 256, triton linear backend). The preset already passes `--enable-prompt-tokens-details`, which gives `prefix_hit`. Arms: `prefix-on` and `prefix-off`. `prefix-off` passes `--no-enable-prefix-caching`, because V1 caches by default and dropping the positive flag would not turn the cache off. A test checks the built command line. Seeds 1, 2, 3; 41e runs U 1350 and 41f runs U 1434. Each takes ~100 min (`--hours 1.9`; vLLM engine start ~9 min).
 - **Not run yet:** needs the owner's go; local dry runs pass.
 
-## Step TBD — plan l40s-box-kv-dtype (41g): FP8 KV vs bf16 KV, separated from FP8 weights (2026-11-27)
+## Step 232 — plan l40s-box-kv-dtype (41g): FP8 KV vs bf16 KV, separated from FP8 weights (2026-11-27)
 
 - **Why:** every FP8 number so far changed weights and KV cache together (session 4: FP8 weights + KV ≈ 2× the users of bf16), so the slides cannot say which of the two gives the gain.
 - **Did:** a one-GPU SGLang plan with 2 × 2 arms on 40a's config: weights {FP8, bf16} × `--kv-cache-dtype` {fp8_e4m3, bf16}, at U 1350 and 1700, seed 1 (40a's stream; a first pass), ~125 min (`--hours 2.4`). The bf16-weight arms run last. `arm-report` reads each arm's KV pool from `server.log` ("KV Cache is allocated … #tokens").
