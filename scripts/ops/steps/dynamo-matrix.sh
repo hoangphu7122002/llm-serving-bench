@@ -17,10 +17,12 @@ if [ -f "$SESSION_DIR/topo.json" ] && ! steps topo-ok "$SESSION_DIR/topo.json"; 
 fi
 : "${DYNAMO_VARIANTS:?dynamo-matrix needs DYNAMO_VARIANTS (JSON list of {name, args})}"
 VARIANTS="$(steps matrix-variants "$DYNAMO_VARIANTS" --base-args "${VALIDATE_ENGINE_ARGS:-}")"
-gpus_free() {  # wait until every GPU shows < 1 GiB used (the previous variant's workers are gone), at most 120 s
+gpus_free() {  # wait until the run's GPUs show < 1 GiB used (the previous variant's workers are gone), at most 120 s
   [ "$DRY" = 1 ] && return 0
+  # only the run's GPUs (nvidia-smi ignores CUDA_VISIBLE_DEVICES): on the shared box law-rag keeps GPU 1 busy
   for _ in $(seq 60); do
-    used="$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits 2>/dev/null | sort -n | tail -1)"
+    used="$(nvidia-smi ${CUDA_VISIBLE_DEVICES:+-i "$CUDA_VISIBLE_DEVICES"} --query-gpu=memory.used \
+      --format=csv,noheader,nounits 2>/dev/null | sort -n | tail -1)"
     [ -n "$used" ] && [ "$used" -lt 1024 ] && return 0
     sleep 2
   done

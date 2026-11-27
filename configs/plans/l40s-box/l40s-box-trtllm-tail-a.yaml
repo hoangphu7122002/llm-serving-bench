@@ -1,0 +1,40 @@
+# Plan l40s-box-trtllm-tail-a (E5a) — does TensorRT-LLM's TPOT tail come from its per-iteration token budget? The
+# mini-project slide "TensorRT-LLM" says "decode-stall tail on long prompts" (inferred, not tested), and on one L40S
+# (40g run 3) TRT got WORSE at lower load: TPOT p90 64 ms at U 450 vs 35 ms at U 1350. Part a = the SMALL budgets;
+# part b (41b) = 4096 and chunked prefill off, with the 2048 arm again as the same-day anchor.
+# Run (box, GPU 0 or 1, one GPU; after 40g passed; ASK the owner first):
+#   make box ARGS="session --plan l40s-box-trtllm-tail-a --session 41a --gpus 0 --hours 2.2"
+# Steps (~110 min of GPU):
+#   record         trtllm-serve --help has max_num_tokens / extra_llm_api_options (1 min)
+#   smoke          one engine start, FP8, single-stream TPOT <= 50 ms, else nothing else runs (~8 min)
+#   dynamo-matrix  the validate step once per arm (validate-<arm>/), same request stream (seed 0 = 40g's), same levels:
+#                  mnt2048 = 40g's config (anchor), mnt1024, mnt512 = max_num_tokens 1024 / 512 (chunked prefill on,
+#                  so a long prompt is cut into more, smaller chunks). Each arm: engine start ~6 min + U 450 and 1350
+#                  x (120 s warm-up + 600 s window + ~1 min drain) ~26 min.
+#   arm-report     report/arm-compare.md: per arm and U TPOT p50 / p90, share of requests with TPOT > 50 ms, the same
+#                  per prompt bin <1k / 1-3k / >=3k (scripts/analysis/tpot_tail.py bins), attainment, KV pool (1 min)
+# Read it: a budget-driven stall shows as TPOT p90 and the > 50 ms share FALLING with a smaller budget (shorter
+# prefill chunks inside each decode iteration), mostly for requests that share iterations with >=3k prompts, at a
+# TTFT cost (standard attainment). U 450 with a 120 s warm-up (40g: 30 s, U 450 first after engine start = cold)
+# also says whether the low-load tail was the cold start: p90 near 35 ms at U 450 here = it was.
+name: l40s-box-trtllm-tail-a
+session_no: 41a
+question: Does a smaller TensorRT-LLM max_num_tokens (512 / 1024 vs 2048) shrink its TPOT tail at U 450 and 1350 on one L40S?
+time_cap_h: 2.2
+steps: [record, smoke, dynamo-matrix, arm-report, report]
+final_steps: [arm-report, report]
+dry_skip: [record, smoke]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE: trtllm-default
+  VALIDATE_ENGINE_ARGS: '{"max_num_tokens": 2048}'  # 40g / 30e (trtllm-l40s-2048); the arms override the budget
+  DYNAMO_VARIANTS: '[{"name": "mnt2048", "args": {}}, {"name": "mnt1024", "args": {"max_num_tokens": 1024}}, {"name": "mnt512", "args": {"max_num_tokens": 512}}]'
+  VALIDATE_USERS: "450,1350"  # seed 0 = 40g's request stream at the two levels of the 64 vs 35 ms observation
+  VALIDATE_WARMUP_S: 120  # the box's first ~90 s after engine start are cold (40g: minute-0 TTFT p90 5.5 s)
+  VALIDATION_MEASURE_S: 600
+  SMOKE_MODELS: qwen3-4b-fp8
+  SMOKE_READY_S: 1200
+  SMOKE_MAX_TPOT_S: 0.05
+  ANSWERS_REFERENCE: ""
