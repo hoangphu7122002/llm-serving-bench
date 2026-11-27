@@ -179,6 +179,29 @@ def test_session_checks_resources_before_the_gate_and_runs_under_a_memory_cap(bo
     assert "systemd-run --user --scope -p MemoryMax=32G bash" in remote
 
 
+# ---- a plan that pins host RAM (KV offload: HiCache / vLLM CPU tier) states its own RAM budget ----
+
+
+def test_a_plan_with_memory_gb_runs_under_that_cap_and_needs_that_much_free(box, cfg):
+    # 62 GB box, law-rag keeps >= 24 GB available: a 12 GB host KV pool + engine + client must stay inside 24
+    s = box.session_script(cfg, "p", "1", "x", [0], hours=1, commit="c", dirty=False, memory_gb=26)
+    assert '"$avail" -ge 26' in s and '"$disk" -ge 25' in s  # needs its whole budget free before the gate
+    remote = box.launch_cmd(cfg, "p", "x", memory_gb=26)[2]
+    assert "systemd-run --user --scope -p MemoryMax=26G bash" in remote  # an overrun kills our run only
+
+
+def test_memory_gb_never_loosens_the_box_rule(box, cfg):
+    s = box.session_script(cfg, "p", "1", "x", [0], hours=1, commit="c", dirty=False, memory_gb=8)
+    assert '"$avail" -ge 24' in s  # the law-rag floor still holds
+    assert "MemoryMax=32G" in box.launch_cmd(cfg, "p", "x", memory_gb=40)[2]  # never above the backend cap
+
+
+@pytest.mark.parametrize(("plan", "want"), [("l40s-box-hicache-12", 24), ("l40s-box-hicache-radix", None),
+                                            ("l40s-box-parity", None)])  # fmt: skip
+def test_the_plan_memory_gb_key_is_read_from_the_plan_file(box, plan, want):
+    assert box.plan_memory_gb(plan) == want
+
+
 # ---- TRT-LLM's OpenMPI without sudo: extracted from Ubuntu debs in a throwaway docker container ----
 
 

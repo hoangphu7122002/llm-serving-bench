@@ -57,6 +57,8 @@ case "${VALIDATE_SIDECAR:-}" in *'"vlm"'*) FLAGS="$FLAGS mm-attention-backend ma
 # HiCache (plan one-l4-hicache-64, note 20 §5): the host-pool flags the plan passes, and the cache report that reads prefix_hit
 case "${VALIDATE_ENGINE_ARGS:-}" in *enable-cache-report*) FLAGS="$FLAGS enable-cache-report" ;; esac
 case "${VALIDATE_ENGINE_ARGS:-}" in *enable-hierarchical-cache*) FLAGS="$FLAGS enable-hierarchical-cache hicache-size hicache-write-policy" ;; esac
+# a capped GPU KV pool (plans l40s-box-hicache-*: the host / GPU pool ratio of the L4 runs inside the box's RAM)
+case "${VALIDATE_ENGINE_ARGS:-}" in *max-total-tokens*) FLAGS="$FLAGS max-total-tokens" ;; esac
 # a VLM pool on SGLang (VALIDATE_WORKLOAD with images, plan one-l4-vlm-capacity-sglang, note 28)
 if [ -n "${VALIDATE_WORKLOAD:-}" ] && [ -z "${VALIDATE_ENGINE:-}" ]; then
   FLAGS="$FLAGS mm-attention-backend max-running-requests context-length"
