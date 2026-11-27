@@ -25,7 +25,7 @@ llm-serving-bench/
 │                               #   compose.serve-serverless.yml (DynamoDB Local + LocalStack) · serve.mk (make serve-*, included by Makefile)
 ├── src/                        # ── ALL FIRST-PARTY CODE (PYTHONPATH=src) — map: src/README.md ──
 │   ├── cli/                    #   START HERE: one entrypoint per make command (predict · traces · corpus ·
-│   │                           #   analysis · run · probe · winner · answers · quality · route · pd_debug · pd_vllm_matrix · kv_reuse · best_case); the only place that
+│   │                           #   analysis · run · probe · winner · answers · quality · route · pd_debug · pd_vllm_matrix · kv_reuse · best_case · side_channel); the only place that
 │   │                           #   wires the parts
 │   ├── workload/               #   ① what simulated users send
 │   │   ├── traces/             #     schema.py (sources, validity; pure) · download.py (download, normalize, polars)
@@ -47,6 +47,8 @@ llm-serving-bench/
 │   │                           #     + embed.py · sidecar.py: a sidecar model on the LLM's GPU and its
 │   │                           #     open-loop embedding load (VALIDATE_SIDECAR, off by default; note 26)
 │   │                           #     + vlm.py: the VLM sidecar's synthetic image request, TTFT/TPOT stats, SLO verdict
+│   │                           #     + side_channel.py · side_channel_io.py: prefix-cache TTFT side channel (victim secret, hit /
+│   │                           #       miss probes under background load, AUC / TPR / FPR, cache_salt defence; plan 43a)
 │   │                           #     + {telemetry,noise}.py · telemetry_io.py: per-second nvidia-smi clocks /
 │   │                           #     throttle reasons, engine + client CPU / RSS, noise gate (VALIDATE_TELEMETRY, off by default)
 │   │                           #     + paired.py: ABBA order and bootstrap interval of paired A/B differences
@@ -135,7 +137,7 @@ llm-serving-bench/
 │   │   │                       #     a failed step is logged in steps.txt and the next runs, DONE / FAILED markers;
 │   │   │                       #     BENCH_RESUME=1 (Modal): a preemption restart resumes (resume.json, cap from 1st start)
 │   │   ├── steps/              #     one file per step, shared by every plan: record · preflight · quality · probe · winner ·
-│   │   │                       #     capacity · validate · cache · loras · lora-preflight · pd-debug · best-case · pd-vllm-matrix ·
+│   │   │                       #     capacity · validate · cache · loras · lora-preflight · pd-debug · best-case · side-channel · pd-vllm-matrix ·
 │   │   │                       #     smoke · report · push (+ _lib.sh); each runs alone, resumable, DRY=1;
 │   │   │                       #     plan dynamo-a100: topo (NVLink gate) · dynamo-matrix · dynamo-report
 │   │   │                       #     (any validate-per-variant plan, e.g. l40s-box-tp2-pcie) · allreduce (NCCL bench) ·

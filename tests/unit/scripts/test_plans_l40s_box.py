@@ -9,6 +9,9 @@ from pathlib import Path
 import pytest
 from script_loader import load_script
 
+from measure import side_channel
+from shared.config import plan_path
+
 steps = load_script("ops/plan_steps")
 PLANS = ["l40s-box-parity", "l40s-box-length", "l40s-box-tp2", "l40s-box-pd"]
 
@@ -521,3 +524,60 @@ def test_routing_fits_its_time_cap():
     total_min = 2 + arms * arm_min + 3  # record + arms + reports
     assert plan["time_cap_h"] <= 3.0
     assert total_min <= plan["time_cap_h"] * 60 - plan["margin_s"] / 60
+
+
+# ---- 43a: the prefix-cache timing side channel (seminar claim), one GPU ----
+SIDE = "l40s-box-side-channel"
+
+
+def _side_spec():
+    return side_channel.parse_spec(json.loads(steps.load_plan(SIDE)["params"]["SIDE_CHANNEL"]))
+
+
+def test_side_channel_probes_the_asked_lengths_and_loads_on_the_box_engine_configs():
+    plan, s = steps.load_plan(SIDE), _side_spec()
+    assert plan["name"] == SIDE and plan["session_no"] == "43a"
+    assert plan["deadline_guard"] and "push" not in plan["steps"] + plan["final_steps"]
+    assert s.prefix_tokens == (8, 32, 128, 512) and s.loads == (0, 700, 1300)  # ~0 / 50 / 90 % of 1434
+    assert s.secret_tokens > max(s.prefix_tokens)
+    vllm, sglang = s.engine("vllm"), s.engine("sglang")
+    # the box parity configs (40e vLLM, 40a SGLang) + a cache report on both (vllm-default has its own)
+    parity_vllm, parity = (
+        steps.load_plan("l40s-box-parity-vllm")["params"],
+        steps.load_plan("l40s-box-parity")["params"],
+    )
+    assert vllm["engine"] == parity_vllm["VALIDATE_ENGINE"]
+    assert vllm["engine_args"] == json.loads(parity_vllm["VALIDATE_ENGINE_ARGS"])
+    assert sglang["engine_args"] == {
+        **json.loads(parity["VALIDATE_ENGINE_ARGS"]),
+        "enable-cache-report": True,
+    }
+    assert vllm["defences"] == ["none", "cache_salt"] and sglang["defences"] == ["none"]
+    assert plan["params"]["VALIDATE_FROM"] == parity["VALIDATE_FROM"]
+
+
+def test_side_channel_header_states_the_ethics_scope_and_the_run_command():
+    text = plan_path(SIDE).read_text()
+    assert "ETHICS" in text and "our own local engine" in text and "SYNTHETIC" in text
+    assert 'make box ARGS="session --plan l40s-box-side-channel --session 43a --gpus 0 --hours 1.75"' in text
+
+
+def test_side_channel_steps_exist_and_the_step_drives_the_cli():
+    plan = steps.load_plan(SIDE)
+    for name in plan["steps"]:
+        assert (STEPS_DIR / f"{name}.sh").is_file(), name
+    sh = (STEPS_DIR / "side-channel.sh").read_text()
+    assert "cli side_channel" in sh and "side-channel-engines" in sh and "cleanup_engines" in sh
+    assert "pkill" not in sh  # shared box: only our own PIDs (cleanup_engines → kill_own)
+    assert "side-channel" in steps.QUANT_STEP_MIN  # time-left knows the step
+
+
+def test_side_channel_fits_its_time_cap_even_when_every_level_hits_its_cap():
+    plan, s = steps.load_plan(SIDE), _side_spec()
+    start_min = {"vllm": 6, "sglang": 4}  # cold starts on the box (40e / 40a)
+    level_cap_min = (s.warmup_s + s.probe_s + 60) / 60  # the CLI's own bound per level (+ load start / drain)
+    total = 1 + 2  # record + report
+    for e in s.engines:
+        total += start_min[e["name"]] + 1 + len(s.loads) * level_cap_min  # + the salt self-check
+    assert plan["time_cap_h"] <= 2.0  # the task: one GPU, ~1-2 h
+    assert total <= plan["time_cap_h"] * 60 - plan["margin_s"] / 60

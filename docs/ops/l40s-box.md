@@ -46,6 +46,9 @@ make box ARGS="session --plan l40s-box-routing --session 43b --gpus 0,1 --hours 
                                           # rr · sticky · length · sglang-ca (skipped without sglang_router);
                                           # per replica share / prefix hit / queue wait → balance vs reuse
 make box ARGS="session --plan l40s-box-pd --session 40d --gpus 0,1 --hours 1.6"     # E4, only with time left
+make box ARGS="session --plan l40s-box-side-channel --session 43a --gpus 0 --hours 1.75"  # seminar: prefix-cache TTFT
+                                          # side channel (hit vs miss probes, U 0 / 700 / 1300) + vLLM cache_salt defence;
+                                          # our own engine + synthetic token ids only
 # other engines (Modal L40S: vLLM 10b and TRT-LLM 2048 30e hold U 1518, SGLang does not)
 make box ARGS="session --plan l40s-box-parity-vllm --session 40e --gpus 0 --hours 1.2"     # E1v vs 9b / 10b
 make box ARGS="session --plan l40s-box-parity-trtllm --session 40g --gpus 0 --hours 1.2"   # E1t vs 30e (smoke first)

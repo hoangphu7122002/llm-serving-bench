@@ -50,6 +50,28 @@ def test_min_requests_extends_the_window_over_all_workers():
     assert stats["window_s"] == pytest.approx(0.8, abs=0.2)  # never reached: the cap ends it
 
 
+def test_a_background_load_reports_its_start_and_ends_when_told():
+    # plan l40s-box-side-channel: the probes wait for the shared start, then stop the load when they are done
+    async def go():
+        stop, starts = asyncio.Event(), []
+        task = asyncio.create_task(
+            run_workers(2, job(measure_s=600), instant_load, on_start=starts.append, stop=stop)
+        )
+        while not starts:
+            await asyncio.sleep(0.01)
+        await asyncio.sleep(0.5)
+        t_stop = time.perf_counter()
+        stop.set()
+        records, stats = await task
+        return starts, t_stop, stats
+
+    t_call = time.perf_counter()
+    starts, t_stop, stats = asyncio.run(go())
+    assert len(starts) == 1 and starts[0] > t_call
+    assert stats["window_start"] == pytest.approx(starts[0] + 0.3)  # t0 + warmup_s
+    assert stats["window_end"] == pytest.approx(t_stop, abs=0.2)  # not after 600 s
+
+
 def test_a_raising_worker_fails_the_level():
     with pytest.raises(WorkerFailed, match="(?s)worker 1 failed.*boom in the worker of user 1"):
         asyncio.run(run_workers(3, job(), load_fn=raising_load))

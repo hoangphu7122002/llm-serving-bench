@@ -4,7 +4,7 @@
 
 .DEFAULT_GOAL := help
 .PHONY: help setup fmt lint test test-all ci predict run capacity probe winner answers quality corpus traces analysis kv-reuse report slides slides-todo slides-clean data-pull data-push runs-push runs-pull \
-        studio-status studio-start studio-switch studio-stop session dry score box pd-debug best-case
+        studio-status studio-start studio-switch studio-stop session dry score box pd-debug best-case side-channel
 
 help:  ## list the commands (serve-*: the serving endpoint, docker/serve.mk)
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-17s %s\n", $$1, $$2}'
@@ -60,6 +60,9 @@ pd-debug:  ## PD debug matrix against a validated config (GPU, note 18): ARGS="-
 
 best-case:  ## best-case throughput, short prompts + no think time, C sweep (GPU, note 21); usually via PLAN=best-case-l4: ARGS="--experiment … --spec '{…}' --out …"
 	PYTHONPATH=src uv run python -m cli.best_case $(ARGS)
+
+side-channel:  ## prefix-cache TTFT side channel, own engine + synthetic tokens only (GPU); usually via PLAN=l40s-box-side-channel: ARGS="--experiment … --spec '{…}' --out …"
+	PYTHONPATH=src uv run python -m cli.side_channel $(ARGS)
 
 route:  ## replica router in front of running engines: ARGS="--upstream URL --upstream URL --policy least_loaded --port 8000"
 	PYTHONPATH=src uv run python -m cli.route $(ARGS)

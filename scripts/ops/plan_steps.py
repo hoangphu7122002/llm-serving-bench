@@ -19,6 +19,7 @@ Same helpers, same logic; only the names that collided got a suffix. One command
   matrix       matrix-variants SPEC --base-args JSON [--base-replicas JSON] → name + engine args + model
                (+ replicas) per variant (dynamo-matrix)
   best case    best-case-engines SPEC_JSON               → "<name> <kind>" per entry of BEST_CASE
+  side channel side-channel-engines SPEC_JSON            → "<name> <kind>" per entry of SIDE_CHANNEL
   both         time-left --step NAME [--plan P]   exit 1 = skip; estimates + margin are per plan, P = $PLAN
   resume       resume-init --session-dir D --launch-id L --hours H --steps S   (run_plan.sh, BENCH_RESUME=1:
                Modal restarted the launch after a preemption → deadline from the FIRST start, ok steps skip)
@@ -723,6 +724,7 @@ QUANT_STEP_MIN = {
     "cache-run": 17,
     "best-case": 15,  # >= one engine entry (start ~9 min + levels); the CLI skips what no longer fits
     "pd-debug": 6,  # >= one variant (~4 min: engine pair start + probes); the step skips what no longer fits
+    "side-channel": 20,  # >= one engine entry (start ~6 min + one level); the CLI skips what no longer fits
 }
 QUANT_MARGIN_MIN = 10
 SESSION3_STANDARD_USERS = 214  # session 3: flashinfer-mixed bf16, standard tier (note 06 §3) — fallback U
@@ -1966,6 +1968,8 @@ def main(argv: list[str] | None = None) -> None:
     )
     be = sub.add_parser("best-case-engines", help="BEST_CASE JSON -> '<name> <kind>' per entry")
     be.add_argument("spec")
+    sc = sub.add_parser("side-channel-engines", help="SIDE_CHANNEL JSON -> '<name> <kind>' per entry")
+    sc.add_argument("spec")
     ru = sub.add_parser("reuse", help="seed quality raw / probe rows from earlier runs (REUSE_FROM)")
     ru.add_argument("what", choices=["quality", "probe"])
     ru.add_argument("--from", dest="sources", required=True, help="comma-separated earlier run dirs")
@@ -2047,6 +2051,11 @@ def main(argv: list[str] | None = None) -> None:
         from measure.best_case import parse_spec
 
         for e in parse_spec(json.loads(a.spec)).engines:
+            print(e["name"], engine_kind(e["engine"]))
+    elif a.cmd == "side-channel-engines":
+        from measure.side_channel import parse_spec as side_spec
+
+        for e in side_spec(json.loads(a.spec)).engines:
             print(e["name"], engine_kind(e["engine"]))
     elif a.cmd == "lora-preflight":
         exp = _exp(a.experiment)

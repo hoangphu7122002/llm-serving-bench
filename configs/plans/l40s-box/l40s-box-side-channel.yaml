@@ -1,0 +1,46 @@
+# Plan l40s-box-side-channel (43a) — does a prefix-cache hit show in TTFT on OUR server, at which shared length and load,
+# and does vLLM's per-user cache_salt close it? Seminar slide "Prefix-cache side channels" (docs/slides/seminar.md): "A cache
+# hit returns the first token sooner, so TTFT leaks what someone else asked" — today only papers and a CVE (SGLang 0.3.0 /
+# vLLM 0.5.1, 70B GPTQ), nothing measured by us.
+# ETHICS: runs ONLY against our own local engine on the box (127.0.0.1, started and stopped by this run) with SYNTHETIC
+# prompts (random token ids: no real text, no other user's data); no third-party service is ever probed.
+# Run (box, ONE GPU; ASK the owner first):
+#   make box ARGS="session --plan l40s-box-side-channel --session 43a --gpus 0 --hours 1.75"
+# Method (src/measure/side_channel.py): per trial the victim sends a fresh secret (576 random token ids, /v1/completions,
+#   max_tokens 1), then the attacker ONE probe of L + 64 tokens: hit = the secret's first L tokens + 64 new, miss = L + 64 new.
+#   L = 8 / 32 / 128 / 512, 50 hits + 50 misses each, shuffled; TTFT = response time at max_tokens 1. Background load = the
+#   usual load generator (assistant-mix, stationary start) at fixed U = 0 / 700 / 1300 (one L40S's standard edge is 1434
+#   (10a / 40a): ~0 / 50 / 90 %) in 2 processes of its own, 120 s warm-up before the first probe; the probes stop the load.
+# Steps (~70 min of GPU):
+#   record        git + nvidia-smi + SGLang --help (1 min)
+#   side-channel  vllm   (vllm-default + the 40e flags; defences none AND cache_salt, interleaved in the same levels):
+#                        start ~6 min, salt self-check, U 0 ~3 min, U 700 2 + ~6 min, U 1300 2 + <= 9 min → ~30 min
+#                 sglang (the 40a config + enable-cache-report; no defence): start ~4 min, half the probes → ~22 min
+#                 Each level is capped at warmup_s + probe_s (2 + 9 min); a cut level keeps what it measured (n in report).
+#   report        the run page (CPU)
+# Read it: side-channel/report.md. First the salt self-check per engine (same tokens with the same salt must hit, another salt
+#   must not: "honoured"; it also proves the cache report works). Then per engine x defence x U x L: hit / miss TTFT p50 / p90,
+#   gap, AUC = P(hit faster than miss), a threshold fit on the first half of trials with TPR / FPR on the second, cached tokens
+#   per class (the engine's own report: did the hit really happen). Expect AUC ~1 at L 512 on an idle engine with no defence,
+#   lower under load, ~0.5 everywhere with cache_salt. vLLM caches whole 16-token blocks: L 8 cannot hit there, SGLang's radix
+#   cache can. Raw TTFTs for distributions: side-channel/<engine>/levels/U=<u>.parquet. box_guard.json must say clean.
+name: l40s-box-side-channel
+session_no: 43a
+question: Does a prefix-cache hit shorten TTFT enough to tell (AUC, TPR / FPR) at shared lengths 8-512 tokens under 0 / 50 / 90 % load on one L40S, and does vLLM's per-user cache_salt remove the gap?
+time_cap_h: 1.75          # ~70 min expected; worst case every level at its cap (2 + 9 + 1 min) ~87 min
+steps: [record, side-channel, report]
+final_steps: [report]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  SIDE_CHANNEL: >-
+    {"prefix_tokens": [8, 32, 128, 512], "suffix_tokens": 64, "secret_tokens": 576, "trials": 50,
+     "loads": [0, 700, 1300], "warmup_s": 120, "probe_s": 540, "load_workers": 2, "seed": 0,
+     "engines": [
+      {"name": "vllm", "engine": "vllm-default", "engine_args": {"max-num-batched-tokens": 256, "linear-backend": "triton"},
+       "defences": ["none", "cache_salt"]},
+      {"name": "sglang", "engine": "sglang-default", "engine_args": {"chunked-prefill-size": 256, "enable-cache-report": true},
+       "defences": ["none"]}]}
+  ANSWERS_REFERENCE: ""
