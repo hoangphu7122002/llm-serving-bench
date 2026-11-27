@@ -22,7 +22,7 @@ class FakeEngine:
         self.preset, self.python, self.env, self.log_path = preset, python, env or {}, log_path
         self.overrides = dict(overrides or {})
         self.port = port or next(self.ports)
-        self.name = "router" if preset.get("command", [""])[1:3] == ["-m", "cli.route"] else log_path.stem
+        self.name = "router" if log_path.name == "router.server.log" else log_path.stem
         if self.name == "router":
             self.command = [p.format(port=self.port) for p in preset["command"]]
         else:
@@ -89,6 +89,25 @@ def test_the_router_gets_every_replica_url_and_the_policy(tmp_path):
     assert cmd[cmd.index("--policy") + 1] == "length_aware" and "4000" in cmd
     assert cmd[cmd.index("--log") + 1] == str(tmp_path / "requests.router.jsonl")
     assert rs.router.env["PYTHONPATH"].endswith("src") and rs.base_url == rs.router.base_url
+
+
+def test_router_sglang_launches_sglang_router_cache_aware_from_the_engine_venv(tmp_path):
+    # plan l40s-box-routing (43b), arm sglang-ca: SGLang's own router instead of cli.route (flags UNVERIFIED
+    # for the box's sglang_router; record.sh greps its --help)
+    rs = make(tmp_path, {"n": 2, "router": "sglang"})
+    cmd = rs.router.command
+    assert cmd[:3] == ["/opt/sglang/bin/python", "-m", "sglang_router.launch_router"]
+    urls = cmd[cmd.index("--worker-urls") + 1 : cmd.index("--worker-urls") + 3]
+    assert urls == [e.base_url for e in rs.engines] == rs.replica_urls
+    assert cmd[cmd.index("--policy") + 1] == "cache_aware"
+    assert cmd[cmd.index("--host") + 1] == "127.0.0.1" and str(rs.router.port) in cmd
+    assert "cli.route" not in cmd and "--log" not in cmd
+    assert rs.router.log_path.name == "router.server.log" and rs.base_url == rs.router.base_url
+
+
+def test_replica_urls_are_the_engines_in_order(tmp_path):
+    rs = make(tmp_path, {"n": 2, "gpus": [1, 0]})
+    assert rs.replica_urls == [e.base_url for e in rs.engines]
 
 
 def test_start_all_replicas_then_router_and_stop_router_first(tmp_path):

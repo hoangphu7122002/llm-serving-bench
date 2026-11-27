@@ -1,0 +1,43 @@
+# Plan l40s-box-routing (43b) — does the router win by REUSE (prefix hit) or by BALANCE (even queues)? The seminar
+# claims sticky routing raises the prefix hit from 17.9 % to 30.6 % (2 x L4, note 20 §3: a CPU simulation only, "not
+# measured on a GPU"); the mini-project deck says the Dynamo KV router won "by load balance, not reuse". Here: the
+# same 2 SGLang replicas (40b layout, 2 x L40S, PCIe), the same request stream, four routers, measured per replica.
+# Run after l40s-box-length (40b, capacity 3223) on an idle box (both GPUs; ASK the owner first, GPU1 must be empty):
+#   make box ARGS="session --plan l40s-box-routing --session 43b --gpus 0,1 --hours 2.5"
+# Steps (~130 min of GPU):
+#   record          SGLang --help has enable-cache-report / enable-metrics; sglang_router importable? → its --help
+#                   has --worker-urls / --policy / cache_aware (sglang-router.txt) (1 min)
+#   dynamo-matrix   the validate step once per arm (generic: validate-<arm>/), same engine flags, U 2700 then 3223
+#                   (120 s warm-up + 600 s window each), seed 0. Each arm: 2 replicas load in parallel ~4 min + 2 x ~13 min:
+#                   rr        round_robin (no reuse on purpose: a conversation's turns alternate replicas)
+#                   sticky    prefix_hash = session-sticky (crc32 of the first message → replica)
+#                   length    length_aware, >= 3000 prompt tokens → replica 0 (the 40b layout)
+#                   sglang-ca SGLang's own router (sglang_router, policy cache_aware); SKIPPED with a log line when
+#                             sglang_router is not installed in the box SGLang venv (and always in a dry run)
+#                   Every arm: enable-cache-report (cached_tokens per request → prefix hit), enable-metrics + /metrics of
+#                   each replica every 5 s (levels/metrics_U=*.parquet), the router's x-router-replica per request.
+#   routing-report  scripts/analysis/routing_compare.py → report/routing-compare.md (CPU, seconds)
+# Read it: report/routing-compare.md. Table 1 attainment per arm and U (standard decides). Table 2 per arm, U and
+# replica: request share, prefix hit (Σ cached / Σ prompt tokens of that replica's requests), TTFT p50 / p90, standard
+# attainment, mean queue depth and queue wait (sglang:queue_time_seconds if exported, else Little: depth / arrival rate).
+# Table 3 one line per arm: BALANCE (max/min request share, queue-wait spread) next to REUSE (prefix hit). sticky beats
+# rr on hit but loses on standard → reuse is not the bottleneck; length wins with the lowest spread → balance is.
+# The sglang-ca arm has no per-replica request numbers (its router sends no x-router-replica): only /metrics columns.
+name: l40s-box-routing
+session_no: 43b
+question: On two L40S SGLang replicas at U 2700 / 3223, does round-robin, session-sticky, length-aware or SGLang's cache-aware routing win, and by prefix reuse or by load balance?
+time_cap_h: 2.5
+steps: [record, dynamo-matrix, routing-report, report]
+final_steps: [routing-report, report]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256, "enable-cache-report": true, "enable-metrics": true}'
+  VALIDATE_REPLICAS: '{"n": 2, "policy": "round_robin", "metrics_every_s": 5}'
+  DYNAMO_VARIANTS: '[{"name": "rr", "replicas": {"policy": "round_robin"}}, {"name": "sticky", "replicas": {"policy": "prefix_hash"}}, {"name": "length", "replicas": {"policy": "length_aware", "long_threshold_tokens": 3000, "long_replicas": 1}}, {"name": "sglang-ca", "replicas": {"router": "sglang"}}]'
+  VALIDATE_USERS: "2700,3223"  # ~0.84 x and 1.0 x the 2-replica standard capacity of 40b
+  VALIDATE_WARMUP_S: 120  # the box's first ~90 s after engine start are cold (40c: TTFT p90 17 s -> 1 s)
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""

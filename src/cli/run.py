@@ -10,7 +10,8 @@ Experiment keys: name, model | model_path, engine (preset name or inline), engin
 prompts (corpus | words), slo_tiers | configs/slo.yaml, pass_ratio, sampling, search, seed, results_dir,
 replicas (optional, G3: {n, gpus, policy, long_threshold_tokens, long_replicas, chars_per_token}: n copies of
 the engine, one per GPU, behind the replica router — measure/replicas.py; logs replica<i>.server.log,
-router.server.log, requests.router.jsonl).
+router.server.log, requests.router.jsonl; replicas.metrics_every_s: each replica's /metrics sampled during a
+level → levels/metrics_U=<n>.parquet, measure/prom_io.py; replicas.router "sglang": SGLang's own router).
 Optional `search` keys of a find-the-maximum run (plan param VALIDATE_SEARCH, scripts/ops/plan_steps.py):
   tiers          search only these SLO tiers (every tier is still recorded per level)
   known          {U: {tier: attainment}} of an EARLIER run: reused, never run again (metadata reused_levels)
@@ -73,6 +74,7 @@ from measure.gpu import GpuSampler
 from measure.lag import lag_summary, sample_loop_lag
 from measure.metrics import prefix_hit_share, summarize
 from measure.noise import noise_verdict
+from measure.prom_io import PromSampler
 from measure.record import append_run_index, write_run_files
 from measure.repeats import rep_stem, repeat_jobs, repeat_users, summary_rows
 from measure.replicas import ReplicaSet
@@ -252,6 +254,7 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
     tele = telemetry_settings(exp.get("telemetry"))  # None = off: nothing below runs (every earlier run)
     where = client_location(os.environ) if tele else ""
 
+    metrics_every_s = (exp.get("replicas") or {}).get("metrics_every_s")
     if exp.get("replicas"):  # G3: N engines, one per GPU, behind the replica router (client → router URL)
         engine = ReplicaSet(
             preset,
@@ -317,9 +320,15 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
             wall0, perf0 = time.time(), time.perf_counter()  # window bounds are perf_counter s: → epoch
             window: dict = {}
             sampler = TelemetrySampler(tele["interval_s"], lag=window) if tele else None
+            prom = (  # replicas.metrics_every_s (plan l40s-box-routing): each replica's /metrics, per level
+                PromSampler(engine.replica_urls, metrics_every_s)
+                if metrics_every_s
+                else contextlib.nullcontext()
+            )
             with (
                 GpuSampler(interval_s=search_cfg.get("gpu_interval_s", 0.5), telemetry=sampler) as gpu,
                 _side_loads(sides, level_seed) as side_loads,
+                prom,
             ):
                 records = asyncio.run(
                     _simulate(
@@ -332,6 +341,11 @@ def run_experiment(exp_path: Path, argv: list[str], run_dir: Path | None = None)
                 pl.DataFrame(gpu.rows).with_columns(pl.lit(users).alias("users")).write_parquet(
                     levels_dir / gpu_name
                 )
+            if metrics_every_s and prom.rows:
+                name = f"metrics_U={users}.{tag}.parquet" if tag else f"metrics_U={users}.parquet"
+                pl.DataFrame(prom.rows, infer_schema_length=None).with_columns(
+                    pl.lit(users).alias("users")
+                ).write_parquet(levels_dir / name)
             if sampler is not None:
                 for kind, rows in (("smi", sampler.smi_rows), ("host", sampler.host_rows)):
                     if rows:

@@ -87,6 +87,8 @@ FLAGS="attention-backend sampling-backend kv-cache-dtype mem-fraction-static chu
 case "${VALIDATE_SIDECAR:-}" in *'"vlm"'*) FLAGS="$FLAGS mm-attention-backend max-running-requests" ;; esac
 # HiCache (plan one-l4-hicache-64, note 20 §5): the host-pool flags the plan passes, and the cache report that reads prefix_hit
 case "${VALIDATE_ENGINE_ARGS:-}" in *enable-cache-report*) FLAGS="$FLAGS enable-cache-report" ;; esac
+# the replicas' /metrics (VALIDATE_REPLICAS metrics_every_s, plan l40s-box-routing)
+case "${VALIDATE_ENGINE_ARGS:-}" in *enable-metrics*) FLAGS="$FLAGS enable-metrics" ;; esac
 case "${VALIDATE_ENGINE_ARGS:-}" in *enable-hierarchical-cache*) FLAGS="$FLAGS enable-hierarchical-cache hicache-size hicache-write-policy" ;; esac
 # a capped GPU KV pool (plans l40s-box-hicache-*: the host / GPU pool ratio of the L4 runs inside the box's RAM)
 case "${VALIDATE_ENGINE_ARGS:-}" in *max-total-tokens*) FLAGS="$FLAGS max-total-tokens" ;; esac
@@ -109,5 +111,18 @@ done
 case "${VALIDATE_ENGINE_ARGS:-}${DYNAMO_VARIANTS:-}" in *'"kv-cache-dtype": "bf16"'*)
   grep -Eq -- '--kv-cache-dtype \{[^}]*bf16' "$SESSION_DIR/sglang-help.txt" \
     || { echo "--kv-cache-dtype has no bf16 choice in this sglang"; exit 1; } ;;
+esac
+# SGLang's own router (an arm "router": "sglang", plan l40s-box-routing): installed? its flags? Not installed = that arm
+# is skipped by dynamo-matrix (not a failure); installed without the flags measure/replicas.py passes = stop now
+case "${DYNAMO_VARIANTS:-}${VALIDATE_REPLICAS:-}" in *'"router": "sglang"'*)
+  if "$ENGINE_PYTHON" -c "import importlib.metadata as m, sglang_router; print('sglang-router', m.version('sglang-router'))" \
+    >"$SESSION_DIR/sglang-router.txt" 2>&1; then
+    "$ENGINE_PYTHON" -m sglang_router.launch_router --help >>"$SESSION_DIR/sglang-router.txt" 2>&1 || true
+    for word in worker-urls policy cache_aware host port; do
+      grep -q -- "$word" "$SESSION_DIR/sglang-router.txt" || { echo "sglang_router.launch_router --help: no $word"; exit 1; }
+    done
+  else
+    echo "sglang_router not importable in the SGLang venv: arm sglang-ca will be skipped" | tee -a "$SESSION_DIR/sglang-router.txt"
+  fi ;;
 esac
 finish_step

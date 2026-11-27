@@ -37,12 +37,14 @@ class FakeLLM:
         cached_tokens: int | None = None,
         abort_with: str | None = None,
         clock: VirtualClock | None = None,
+        headers: dict[str, str] | None = None,
     ):
         self.sleep = clock.sleep if clock else asyncio.sleep
         # "error" | "abort" | "empty": a 200 whose stream fails (SGLang PD, note 18)
         self.abort_with = abort_with
         self.prefill_s, self.decode_s, self.fail_with = prefill_s, decode_s, fail_with
         self.cached_tokens = cached_tokens  # reported like SGLang's --enable-cache-report when set
+        self.headers = headers or {}  # extra response headers, e.g. the replica router's x-router-replica
         self.requests: list[dict] = []
         self.active = 0
         self.max_active = 0
@@ -55,7 +57,8 @@ class FakeLLM:
         self.requests.append(body)
         if self.fail_with:
             return httpx.Response(self.fail_with, json={"error": "overloaded"})
-        return httpx.Response(200, headers={"content-type": "text/event-stream"}, content=self._stream(body))
+        head = {"content-type": "text/event-stream", **self.headers}
+        return httpx.Response(200, headers=head, content=self._stream(body))
 
     async def _stream(self, body: dict):
         self.active += 1

@@ -428,3 +428,96 @@ def test_kv_dtype_plan_fits_its_time_cap():
     plan = steps.load_plan(KV)
     # SGLang start ~3 min (FP8) / ~4 min (bf16 weights, 8 GB to load): 4 for every arm
     assert fits(plan, arm_minutes(plan["params"], start_min=4), fixed_min=1 + 2)
+
+
+# ---- 43b: routing arms on 2 SGLang replicas (balance vs reuse; the 17.9 % -> 30.6 % CPU simulation) ----
+ROUTING = "l40s-box-routing"
+
+
+def test_matrix_variants_may_carry_replicas_merged_over_the_base():
+    spec = [{"name": "a", "args": {"x": 1}}, {"name": "b", "replicas": {"policy": "prefix_hash"}}]
+    base = {"n": 2, "policy": "round_robin", "metrics_every_s": 5}
+    assert steps.matrix_variants(spec, {"y": 2}) == [("a", {"y": 2, "x": 1}), ("b", {"y": 2})]
+    assert steps.matrix_replicas(spec, base) == {
+        "a": None,  # no replicas key: VALIDATE_REPLICAS stays as it is
+        "b": {"n": 2, "policy": "prefix_hash", "metrics_every_s": 5},
+    }
+    with pytest.raises(ValueError, match="VALIDATE_REPLICAS"):  # a bad arm fails on the laptop
+        steps.matrix_replicas([{"name": "c", "replicas": {"policy": "nope"}}], base)
+    with pytest.raises(ValueError):
+        steps.matrix_variants([{"name": "d", "replicas": {}, "other": 1}], {})
+
+
+def test_matrix_variants_cli_keeps_the_model_column_when_replicas_follow(capsys):
+    spec = '[{"name": "a", "replicas": {"policy": "prefix_hash"}}, {"name": "b", "model": "qwen3-4b"}]'
+    steps.main(["matrix-variants", spec, "--base-args", "{}", "--base-replicas", '{"n": 2}'])
+    lines = capsys.readouterr().out.splitlines()
+    # bash `read` with IFS=tab collapses an empty field: "-" holds the empty model's place
+    assert lines == ['a\t{}\t-\t{"n": 2, "policy": "prefix_hash"}', "b\t{}\tqwen3-4b"]
+    sh = (STEPS_DIR / "dynamo-matrix.sh").read_text()
+    assert "read -r name args model reps" in sh and '[ "$model" = "-" ] && model=""' in sh
+
+
+def test_routing_keeps_the_40b_engine_config_plus_cache_report_and_metrics():
+    plan, length = steps.load_plan(ROUTING), steps.load_plan("l40s-box-length")
+    p, ln = plan["params"], length["params"]
+    assert plan["name"] == ROUTING and plan["session_no"] == "43b"
+    assert plan["deadline_guard"] and "push" not in plan["steps"] + plan["final_steps"]
+    args = json.loads(p["VALIDATE_ENGINE_ARGS"])
+    assert {k: v for k, v in args.items() if not k.startswith("enable-")} == json.loads(
+        ln["VALIDATE_ENGINE_ARGS"]
+    )
+    assert args["enable-cache-report"] is True and args["enable-metrics"] is True
+    assert p["VALIDATE_FROM"] == ln["VALIDATE_FROM"] and p["VALIDATION_MEASURE_S"] == 600
+    assert float(p["VALIDATE_WARMUP_S"]) >= 120
+    # fixed levels near the 2-replica edge (40b capacity 3223), one seed: no search, no repeats
+    assert [int(u) for u in p["VALIDATE_USERS"].split(",")] == [2700, 3223]
+    assert "VALIDATE_SEARCH" not in p and "VALIDATE_REPEATS" not in p
+    base = json.loads(p["VALIDATE_REPLICAS"])
+    assert base["n"] == 2 and base["metrics_every_s"] > 0
+    steps.replica_settings(base)
+
+
+def test_routing_arms_differ_only_by_the_router():
+    p = steps.load_plan(ROUTING)["params"]
+    spec, base = json.loads(p["DYNAMO_VARIANTS"]), json.loads(p["VALIDATE_REPLICAS"])
+    engine = dict(steps.matrix_variants(spec, json.loads(p["VALIDATE_ENGINE_ARGS"])))
+    assert (
+        len({json.dumps(a, sort_keys=True) for a in engine.values()}) == 1
+    )  # same engine flags in every arm
+    arms = {k: steps.replica_settings(v) for k, v in steps.matrix_replicas(spec, base).items()}
+    assert list(arms) == ["rr", "sticky", "length", "sglang-ca"]
+    assert arms["rr"]["policy"] == "round_robin" and "router" not in arms["rr"]
+    assert arms["sticky"]["policy"] == "prefix_hash"  # session-sticky: the conversation's first message
+    length = json.loads(steps.load_plan("l40s-box-length")["params"]["VALIDATE_REPLICAS"])
+    assert {k: arms["length"][k] for k in length} == length  # the 40b layout
+    assert arms["sglang-ca"]["router"] == "sglang"
+    for a in arms.values():  # every arm samples /metrics the same way
+        assert a["metrics_every_s"] == base["metrics_every_s"] and a["n"] == 2 and a["gpus"] == [0, 1]
+
+
+def test_routing_steps_exist_and_the_sglang_router_arm_is_checked_and_skippable():
+    plan = steps.load_plan(ROUTING)
+    s = plan["steps"]
+    assert s[0] == "record" and s.index("dynamo-matrix") < s.index("routing-report")
+    assert set(plan["final_steps"]) <= set(s) and "record" in plan["dry_skip"]
+    for name in s:
+        assert (STEPS_DIR / f"{name}.sh").is_file(), name
+    record = (STEPS_DIR / "record.sh").read_text()
+    assert "sglang_router.launch_router" in record and "enable-metrics" in record
+    matrix = (STEPS_DIR / "dynamo-matrix.sh").read_text()
+    assert "import sglang_router" in matrix and "arm skipped" in matrix
+    assert "VALIDATE_REPLICAS" in matrix
+    assert "sglang_router" in (STEPS_DIR / "_lib.sh").read_text()  # cleanup_engines kills our own router too
+
+
+def test_routing_fits_its_time_cap():
+    plan = steps.load_plan(ROUTING)
+    p = plan["params"]
+    levels = len(p["VALIDATE_USERS"].split(","))
+    level_min = (float(p["VALIDATE_WARMUP_S"]) + float(p["VALIDATION_MEASURE_S"]) + 60) / 60  # + drain / ramp
+    arm_min = 5 + levels * level_min  # two replicas load in parallel (40b: ~4 min) + GPU free wait
+    arms = len(json.loads(p["DYNAMO_VARIANTS"]))
+    total_min = 2 + arms * arm_min + 3  # record + arms + reports
+    assert plan["time_cap_h"] <= 3.0
+    assert total_min <= plan["time_cap_h"] * 60 - plan["margin_s"] / 60

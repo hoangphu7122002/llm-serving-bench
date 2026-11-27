@@ -91,37 +91,38 @@ class ReplicaSet:
                 eng = Engine(preset, python, model_path, 0, eng.log_path, args, env)
             self.engines.append(eng)
         ups = [x for e in self.engines for x in ("--upstream", e.base_url)]
-        router_preset = {
-            "kind": "custom",
-            "health": "/health",
-            "command": [
-                router_python,
-                "-m",
-                "cli.route",
-                "--port",
-                "{port}",
-                *ups,
-                *router_args(self.spec),
-                "--log",
-                str(log_dir / "requests.router.jsonl"),
-            ],  # fmt: skip
-        }
+        router_py, router_env = router_python, {"PYTHONPATH": str(SRC)}
+        router_cmd = [
+            router_python, "-m", "cli.route", "--port", "{port}", *ups, *router_args(self.spec),
+            "--log", str(log_dir / "requests.router.jsonl"),
+        ]  # fmt: skip
+        if self.spec.get("router") == "sglang":  # SGLang's own router, from the engine's venv (plan 43b)
+            router_py, router_env = python, {}
+            router_cmd = [
+                python, "-m", "sglang_router.launch_router", "--worker-urls", *self.replica_urls,
+                "--policy", "cache_aware", "--host", "127.0.0.1", "--port", "{port}",
+            ]  # fmt: skip
+        router_preset = {"kind": "custom", "health": "/health", "command": router_cmd}
         self.router = Engine(
             router_preset,
-            python=router_python,
+            python=router_py,
             model_path="-",
             port=0,
             log_path=log_dir / "router.server.log",
-            env={"PYTHONPATH": str(SRC)},
+            env=router_env,
         )
         while self.router.port in {e.port for e in self.engines}:
-            self.router = Engine(router_preset, router_python, "-", 0, self.router.log_path, None,
-                                 {"PYTHONPATH": str(SRC)})  # fmt: skip
+            self.router = Engine(router_preset, router_py, "-", 0, self.router.log_path, None, router_env)
         self._stack: contextlib.ExitStack | None = None
 
     @property
     def base_url(self) -> str:
         return self.router.base_url
+
+    @property
+    def replica_urls(self) -> list[str]:
+        """Base URL of each replica engine, in replica order (their /metrics: measure/prom_io.py)."""
+        return [e.base_url for e in self.engines]
 
     @property
     def command(self) -> list[list[str]]:

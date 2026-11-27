@@ -42,6 +42,9 @@ make box ARGS="session --plan l40s-box-length --session 40b --gpus 0,1 --hours 3
 make box ARGS="session --plan l40s-box-tp2 --session 40c --gpus 0,1 --hours 2"      # E3
 make box ARGS="session --plan l40s-box-tp2-pcie --session 40i --gpus 0,1 --hours 1.5"  # E3b: all-reduce cost
                                           # (torchrun NCCL bench) + tp2 at U 1434 / 1702, custom all-reduce on vs off
+make box ARGS="session --plan l40s-box-routing --session 43b --gpus 0,1 --hours 2.5"  # routing arms at U 2700 / 3223:
+                                          # rr · sticky · length · sglang-ca (skipped without sglang_router);
+                                          # per replica share / prefix hit / queue wait → balance vs reuse
 make box ARGS="session --plan l40s-box-pd --session 40d --gpus 0,1 --hours 1.6"     # E4, only with time left
 # other engines (Modal L40S: vLLM 10b and TRT-LLM 2048 30e hold U 1518, SGLang does not)
 make box ARGS="session --plan l40s-box-parity-vllm --session 40e --gpus 0 --hours 1.2"     # E1v vs 9b / 10b

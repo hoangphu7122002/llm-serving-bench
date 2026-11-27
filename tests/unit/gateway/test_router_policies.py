@@ -426,3 +426,28 @@ def test_within_group_rules_and_spec():
                 {"within_group": "x"}):  # fmt: skip
         with pytest.raises(ValueError):
             replica_spec({"n": 4, "policy": "length_aware", **bad})
+
+
+# ---- plan l40s-box-routing (43b): /metrics sampling and SGLang's own cache-aware router ----
+def test_metrics_and_router_keys_are_absent_by_default_so_older_specs_stay_identical():
+    s = replica_spec({"n": 2, "policy": "round_robin"})
+    assert "metrics_every_s" not in s and "router" not in s
+
+
+def test_metrics_every_s_is_kept_and_checked():
+    assert replica_spec({"n": 2, "metrics_every_s": 5})["metrics_every_s"] == 5.0
+    for bad in (0, -1, "x", True):
+        with pytest.raises(ValueError, match="metrics_every_s"):
+            replica_spec({"n": 2, "metrics_every_s": bad})
+    # cli.route never sees it: the run samples /metrics itself
+    assert "--metrics-every-s" not in router_args(replica_spec({"n": 2, "metrics_every_s": 5}))
+
+
+def test_router_sglang_is_known_and_excludes_pd_and_triton_only_settings():
+    assert replica_spec({"n": 2, "router": "sglang"})["router"] == "sglang"
+    assert "router" not in replica_spec({"n": 2, "router": "triton"})  # the default: spec stays as before
+    with pytest.raises(ValueError, match="router"):
+        replica_spec({"n": 2, "router": "dynamo"})
+    for bad in ({"policy": "pd"}, {"policy": "length_aware"}, {"admit": {"max_in_flight_long": 4}}):
+        with pytest.raises(ValueError):
+            replica_spec({"n": 2, "router": "sglang", **bad})

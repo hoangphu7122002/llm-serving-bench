@@ -43,6 +43,14 @@ def _stream_failure(chunk) -> str:
     return ""
 
 
+def router_replica(header: str | None) -> int:
+    """Replica index of the replica router's x-router-replica header (gateway/proxy.py); -1 when absent."""
+    try:
+        return int(header) if header is not None else -1
+    except ValueError:
+        return -1
+
+
 def retry_after_s(header: str | None) -> float:
     """Seconds of a Retry-After header (delta-seconds form); -1 when absent, negative or not a number."""
     try:
@@ -79,15 +87,17 @@ async def stream_chat(
     token_times: list[float] = []
     parts: list[str] = []
     cached = -1
+    replica = -1
     failure = ""  # an in-stream error / abort: the HTTP status is 200 anyway (SGLang PD, note 18)
     t_send = time.perf_counter()
     try:
         async with http.stream("POST", "/v1/chat/completions", json=body, timeout=timeout_s) as resp:
+            replica = router_replica(resp.headers.get("x-router-replica"))
             if resp.status_code != 200:
                 await resp.aread()
                 retry = retry_after_s(resp.headers.get("retry-after"))
                 return RequestRecord(
-                    t_send, (), in_tok=0, status=str(resp.status_code), retry_after_s=retry
+                    t_send, (), in_tok=0, status=str(resp.status_code), retry_after_s=retry, replica=replica
                 ), ""
             async for line in resp.aiter_lines():
                 if not line.startswith("data: ") or line == "data: [DONE]":
@@ -107,11 +117,13 @@ async def stream_chat(
                         token_times.append(now)
                         parts.append(content)
     except (httpx.HTTPError, TimeoutError) as e:
-        return RequestRecord(t_send, tuple(token_times), in_tok=0, status=type(e).__name__), "".join(parts)
+        record = RequestRecord(t_send, tuple(token_times), in_tok=0, status=type(e).__name__, replica=replica)
+        return record, "".join(parts)
     status = failure or ("ok" if token_times else "empty")  # a 200 with no token at all is a failure too
-    return RequestRecord(t_send, tuple(token_times), in_tok=0, status=status, cached_tok=cached), "".join(
-        parts
+    record = RequestRecord(
+        t_send, tuple(token_times), in_tok=0, status=status, cached_tok=cached, replica=replica
     )
+    return record, "".join(parts)
 
 
 def adapter_sender(http: httpx.AsyncClient, exp: dict):
