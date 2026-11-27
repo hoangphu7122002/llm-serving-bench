@@ -905,16 +905,16 @@ Beyond the single-GPU check, the simulation predicts the following. On one L4 in
 
 ###### Endpoint
 
-# The serverless endpoint
+# The endpoint as built: laptop version
 
 <figure>
-<img src="../report/figures/system/fig-sys-overview-color.png" alt="System overview in three groups: clients, a gateway with slots and a batch API, and GPU pools on Modal, with a scaler and metrics below" width="1330">
+<img src="../serve/figures/serve-stack-color.png" alt="Laptop stack in Docker Compose: apps call the gateway, which takes a slot or waits in Redis and streams from the Modal app llmep-llm-short (0 to 4 L4 replicas) or a fake engine; Prometheus alerts Alertmanager, which posts to the scaler; the Batch API puts files in S3 and tasks in SQS on LocalStack, and a batch worker calls the gateway at batch priority" width="1220">
 </figure>
 
-> One base URL; vendor code only in adapters. The VLM pool was measured alone; starting it on demand is design only
+> One base URL; vendor code only in adapters. All nine checks ran on this stack against a real Modal pool
 
 <!--
-This is the endpoint that turns the capacity results into a service; the figure has three groups: clients, the gateway with its shared state, and the GPU pools. The legend marks what is built and what is design only, and the VLM pool was measured alone on one L4 while its start on demand is design only. Users call one OpenAI-style base URL. The gateway runs as an AWS Lambda behind a streaming function URL: it authenticates the department key, applies fair-share rate limits, takes a slot from a ledger (Redis in the laptop version, DynamoDB on AWS), and relays the token stream from the GPU pool. The pool is SGLang on one L4 per replica on Modal, from zero to four replicas, with a GPU memory snapshot to start fast. A scaler Lambda runs every minute, reads the slot ledger and tells Modal how many replicas to run. The Batch API stores files in S3 and tasks in SQS; a worker calls the gateway with batch priority so batch work only uses spare capacity. The code follows ports and adapters: vendor SDKs live only in adapters, enforced by a test. There is no LiteLLM and no Postgres: the gateway is our own code. Source: src/serve/README.md, CHANGELOG step 171.
+This is the endpoint that turns the capacity results into a service, drawn as the code builds it on the laptop, where all nine checks ran. Users call one OpenAI-style base URL on a gateway copy; every copy shares one Redis for slots, the queue and usage. Prometheus scrapes the gateway every 5 seconds, Alertmanager posts alerts to the scaler, and the scaler sets the Modal replicas. The Batch API puts files in S3 and tasks in SQS, both on LocalStack. Only the llm-short app is deployed on Modal; the long, embedding and VLM pools are routes in the example config or design only. The AWS version of the same code comes at the end of this section. The gateway authenticates the department key, applies fair-share rate limits, takes a slot (Redis here, DynamoDB on AWS), and relays the token stream from the GPU pool. The pool is SGLang on one L4 per replica on Modal, from zero to four replicas, with a GPU memory snapshot to start fast. The code follows ports and adapters: vendor SDKs live only in adapters, enforced by a test. There is no LiteLLM and no Postgres: the gateway is our own code. Sources: src/serve/README.md, docs/serve/figures (make_aws_figs.py), CHANGELOG step 171.
 -->
 
 ---
@@ -1090,13 +1090,13 @@ During a start the user must not see a broken service. We chose one rule with th
 # Batch API and workers
 
 <figure>
-<img src="../report/figures/system/fig-sys-batch-color.png" alt="Batch flow: the client uploads a file, the Batch API stores it in files and state, splits it into tasks, workers pull tasks and call the gateway with batch priority; after four tries a task goes to the dead letters; redrive is design only" width="1400">
+<img src="../serve/figures/serve-batch-color.png" alt="Batch flow on AWS: the batch job calls llmep-batch-api, which puts the file in S3 and one task per line on SQS llmep-batch-tasks; SQS starts llmep-worker, which calls llmep-gateway at batch priority and writes the result to S3 and the count to DynamoDB llmep-batches; after 6 tries a task goes to the DLQ, a CloudWatch alarm and SNS e-mail the operator; EventBridge runs llmep-sweeper every 5 minutes" width="1020">
 </figure>
 
-> Batch API, workers and dead letters are built; redrive and the dead-letter alert are design only
+> Batch API, worker, sweeper, DLQ and its e-mail alarm are built on AWS; only redrive is design only
 
 <!--
-The Batch API takes a JSONL file, keeps the input in object storage and the state in a table, and splits the batch into one task per line on a queue. Workers pull tasks and call the gateway with batch priority, so batch work uses only spare slots. After four tries with backoff a task goes to the dead letters and the batch marks it failed. Redrive of dead letters, and the alert on them, are design only, and the figure marks them so. Real-GPU check H ran this path on Modal. Source: CHANGELOG step 171 and steps 150 and 151.
+This is the batch path as Terraform builds it on AWS. The Batch API Lambda takes a JSONL file, stores it in the S3 bucket and the status in the DynamoDB table llmep-batches, and puts one task per line on the SQS queue. SQS starts the worker Lambda with one task per call, two at a time; the worker calls the gateway with the department's key and batch priority, so batch work only uses spare slots, then writes one result per task to S3 and counts it once. A 429, 503 or 5xx is retried with backoff; after 6 tries (the AWS config; the laptop uses 4) the task goes to the dead-letter queue, and a CloudWatch alarm on a non-empty DLQ e-mails the operator through SNS. EventBridge runs the sweeper every 5 minutes to expire or finish idle batches. Only redrive from the DLQ is design only. Real-GPU check H ran this path. Sources: src/ops/serve/aws/terraform, src/serve/core/batch, CHANGELOG steps 150, 151 and 171.
 -->
 
 ---
@@ -1106,13 +1106,13 @@ The Batch API takes a JSONL file, keeps the input in object storage and the stat
 # The same system on AWS
 
 <figure>
-<img src="../report/figures/system/fig-sys-aws-color.png" alt="AWS layout in one region without a VPC: users call two Lambda function URLs, the gateway Lambda, a worker, a scaler and a batch API Lambda use DynamoDB, SQS, S3 and EventBridge, and the GPU pools stay on Modal; an EC2 GPU pool is not deployed" width="1400">
+<img src="../serve/figures/serve-aws-color.png" alt="AWS layout in ap-southeast-1 without a VPC, 55 llmep resources: apps call the llmep-gateway Function URL, which takes a slot in DynamoDB llmep-admission and streams from the Modal app llmep-llm-short (0 to 4 L4 replicas); EventBridge runs llmep-scaler every minute, which reads the Modal token from Parameter Store and sets min_containers; batch jobs call llmep-batch-api, which writes S3 and llmep-batches and queues tasks on SQS; SQS starts llmep-worker; a DLQ alarm e-mails the operator through SNS; llmep-sweeper runs every 5 minutes; an EC2 GPU pool and the llm-long, embed and vlm apps are not built" width="1080">
 </figure>
 
-> Two Lambda function URLs, no load balancer, no containers; the GPU stays on Modal
+> Five Lambdas, two Function URLs, no load balancer, no queue in the gateway; the GPU stays on Modal
 
 <!--
-On AWS the system is two Lambda function URLs, one for the gateway and one for the Batch API, plus a worker Lambda, a scaler Lambda that EventBridge starts every minute, two DynamoDB tables for slots and counts, SQS with a dead-letter queue, and S3. There is no load balancer, no Nginx, no ECS and no VPC; Terraform built 55 resources in one region. The GPU pools stay on Modal. An EC2 GPU pool is drawn as not deployed: the scaler code exists but Terraform creates none. Source: CHANGELOG step 171, deploy/aws/terraform.
+On AWS the same code runs as five Lambda functions, all named llmep. Follow the numbers. One: an app calls the gateway's Function URL with a department key. Two: the gateway takes a slot in the DynamoDB table llmep-admission; there is no queue, so if none is free it answers 503 at once. Three: it calls the Modal app llmep-llm-short with a proxy token and streams the answer back; the app runs 0 to 4 replicas of one L4 each, with the weights on a Modal volume. Four and five: EventBridge starts the scaler every minute; it reads capacity and refusals from llmep-admission, reads the Modal token from Parameter Store, and sets min_containers on Modal. Six to eight are the batch path of the previous slide: the Batch API, S3 and the llmep-batches table, SQS with a dead-letter queue, the worker, the sweeper every 5 minutes, and a CloudWatch alarm that e-mails the operator through SNS when the DLQ is not empty; a 1 dollar budget alarm also e-mails. There is no load balancer, no ECS and no VPC; Terraform built 55 resources in ap-southeast-1. Drawn as not built: an EC2 GPU pool, whose scaler adapter exists but Terraform creates none, and the llm-long, embed and VLM apps. Sources: src/ops/serve/aws/terraform, CHANGELOG step 171, note 42.
 -->
 
 ---
