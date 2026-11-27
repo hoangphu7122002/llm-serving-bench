@@ -16,7 +16,8 @@ Same helpers, same logic; only the names that collided got a suffix. One command
   engine       engine-kind PRESET                 → sglang | vllm | trtllm | dynamo (which venv to stage)
   smoke        smoke --engine P --models a,b --out DIR [--max-tpot-s S] · smoke-ok FILE   (trtllm-*, note 22)
   topo         topo --topo T --nvlink N [--probe P] --out FILE · topo-ok FILE   (dynamo-a100: NVLink gate)
-  matrix       matrix-variants SPEC --base-args JSON → name + engine args + model per variant (dynamo-matrix)
+  matrix       matrix-variants SPEC --base-args JSON [--base-replicas JSON] → name + engine args + model
+               (+ replicas) per variant (dynamo-matrix)
   best case    best-case-engines SPEC_JSON               → "<name> <kind>" per entry of BEST_CASE
   both         time-left --step NAME [--plan P]   exit 1 = skip; estimates + margin are per plan, P = $PLAN
   resume       resume-init --session-dir D --launch-id L --hours H --steps S   (run_plan.sh, BENCH_RESUME=1:
@@ -1634,8 +1635,10 @@ def matrix_variants(spec: list[dict], base_args: dict) -> list[tuple[str, dict]]
         name = str(v.get("name", ""))
         if not name or not all(c.isalnum() or c in "-_" for c in name) or name in {n for n, _ in out}:
             raise ValueError(f"DYNAMO_VARIANTS: bad or repeated name {name!r}")
-        if set(v) - {"name", "args", "model"}:
-            raise ValueError(f"DYNAMO_VARIANTS: only name + args (+ model) per variant, got {sorted(v)}")
+        if set(v) - {"name", "args", "model", "replicas"}:
+            raise ValueError(
+                f"DYNAMO_VARIANTS: only name + args (+ model, replicas) per variant, got {sorted(v)}"
+            )
         out.append((name, {**base_args, **(v.get("args") or {})}))
     if not out:
         raise ValueError("DYNAMO_VARIANTS: no variant")
@@ -1655,6 +1658,22 @@ def matrix_models(spec: list[dict]) -> dict[str, str | None]:
         if model is not None and model not in known:
             raise ValueError(f"DYNAMO_VARIANTS: unknown model {model!r} (configs/models.yaml)")
         out[str(v.get("name", ""))] = model
+    return out
+
+
+def matrix_replicas(spec: list[dict], base_replicas: dict | None) -> dict[str, dict | None]:
+    """DYNAMO_VARIANTS → {name: VALIDATE_REPLICAS of that arm} (plan l40s-box-routing: arms differ by router
+    only): a variant's `replicas` merged over the plan's VALIDATE_REPLICAS, checked like it (a bad arm fails
+    on the laptop); None for a variant without `replicas` (VALIDATE_REPLICAS stays as it is)."""
+    matrix_variants(spec, {})  # names and keys checked once, the same way
+    out: dict[str, dict | None] = {}
+    for v in spec:
+        if "replicas" not in v:
+            out[v["name"]] = None
+            continue
+        merged = {**(base_replicas or {}), **(v["replicas"] or {})}
+        replica_settings(merged)
+        out[v["name"]] = merged
     return out
 
 
@@ -1937,10 +1956,14 @@ def main(argv: list[str] | None = None) -> None:
     to = sub.add_parser("topo-ok", help="exit 0 when topo.json says NVLink, else 1")
     to.add_argument("topo_json", type=Path)
     mv = sub.add_parser(
-        "matrix-variants", help="DYNAMO_VARIANTS JSON → '<name>\\t<engine args JSON>\\t<model|empty>' lines"
+        "matrix-variants",
+        help="DYNAMO_VARIANTS JSON → '<name>\\t<engine args JSON>\\t<model|empty>[\\t<replicas JSON>]' lines",
     )
     mv.add_argument("spec")
     mv.add_argument("--base-args", default="", help="VALIDATE_ENGINE_ARGS (JSON), merged under each variant")
+    mv.add_argument(
+        "--base-replicas", default="", help="VALIDATE_REPLICAS (JSON), merged under a variant's `replicas`"
+    )
     be = sub.add_parser("best-case-engines", help="BEST_CASE JSON -> '<name> <kind>' per entry")
     be.add_argument("spec")
     ru = sub.add_parser("reuse", help="seed quality raw / probe rows from earlier runs (REUSE_FROM)")
@@ -2162,8 +2185,12 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd == "matrix-variants":
         spec = json.loads(a.spec)
         models = matrix_models(spec)
+        reps = matrix_replicas(spec, json.loads(a.base_replicas or "{}"))
         for name, args in matrix_variants(spec, json.loads(a.base_args or "{}")):
-            print(f"{name}\t{json.dumps(args)}\t{models[name] or ''}")
+            if reps[name] is None:  # three columns, an empty model = the plan's VALIDATE_MODEL
+                print(f"{name}\t{json.dumps(args)}\t{models[name] or ''}")
+            else:  # bash `read` collapses empty tab-separated fields: "-" holds the model's place
+                print(f"{name}\t{json.dumps(args)}\t{models[name] or '-'}\t{json.dumps(reps[name])}")
     elif a.cmd == "reuse":
         sources = [Path(x) for x in a.sources.split(",") if x.strip()]
         missing = [str(x) for x in sources if not x.is_dir()]

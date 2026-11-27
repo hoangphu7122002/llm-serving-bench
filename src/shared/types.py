@@ -24,6 +24,7 @@ class RequestRecord:
     prompt_sha: str = ""  # hash of the conversation sent: pairs the same prompt across configs
     adapter: str = ""  # LoRA adapter of the user's session; "" = base model
     retry_after_s: float = -1.0  # the server's Retry-After on a refused request (e.g. 503); -1 = not given
+    replica: int = -1  # replica the router picked (its x-router-replica header); -1 = one engine / not said
 
 
 @dataclass(frozen=True)

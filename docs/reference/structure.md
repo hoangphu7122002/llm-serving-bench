@@ -50,6 +50,8 @@ llm-serving-bench/
 │   │                           #     + {telemetry,noise}.py · telemetry_io.py: per-second nvidia-smi clocks /
 │   │                           #     throttle reasons, engine + client CPU / RSS, noise gate (VALIDATE_TELEMETRY, off by default)
 │   │                           #     + paired.py: ABBA order and bootstrap interval of paired A/B differences
+│   │                           #     + prom.py · prom_io.py: each replica's /metrics during a level (replicas
+│   │                           #     metrics_every_s, off by default; plan l40s-box-routing)
 │   │                           #     + embedding capacity probe alone on a GPU (PROBE_MODE embedding, note 29): embed.py ladder stats
 │   ├── quality/                #   ④ guardrail, flat: {compare,gsm8k,tasks,score,load_checks}.py (pure) ·
 │   │                           #     {logprobs,gsm8k_data,pack}.py (I/O) — quality pack: docs/ops/quality-pack.md
@@ -137,7 +139,8 @@ llm-serving-bench/
 │   │   │                       #     smoke · report · push (+ _lib.sh); each runs alone, resumable, DRY=1;
 │   │   │                       #     plan dynamo-a100: topo (NVLink gate) · dynamo-matrix · dynamo-report
 │   │   │                       #     (any validate-per-variant plan, e.g. l40s-box-tp2-pcie) · allreduce (NCCL bench) ·
-│   │   │                       #     arm-report (engine-args arms: attainment, prefix hit, KV pool, TPOT tail; box 41*)
+│   │   │                       #     arm-report (engine-args arms: attainment, prefix hit, KV pool, TPOT tail; box 41*) ·
+│   │   │                       #     routing-report (plan l40s-box-routing: scripts/analysis/routing_compare.py)
 │   │   ├── plan_steps.py       #     python helpers of the steps (configs from winner.json, quality f7 / pack + gate, preflight,
 │   │   │                       #     cache configs, LoRA flags + FP8/bf16 LoRA preflight, time guards, dry-run configs,
 │   │   │                       #     resume-init after a preemption)

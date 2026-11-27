@@ -52,6 +52,15 @@ WITHIN_GROUP = ("least_loaded", "prefix_hash")
 REPLICA_KEYS |= {"admit"}
 ADMIT_CAPS = ("max_in_flight_long", "max_in_flight_short")
 ADMIT_KEYS = {*ADMIT_CAPS, "retry_after_s"}
+# plan l40s-box-routing (43b): metrics_every_s = the run samples every replica's GET /metrics this often
+# during a level (measure/prom_io.py; the engines need --enable-metrics); router "sglang" = SGLang's own
+# router (sglang_router, policy cache_aware) replaces cli.route. Both absent by default
+# (older specs stay identical).
+REPLICA_KEYS |= {"metrics_every_s", "router"}
+ROUTERS = (
+    "triton",
+    "sglang",
+)  # triton = cli.route (this module's policies); sglang = sglang_router cache_aware
 DEFAULT_RETRY_AFTER_S = 3  # Retry-After of a rejected request (seconds): the client backs off this long
 # policy pd only (note 17): role of each replica, KV transfer backend, first bootstrap port (prefill k gets
 # bootstrap_port + k), RDMA device (none on L4 hosts), extra engine flags per role, extra environment of
@@ -418,6 +427,20 @@ def replica_spec(spec: dict) -> dict:
         }  # only when set
     if "admit" in spec:  # only when set: specs without it stay byte-identical
         out["admit"] = admit_spec(spec["admit"])
+    if "metrics_every_s" in spec:
+        every = spec["metrics_every_s"]
+        if isinstance(every, bool) or not isinstance(every, int | float) or every <= 0:
+            raise ValueError(f"replicas: metrics_every_s must be a number > 0, got {every!r}")
+        out["metrics_every_s"] = float(every)
+    router = spec.get("router", "triton")
+    if router not in ROUTERS:
+        raise ValueError(f"replicas: router must be one of {ROUTERS}, got {router!r}")
+    if router == "sglang":  # SGLang's router does its own (cache-aware) routing: none of cli.route's settings
+        if out["policy"] != "round_robin" or "admit" in out or "within_group" in out:
+            raise ValueError(
+                "replicas: router sglang takes no policy / admit / within_group (cli.route only)"
+            )
+        out["router"] = router
     pd = out["policy"] == "pd"
     if not pd and set(spec) & PD_KEYS:
         raise ValueError(f"replicas: {sorted(set(spec) & PD_KEYS)} only go with policy pd")

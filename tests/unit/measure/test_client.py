@@ -73,6 +73,16 @@ def test_cached_prompt_tokens_from_the_usage_chunk_are_recorded():
     assert record.cached_tok == -1  # the engine did not report it
 
 
+def test_the_replica_the_router_picked_is_recorded_from_its_response_header():
+    # the replica router (gateway/proxy.py) answers with x-router-replica: per-replica prefix hit / attainment
+    record, _ = run(FakeLLM(prefill_s=0.0, decode_s=0.0, headers={"x-router-replica": "1"}), max_tokens=2)
+    assert record.replica == 1
+    record, _ = run(FakeLLM(prefill_s=0.0, decode_s=0.0), max_tokens=2)
+    assert record.replica == -1  # one engine, or a router that does not say (SGLang's own router)
+    record, _ = run(FakeLLM(fail_with=503), max_tokens=2)
+    assert record.replica == -1
+
+
 # ---- LoRA adapter in the request: SGLang (sampling `lora_path`) vs vLLM (the request's `model`) ----------
 def _send(fake: FakeLLM, adapter, style=None, sampling=None):
     from cli.run import _adapter_sender

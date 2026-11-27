@@ -105,6 +105,7 @@ cleanup_engines() {  # a step killed by its time bound leaves its engine (own pr
   # TensorRT-LLM (note 22): `python -m tensorrt_llm.commands.serve` (or the trtllm-serve script) and its MPI workers
   kill_own "tensorrt_llm.commands.serve|trtllm-serve" && log "killed a leftover TensorRT-LLM server" || true
   kill_own "cli.route" && log "killed a leftover replica router" || true
+  kill_own "sglang_router" && log "killed a leftover sglang_router" || true  # plan l40s-box-routing, arm sglang-ca
   # NVIDIA Dynamo (plan dynamo-a100): the launcher, its frontend, its vLLM workers and the metrics scraper
   kill_own "dynamo.frontend|dynamo.vllm|src/ops/dynamo/" && log "killed a leftover Dynamo process" || true
 }

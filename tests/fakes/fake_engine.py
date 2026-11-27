@@ -25,7 +25,8 @@ kv_transfer_params for the decode side (NIXL; Mooncake returns none). Consumer: 
 kv_transfer_params.do_remote_prefill + remote_engine_id (Mooncake: + remote_bootstrap_addr, transfer_id),
 waits --transfer-s, then streams. A Mooncake producer also serves GET /query on
 $VLLM_MOONCAKE_BOOTSTRAP_PORT. GET /metrics: the NIXL Prometheus series the PD matrix reads (bytes / xfer
-time on the side that moves the KV: producer for push, consumer for pull).
+time on the side that moves the KV: producer for push, consumer for pull) + two SGLang gauges (queue,
+running).
 """
 
 import argparse
@@ -187,6 +188,9 @@ def metrics() -> str:
         ("vllm:nixl_xfer_time_seconds_count", nixl["n"]),
         ("vllm:nixl_num_failed_transfers_total", 0.0),
         ("vllm:nixl_num_kv_expired_reqs_total", 0.0),
+        # SGLang --enable-metrics series the routing plan samples (43b); this fake queues nothing
+        ("sglang:num_queue_reqs", 0.0),
+        ("sglang:num_running_reqs", float(active[0])),
     ]
     return "".join(f"{name}{lab} {value}\n" for name, value in rows)
 
