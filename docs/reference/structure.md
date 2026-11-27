@@ -80,7 +80,8 @@ llm-serving-bench/
 │       ├── box/                #     the shared 2x L40S lab box (ssh + rsync + tmux, no cost, shared with other projects):
 │       │                       #       cli.py (`make box ARGS=…`: setup · check · push · session · status · stop · pull · score);
 │       │                       #       a session waits for an idle box, is watched (cli/box_guard.py, measure/box_guard*.py)
-│       │                       #       and ends with RUN/box_guard.json clean | interference; runbook docs/ops/l40s-box.md
+│       │                       #       and ends with RUN/box_guard.json clean | interference; runbook docs/ops/l40s-box.md;
+│       │                       #       allreduce_bench.py (torchrun NCCL all_reduce latency + bus bandwidth, step allreduce)
 │       ├── dynamo/             #     NVIDIA Dynamo, any vendor (plan dynamo-a100): launch.sh (frontend + 2 vLLM workers =
 │       │                       #       one engine, kind dynamo) · scrape.py (/metrics → jsonl) · link_probe.py (GPU0↔GPU1, NIXL)
 │       ├── serve/              #     deploy of the serving endpoint: modal/ (pool.py: one SGLang L4 pool · down.py) ·
@@ -135,6 +136,7 @@ llm-serving-bench/
 │   │   │                       #     capacity · validate · cache · loras · lora-preflight · pd-debug · best-case · pd-vllm-matrix ·
 │   │   │                       #     smoke · report · push (+ _lib.sh); each runs alone, resumable, DRY=1;
 │   │   │                       #     plan dynamo-a100: topo (NVLink gate) · dynamo-matrix · dynamo-report
+│   │   │                       #     (any validate-per-variant plan, e.g. l40s-box-tp2-pcie) · allreduce (NCCL bench)
 │   │   ├── plan_steps.py       #     python helpers of the steps (configs from winner.json, quality f7 / pack + gate, preflight,
 │   │   │                       #     cache configs, LoRA flags + FP8/bf16 LoRA preflight, time guards, dry-run configs,
 │   │   │                       #     resume-init after a preemption)

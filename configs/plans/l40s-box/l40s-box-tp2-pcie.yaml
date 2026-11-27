@@ -1,0 +1,34 @@
+# Plan l40s-box-tp2-pcie (E3b) — is SGLang TP=2 on the box slow BECAUSE of the all-reduce over PCIe? The slide claims
+# it (not measured): 40c tp2 holds U 1702 standard, two independent replicas (40b) 3223. The box is PCIe PHB, no
+# NVLink, no P2P (`nvidia-smi topo -p2p r` = NS), so every all-reduce goes through host memory.
+# Run after l40s-box-tp2 (box, both GPUs; ASK the owner first, GPU1 must be empty):
+#   make box ARGS="session --plan l40s-box-tp2-pcie --session 40i --gpus 0,1 --hours 1.5"
+# Steps (~65 min of GPU):
+#   record         SGLang --help has tp-size / enable-p2p-check / disable-custom-all-reduce (1 min)
+#   allreduce      torchrun 2 ranks, the SGLang venv's torch + NCCL: all_reduce latency + bus bandwidth, bf16 8 KiB-64 MiB +
+#                  the decode sizes [b, 2560] b = 1-256 and prefill chunks 256 / 2048, eager and CUDA-graph
+#                  → allreduce/allreduce.csv (decode_step_ms = 72 all-reduces of one decode step) (~3 min)
+#   dynamo-matrix  the validate step once per arm, same levels, same request stream (generic: validate-<arm>/):
+#                  default = SGLang decides custom all-reduce (with no P2P it should fall back to NCCL: server.log says)
+#                  no-custom-ar = --disable-custom-all-reduce (NCCL only). Each arm: engine start ~4 min + U 1434 and
+#                  1702 x (120 s warm-up + 600 s window) ~25 min.
+#   dynamo-report  attainment per arm and U (Table 1 of scripts/analysis/dynamo_compare.py; its Dynamo metrics stay "-")
+# Read it: all-reduce share of a decode step ≈ decode_step_ms at the running batch / TPOT p50 of the arm. No profiler
+# trace (the step machinery has no hook to call /start_profile inside a measured window).
+name: l40s-box-tp2-pcie
+session_no: 40i
+question: How much of SGLang TP=2's decode step on two PCIe L40S (no P2P) is all-reduce, and does custom all-reduce change it?
+time_cap_h: 1.5
+steps: [record, allreduce, dynamo-matrix, dynamo-report, report]
+final_steps: [dynamo-report, report]
+dry_skip: [record, allreduce]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256, "tp-size": 2, "enable-p2p-check": true}'
+  DYNAMO_VARIANTS: '[{"name": "default", "args": {}}, {"name": "no-custom-ar", "args": {"disable-custom-all-reduce": true}}]'
+  VALIDATE_USERS: "1434,1702"  # one L40S's standard edge (10a / 40a) and 40c's tp2 capacity
+  VALIDATE_WARMUP_S: 120  # the box's first ~90 s after engine start are cold (40c: TTFT p90 17 s -> 1 s)
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""

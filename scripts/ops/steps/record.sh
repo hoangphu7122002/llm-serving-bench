@@ -65,6 +65,8 @@ fi
 if [ "${PROBE_MODE:-}" = embedding ] && [ "${PROBE_ENGINE:-sglang}" = sglang ]; then
   FLAGS="$FLAGS is-embedding disable-radix-cache context-length max-running-requests max-prefill-tokens"
 fi
+# the TP=2 all-reduce arms (plan l40s-box-tp2-pcie: one variant passes --disable-custom-all-reduce)
+case "${VALIDATE_ENGINE_ARGS:-}${DYNAMO_VARIANTS:-}" in *disable-custom-all-reduce*) FLAGS="$FLAGS tp-size disable-custom-all-reduce" ;; esac
 for flag in $FLAGS; do
   grep -q -- "--$flag" "$SESSION_DIR/sglang-help.txt" || { echo "flag --$flag missing in this sglang"; exit 1; }
 done
