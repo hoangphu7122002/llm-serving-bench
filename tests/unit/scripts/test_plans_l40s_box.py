@@ -4,6 +4,7 @@ measured, layouts as on L4, every spec valid, bounded, no push (results come bac
 No processes."""
 
 import json
+from pathlib import Path
 
 import pytest
 from script_loader import load_script
@@ -112,7 +113,6 @@ def test_parity_plans_warm_the_engine_with_a_low_level_first():
     assert steps.load_plan("l40s-box-parity-trtllm")["params"]["VALIDATE_USERS"].split(",")[0] == "450"
 
 
-
 SEARCH_PLANS = ["l40s-box-length", "l40s-box-length-vllm", "l40s-box-length-trtllm", "l40s-box-tp2"]
 
 
@@ -120,3 +120,59 @@ SEARCH_PLANS = ["l40s-box-length", "l40s-box-length-vllm", "l40s-box-length-trtl
 def test_search_plans_warm_up_past_the_cold_start(name):
     # 40c: TTFT p90 17 / 10 / 7 / 5 s in the first four 15 s buckets after the 30 s warm-up, then ~1 s
     assert float(steps.load_plan(name)["params"]["VALIDATE_WARMUP_S"]) >= 120
+
+
+# ---- E3b (40i): is TP=2 slow because of the all-reduce over PCIe (no NVLink, no P2P)? ----
+PCIE = "l40s-box-tp2-pcie"
+STEPS_DIR = Path(steps.__file__).parent / "steps"
+
+
+def test_tp2_pcie_keeps_the_40c_engine_config_at_fixed_levels():
+    plan, tp2 = steps.load_plan(PCIE), steps.load_plan("l40s-box-tp2")
+    p, t = plan["params"], tp2["params"]
+    assert plan["name"] == PCIE and plan["session_no"] == "40i"
+    assert plan["deadline_guard"] and "push" not in plan["steps"] + plan["final_steps"]
+    assert json.loads(p["VALIDATE_ENGINE_ARGS"]) == json.loads(t["VALIDATE_ENGINE_ARGS"])
+    assert p["VALIDATE_FROM"] == t["VALIDATE_FROM"] and p["VALIDATION_MEASURE_S"] == 600
+    assert float(p["VALIDATE_WARMUP_S"]) >= 120  # 40c cold start
+    # fixed levels: one L40S's standard edge and 40c's tp2 capacity; no search, no repeats
+    assert [int(u) for u in p["VALIDATE_USERS"].split(",")] == [1434, 1702]
+    assert "VALIDATE_SEARCH" not in p and "VALIDATE_REPEATS" not in p and "VALIDATE_REPLICAS" not in p
+
+
+def test_tp2_pcie_arms_differ_only_by_custom_all_reduce():
+    p = steps.load_plan(PCIE)["params"]
+    base = json.loads(p["VALIDATE_ENGINE_ARGS"])
+    arms = dict(steps.matrix_variants(json.loads(p["DYNAMO_VARIANTS"]), base))
+    assert list(arms) == ["default", "no-custom-ar"]
+    assert arms["default"] == base and arms["no-custom-ar"] == {**base, "disable-custom-all-reduce": True}
+    # record checks the flag exists in this SGLang before any engine starts
+    assert "disable-custom-all-reduce" in (STEPS_DIR / "record.sh").read_text()
+
+
+def test_tp2_pcie_measures_the_collective_before_the_engines_and_every_step_exists():
+    plan = steps.load_plan(PCIE)
+    s = plan["steps"]
+    assert s[0] == "record" and s.index("allreduce") < s.index("dynamo-matrix")
+    assert set(plan["final_steps"]) <= set(s) and "allreduce" in plan["dry_skip"]
+    for name in s:
+        assert (STEPS_DIR / f"{name}.sh").is_file(), name
+    sh = (STEPS_DIR / "allreduce.sh").read_text()
+    assert (
+        "engine_python sglang" in sh
+        and "torch.distributed.run" in sh
+        and "src/ops/box/allreduce_bench.py" in sh
+    )
+    assert "docker" not in sh and "nccl-tests" not in sh  # box disk budget
+
+
+def test_tp2_pcie_fits_its_time_cap():
+    plan = steps.load_plan(PCIE)
+    p = plan["params"]
+    levels = len(p["VALIDATE_USERS"].split(","))
+    level_min = (float(p["VALIDATE_WARMUP_S"]) + float(p["VALIDATION_MEASURE_S"]) + 60) / 60  # + drain / ramp
+    arm_min = 5 + levels * level_min  # TP=2 engine start (40c: ~4 min)
+    arms = len(json.loads(p["DYNAMO_VARIANTS"]))
+    total_min = 2 + 5 + arms * arm_min + 3  # record + allreduce + arms + reports
+    assert plan["time_cap_h"] <= 1.5
+    assert total_min <= plan["time_cap_h"] * 60 - plan["margin_s"] / 60
