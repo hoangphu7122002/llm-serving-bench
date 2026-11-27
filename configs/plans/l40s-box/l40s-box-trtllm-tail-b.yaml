@@ -1,0 +1,39 @@
+# Plan l40s-box-trtllm-tail-b (E5b) — part b of the TensorRT-LLM TPOT-tail check (part a = 41a, budgets 512 / 1024):
+# a LARGER budget (max_num_tokens 4096) and chunked prefill OFF at 2048, with 2048 + chunked again as the anchor that
+# ties this day to 41a's (shared box: compare arms within one run first, across runs only through the anchor).
+# Run (box, GPU 0 or 1, one GPU; ASK the owner first):
+#   make box ARGS="session --plan l40s-box-trtllm-tail-b --session 41b --gpus 0 --hours 2.2"
+# Steps (~110 min of GPU):
+#   record         trtllm-serve --help has max_num_tokens / extra_llm_api_options (1 min)
+#   smoke          one engine start, FP8, single-stream TPOT <= 50 ms, else nothing else runs (~8 min)
+#   dynamo-matrix  the validate step once per arm (validate-<arm>/), seed 0, same levels: mnt2048 = 40g's config,
+#                  mnt4096 = max_num_tokens 4096, mnt2048-nochunk = 2048 with llm_api_options enable_chunked_prefill
+#                  false (last: TRT-LLM may refuse prompts longer than the budget, or refuse to start; then that arm's
+#                  requests fail or the arm is logged as failed and the report still runs). Each arm: engine start
+#                  ~6 min + U 450 and 1350 x (120 s warm-up + 600 s window + ~1 min drain) ~26 min.
+#   arm-report     report/arm-compare.md: per arm and U TPOT p50 / p90, share of requests with TPOT > 50 ms, the same
+#                  per prompt bin <1k / 1-3k / >=3k, attainment, KV pool (1 min)
+# Read it: with 41a, TPOT p90 and the > 50 ms share against the budget 512 -> 4096 (a rising curve = the budget is
+# the stall). nochunk vs mnt2048: a whole long prompt in one iteration; failed requests > 0 there = prompts over the
+# budget were refused (read the failed column before the TPOT columns).
+name: l40s-box-trtllm-tail-b
+session_no: 41b
+question: Do a larger TensorRT-LLM budget (max_num_tokens 4096) and chunked prefill off (at 2048) grow its TPOT tail at U 450 and 1350 on one L40S?
+time_cap_h: 2.2
+steps: [record, smoke, dynamo-matrix, arm-report, report]
+final_steps: [arm-report, report]
+dry_skip: [record, smoke]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE: trtllm-default
+  VALIDATE_ENGINE_ARGS: '{"max_num_tokens": 2048}'  # 40g / 30e (trtllm-l40s-2048); the arms override the budget
+  DYNAMO_VARIANTS: '[{"name": "mnt2048", "args": {}}, {"name": "mnt4096", "args": {"max_num_tokens": 4096}}, {"name": "mnt2048-nochunk", "args": {"llm_api_options": {"enable_chunked_prefill": false}}}]'
+  VALIDATE_USERS: "450,1350"  # seed 0 = 40g's and 41a's request stream
+  VALIDATE_WARMUP_S: 120  # the box's first ~90 s after engine start are cold (40g: minute-0 TTFT p90 5.5 s)
+  VALIDATION_MEASURE_S: 600
+  SMOKE_MODELS: qwen3-4b-fp8
+  SMOKE_READY_S: 1200
+  SMOKE_MAX_TPOT_S: 0.05
+  ANSWERS_REFERENCE: ""

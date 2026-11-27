@@ -176,3 +176,121 @@ def test_tp2_pcie_fits_its_time_cap():
     total_min = 2 + 5 + arms * arm_min + 3  # record + allreduce + arms + reports
     assert plan["time_cap_h"] <= 1.5
     assert total_min <= plan["time_cap_h"] * 60 - plan["margin_s"] / 60
+
+
+# ---- E5 (41a / 41b): is TensorRT-LLM's TPOT tail its token budget? (slide: inferred, not tested) ----
+TAIL = ["l40s-box-trtllm-tail-a", "l40s-box-trtllm-tail-b"]
+ROOT = Path(steps.__file__).parents[2]
+
+
+def arm_minutes(p: dict, start_min: float) -> float:
+    """One arm of a dynamo-matrix plan: engine start + every measured level (warm-up + window + ~1 min
+    drain) + the wait for the GPU to empty."""
+    if "VALIDATE_REPEATS" in p:
+        r = json.loads(p["VALIDATE_REPEATS"])
+        levels = len(r["levels"]) * len(r["seeds"])
+    else:
+        levels = len(p["VALIDATE_USERS"].split(","))
+    level_min = (float(p["VALIDATE_WARMUP_S"]) + float(p["VALIDATION_MEASURE_S"]) + 60) / 60
+    return start_min + levels * level_min + 1
+
+
+def fits(plan: dict, arm_min: float, fixed_min: float) -> bool:
+    """Every arm + the fixed steps fit inside time_cap_h - margin, and the cap is at most 3 h."""
+    arms = len(json.loads(plan["params"]["DYNAMO_VARIANTS"]))
+    total = fixed_min + arms * arm_min
+    return plan["time_cap_h"] <= 3.0 and total <= plan["time_cap_h"] * 60 - plan["margin_s"] / 60
+
+
+def check_arm_plan_shape(plan: dict) -> None:
+    """Shared contract of the 41* plans: one-GPU arms through dynamo-matrix, the arm report, never a push."""
+    p = plan["params"]
+    assert plan["session_no"].startswith("41") and plan["deadline_guard"]
+    assert "push" not in plan["steps"] + plan["final_steps"]
+    assert plan["steps"][0] == "record" and plan["steps"][-3:] == ["dynamo-matrix", "arm-report", "report"]
+    assert set(plan["final_steps"]) == {"arm-report", "report"} and "record" in plan["dry_skip"]
+    assert float(p["VALIDATE_WARMUP_S"]) >= 120 and p["VALIDATION_MEASURE_S"] == 600  # box cold start
+    assert "VALIDATE_REPLICAS" not in p and "tp-size" not in p["VALIDATE_ENGINE_ARGS"]  # one GPU
+    assert p["VALIDATE_FROM"] == "results/runs/20261009-1254_session4_quant-cache"
+    for s in plan["steps"]:
+        assert (STEPS_DIR / f"{s}.sh").is_file(), s
+
+
+@pytest.mark.parametrize("name", TAIL)
+def test_trtllm_tail_plans_keep_the_40g_config_one_gpu_and_seed_0_levels(name):
+    plan, parity = steps.load_plan(name), steps.load_plan("l40s-box-parity-trtllm")
+    p, g = plan["params"], parity["params"]
+    check_arm_plan_shape(plan)
+    assert (
+        plan["steps"] == ["record", "smoke", "dynamo-matrix", "arm-report", "report"]
+        and "smoke" in plan["dry_skip"]
+    )
+    for key in (
+        "VALIDATE_FROM",
+        "VALIDATE_ENGINE",
+        "VALIDATE_ENGINE_ARGS",
+        "SMOKE_MODELS",
+        "SMOKE_MAX_TPOT_S",
+    ):
+        assert p[key] == g[key], key
+    assert p["VALIDATE_USERS"] == "450,1350"  # the 64 ms vs 35 ms observation of 40g, same seed-0 stream
+    assert "VALIDATE_REPEATS" not in p
+
+
+def test_trtllm_tail_arms_sweep_the_budget_and_chunked_prefill_with_a_2048_anchor_in_both_parts():
+    arms = {}
+    for name in TAIL:
+        p = steps.load_plan(name)["params"]
+        base = json.loads(p["VALIDATE_ENGINE_ARGS"])
+        got = dict(steps.matrix_variants(json.loads(p["DYNAMO_VARIANTS"]), base))
+        assert next(iter(got)) == "mnt2048" and got["mnt2048"] == base  # the anchor runs first in each part
+        arms.update(got)
+    assert sorted({a["max_num_tokens"] for a in arms.values()}) == [512, 1024, 2048, 4096]
+    nochunk = arms["mnt2048-nochunk"]
+    assert nochunk["max_num_tokens"] == 2048 and nochunk["llm_api_options"] == {
+        "enable_chunked_prefill": False
+    }
+    assert all("llm_api_options" not in a for n, a in arms.items() if n != "mnt2048-nochunk")  # preset: on
+    # the nochunk arm runs last of its part: if TRT-LLM refuses it, nothing else is lost
+    assert json.loads(steps.load_plan(TAIL[1])["params"]["DYNAMO_VARIANTS"])[-1]["name"] == "mnt2048-nochunk"
+
+
+def test_trtllm_tail_nochunk_arm_reaches_the_engine_options_file():
+    import importlib.util
+
+    import yaml
+
+    spec = importlib.util.spec_from_file_location("engine_mod", ROOT / "src/measure/engine.py")
+    eng = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(eng)
+    preset = yaml.safe_load((ROOT / "configs/engines/trtllm-default.yaml").read_text())
+    p = steps.load_plan(TAIL[1])["params"]
+    arms = dict(
+        steps.matrix_variants(json.loads(p["DYNAMO_VARIANTS"]), json.loads(p["VALIDATE_ENGINE_ARGS"]))
+    )
+    opts = eng.llm_api_options(preset, arms["mnt2048-nochunk"])
+    assert (
+        opts["enable_chunked_prefill"] is False and opts["kv_cache_config"]["dtype"] == "fp8"
+    )  # FP8 KV kept
+    cmd = eng.build_command(preset, "py", "/m", 1, arms["mnt2048-nochunk"])
+    assert cmd[cmd.index("--max_num_tokens") + 1] == "2048" and "--llm_api_options" not in cmd
+    assert eng.llm_api_options(preset, arms["mnt2048"])["enable_chunked_prefill"] is True
+
+
+@pytest.mark.parametrize("name", TAIL)
+def test_trtllm_tail_parts_fit_their_time_cap(name):
+    plan = steps.load_plan(name)
+    # record 1 + smoke ~8 (one engine start + a few requests) + arm-report / report 3; TRT engine start ~6 min
+    assert fits(plan, arm_minutes(plan["params"], start_min=6), fixed_min=1 + 8 + 3)
+
+
+def test_arm_report_reads_every_arm_in_run_order():
+    sh = (STEPS_DIR / "arm-report.sh").read_text()
+    assert (
+        "scripts/analysis/arm_compare.py" in sh and "matrix-variants" in sh and "report/arm-compare.md" in sh
+    )
+
+
+def test_matrix_waits_only_for_the_runs_own_gpus():
+    # law-rag keeps embed + rerank on GPU 1: a one-GPU plan must not wait 120 s per arm for it
+    assert '-i "$CUDA_VISIBLE_DEVICES"' in (STEPS_DIR / "dynamo-matrix.sh").read_text()

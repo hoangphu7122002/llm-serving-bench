@@ -136,7 +136,8 @@ llm-serving-bench/
 │   │   │                       #     capacity · validate · cache · loras · lora-preflight · pd-debug · best-case · pd-vllm-matrix ·
 │   │   │                       #     smoke · report · push (+ _lib.sh); each runs alone, resumable, DRY=1;
 │   │   │                       #     plan dynamo-a100: topo (NVLink gate) · dynamo-matrix · dynamo-report
-│   │   │                       #     (any validate-per-variant plan, e.g. l40s-box-tp2-pcie) · allreduce (NCCL bench)
+│   │   │                       #     (any validate-per-variant plan, e.g. l40s-box-tp2-pcie) · allreduce (NCCL bench) ·
+│   │   │                       #     arm-report (engine-args arms: attainment, prefix hit, KV pool, TPOT tail; box 41*)
 │   │   ├── plan_steps.py       #     python helpers of the steps (configs from winner.json, quality f7 / pack + gate, preflight,
 │   │   │                       #     cache configs, LoRA flags + FP8/bf16 LoRA preflight, time guards, dry-run configs,
 │   │   │                       #     resume-init after a preemption)
