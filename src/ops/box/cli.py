@@ -2,6 +2,7 @@
 
     python src/ops/box/cli.py setup [--engine sglang|vllm|trtllm]  uv env, engine venv, model in `root` (CPU)
                               [--model REPO …]                also fetch REPO (bf16 checkpoint; > 5 GB: ask)
+    python src/ops/box/cli.py setup --engine lmcache          optional LMCache into the vLLM venv (fails soft)
     python src/ops/box/cli.py check                           GPUs, topology + P2P, driver, guard sample
     python src/ops/box/cli.py push                            rsync the code into `root` (no data, runs, .env)
     python src/ops/box/cli.py session --plan P --session N [--id ID] [--hours H] [--gpus 0|0,1] [--dry-run]
@@ -310,10 +311,25 @@ def sysroot(cfg: dict) -> str:
     return f"{cfg['root']}/home/sysroot"
 
 
+def lmcache_setup_cmd(cfg: dict) -> list[str]:
+    """Optional LMCache in the EXISTING vLLM venv (plan l40s-box-vllm-offload-lmcache): every installed
+    version pinned, binary wheels only, fails soft (src/ops/box/lmcache_setup.sh); no uv sync, no rebuild."""
+    root = cfg["root"]
+    venv = f"{root}/home/venvs/vllm"
+    return ssh(cfg, " && ".join([
+        *_path_line(cfg),
+        f"cd {root}",
+        resource_check(cfg),
+        f"UV_CACHE_DIR={root}/.cache/uv {_capped(cfg)} bash src/ops/box/lmcache_setup.sh {venv}",
+    ]))  # fmt: skip
+
+
 def setup_cmd(cfg: dict, engine: str, extra_models: list[str] | None = None) -> list[str]:
     """setup_studio.sh on the box. `extra_models` (setup --model): HF repos fetched next to BOX_MODEL into
     root/home/models (a model already there is skipped), e.g. the bf16 checkpoint for plan
-    l40s-box-kv-dtype."""
+    l40s-box-kv-dtype. `--engine lmcache`: only LMCache into the existing vLLM venv (no model fetch)."""
+    if engine == "lmcache":
+        return lmcache_setup_cmd(cfg)
     root = cfg["root"]
     models = shlex.quote(" ".join(dict.fromkeys([BOX_MODEL, *(extra_models or [])])))
     mpi = [f"bash src/ops/box/mpi_sysroot.sh {sysroot(cfg)}"] if engine == "trtllm" else []
@@ -353,7 +369,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     sub = ap.add_subparsers(dest="verb", required=True)
     s = sub.add_parser("setup")
-    s.add_argument("--engine", default="sglang", choices=["sglang", "vllm", "trtllm"])
+    s.add_argument("--engine", default="sglang", choices=["sglang", "vllm", "trtllm", "lmcache"])
     s.add_argument("--model", action="append", default=[], help="also fetch this HF repo (repeatable)")
     sub.add_parser("check")
     sub.add_parser("push")

@@ -1,0 +1,57 @@
+# Plan l40s-box-vllm-offload-base (42c) — BASELINE of the box vLLM KV-offload check: vLLM 0.30.0, GPU prefix cache only,
+# ONE L40S, GPU KV pool CAPPED at 40,000 tokens (2,500 blocks x 16), U = 520, 3 seeds, 20 min warm-up.
+# The four arms (one plan each, one L40S each, NEVER two at once; run in this order, each only after the one before):
+#   42c base     prefix cache on, no host tier                       (this plan)
+#   42d native   + OffloadingConnector, 11 GiB CPU tier              (l40s-box-vllm-offload-native)
+#   42f nopc     prefix cache OFF, no host tier = the vendor baseline (l40s-box-vllm-offload-nopc)
+#   42e lmcache  + LMCacheConnectorV1, 11 GiB CPU, only if `make box ARGS="setup --engine lmcache"` said ok
+#                                                                    (l40s-box-vllm-offload-lmcache)
+#   make box ARGS="session --plan l40s-box-vllm-offload-base    --session 42c --gpus 0 --hours 2"
+#   make box ARGS="session --plan l40s-box-vllm-offload-native  --session 42d --gpus 0 --hours 2"
+#   make box ARGS="session --plan l40s-box-vllm-offload-nopc    --session 42f --gpus 0 --hours 2"
+#   make box ARGS="session --plan l40s-box-vllm-offload-lmcache --session 42e --gpus 0 --hours 2"
+# Claim under test: the L4 runs 32a/32b (U 320) and 33a/33b (U 520), one seed each, 64 GiB native offload: prefix hit
+#   +12.7 points, standard inside noise (0.783 -> 0.799 at U 520). Vendors (vLLM blog, LMCache) report 2-22x TTFT and up
+#   to 9x throughput, measured with the GPU prefix cache DISABLED (note 41 §3): arm 42f reproduces that baseline.
+# Steps (~1.8 h of GPU, cap 2.0 h):
+#   record    vLLM versions (vllm, torch, lmcache) -> vllm-versions.txt, `vllm serve --help=all` -> vllm-help.txt, the
+#             plan's flags must be in it (1 min)
+#   validate  engine start ~10 min (cold compile + graphs), then U 520 x seeds 1, 2, 3 on ONE engine start, each 20 min
+#             warm-up + 10 min window + ~1 min tail = ~31 min -> ~103 min. deadline_guard: a seed that would end inside
+#             margin_s is not started.
+#   report    report/report.md (~1 min)
+# Why scaled: 62 GB box RAM, law-rag keeps >= 24 GB available: no 64 GiB tier. The L4 ratio is kept instead: 32b/33b had
+#   64 GiB = 932k tokens over a 198-211k-token GPU pool (~4.5x); here 11 GiB = 160,199 tokens over 40,000 = 4.0x. The pool
+#   is the same 40k tokens as the SGLang box twins 42a/42b (one cap, both engines). U 520 + seeds 1-3 = the request
+#   stream of 33a/33b (seed 1) and 29a/29b.
+# Prediction (note 20 simulator at a 40k GPU pool, 12 GB host, 3 seeds, page 1, 20 min + 600 s): hit 3.8 % -> 15.0 %,
+#   new prefill tokens -12 %. vLLM pages are 16 tokens (simulator page 16 differs by <= 0.3 points). nopc: hit 0.
+#   SLO: one L40S holds U 1518 with vLLM (40e), U 520 is ~1/3 of that: standard ~1.0 in every arm is expected, so the
+#   readings are the hit, TTFT p50 / p90 and whether the host tier costs anything, not an SLO lift.
+# Flags: the box parity config of 40e (FP8, FP8 KV, linear-backend triton, budget 256, prefix cache + cached_tokens
+#   report from the vllm-default preset) + num-gpu-blocks-override 2500 (the cap; server.log "GPU KV cache size: 40,000
+#   tokens" or the override line). Telemetry (no noise gate: the box guard does that): engine + client RSS per second ->
+#   levels/host_U=520.rep<seed>.parquet; level json telemetry.host.engine_rss_gb_max.
+# RAM: vLLM API server + engine core ~8-10 GiB + load generator ~1-2 GiB, no host tier: the backend cap (32G) is enough.
+# Read it: scripts/analysis/hicache_compare.py RUN_42c RUN_42d --prefill-ms 0.065 (any two arms: first = baseline);
+#   prefix hit = cached_tokens share; vLLM counts host hits in it (Step 169: server.log "External prefix cache hit
+#   rate"), so grep server.log for "Prefix cache hit rate" / "External prefix cache hit rate" to split GPU vs host.
+#   box_guard.json clean, else no number.
+name: l40s-box-vllm-offload-base
+session_no: 42c
+question: How much of its prompt does vLLM's GPU prefix cache alone serve at U = 520 on one L40S with the GPU KV pool capped at 40k tokens (baseline of the host-offload arms)?
+time_cap_h: 2.0
+steps: [record, validate, report]
+final_steps: [report]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE: vllm-default
+  VALIDATE_ENGINE_ARGS: '{"max-num-batched-tokens": 256, "linear-backend": "triton", "num-gpu-blocks-override": 2500}'
+  VALIDATE_REPEATS: '{"levels": [520], "seeds": [1, 2, 3]}'
+  VALIDATE_WARMUP_S: 1200  # the host tier must fill (32b/33b); also covers the box's ~90 s cold start
+  VALIDATION_MEASURE_S: 600
+  VALIDATE_TELEMETRY: '{"noise_gate": false}'
+  ANSWERS_REFERENCE: ""

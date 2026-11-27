@@ -1,0 +1,40 @@
+# Plan l40s-box-vllm-offload-lmcache (42e) — vLLM 0.30.0 + LMCache (LMCacheConnectorV1) with an 11 GiB CPU tier, ONE L40S,
+# GPU KV pool CAPPED at 40,000 tokens, U = 520, 3 seeds, 20 min warm-up. Arm 4 of 4, OPTIONAL: run it only if LMCache
+# installed into the box's vLLM venv without moving vllm or torch. The order, the claim, the prediction and how to read
+# it are in l40s-box-vllm-offload-base (42c).
+# Setup first (box, CPU only, ~2 min, fails soft):
+#   make box ARGS="setup --engine lmcache"   # src/ops/box/lmcache_setup.sh: every installed version pinned as a
+#                                            # constraint, binary wheels only; result in home/venvs/vllm/lmcache-setup.txt
+#   "ok lmcache <v> vllm 0.30.0 torch <v>" -> run; "unavailable: ..." -> skip this arm (no LMCache wheel for this torch).
+# Run (box, GPU 0; ASK the owner first; never next to another of our sessions, never next to a heavy law-rag job):
+#   make box ARGS="session --plan l40s-box-vllm-offload-lmcache --session 42e --gpus 0 --hours 2"
+# Steps (~1.8 h of GPU, cap 2.0 h): record (flags in vllm-help.txt; `import lmcache` in the vLLM venv, else exit 1 in
+#   seconds, before any engine start; versions -> vllm-versions.txt) · validate (start ~10 min, 3 seeds x ~31 min) · report.
+# The only difference from 42d (native): kv-offloading-backend lmcache (same 11 GiB shortcut; vLLM builds the
+#   LMCacheConnectorV1 config from it; note 41 §3.5). LMCache stores 256-token chunks (default), native 16-token blocks:
+#   a lower hit than 42d at the same size is the chunking, not the tier.
+# RAM math (62 GB box; law-rag rule: >= 24 GB available before a heavy job; no swap): LMCache CPU buffer 11 GiB (pinned)
+#   + LMCache in-process overhead ~1 GiB + vLLM ~8-10 GiB + load generator ~1-2 GiB = ~21-24 GiB. `memory_gb: 24`
+#   (MemoryMax=24G with PR #290). Tightest of all arms: if the engine is killed at start, rerun with kv-offloading-size 9.
+# Read it: scripts/analysis/hicache_compare.py RUN_42c RUN_42e --prefill-ms 0.065 (and RUN_42d RUN_42e: native vs LMCache).
+#   Whether LMCache hits reach cached_tokens is not known: a hit equal to 42c's with LMCache "Retrieved ... tokens" lines
+#   in server.log = counted elsewhere; then compare TTFT and prefill busy only.
+name: l40s-box-vllm-offload-lmcache
+session_no: 42e
+question: Does an 11 GiB LMCache CPU tier (LMCacheConnectorV1, 4x the capped 40k-token GPU pool) lift the prefix hit and change TTFT at U = 520 on one L40S, against vLLM's native tier, over 3 seeds?
+time_cap_h: 2.0
+memory_gb: 24
+steps: [record, validate, report]
+final_steps: [report]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE: vllm-default
+  VALIDATE_ENGINE_ARGS: '{"max-num-batched-tokens": 256, "linear-backend": "triton", "num-gpu-blocks-override": 2500, "kv-offloading-size": 11, "kv-offloading-backend": "lmcache"}'
+  VALIDATE_REPEATS: '{"levels": [520], "seeds": [1, 2, 3]}'
+  VALIDATE_WARMUP_S: 1200
+  VALIDATION_MEASURE_S: 600
+  VALIDATE_TELEMETRY: '{"noise_gate": false}'
+  ANSWERS_REFERENCE: ""

@@ -33,6 +33,8 @@ make box ARGS="setup"                     # once, CPU only: rsync code, uv sync,
 make box ARGS="setup --engine vllm"       # vLLM venv (CPU, ~10 min)
 make box ARGS="setup --engine trtllm"     # TRT-LLM pip wheel; OpenMPI unpacked from Ubuntu debs by a throwaway
                                           # docker container into root/home/sysroot (src/ops/box/mpi_sysroot.sh; no sudo)
+make box ARGS="setup --engine lmcache"    # OPTIONAL, only for 42e: LMCache into the vLLM venv, every installed version
+                                          # pinned, wheels only, fails soft (home/venvs/vllm/lmcache-setup.txt)
 make box ARGS="check"                     # E0: driver, PCIe link, topology, P2P (topo -p2p r), one guard sample, versions
 make box ARGS="session --plan l40s-box-parity --session 40a --gpus 0 --hours 1.2"   # E1 gate vs Modal run 10a
 make box ARGS="pull --run <id>_session40a_l40s-box-parity"                          # back to results/runs/
@@ -58,6 +60,11 @@ make box ARGS="session --plan l40s-box-kv-dtype --session 41g --gpus 0 --hours 2
 # KV offload, scaled to the box RAM (GPU pool capped at 40k tokens, host 4x it; one at a time, never in parallel)
 make box ARGS="session --plan l40s-box-hicache-radix --session 42a --gpus 0 --hours 2"   # SGLang radix only, U 520, 3 seeds
 make box ARGS="session --plan l40s-box-hicache-12 --session 42b --gpus 0 --hours 2"      # + HiCache 12 GB (memory_gb 24)
+# vLLM: same 40k-token GPU pool, 11 GiB CPU tier, U 520, 3 seeds, ~1.8 h each
+make box ARGS="session --plan l40s-box-vllm-offload-base --session 42c --gpus 0 --hours 2"      # GPU prefix cache only
+make box ARGS="session --plan l40s-box-vllm-offload-native --session 42d --gpus 0 --hours 2"    # + native CPU tier
+make box ARGS="session --plan l40s-box-vllm-offload-nopc --session 42f --gpus 0 --hours 2"      # vendor baseline
+make box ARGS="session --plan l40s-box-vllm-offload-lmcache --session 42e --gpus 0 --hours 2"   # optional, after setup
 make box ARGS="status"                    # GPU use + our tmux sessions
 make box ARGS="stop --name triton-<plan>-<id>"
 make box ARGS="-n session --plan … --session …"   # print the commands, run nothing

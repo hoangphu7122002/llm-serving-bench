@@ -1,0 +1,35 @@
+# Plan l40s-box-vllm-offload-nopc (42f) — the VENDOR baseline: vLLM 0.30.0 with the GPU prefix cache OFF, no host tier,
+# ONE L40S, GPU KV pool CAPPED at 40,000 tokens, U = 520, 3 seeds, 20 min warm-up. Arm 3 of 4: the order, the claim, the
+# prediction and how to read it are in l40s-box-vllm-offload-base (42c).
+# Why: the vLLM offload blog (and the LMCache pages) measure CPU offload against vLLM with the GPU prefix cache
+#   DISABLED (note 41 §3: "H100, Llama-3.1-8B, GPU prefix cache disabled"): every reused token is recomputed. This arm is
+#   that baseline on our workload. nopc -> native (42d) reproduces the vendor comparison; base (42c) -> native is the
+#   gain over what vLLM already does by default. The gap between the two is how much of a vendor headline is the GPU
+#   prefix cache, not the host tier.
+# Run (box, GPU 0; ASK the owner first):
+#   make box ARGS="session --plan l40s-box-vllm-offload-nopc --session 42f --gpus 0 --hours 2"
+# Steps (~1.8 h of GPU, cap 2.0 h): record (--no-enable-prefix-caching in vllm-help.txt, 1 min) · validate (start
+#   ~10 min, 3 seeds x ~31 min) · report.
+# The only difference from 42c: enable-prefix-caching false (drops the vllm-default preset's explicit flag) +
+#   no-enable-prefix-caching (vLLM V1 caches prefixes by default). Expected: prefix hit 0 (server.log: no "Prefix cache
+#   hit rate" above 0), the most prefill tokens of the four arms; standard still ~1.0 at U 520 (one L40S holds 1518).
+# RAM: no host tier, ~10-12 GiB: the backend cap (32G) is enough.
+# Read it: scripts/analysis/hicache_compare.py RUN_42f RUN_42d --prefill-ms 0.065 (vendor view) and RUN_42c RUN_42d.
+name: l40s-box-vllm-offload-nopc
+session_no: 42f
+question: What do prefix hit, prefill load and TTFT look like at U = 520 on one L40S with vLLM's GPU prefix cache off (the vendors' offload baseline), over 3 seeds?
+time_cap_h: 2.0
+steps: [record, validate, report]
+final_steps: [report]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_ENGINE: vllm-default
+  VALIDATE_ENGINE_ARGS: '{"max-num-batched-tokens": 256, "linear-backend": "triton", "num-gpu-blocks-override": 2500, "enable-prefix-caching": false, "no-enable-prefix-caching": true}'
+  VALIDATE_REPEATS: '{"levels": [520], "seeds": [1, 2, 3]}'
+  VALIDATE_WARMUP_S: 1200
+  VALIDATION_MEASURE_S: 600
+  VALIDATE_TELEMETRY: '{"noise_gate": false}'
+  ANSWERS_REFERENCE: ""

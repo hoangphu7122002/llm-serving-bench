@@ -5,7 +5,10 @@
 # Outputs:  $SESSION_DIR/{git-log.txt, nvidia-smi.txt (+ topo -m), sglang-help.txt}
 #           TensorRT-LLM plans (VALIDATE_ENGINE of kind trtllm, note 22): trtllm-help.txt + trtllm-versions.txt instead
 #           of sglang-help.txt, from that engine's venv. Dynamo plans (kind dynamo, plan dynamo-a100): dynamo-versions.txt +
-#           dynamo-{frontend,vllm}-help.txt and the launcher's flags. Every other plan records SGLang exactly as before.
+#           dynamo-{frontend,vllm}-help.txt and the launcher's flags. vLLM plans (kind vllm): vllm-versions.txt (vllm,
+#           torch, lmcache) + vllm-help.txt (`vllm serve --help=all`); the offload / pool-cap / prefix-cache flags the plan
+#           passes must be in it, and an LMCache plan needs `import lmcache` to work (plans l40s-box-vllm-offload-*).
+#           Every other plan records SGLang exactly as before.
 # Read it:  sglang-help.txt = the engine's own flag list for this version. The step fails in seconds if a flag the
 #           run uses is missing (cheaper than discovering it after the probe). Skipped when DRY=1 (plan dry_skip).
 source "$(dirname "$0")/_lib.sh"; begin record
@@ -14,6 +17,7 @@ source "$(dirname "$0")/_lib.sh"; begin record
 KIND=sglang
 if [ -n "${VALIDATE_ENGINE:-}" ] && [ "$(steps engine-kind "$VALIDATE_ENGINE")" = trtllm ]; then KIND=trtllm; fi
 if [ -n "${VALIDATE_ENGINE:-}" ] && [ "$(steps engine-kind "$VALIDATE_ENGINE")" = dynamo ]; then KIND=dynamo; fi
+if [ -n "${VALIDATE_ENGINE:-}" ] && [ "$(steps engine-kind "$VALIDATE_ENGINE")" = vllm ]; then KIND=vllm; fi
 engine_python "$KIND"
 nvidia-smi | tee "$SESSION_DIR/nvidia-smi.txt"
 # several GPUs (plans two-l4-*): how they are linked (PCIe / NVLink, P2P) — what tensor parallel all-reduce gets
@@ -44,6 +48,33 @@ if [ "$KIND" = dynamo ]; then  # plan dynamo-a100: versions + the flags src/ops/
     gpu-memory-utilization max-model-len; do
     grep -q -- "--$flag" "$SESSION_DIR/dynamo-vllm-help.txt" || { echo "flag --$flag missing in dynamo.vllm"; exit 1; }
   done
+  finish_step
+  exit 0
+fi
+if [ "$KIND" = vllm ]; then  # vLLM plans: versions (LMCache must not have moved vllm / torch) + the flags we pass
+  "$ENGINE_PYTHON" -c "import importlib.metadata as m
+for p in ('vllm', 'torch', 'lmcache'):
+    try: print(p, m.version(p))
+    except m.PackageNotFoundError: print(p, '-')" 2>&1 | tee "$SESSION_DIR/vllm-versions.txt" || true
+  # grouped help since vLLM 0.10: --help=all lists every flag; the deprecated module entrypoint as a fallback
+  { "$(dirname "$ENGINE_PYTHON")/vllm" serve --help=all 2>/dev/null \
+    || "$ENGINE_PYTHON" -m vllm.entrypoints.openai.api_server --help=all; } >"$SESSION_DIR/vllm-help.txt" 2>&1 || true
+  VFLAGS=""
+  case "${VALIDATE_ENGINE_ARGS:-}" in *kv-offloading-size*) VFLAGS="$VFLAGS kv-offloading-size kv-offloading-backend" ;; esac
+  case "${VALIDATE_ENGINE_ARGS:-}" in *num-gpu-blocks-override*) VFLAGS="$VFLAGS num-gpu-blocks-override" ;; esac
+  case "${VALIDATE_ENGINE_ARGS:-}" in *no-enable-prefix-caching*) VFLAGS="$VFLAGS no-enable-prefix-caching" ;; esac
+  if grep -q -- "--max-num-batched-tokens" "$SESSION_DIR/vllm-help.txt"; then
+    for flag in $VFLAGS; do
+      grep -q -- "--$flag" "$SESSION_DIR/vllm-help.txt" || { echo "flag --$flag missing in this vllm"; exit 1; }
+    done
+  elif [ -n "$VFLAGS" ]; then
+    log "WARNING: vllm-help.txt is not a full flag list; flags$VFLAGS not checked (the engine start will say)"
+  fi
+  # the LMCache arm (plan l40s-box-vllm-offload-lmcache): stop in seconds, not after a 10 min engine start
+  case "${VALIDATE_ENGINE_ARGS:-}" in *'"lmcache"'*)
+    "$ENGINE_PYTHON" -c "import lmcache" \
+      || { echo "lmcache is not importable in the vLLM venv: make box ARGS=\"setup --engine lmcache\""; exit 1; } ;;
+  esac
   finish_step
   exit 0
 fi
