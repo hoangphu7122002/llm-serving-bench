@@ -10,13 +10,13 @@ MARP_VERSION := 4.5.1
 MARP         := npx --yes @marp-team/marp-cli@$(MARP_VERSION)
 export CHROME_PATH ?= /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
 
-DECKS    ?= $(filter-out README,$(basename $(notdir $(wildcard *.md))))
+DECKS    ?= $(filter-out README %.notes-vi,$(basename $(notdir $(wildcard *.md))))
 THEME    := theme/momos.css
 MARPOPTS := --theme $(THEME) --html --allow-local-files
 BUILD    := build
 
 .DEFAULT_GOAL := all
-.PHONY: all slides todo slides-todo clean slides-clean
+.PHONY: all slides todo slides-todo clean slides-clean slides-vi
 
 all slides: $(foreach d,$(DECKS),$(BUILD)/$(d).pdf $(BUILD)/$(d).html $(BUILD)/$(d).pptx)
 
@@ -38,6 +38,15 @@ $(BUILD)/%.html: %.md $(THEME) $(FIGS)
 $(BUILD)/%.pptx: %.md $(THEME) $(FIGS)
 	@mkdir -p $(BUILD)
 	$(MARP) $< $(MARPOPTS) --pptx -o $@
+
+# Decks whose speaker notes are the Vietnamese video script (presenter view: open the .html, press P;
+# or the .pptx in PowerPoint's presenter view). Generated, gitignored.
+VI_DECKS := mini-project seminar
+slides-vi:
+	@mkdir -p $(BUILD)
+	@for d in $(VI_DECKS); do python3 notes_vi.py $$d.md ../submission/video-script-$$d-vi.md $$d.notes-vi.md || exit 1; \
+	  env -u CHROME_PATH $(MARP) $$d.notes-vi.md $(MARPOPTS) -o $(BUILD)/$$d.notes-vi.html && python3 fix_html_paths.py $(BUILD)/$$d.notes-vi.html; \
+	  env -u CHROME_PATH $(MARP) $$d.notes-vi.md $(MARPOPTS) --pptx -o $(BUILD)/$$d.notes-vi.pptx; done
 
 todo slides-todo:
 	@python3 todo.py $(addsuffix .md,$(DECKS))
