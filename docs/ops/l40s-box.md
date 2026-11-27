@@ -46,6 +46,15 @@ make box ARGS="session --plan l40s-box-parity-vllm --session 40e --gpus 0 --hour
 make box ARGS="session --plan l40s-box-parity-trtllm --session 40g --gpus 0 --hours 1.2"   # E1t vs 30e (smoke first)
 make box ARGS="session --plan l40s-box-length-vllm --session 40f --gpus 0,1 --hours 3"     # E2v, after E1v
 make box ARGS="session --plan l40s-box-length-trtllm --session 40h --gpus 0,1 --hours 3"   # E2t, after E1t
+# slide claims, one GPU each, engine-args arms through dynamo-matrix → report/arm-compare.md (step arm-report)
+make box ARGS="session --plan l40s-box-trtllm-tail-a --session 41a --gpus 0 --hours 2.2"  # TRT max_num_tokens 2048/1024/512
+make box ARGS="session --plan l40s-box-trtllm-tail-b --session 41b --gpus 0 --hours 2.2"  # 2048/4096/2048 no chunking
+make box ARGS="session --plan l40s-box-prefix-sglang-a --session 41c --gpus 0 --hours 1.7"  # radix on/off, U 1350, 3 seeds
+make box ARGS="session --plan l40s-box-prefix-sglang-b --session 41d --gpus 0 --hours 1.7"  # same at U 1434
+make box ARGS="session --plan l40s-box-prefix-vllm-a --session 41e --gpus 0 --hours 1.9"    # vLLM prefix on/off, U 1350
+make box ARGS="session --plan l40s-box-prefix-vllm-b --session 41f --gpus 0 --hours 1.9"    # same at U 1434
+make box ARGS="setup --model Qwen/Qwen3-4B-Instruct-2507"   # once, CPU: the bf16 checkpoint (~8 GB) for 41g; ASK first
+make box ARGS="session --plan l40s-box-kv-dtype --session 41g --gpus 0 --hours 2.4"         # weights x KV dtype, 4 arms
 make box ARGS="status"                    # GPU use + our tmux sessions
 make box ARGS="stop --name triton-<plan>-<id>"
 make box ARGS="-n session --plan … --session …"   # print the commands, run nothing

@@ -2193,3 +2193,11 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **Why:** the same claim as 41c / 41d, tested on vLLM. Running both engines on the same streams separates the engine's cache from the workload's reuse.
 - **Did:** two one-GPU plans with 40e's config (vLLM 0.30.0, budget 256, triton linear backend). The preset already passes `--enable-prompt-tokens-details`, which gives `prefix_hit`. Arms: `prefix-on` and `prefix-off`. `prefix-off` passes `--no-enable-prefix-caching`, because V1 caches by default and dropping the positive flag would not turn the cache off. A test checks the built command line. Seeds 1, 2, 3; 41e runs U 1350 and 41f runs U 1434. Each takes ~100 min (`--hours 1.9`; vLLM engine start ~9 min).
 - **Not run yet:** needs the owner's go; local dry runs pass.
+
+## Step TBD — plan l40s-box-kv-dtype (41g): FP8 KV vs bf16 KV, separated from FP8 weights (2026-11-27)
+
+- **Why:** every FP8 number so far changed weights and KV cache together (session 4: FP8 weights + KV ≈ 2× the users of bf16), so the slides cannot say which of the two gives the gain.
+- **Did:** a one-GPU SGLang plan with 2 × 2 arms on 40a's config: weights {FP8, bf16} × `--kv-cache-dtype` {fp8_e4m3, bf16}, at U 1350 and 1700, seed 1 (40a's stream; a first pass), ~125 min (`--hours 2.4`). The bf16-weight arms run last. `arm-report` reads each arm's KV pool from `server.log` ("KV Cache is allocated … #tokens").
+- **New:** a `DYNAMO_VARIANTS` entry may name a `"model"` (a configs/models.yaml key); `dynamo-matrix` passes it as `VALIDATE_MODEL` for that arm only (`plan_steps.matrix_models`, checked on the laptop). `make box ARGS="setup --model <repo>"` fetches a model next to the FP8 one into `root/home/models`. `record` checks that this SGLang lists `bf16` among the `--kv-cache-dtype` choices. Runbook `docs/ops/l40s-box.md` lists the 41a–41g commands.
+- **Box needs first:** `make box ARGS="setup --model Qwen/Qwen3-4B-Instruct-2507"` (CPU, ~8 GB; ask first, > 5 GB).
+- **Not run yet:** needs the owner's go; local dry run passes.

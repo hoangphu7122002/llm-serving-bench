@@ -4,7 +4,8 @@
 # Run alone:  PLAN=dynamo-a100 SESSION_DIR=results/runs/x_session31a_dynamo-a100 bash scripts/ops/steps/dynamo-matrix.sh
 # Inputs:   DYNAMO_VARIANTS='[{"name": "agg-kv", "args": {"layout": "agg", "router": "kv"}}, …]' (run order; each `args` merged
 #           over VALIDATE_ENGINE_ARGS = the dynamo-vllm preset's launcher flags) + every validate param (VALIDATE_FROM, VALIDATE_ENGINE,
-#           VALIDATE_MODEL, VALIDATE_USERS, VALIDATE_WORKERS, VALIDATION_MEASURE_S …): see validate.sh.
+#           VALIDATE_MODEL, VALIDATE_USERS, VALIDATE_WORKERS, VALIDATION_MEASURE_S …): see validate.sh. A variant may also
+#           name a "model" (configs/models.yaml key): VALIDATE_MODEL for that variant only (plan l40s-box-kv-dtype).
 # Outputs:  per variant $SESSION_DIR/validate-<name>/ (levels/U=<n>.json with window_epoch, summary.parquet, server.log = the launcher's
 #           prefixed log, dynamo-metrics.jsonl = /metrics of the frontend and both workers every 5 s) + configs/validate-<name>.yaml.
 # Read it:  scripts/analysis/dynamo_compare.py $SESSION_DIR (the dynamo-report step) = attainment per variant and U, and per level the
@@ -29,12 +30,14 @@ gpus_free() {  # wait until the run's GPUs show < 1 GiB used (the previous varia
   log "WARNING: a GPU still shows ${used:-?} MiB used before the next variant"
 }
 missing=""
-while IFS=$'\t' read -r name args; do
+while IFS=$'\t' read -r name args model; do
   [ -n "$name" ] || continue
   if [ -f "$SESSION_DIR/validate-$name/summary.parquet" ]; then log "variant $name: done before, skipped"; continue; fi
-  log "variant $name: $args"
+  log "variant $name: $args${model:+ model=$model}"
   mkdir -p "$SESSION_DIR/validate-$name"
+  # a variant's own "model" (plan l40s-box-kv-dtype: the bf16 checkpoint) replaces VALIDATE_MODEL for that variant only
   DYNAMO_METRICS_OUT="$SESSION_DIR/validate-$name/dynamo-metrics.jsonl" VALIDATE_DIR="validate-$name" \
+    VALIDATE_MODEL="${model:-${VALIDATE_MODEL:-}}" \
     VALIDATE_ENGINE_ARGS="$args" FORCE=1 bash scripts/ops/steps/validate.sh || log "WARNING: variant $name failed (the next one runs)"
   cleanup_engines
   gpus_free

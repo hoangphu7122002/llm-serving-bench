@@ -1,6 +1,7 @@
 """Box vendor CLI — the shared 2× L40S lab box (ssh + rsync + tmux), same verbs as the Lightning / Modal CLIs.
 
     python src/ops/box/cli.py setup [--engine sglang|vllm|trtllm]  uv env, engine venv, model in `root` (CPU)
+                              [--model REPO …]                also fetch REPO (bf16 checkpoint; > 5 GB: ask)
     python src/ops/box/cli.py check                           GPUs, topology + P2P, driver, guard sample
     python src/ops/box/cli.py push                            rsync the code into `root` (no data, runs, .env)
     python src/ops/box/cli.py session --plan P --session N [--id ID] [--hours H] [--gpus 0|0,1] [--dry-run]
@@ -289,8 +290,12 @@ def sysroot(cfg: dict) -> str:
     return f"{cfg['root']}/home/sysroot"
 
 
-def setup_cmd(cfg: dict, engine: str) -> list[str]:
+def setup_cmd(cfg: dict, engine: str, extra_models: list[str] | None = None) -> list[str]:
+    """setup_studio.sh on the box. `extra_models` (setup --model): HF repos fetched next to BOX_MODEL into
+    root/home/models (a model already there is skipped), e.g. the bf16 checkpoint for plan
+    l40s-box-kv-dtype."""
     root = cfg["root"]
+    models = shlex.quote(" ".join(dict.fromkeys([BOX_MODEL, *(extra_models or [])])))
     mpi = [f"bash src/ops/box/mpi_sysroot.sh {sysroot(cfg)}"] if engine == "trtllm" else []
     # FlashInfer JIT needs nvcc + a linkable libcudart: an overlay of the SGLang venv's pip CUDA
     cuda_sh = f"bash src/ops/box/cuda_home.sh {root}/home/venvs/sglang {root}/home/cuda"
@@ -305,7 +310,7 @@ def setup_cmd(cfg: dict, engine: str) -> list[str]:
         f"UV_CACHE_DIR={root}/.cache/uv UV_PYTHON_INSTALL_DIR={root}/home/.uv/python uv sync --frozen",
         *mpi,
         f"HOME={root}/home UV_CACHE_DIR={root}/.cache/uv HF_HOME={hf} ENGINE={engine} "
-        f"MODELS={BOX_MODEL} NO_SUDO=1 NO_ARCHIVE=1 MPI_SYSROOT={sysroot(cfg)} {extra}"
+        f"MODELS={models} NO_SUDO=1 NO_ARCHIVE=1 MPI_SYSROOT={sysroot(cfg)} {extra}"
         f"{_capped(cfg)} bash src/ops/lightning/setup_studio.sh",
         *cuda,
     ]))  # fmt: skip
@@ -329,6 +334,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     sub = ap.add_subparsers(dest="verb", required=True)
     s = sub.add_parser("setup")
     s.add_argument("--engine", default="sglang", choices=["sglang", "vllm", "trtllm"])
+    s.add_argument("--model", action="append", default=[], help="also fetch this HF repo (repeatable)")
     sub.add_parser("check")
     sub.add_parser("push")
     se = sub.add_parser("session")
@@ -364,7 +370,7 @@ def main(argv: list[str] | None = None) -> int:
     a = parse_args(argv)
     cfg = load_backend(a.backend)
     if a.verb == "setup":
-        return _do([*push_steps(cfg), (setup_cmd(cfg, a.engine), None)], a.dry_print)
+        return _do([*push_steps(cfg), (setup_cmd(cfg, a.engine, a.model), None)], a.dry_print)
     if a.verb == "check":
         return _do([*push_steps(cfg), (check_cmd(cfg, a.backend), None)], a.dry_print)
     if a.verb == "push":

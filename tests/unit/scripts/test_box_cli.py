@@ -119,6 +119,17 @@ def test_setup_on_the_shared_box_never_sudos_never_archives_and_fetches_one_mode
     assert f"UV_PYTHON_INSTALL_DIR={cfg['root']}/home/.uv/python uv sync" in remote
 
 
+def test_setup_can_add_a_model_to_the_box_model(box, cfg):
+    # plan l40s-box-kv-dtype (41g) also serves the bf16 checkpoint: `setup --model <bf16 repo>`
+    a = box.parse_args(["setup", "--model", "Qwen/Qwen3-4B-Instruct-2507"])
+    assert a.engine == "sglang" and a.model == ["Qwen/Qwen3-4B-Instruct-2507"]
+    remote = box.setup_cmd(cfg, "sglang", a.model)[2]
+    # the FP8 one stays in the list (already there: skipped by setup_studio.sh)
+    assert "MODELS='Qwen/Qwen3-4B-Instruct-2507-FP8 Qwen/Qwen3-4B-Instruct-2507'" in remote
+    assert box.parse_args(["setup"]).model == []
+    assert box.setup_cmd(cfg, "sglang", []) == box.setup_cmd(cfg, "sglang")
+
+
 def test_session_names_the_trtllm_venv_too(box, cfg):
     s = box.session_script(cfg, "p", "1", "x", [0], hours=1, commit="c", dirty=False)
     assert f"ENGINE_PYTHON_TRTLLM={cfg['root']}/home/venvs/trtllm/bin/python" in s
@@ -265,4 +276,3 @@ def test_trtllm_mpi_spawn_stays_on_loopback(box, cfg):
     for line in ("export OMPI_MCA_btl_tcp_if_include=lo", "export OMPI_MCA_oob_tcp_if_include=lo",
                  "export OMPI_MCA_btl=self,vader,tcp"):  # fmt: skip
         assert line in s
-

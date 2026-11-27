@@ -369,3 +369,62 @@ def test_prefix_parts_fit_their_time_cap(name):
     plan = steps.load_plan(name)
     start = 3 if PREFIX[name][0] == "sglang" else 9  # vLLM compiles + captures graphs (40e ~9 min)
     assert fits(plan, arm_minutes(plan["params"], start_min=start), fixed_min=1 + 2)
+
+
+# ---- E7 (41g): FP8 KV vs bf16 KV, separated from FP8 weights (SGLang, 2 x 2 arms) ----
+KV = "l40s-box-kv-dtype"
+
+
+def test_matrix_variants_may_name_a_model_per_arm():
+    spec = [{"name": "a", "args": {"x": 1}}, {"name": "b", "args": {}, "model": "qwen3-4b"}]
+    assert steps.matrix_variants(spec, {"y": 2}) == [("a", {"y": 2, "x": 1}), ("b", {"y": 2})]
+    assert steps.matrix_models(spec) == {"a": None, "b": "qwen3-4b"}
+    with pytest.raises(ValueError, match="unknown model"):
+        steps.matrix_models([{"name": "a", "model": "no-such-model"}])
+    with pytest.raises(ValueError, match="only name"):
+        steps.matrix_variants([{"name": "a", "weights": "x"}], {})
+
+
+def test_matrix_variants_cli_prints_the_model_as_a_third_column(capsys):
+    spec = '[{"name": "a", "args": {}}, {"name": "b", "args": {"k": 1}, "model": "qwen3-4b"}]'
+    steps.main(["matrix-variants", spec, "--base-args", '{"c": 3}'])
+    lines = capsys.readouterr().out.splitlines()
+    assert lines == ['a\t{"c": 3}\t', 'b\t{"c": 3, "k": 1}\tqwen3-4b']
+    sh = (STEPS_DIR / "dynamo-matrix.sh").read_text()
+    assert "read -r name args model" in sh and 'VALIDATE_MODEL="${model:-${VALIDATE_MODEL:-}}"' in sh
+
+
+def test_kv_dtype_plan_crosses_weights_and_kv_dtype_on_the_parity_config():
+    plan = steps.load_plan(KV)
+    p, parity = plan["params"], steps.load_plan("l40s-box-parity")["params"]
+    check_arm_plan_shape(plan)
+    assert plan["session_no"] == "41g" and "VALIDATE_ENGINE" not in p  # SGLang
+    assert json.loads(p["VALIDATE_ENGINE_ARGS"]) == json.loads(parity["VALIDATE_ENGINE_ARGS"])
+    spec = json.loads(p["DYNAMO_VARIANTS"])
+    arms = dict(steps.matrix_variants(spec, json.loads(p["VALIDATE_ENGINE_ARGS"])))
+    models = steps.matrix_models(spec)
+    cells = {(models[n] or "qwen3-4b-fp8", a["kv-cache-dtype"]) for n, a in arms.items()}
+    assert cells == {(w, kv) for w in ("qwen3-4b-fp8", "qwen3-4b") for kv in ("fp8_e4m3", "bf16")}
+    # the reused config serves the FP8 checkpoint; bf16 arms run last (a missing download fails only them)
+    from shared.config import read_yaml
+
+    reused = read_yaml(ROOT / p["VALIDATE_FROM"] / "configs/capacity-best.yaml")
+    assert reused["model"] == "qwen3-4b-fp8"
+    assert [models[s["name"]] for s in spec] == [None, None, "qwen3-4b", "qwen3-4b"]
+    rep = json.loads(p["VALIDATE_REPEATS"])
+    steps.repeat_settings(rep)
+    assert rep == {"levels": [1350, 1700], "seeds": [1]}  # first pass: 1 seed (40a's stream)
+
+
+def test_kv_dtype_record_checks_the_bf16_kv_choice_and_the_bf16_model_is_fetchable():
+    record = (STEPS_DIR / "record.sh").read_text()
+    assert "bf16" in record and "kv-cache-dtype" in record
+    from shared.config import read_yaml
+
+    assert read_yaml(ROOT / "configs/models.yaml")["qwen3-4b"]["hf_id"] == "Qwen/Qwen3-4B-Instruct-2507"
+
+
+def test_kv_dtype_plan_fits_its_time_cap():
+    plan = steps.load_plan(KV)
+    # SGLang start ~3 min (FP8) / ~4 min (bf16 weights, 8 GB to load): 4 for every arm
+    assert fits(plan, arm_minutes(plan["params"], start_min=4), fixed_min=1 + 2)
