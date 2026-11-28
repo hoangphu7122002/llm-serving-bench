@@ -54,7 +54,8 @@ while IFS=$'\t' read -r name args model reps; do
   DYNAMO_METRICS_OUT="$SESSION_DIR/validate-$name/dynamo-metrics.jsonl" VALIDATE_DIR="validate-$name" \
     VALIDATE_MODEL="${model:-${VALIDATE_MODEL:-}}" \
     VALIDATE_ENGINE_ARGS="$args" VALIDATE_REPLICAS="${reps:-$BASE_REPLICAS}" FORCE=1 \
-    bash scripts/ops/steps/validate.sh || log "WARNING: variant $name failed (the next one runs)"
+    bash scripts/ops/steps/validate.sh </dev/null || log "WARNING: variant $name failed (the next one runs)"
+  # </dev/null: TensorRT-LLM (mpirun) read the rest of $VARIANTS from stdin, so 41a/41b ran only the first arm
   cleanup_engines
   gpus_free
   [ -f "$SESSION_DIR/validate-$name/summary.parquet" ] || missing="$missing $name"

@@ -581,3 +581,9 @@ def test_side_channel_fits_its_time_cap_even_when_every_level_hits_its_cap():
         total += start_min[e["name"]] + 1 + len(s.loads) * level_cap_min  # + the salt self-check
     assert plan["time_cap_h"] <= 2.0  # the task: one GPU, ~1-2 h
     assert total <= plan["time_cap_h"] * 60 - plan["margin_s"] / 60
+
+
+def test_dynamo_matrix_arms_do_not_share_stdin_with_the_variant_list():
+    # 41a/41b (2026-11-28): TensorRT-LLM read the rest of $VARIANTS from stdin, so only the first arm ran
+    text = (ROOT / "scripts/ops/steps/dynamo-matrix.sh").read_text()
+    assert "bash scripts/ops/steps/validate.sh </dev/null" in text
