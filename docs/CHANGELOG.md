@@ -2284,3 +2284,7 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **AUC = P(hit faster than miss), one probe, 50 + 50 per cell:** vLLM, no defence, idle: 0.636 / 0.943 / 0.976 / 1.0 at L 8 / 32 / 128 / 512 (L 8 cannot hit: 16-token blocks); under load only L 512 leaks (0.909 at U 700, 0.755 at U 1300). vLLM with `cache_salt`: 0.38–0.65 in every cell, 0 cached tokens. SGLang, no defence: L 512 1.0 idle, 0.922 / 0.84 under load; idle L 8–128 give AUC 0.0–0.02, i.e. hits are consistently 2–3 ms *slower* than misses, also a separable signal. Hit/miss gap at L 512 ~30 ms idle, ~35 ms under load.
 - **Reading:** on an idle engine a single probe tells a cached prefix of 32 tokens or more; load hides short prefixes but not long ones; vLLM's per-user `cache_salt` closes the channel. SGLang needs isolation outside the engine.
 - **Did (Steps 238–242):** seminar and mini-project slides, speaker notes, the four video scripts and the report (Ch5, 6, 7, 9, 10, 1) carry these results with run ids; `make -C docs/slides slides-vi` rebuilt the note decks.
+
+## Step 243 — submission pack README and checklist (2026-11-28)
+
+- `docs/submission/README.md`: each hand-in item (report PDF, source, two slide decks, two video links), the command that builds it, the presenter-view decks with the Vietnamese script as notes, where the raw runs live on HF, and a checklist before recording, while recording and at hand-in (due end of Fri 11/12).
