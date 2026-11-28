@@ -2246,3 +2246,8 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **Code:** `src/measure/side_channel.py` (pure: spec, trials, classifier, report) + `side_channel_io.py` (probe loop, background load) + `src/cli/side_channel.py` (`make side-channel`) + step `side-channel.sh`; `run_workers` gets `on_start` / `stop` (the probes start after the load's warm-up and end it when done); the fake engine has a toy prefix cache that honours `cache_salt`. Dry run green: the fake shows the gap with no defence and none with `cache_salt`.
 - **Ethics:** only our own local engine (started and stopped by the run) and synthetic token ids; no other user's data, no third-party service.
 - **Not run yet:** needs the owner's go. Whether vLLM 0.30.0 honours `cache_salt` is decided on the box by the self-check (the step also greps the installed vLLM for it).
+
+## Step 237 — fix: dynamo-matrix ran only the first TensorRT-LLM arm (2026-11-28)
+
+- **Why:** in the night queue, 41a and 41b ran only `mnt2048` (~28 min instead of ~110). TensorRT-LLM's launcher read the rest of the variant list from the loop's stdin, so the loop saw no more arms. The SGLang and vLLM matrices (41c–41g, 43b) ran every arm.
+- **Did:** `validate.sh` inside the loop now reads `</dev/null`, plus a regression test. 41a/41b are rerun into the same run folders; the finished `mnt2048` arm is skipped ("done before").
