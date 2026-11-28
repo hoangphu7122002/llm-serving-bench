@@ -31,7 +31,7 @@ Deck: `docs/slides/mini-project.md` (speaker notes, origin/main). Tổng thời 
 | 14 | Các kỹ thuật đã thử trên một L4 | 35 s | 6:45 |
 | 15 | Chunked prefill: đứng hình so với chờ token đầu | 30 s | 7:15 |
 | 16 | FP8 và INT4: số byte so với chất lượng | 30 s | 7:45 |
-| 17 | Prefix cache: +9 điểm trên L4, +2 đến 4 trên L40S | 40 s | 8:25 |
+| 17 | Prefix cache: +8 điểm trên L4, +2 đến 4 trên L40S | 40 s | 8:25 |
 | 18 | SGLang, vLLM và TensorRT-LLM trên một L4 | 30 s | 8:55 |
 | 19 | TensorRT-LLM trên một L4: budget 2.048 vẫn trượt (bỏ qua hoặc 10 s) | 20 s | 9:15 |
 | 20 | Số người dùng trên mỗi L4 ở từng mức | 35 s | 9:50 |
@@ -163,11 +163,11 @@ Một prompt dài đến giữa lúc batch đang bận sẽ chặn mọi bước
 
 Còn chất lượng thì sao? FP8 giảm một nửa trọng số và số byte KV mỗi token. Nó mất tối đa 0,5 điểm độ chính xác và dưới một phần trăm perplexity. INT4 tệ hơn: khoảng một điểm độ chính xác và 5 đến 11 phần trăm perplexity. Vậy lợi ích đến từ nửa nào? Trên một L40S, phần lớn là nhờ trọng số; cache FP8 chỉ có ý nghĩa khi pool gần đầy.
 
-## Slide 17 — Prefix cache: +9 điểm trên L4, +2 đến 4 trên L40S
+## Slide 17 — Prefix cache: +8 điểm trên L4, +2 đến 4 trên L40S
 
 [~40s]
 
-Prefix cache giữ lại KV của các prompt đã xử lý, để prefix lặp lại không phải tính lại. Trên L4, tỷ lệ hit chỉ có 14,9 phần trăm, vì thời gian suy nghĩ dài nên ít người quay lại lượt hai. Dù vậy, tỷ lệ đạt standard vẫn tăng từ 0,69 lên 0,78, chín điểm, với một seed. Trên một L40S, ba seed, cả SGLang và vLLM, mức tăng là 2 đến 4 điểm, ở hit 12 đến 13 phần trăm. GPU lớn hơn dư sức prefill hơn, nên mỗi token tiết kiệm được ít quan trọng hơn.
+Prefix cache giữ lại KV của các prompt đã xử lý, để prefix lặp lại không phải tính lại. Trên L4, tỷ lệ hit chỉ có 14,9 phần trăm, vì thời gian suy nghĩ dài nên ít người quay lại lượt hai. Dù vậy, tỷ lệ đạt standard vẫn tăng từ 0,69 lên 0,78, tám điểm, với một seed. Trên một L40S, ba seed, cả SGLang và vLLM, mức tăng là 2 đến 4 điểm, ở hit 12 đến 13 phần trăm. GPU lớn hơn dư sức prefill hơn, nên mỗi token tiết kiệm được ít quan trọng hơn.
 
 ## Slide 18 — SGLang, vLLM và TensorRT-LLM trên một L4
 

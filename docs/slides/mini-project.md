@@ -434,7 +434,7 @@ This is where the datasheet number goes. Start with 5,301 users from the datashe
 | Technique | What it changes | Result on one L4 |
 |---|---|---|
 | FP8 weights + FP8 KV | weights 8 to 4 GB, KV bytes halved | standard share at C = 8: 0.62 to 0.92 |
-| Prefix (radix) cache | skips re-reading shared history | +9 points standard at a 14.9 % hit (1 seed); L40S +2 to 4 (3 seeds) |
+| Prefix (radix) cache | skips re-reading shared history | +8 points standard at a 14.9 % hit (1 seed); L40S +2 to 4 (3 seeds) |
 | Chunked prefill 256 | slices a long prompt between decode steps | longest gap p90 617 to 104 ms |
 | Speculative decoding | drafts tokens, verifies in one step | EAGLE3 worst under load, dropped; NGRAM works, first request 122 s |
 | torch.compile, lpm schedule | faster kernels, smarter order | 0.75 and 0.79 against 0.84: dropped |
@@ -523,7 +523,7 @@ Precision changes both memory terms. bf16 to FP8 halves the weight bytes, 8 to 4
 
 ###### One GPU
 
-# Prefix cache: +9 points on L4, +2 to 4 on L40S
+# Prefix cache: +8 points on L4, +2 to 4 on L40S
 
 <div class="cols fixed" style="--left:960px">
 <figure>
@@ -549,10 +549,10 @@ A cached token is a prefill token not computed, and prefill is what the L4 lacks
 </div>
 </div>
 
-> L4: +9 points at a 14.9 % hit, 1 seed. L40S, 3 seeds, SGLang and vLLM: +2.2 to 3.8 points at 12 to 13 %
+> L4: +8 points at a 14.9 % hit, 1 seed. L40S, 3 seeds, SGLang and vLLM: +2.2 to 3.8 points at 12 to 13 %
 
 <!--
-The prefix cache, SGLang's radix tree, keeps the KV of prompts already processed so a repeated prefix is not recomputed. Chat sessions are the ideal case: every turn re-sends the whole conversation, and in the BurstGPT sessions 90.4 percent of prompt tokens had been seen in the previous turn, an upper bound. Our measured level is much lower. In a 10-minute level with a mean think time of six minutes, few users reach a second turn, so the hit rate was only 14.9 percent. Even so, the standard-tier share goes from 0.69 with the cache off to 0.78 with it on, nine points, because about 15 percent fewer prefill tokens relieve the bottleneck. The right bar, HiCache with an 8 GB host pool, adds nothing; that is the offload story later. That was one seed, so we repeated it on one L40S near its edge with three seeds and both engines. The gain is real but smaller: SGLang plus 2.3 and 3.8 points at 1,350 and 1,434 users, vLLM plus 2.2 and 3.1, at a hit of 12 to 13 percent; the strict tier gains 6 to 7 points. A bigger GPU has more prefill headroom per user, so each saved prompt token matters less at the standard tier. Sources: docs/notes/07 section 4, docs/notes/13 section 3, CHANGELOG step 238.
+The prefix cache, SGLang's radix tree, keeps the KV of prompts already processed so a repeated prefix is not recomputed. Chat sessions are the ideal case: every turn re-sends the whole conversation, and in the BurstGPT sessions 90.4 percent of prompt tokens had been seen in the previous turn, an upper bound. Our measured level is much lower. In a 10-minute level with a mean think time of six minutes, few users reach a second turn, so the hit rate was only 14.9 percent. Even so, the standard-tier share goes from 0.69 with the cache off to 0.78 with it on, eight points, because about 15 percent fewer prefill tokens relieve the bottleneck. The right bar, HiCache with an 8 GB host pool, adds nothing; that is the offload story later. That was one seed, so we repeated it on one L40S near its edge with three seeds and both engines. The gain is real but smaller: SGLang plus 2.3 and 3.8 points at 1,350 and 1,434 users, vLLM plus 2.2 and 3.1, at a hit of 12 to 13 percent; the strict tier gains 6 to 7 points. A bigger GPU has more prefill headroom per user, so each saved prompt token matters less at the standard tier. Sources: docs/notes/07 section 4, docs/notes/13 section 3, CHANGELOG step 238.
 -->
 
 ---
@@ -1359,7 +1359,7 @@ Routing long and short prompts apart gave 2.5 to 2.8 × on two GPUs
 
 ### 3 · A technique needs its workload
 
-Prefix cache +9 points on L4, +2 to 4 on L40S; offload only with a big pool on a busy GPU; split, TP and MoE failed
+Prefix cache +8 points on L4, +2 to 4 on L40S; offload only with a big pool on a busy GPU; split, TP and MoE failed
 
 </div>
 
@@ -1380,7 +1380,7 @@ Prefix cache +9 points on L4, +2 to 4 on L40S; offload only with a big pool on a
 </div>
 
 <!--
-Three lessons. One: measure, do not trust the datasheet. The paper model was 17 to 20 times too optimistic on the L4 because prefill and the queue are missing from Little's law. Two: prefill sets the user count. Routing long and short prompts to different replicas gave 2.5 to 2.8 times the one-GPU edge on two GPUs, which no extra hardware would have done. Three: a technique is only as good as the workload it meets. The prefix cache gives nine points at a 15 percent hit on one L4 with one seed, and two to four points on an L40S with three seeds; offload needs a host pool several times the GPU pool, and even then it lifts latency only on a GPU that is short of prefill; prefill and decode split, tensor parallel and the MoE failed on L4 and PCIe. And the limits, honestly: we used mostly L4, with L40S runs at the end; users are simulated and their think time is modelled from BurstGPT, whose timestamps are whole seconds; our prompts have a synthetic structure with no shared system prompt; many results are one seed; the dollar numbers are estimates; and on AWS cases B and H did not meet their gates.
+Three lessons. One: measure, do not trust the datasheet. The paper model was 17 to 20 times too optimistic on the L4 because prefill and the queue are missing from Little's law. Two: prefill sets the user count. Routing long and short prompts to different replicas gave 2.5 to 2.8 times the one-GPU edge on two GPUs, which no extra hardware would have done. Three: a technique is only as good as the workload it meets. The prefix cache gives eight points at a 15 percent hit on one L4 with one seed, and two to four points on an L40S with three seeds; offload needs a host pool several times the GPU pool, and even then it lifts latency only on a GPU that is short of prefill; prefill and decode split, tensor parallel and the MoE failed on L4 and PCIe. And the limits, honestly: we used mostly L4, with L40S runs at the end; users are simulated and their think time is modelled from BurstGPT, whose timestamps are whole seconds; our prompts have a synthetic structure with no shared system prompt; many results are one seed; the dollar numbers are estimates; and on AWS cases B and H did not meet their gates.
 -->
 
 ---

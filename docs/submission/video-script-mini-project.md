@@ -31,7 +31,7 @@ Deck: `docs/slides/mini-project.md` (speaker notes, origin/main). Total estimate
 | 14 | The techniques we tried on one L4 | 25 s | 4:30 |
 | 15 | Chunked prefill: stalls against first-token waits | 20 s | 4:50 |
 | 16 | FP8 and INT4: bytes against quality | 20 s | 5:10 |
-| 17 | Prefix cache: +9 points on L4, +2 to 4 on L40S | 25 s | 5:35 |
+| 17 | Prefix cache: +8 points on L4, +2 to 4 on L40S | 25 s | 5:35 |
 | 18 | SGLang, vLLM and TensorRT-LLM on one L4 | 15 s | 5:50 |
 | 19 | TensorRT-LLM on one L4: budget 2,048 still misses (skip or 10 s) | 20 s | 6:10 |
 | 20 | Users per L4 at each tier | 15 s | 6:25 |
@@ -163,11 +163,11 @@ A long prompt blocks every decode step for 0.3 to 0.6 seconds. Chunks of 256 tok
 
 FP8 halves the weights and the KV bytes per token. It loses at most 0.5 point of accuracy and under one percent of perplexity. INT4 is worse: about one point of accuracy and 5 to 11 percent of perplexity. Which half gives the gain? On one L40S, mostly the weights; the FP8 cache counts only near the pool limit.
 
-## Slide 17 — Prefix cache: +9 points on L4, +2 to 4 on L40S
+## Slide 17 — Prefix cache: +8 points on L4, +2 to 4 on L40S
 
 [~25s]
 
-The prefix cache keeps the KV of prompts already processed. On the L4 the hit rate was only 14.9 percent, yet the standard share goes from 0.69 to 0.78, nine points, with one seed. On one L40S with three seeds and both engines, it was 2 to 4 points at a 12 to 13 percent hit. A bigger GPU has more prefill headroom, so each saved token matters less.
+The prefix cache keeps the KV of prompts already processed. On the L4 the hit rate was only 14.9 percent, yet the standard share goes from 0.69 to 0.78, eight points, with one seed. On one L40S with three seeds and both engines, it was 2 to 4 points at a 12 to 13 percent hit. A bigger GPU has more prefill headroom, so each saved token matters less.
 
 ## Slide 18 — SGLang, vLLM and TensorRT-LLM on one L4
 

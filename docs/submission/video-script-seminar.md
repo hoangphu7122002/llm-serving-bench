@@ -86,7 +86,7 @@ PagedAttention is the memory layout of vLLM, copied by every other engine here. 
 
 [~25s]
 
-Prefix caching removes work instead of memory. If two requests share the first tokens, the second skips that prefill. SGLang uses a radix tree, vLLM hashed blocks. SGLang reports up to five times the throughput on an A10G. Our gain was smaller: nine points on one L4, and two to four points on an L40S with three seeds. The limit: the prefix must be identical.
+Prefix caching removes work instead of memory. If two requests share the first tokens, the second skips that prefill. SGLang uses a radix tree, vLLM hashed blocks. SGLang reports up to five times the throughput on an A10G. Our gain was smaller: eight points on one L4, and two to four points on an L40S with three seeds. The limit: the prefix must be identical.
 
 ## Slide 7 — GQA, MQA, MLA
 
@@ -206,7 +206,7 @@ vLLM and SGLang use paged or radix structures with LRU eviction. SGLang's cache-
 
 [~35s]
 
-Now our own measurements with Qwen3-4B. On one L4 at 498 users, the standard share was 0.69 with the radix cache off and 0.78 with it on: nine points at a 14.9 percent hit, one seed. On an L40S with three seeds and two engines, the gain was two to four points, because that GPU has more prefill headroom. Second, FP8 cache is 72 KiB per token, half of bf16, and FP8 weights and cache gave roughly twice the users.
+Now our own measurements with Qwen3-4B. On one L4 at 498 users, the standard share was 0.69 with the radix cache off and 0.78 with it on: eight points at a 14.9 percent hit, one seed. On an L40S with three seeds and two engines, the gain was two to four points, because that GPU has more prefill headroom. Second, FP8 cache is 72 KiB per token, half of bf16, and FP8 weights and cache gave roughly twice the users.
 
 ## Slide 27 — Our evidence 2: HiCache with 8 GB gave nothing
 
@@ -236,7 +236,7 @@ Three open problems. One: reuse beyond exact prefixes. A single changed early to
 
 [~35s]
 
-The whole map. Architecture changes save the most, but they are decided at training time. Quantisation is the cheap first step. Prefix reuse gave us nine points on an L4 and two to four on an L40S, at the price of a timing leak. Offload lifts the hit, but the latency share only on a busy GPU. Splitting prefill and decode failed on our L4; routing helped by balancing queues. For a deployment like ours the order is: FP8, prefix cache, balanced routing, then a large host pool where prefill is the bottleneck.
+The whole map. Architecture changes save the most, but they are decided at training time. Quantisation is the cheap first step. Prefix reuse gave us eight points on an L4 and two to four on an L40S, at the price of a timing leak. Offload lifts the hit, but the latency share only on a busy GPU. Splitting prefill and decode failed on our L4; routing helped by balancing queues. For a deployment like ours the order is: FP8, prefix cache, balanced routing, then a large host pool where prefill is the bottleneck.
 
 ## Slide 32 — References (1 of 3)
 

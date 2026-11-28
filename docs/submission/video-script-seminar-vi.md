@@ -86,7 +86,7 @@ Mình bắt đầu từ cái nền của mọi engine, là PagedAttention của 
 
 [~45s]
 
-Tiếp theo là prefix caching. Cái này khác một chút: nó bớt đi công việc chứ không bớt bộ nhớ. Ví dụ, hai request cùng bắt đầu bằng một đoạn hướng dẫn giống hệt nhau. Request thứ hai không cần prefill lại đoạn đó. SGLang lưu prompt trong một cây radix, còn vLLM dùng các block băm hash. SGLang báo thông lượng lên tới năm lần trên A10G. Với nhóm thì lợi ích nhỏ hơn: chín điểm trên một L4, và hai đến bốn điểm trên L40S với ba seed. Giới hạn là: phần prefix phải giống hệt nhau.
+Tiếp theo là prefix caching. Cái này khác một chút: nó bớt đi công việc chứ không bớt bộ nhớ. Ví dụ, hai request cùng bắt đầu bằng một đoạn hướng dẫn giống hệt nhau. Request thứ hai không cần prefill lại đoạn đó. SGLang lưu prompt trong một cây radix, còn vLLM dùng các block băm hash. SGLang báo thông lượng lên tới năm lần trên A10G. Với nhóm thì lợi ích nhỏ hơn: tám điểm trên một L4, và hai đến bốn điểm trên L40S với ba seed. Giới hạn là: phần prefix phải giống hệt nhau.
 
 ## Slide 7 — GQA, MQA, MLA
 
@@ -236,7 +236,7 @@ Còn ba vấn đề mở. Một: tái sử dụng vượt ra ngoài prefix khớ
 
 [~45s]
 
-Thay đổi kiến trúc tiết kiệm nhiều nhất, nhưng chúng được quyết định từ lúc huấn luyện. Lượng tử hóa là bước đầu rẻ tiền. Tái sử dụng prefix cho nhóm chín điểm trên L4 và hai đến bốn điểm trên L40S, với cái giá là rò rỉ qua thời gian. Offload làm tăng hit, nhưng tỷ lệ đạt chỉ tốt lên khi GPU bận. Tách prefill và decode thất bại trên L4; định tuyến có lợi nhờ cân bằng hàng đợi. Vậy với một hệ thống như của nhóm, thứ tự là: FP8, prefix cache, định tuyến cân bằng, rồi một host pool lớn ở nơi prefill là nút thắt.
+Thay đổi kiến trúc tiết kiệm nhiều nhất, nhưng chúng được quyết định từ lúc huấn luyện. Lượng tử hóa là bước đầu rẻ tiền. Tái sử dụng prefix cho nhóm tám điểm trên L4 và hai đến bốn điểm trên L40S, với cái giá là rò rỉ qua thời gian. Offload làm tăng hit, nhưng tỷ lệ đạt chỉ tốt lên khi GPU bận. Tách prefill và decode thất bại trên L4; định tuyến có lợi nhờ cân bằng hàng đợi. Vậy với một hệ thống như của nhóm, thứ tự là: FP8, prefix cache, định tuyến cân bằng, rồi một host pool lớn ở nơi prefill là nút thắt.
 
 ## Slide 32 — Tài liệu tham khảo (1 trên 3)
 

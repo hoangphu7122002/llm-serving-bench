@@ -167,7 +167,7 @@ PagedAttention is the memory layout used by vLLM and copied by every other engin
 - **SGLang** keeps a radix tree of token sequences; values are KV tensors; LRU eviction from the leaves
 - **vLLM** hashes full blocks: parent hash + block tokens + extras (LoRA id, image hash, cache salt); LRU free queue
 - **Papers report:** SGLang up to 5x throughput (blog, A10G, Llama-7B and Mixtral-8x7B), up to 6.4x in the arXiv abstract
-- **Ours:** L4 +9 points standard SLO at a 14.9 % hit (1 seed); L40S +2 to 4 points at 12 to 13 % (3 seeds, SGLang and vLLM)
+- **Ours:** L4 +8 points standard SLO at a 14.9 % hit (1 seed); L40S +2 to 4 points at 12 to 13 % (3 seeds, SGLang and vLLM)
 
 </div>
 <figure>
@@ -179,7 +179,7 @@ PagedAttention is the memory layout used by vLLM and copied by every other engin
 > Reuse needs an identical prefix: change one early token and every later block misses
 
 <!--
-Prefix caching removes work instead of memory. If two requests start with the same tokens, the second does not need to prefill them again. SGLang stores prompts in a radix tree: each node is a run of tokens with its KV tensors, and a new request walks down the tree as far as it matches. vLLM does the same with hashed blocks, where each hash covers the parent hash, the tokens of the block and extra keys such as a LoRA id, an image hash or a cache salt. Only full blocks are cached, and both engines evict least recently used entries first. The SGLang blog reports up to five times the throughput on an A10G, and the paper abstract reports up to 6.4 times across several tasks. On our own workload the gain was smaller but real: nine points on one L4 with one seed, and two to four points on an L40S with three seeds in both SGLang and vLLM, which I show on the evidence slides. The limit is that the prefix must be identical.
+Prefix caching removes work instead of memory. If two requests start with the same tokens, the second does not need to prefill them again. SGLang stores prompts in a radix tree: each node is a run of tokens with its KV tensors, and a new request walks down the tree as far as it matches. vLLM does the same with hashed blocks, where each hash covers the parent hash, the tokens of the block and extra keys such as a LoRA id, an image hash or a cache salt. Only full blocks are cached, and both engines evict least recently used entries first. The SGLang blog reports up to five times the throughput on an A10G, and the paper abstract reports up to 6.4 times across several tasks. On our own workload the gain was smaller but real: eight points on one L4 with one seed, and two to four points on an L40S with three seeds in both SGLang and vLLM, which I show on the evidence slides. The limit is that the prefix must be identical.
 -->
 
 ---
@@ -765,7 +765,7 @@ This table compares the four engines on the five topics of the last slides. The 
 
 <div class="stat">
 <p class="label">Prefix cache</p>
-<p class="fig">+9 / +2 to 4</p>
+<p class="fig">+8 / +2 to 4</p>
 <p class="reading">L4: 0.69 off, 0.78 on, hit 14.9 %, 1 seed. L40S near its edge: +2.2 to 3.8 points, hit 12 to 13 %, 3 seeds, SGLang and vLLM</p>
 </div>
 <div class="stat blue">
@@ -778,7 +778,7 @@ This table compares the four engines on the five topics of the last slides. The 
 </div>
 
 <!--
-Now our own measurements with Qwen3-4B; the chart is a single L4. First the prefix cache. At 498 simulated users, with real think times and 826 requests, the share of requests within the standard latency target was 0.69 with the radix cache off and 0.78 with it on. That is nine points, even though the prefix hit rate was only 14.9 percent, because each hit removes prefill work and prefill stalls are what break the target. That was one seed, so we repeated it on an L40S near its edge with three seeds and two engines. The gain is real but smaller: plus 2.3 and 3.8 points for SGLang at 1,350 and 1,434 users, plus 2.2 and 3.1 for vLLM, at a hit of 12 to 13 percent; the strict tier gains six to seven points. The L40S has more prefill headroom per user, so each saved token matters less. Second, the FP8 cache: 36 layers, 8 KV heads, 128 dimensions, 2 for K and V, 1 byte gives 72 KiB per token, half of bf16. FP8 for weights and cache together gave roughly twice the users of bf16. On the L40S, with one seed, the weights carry most of that; the FP8 cache matters only when the pool runs short. The third bar is HiCache with an 8 GB host pool: no change, which the next slide explains.
+Now our own measurements with Qwen3-4B; the chart is a single L4. First the prefix cache. At 498 simulated users, with real think times and 826 requests, the share of requests within the standard latency target was 0.69 with the radix cache off and 0.78 with it on. That is eight points, even though the prefix hit rate was only 14.9 percent, because each hit removes prefill work and prefill stalls are what break the target. That was one seed, so we repeated it on an L40S near its edge with three seeds and two engines. The gain is real but smaller: plus 2.3 and 3.8 points for SGLang at 1,350 and 1,434 users, plus 2.2 and 3.1 for vLLM, at a hit of 12 to 13 percent; the strict tier gains six to seven points. The L40S has more prefill headroom per user, so each saved token matters less. Second, the FP8 cache: 36 layers, 8 KV heads, 128 dimensions, 2 for K and V, 1 byte gives 72 KiB per token, half of bf16. FP8 for weights and cache together gave roughly twice the users of bf16. On the L40S, with one seed, the weights carry most of that; the FP8 cache matters only when the pool runs short. The third bar is HiCache with an 8 GB host pool: no change, which the next slide explains.
 -->
 
 ---
@@ -939,14 +939,14 @@ Three open problems, each tied to a technique from this talk. One: reuse beyond 
 | FP8 KV, KIVI | bytes per element | accuracy, calibration | FP8 w + KV about 2x users; the KV part counts near the pool limit |
 | Eviction, MagicPIG | tokens kept in GPU memory | lost tokens, approximation | none |
 | PagedAttention | fragmentation | kernel indirection | on in every run |
-| Prefix reuse | prefill work | needs identical prefix; timing leak | L4 +9 (1 seed), L40S +2 to 4 points (3 seeds); leak measured |
+| Prefix reuse | prefill work | needs identical prefix; timing leak | L4 +8 (1 seed), L40S +2 to 4 points (3 seeds); leak measured |
 | Offload (HiCache, vLLM) | recompute of evicted KV | host RAM, PCIe | hit +10 to +13 points; SLO gain only on a busy L4 (1 seed) |
 | Prefill/decode split, routing | interference, recompute | KV transfer, load skew | split failed on L4; routing wins by balance |
 
 <style scoped>table{font-size:25px}</style>
 
 <!--
-Here is the whole map in one table. Architecture changes, like fewer KV heads or hybrid layers, save the most and cost nothing at serving time, but they are decided when the model is trained. Quantisation saves bytes per element for a small accuracy cost; our FP8 numbers show it is the cheap first step, and most of it comes from the weights. Eviction and sampling methods keep fewer tokens in GPU memory but lose tokens or accuracy. PagedAttention removes fragmentation and is on in every run we made. Prefix reuse removes prefill work and gave us nine points on one L4 and two to four points on an L40S with three seeds, at the price of needing an identical prefix and creating a timing leak that we measured ourselves. Offload recovers evicted cache: a host pool several times the GPU pool adds ten to thirteen points of hit, but the latency share rose only on an L4 that was far past its edge. Splitting prefill and decode removes interference but moves the whole cache, and failed on our L4 setup; routing helped by balancing queues, not by reuse. For a deployment like ours the order is: FP8, prefix cache, balanced routing, then a large host pool where prefill is the bottleneck.
+Here is the whole map in one table. Architecture changes, like fewer KV heads or hybrid layers, save the most and cost nothing at serving time, but they are decided when the model is trained. Quantisation saves bytes per element for a small accuracy cost; our FP8 numbers show it is the cheap first step, and most of it comes from the weights. Eviction and sampling methods keep fewer tokens in GPU memory but lose tokens or accuracy. PagedAttention removes fragmentation and is on in every run we made. Prefix reuse removes prefill work and gave us eight points on one L4 and two to four points on an L40S with three seeds, at the price of needing an identical prefix and creating a timing leak that we measured ourselves. Offload recovers evicted cache: a host pool several times the GPU pool adds ten to thirteen points of hit, but the latency share rose only on an L4 that was far past its edge. Splitting prefill and decode removes interference but moves the whole cache, and failed on our L4 setup; routing helped by balancing queues, not by reuse. For a deployment like ours the order is: FP8, prefix cache, balanced routing, then a large host pool where prefill is the bottleneck.
 -->
 
 ---
