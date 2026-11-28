@@ -822,7 +822,7 @@ We first tried HiCache with an 8 GB host pool, and nothing changed: the prefix h
 
 ###### Evidence
 
-# Our evidence 3: a big host pool lifts the hit; the SLO only on a busy GPU
+# Our evidence 3: a big host pool, L4 and L40S
 
 <div class="cols fixed gap-md" style="--left:1000px">
 <figure>

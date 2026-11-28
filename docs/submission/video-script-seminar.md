@@ -42,7 +42,7 @@ Deck: `docs/slides/seminar.md` (speaker notes, origin/main). Total estimated tim
 | 25 | Frameworks compared | 20 s | 11:30 |
 | 26 | Our evidence 1: prefix cache and FP8 KV | 35 s | 12:05 |
 | 27 | Our evidence 2: HiCache with 8 GB gave nothing | 30 s | 12:35 |
-| 28 | Our evidence 3: a big host pool lifts the hit; the SLO only on a busy GPU | 30 s | 13:05 |
+| 28 | Our evidence 3: a big host pool, L4 and L40S | 30 s | 13:05 |
 | 29 | Negative results on L4 | 25 s | 13:30 |
 | 30 | Open problems | 25 s | 13:55 |
 | 31 | Summary: what each technique saves and costs | 35 s | 14:30 |
@@ -214,7 +214,7 @@ Now our own measurements with Qwen3-4B. On one L4 at 498 users, the standard sha
 
 HiCache with an 8 GB host pool changed nothing: the hit was 14.6 percent against 14.9, and attainment was 0.78 in both. Our CPU simulation explains it. 8 GB is 108 thousand tokens, smaller than the 154 thousand-token GPU pool, and HiCache writes through. With a 16 GB host pool the hit barely moves, from 21.6 to 22.7 percent. It grows only when the host pool is two, four or nine times the GPU pool.
 
-## Slide 28 — Our evidence 3: a big host pool lifts the hit; the SLO only on a busy GPU
+## Slide 28 — Our evidence 3: a big host pool, L4 and L40S
 
 [~30s]
 
