@@ -1,6 +1,6 @@
 # Video script: Mini-project: How many users can one cheap GPU serve?
 
-Deck: `docs/slides/mini-project.md` (speaker notes, origin/main). Total estimated time: **14:55** (about 895 s). Spoken text: about 1977 words at 140 words per minute.
+Deck: `docs/slides/mini-project.md` (speaker notes, origin/main). Total estimated time: **15:30** (about 930 s). Spoken text: about 2060 words at 140 words per minute.
 
 ## Recording checklist
 
@@ -28,43 +28,43 @@ Deck: `docs/slides/mini-project.md` (speaker notes, origin/main). Total estimate
 | 11 | Bytes per token, in bf16 and FP8 | 25 s | 3:25 |
 | 12 | Little's law: from requests to users | 20 s | 3:45 |
 | 13 | Why the paper model is so optimistic | 20 s | 4:05 |
-| 14 | The techniques we tried on one L4 | 20 s | 4:25 |
-| 15 | Chunked prefill: stalls against first-token waits | 20 s | 4:45 |
-| 16 | FP8 and INT4: bytes against quality | 15 s | 5:00 |
-| 17 | Prefix cache: +9 points for free | 15 s | 5:15 |
-| 18 | SGLang, vLLM and TensorRT-LLM on one L4 | 15 s | 5:30 |
-| 19 | TensorRT-LLM on one L4: budget 2,048 still misses (skip or 10 s) | 20 s | 5:50 |
-| 20 | Users per L4 at each tier | 15 s | 6:05 |
-| 21 | A 60-minute soak, and the L4 power cap | 15 s | 6:20 |
-| 22 | Length-aware routing and scaling | 20 s | 6:40 |
-| 23 | Bigger GPUs: TensorRT-LLM and Dynamo (skip or 10 s) | 15 s | 6:55 |
-| 24 | What did not work on L4 | 15 s | 7:10 |
-| 25 | Two L40S on one box | 40 s | 7:50 |
-| 26 | A 30B MoE and the cost of multi-LoRA (skip or 10 s) | 10 s | 8:00 |
-| 27 | Offload with an 8 GB host pool: no gain | 25 s | 8:25 |
-| 28 | A 64 GB host pool: prediction and result | 25 s | 8:50 |
-| 29 | vLLM host offload: more cache hits, no SLO gain | 15 s | 9:05 |
-| 30 | Simulation, and what the HPC Lab would test (skip or 10 s) | 15 s | 9:20 |
-| 31 | The endpoint as built: laptop version | 25 s | 9:45 |
-| 32 | Queue and overload (skip or 10 s) | 10 s | 9:55 |
-| 33 | Replica or gateway failure (skip or 10 s) | 10 s | 10:05 |
-| 34 | One request, from key to stream | 25 s | 10:30 |
-| 35 | Autoscaling from zero | 20 s | 10:50 |
-| 36 | GPU snapshot: cold start from 291 s to 14 s | 15 s | 11:05 |
-| 37 | What the user sees while a replica starts | 20 s | 11:25 |
-| 38 | Batch API and workers | 20 s | 11:45 |
-| 39 | The same system on AWS | 20 s | 12:05 |
-| 40 | Embeddings: query path and bulk path (skip or 10 s) | 10 s | 12:15 |
-| 41 | Nine real-GPU checks, nine passes | 25 s | 12:40 |
-| 42 | AWS: A and D pass; B and H miss their gates | 20 s | 13:00 |
-| 43 | SLO through the gateway, on one real L4 | 20 s | 13:20 |
-| 44 | Users per GPU and per dollar | 20 s | 13:40 |
-| 45 | Cost per 1,000 users, and the Mac | 15 s | 13:55 |
-| 46 | Three lessons and the limits | 30 s | 14:25 |
-| 47 | The answer, and what more GPU time would add | 25 s | 14:50 |
-| 48 | Questions | 5 s | 14:55 |
+| 14 | The techniques we tried on one L4 | 25 s | 4:30 |
+| 15 | Chunked prefill: stalls against first-token waits | 20 s | 4:50 |
+| 16 | FP8 and INT4: bytes against quality | 20 s | 5:10 |
+| 17 | Prefix cache: +9 points on L4, +2 to 4 on L40S | 25 s | 5:35 |
+| 18 | SGLang, vLLM and TensorRT-LLM on one L4 | 15 s | 5:50 |
+| 19 | TensorRT-LLM on one L4: budget 2,048 still misses (skip or 10 s) | 20 s | 6:10 |
+| 20 | Users per L4 at each tier | 15 s | 6:25 |
+| 21 | A 60-minute soak, and the L4 power cap | 15 s | 6:40 |
+| 22 | Length-aware routing and scaling | 20 s | 7:00 |
+| 23 | Bigger GPUs: TensorRT-LLM and Dynamo (skip or 10 s) | 15 s | 7:15 |
+| 24 | What did not work on L4 | 15 s | 7:30 |
+| 25 | Two L40S on one box | 40 s | 8:10 |
+| 26 | A 30B MoE and the cost of multi-LoRA (skip or 10 s) | 10 s | 8:20 |
+| 27 | Offload with an 8 GB host pool: no gain | 20 s | 8:40 |
+| 28 | A 64 GB host pool: prediction and result | 35 s | 9:15 |
+| 29 | vLLM host offload: more cache hits, no SLO gain | 20 s | 9:35 |
+| 30 | Simulation, and what the L40S box measured (skip or 10 s) | 15 s | 9:50 |
+| 31 | The endpoint as built: laptop version | 25 s | 10:15 |
+| 32 | Queue and overload (skip or 10 s) | 10 s | 10:25 |
+| 33 | Replica or gateway failure (skip or 10 s) | 10 s | 10:35 |
+| 34 | One request, from key to stream | 25 s | 11:00 |
+| 35 | Autoscaling from zero | 20 s | 11:20 |
+| 36 | GPU snapshot: cold start from 291 s to 14 s | 15 s | 11:35 |
+| 37 | What the user sees while a replica starts | 20 s | 11:55 |
+| 38 | Batch API and workers | 20 s | 12:15 |
+| 39 | The same system on AWS | 20 s | 12:35 |
+| 40 | Embeddings: query path and bulk path (skip or 10 s) | 10 s | 12:45 |
+| 41 | Nine real-GPU checks, nine passes | 25 s | 13:10 |
+| 42 | AWS: A and D pass; B and H miss their gates | 20 s | 13:30 |
+| 43 | SLO through the gateway, on one real L4 | 20 s | 13:50 |
+| 44 | Users per GPU and per dollar | 20 s | 14:10 |
+| 45 | Cost per 1,000 users, and the Mac | 15 s | 14:25 |
+| 46 | Three lessons and the limits | 35 s | 15:00 |
+| 47 | The answer, and what more GPU time would add | 25 s | 15:25 |
+| 48 | Questions | 5 s | 15:30 |
 
-**Total: 14:55**
+**Total: 15:30**
 
 ## Slide 1 — How many users can one cheap GPU serve?
 
@@ -147,9 +147,9 @@ Start with 5,301 users from the datasheet. Add the measured prefill and overhead
 
 ## Slide 14 — The techniques we tried on one L4
 
-[~20s]
+[~25s]
 
-FP8 for weights and KV cache is the big one: at concurrency eight, the standard share goes from 0.62 to 0.92. The prefix cache is worth 9 points. Chunked prefill only moves the misses. EAGLE3 was the worst under load, so we dropped it.
+FP8 for weights and KV cache is the big one: at concurrency eight, the standard share goes from 0.62 to 0.92. The prefix cache is worth 9 points on the L4 with one seed, and 2 to 4 points on an L40S with three seeds. Chunked prefill only moves the misses. EAGLE3 was the worst under load, so we dropped it.
 
 ## Slide 15 — Chunked prefill: stalls against first-token waits
 
@@ -159,15 +159,15 @@ A long prompt blocks every decode step for 0.3 to 0.6 seconds. Chunks of 256 tok
 
 ## Slide 16 — FP8 and INT4: bytes against quality
 
-[~15s]
+[~20s]
 
-FP8 halves the weights and the KV bytes per token. It loses at most 0.5 point of next-token accuracy and under one percent of perplexity. INT4 is worse: about one point of accuracy and 5 to 11 percent of perplexity.
+FP8 halves the weights and the KV bytes per token. It loses at most 0.5 point of accuracy and under one percent of perplexity. INT4 is worse: about one point of accuracy and 5 to 11 percent of perplexity. Which half gives the gain? On one L40S, mostly the weights; the FP8 cache counts only near the pool limit.
 
-## Slide 17 — Prefix cache: +9 points for free
+## Slide 17 — Prefix cache: +9 points on L4, +2 to 4 on L40S
 
-[~15s]
+[~25s]
 
-The prefix cache keeps the KV of prompts already processed. Our measured hit rate was only 14.9 percent. Even so, the standard share goes from 0.69 to 0.78, nine points, because less prefill relieves the bottleneck.
+The prefix cache keeps the KV of prompts already processed. On the L4 the hit rate was only 14.9 percent, yet the standard share goes from 0.69 to 0.78, nine points, with one seed. On one L40S with three seeds and both engines, it was 2 to 4 points at a 12 to 13 percent hit. A bigger GPU has more prefill headroom, so each saved token matters less.
 
 ## Slide 18 — SGLang, vLLM and TensorRT-LLM on one L4
 
@@ -180,7 +180,7 @@ SGLang is our main engine: standard is borderline at 225 users, 0.906 plus or mi
 [~20s]
 [skip or 10 s]
 
-TensorRT-LLM with budget 2,048 fails already at 150 users, where the GPU was only 50 percent busy. So it is not a capacity limit. Time per token is above 50 milliseconds for 19.5 and 18.5 percent of requests, against 1.0 percent for SGLang.
+TensorRT-LLM with budget 2,048 fails already at 150 users, on a tail in time per token, not queueing. We guessed the budget, so we tested it on one L40S: budgets 512 to 4,096 left the tail unchanged. So it is not the budget; the cause is still open.
 
 ## Slide 20 — Users per L4 at each tier
 
@@ -214,6 +214,7 @@ On one L40S, TensorRT-LLM with budget 2,048 holds the standard tier at 1,518 use
 Three layouts failed on two L4. Tensor parallel scored 0.880 and 0.872 at 400 and 520 users. Splitting prefill and decode scored 0.569 and 0.243. The KV transfer took only 0.03 seconds. The single prefill GPU was the bottleneck.
 
 ## Slide 25 — Two L40S on one box: replicas win, TP 2 pays for PCIe
+
 [~40s]
 
 At the end we got two L40S on one machine, linked only by PCIe. One GPU there matches the Modal L40S within 0.02 for all three engines. Two replicas with the length-aware router hold 3,223 users with SGLang and 3,548 with vLLM. Tensor parallel 2 holds only 1,702. We measured why: every all-reduce goes through host memory, about 15 percent of a decode step, and 9 milliseconds more on every step with a prefill chunk. TensorRT-LLM with two replicas missed at every level, and lower load was worse, always on time per token. One seed each.
@@ -227,28 +228,28 @@ A 30B mixture-of-experts model on two L4 fails the standard tier at 160 users, 0
 
 ## Slide 27 — Offload with an 8 GB host pool: no gain
 
-[~25s]
+[~20s]
 
-Offload keeps evicted KV in host memory. Our first test gave nothing: the standard share stayed at 0.78. A simulation showed why. 8 GB of host memory is about 108 thousand tokens, smaller than the 154 thousand token GPU pool. Offload only helps when the host pool is several times the GPU pool.
+Offload keeps evicted KV in host memory. Our first test gave nothing: the standard share stayed at 0.78. 8 GB of host memory is about 108 thousand tokens, smaller than the 154 thousand token GPU pool. Offload only helps when the host pool is several times the GPU pool.
 
 ## Slide 28 — A 64 GB host pool: prediction and result
 
-[~25s]
+[~35s]
 
-We ran the check with a 64 GB host pool. The simulation predicted a hit rate from 23 to 36 percent. Measured: 23.1 to 34.6 percent at 260 users, and 16.0 to 29.2 at 520. At 520 users the standard share goes from 0.582 to 0.770. Both fall inside the prediction. But it is one seed, so it needs three seeds.
+We ran the check with a 64 GB host pool on the L4. At 520 users the hit went from 16.0 to 29.2 percent, inside the prediction, and the standard share from 0.582 to 0.770, one seed. On one L40S, with three seeds and a host pool four times the GPU pool, the hit went from 5 to 15 percent, but the SLO did not move: that GPU was at a third of its edge, the L4 at twice. Offload pays only where prefill is the bottleneck.
 
 ## Slide 29 — vLLM host offload: more cache hits, no SLO gain
 
-[~15s]
+[~20s]
 
-With vLLM offload and a 64 GiB pool, the prefix hit goes from 0.233 to 0.348 at 320 users. But attainment moves are inside the noise: standard 0.904 to 0.915. We claim no pass.
+With vLLM offload on the L4, the prefix hit goes from 0.233 to 0.348 at 320 users, but attainment stays inside the noise. On the L40S with three seeds, the same: hit 0.05 to 0.14, no SLO change. LMCache did not start with our vLLM version, so it is not measured.
 
-## Slide 30 — Simulation, and what the HPC Lab would test
+## Slide 30 — Simulation, and what the L40S box measured
 
 [~15s]
 [skip or 10 s]
 
-The simulation says a 64 GB pool cuts prefill work by 20 to 24 percent. With bigger GPUs from the HPC Lab, we would test offload where the KV truly overflows.
+On two L40S we measured routing, one seed, at 3,223 users. Sticky routing nearly doubles the hit but scores lowest, 0.910; SGLang's cache-aware router is best, 0.948. More cache hits are not more users: balance decides.
 
 ## Slide 31 — The endpoint as built: laptop version
 
@@ -345,15 +346,15 @@ About 3.6 dollars an hour per thousand users on one L4, 2.5 on two and 2.7 on fo
 
 ## Slide 46 — Three lessons and the limits
 
-[~30s]
+[~35s]
 
-One: measure, do not trust the datasheet. The paper model was 17 to 20 times too optimistic. Two: prefill sets the user count. Routing long and short prompts apart gave 2.5 to 2.8 times the one-GPU edge. Three: a technique is only as good as the workload it meets. The limits: only L4, simulated users, many one-seed results, estimated dollars, and AWS cases B and H missed their gates.
+One: measure, do not trust the datasheet. The paper model was 17 to 20 times too optimistic. Two: prefill sets the user count. Routing long and short prompts apart gave 2.5 to 2.8 times the one-GPU edge. Three: a technique is only as good as the workload it meets. The prefix cache gave 9 points on the L4, 2 to 4 on the L40S, and offload helps only a GPU short of prefill. The limits: mostly L4, simulated users, many one-seed results, estimated dollars, and AWS cases B and H missed their gates.
 
 ## Slide 47 — The answer, and what more GPU time would add
 
 [~25s]
 
-How many users can one L4 serve? About 225 at the standard tier, three seeds, borderline. Two L4 with length-aware routing serve 640, about 320 per GPU. The strict tier is never met, so tiers should depend on prompt length. With more GPU time, we would rerun the offload check with three seeds.
+How many users can one L4 serve? About 225 at the standard tier, three seeds, borderline. Two L4 with length-aware routing serve 640, about 320 per GPU. The strict tier is never met, so tiers should depend on prompt length. With more GPU time, we would rerun offload with three seeds on a GPU at its edge; on an L40S with headroom it raised only the hit.
 
 ## Slide 48 — Questions
 

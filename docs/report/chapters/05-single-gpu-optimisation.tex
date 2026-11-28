@@ -53,13 +53,13 @@ Table~\ref{tab:ch05-overview} lists the techniques in the order we tried them, f
 Technique & Phase & Problem & Verdict on one L4 \\
 \midrule
 FP8 weights & decode; prefill with FP8 arithmetic & (a), strict & \textbf{kept}: about 2$\times$ the capacity estimate, quality as bf16 \\
-FP8 KV cache & decode, memory & pool & \textbf{kept}: pool 2$\times$ in tokens; effect on users not separated \\
+FP8 KV cache & decode, memory & pool & \textbf{kept}: pool 2$\times$ in tokens; on one L40S it matters only near the KV limit ($-1.3$ points without it at 1,350 users, $-9.5$ at 1,700; one seed) \\
 INT4 weights & decode & (a) & not kept: worse quality, no capacity gain \\
 Chunked prefill 256 & prefill & (b) & \textbf{kept}: fewer stalls, later first tokens \\
 FlashInfer, mixed chunk & both & (a), (b) & on in all later runs; gain within noise \\
 \texttt{torch.compile}, \texttt{lpm} & decode, queue & (a) & worse; dropped \\
-Prefix cache & prefill & history & \textbf{kept}: +8 points at a 15\,\% hit rate \\
-HiCache (host KV) & memory & pool & none at 8~GB (pool smaller than the GPU pool); gain at 64~GB, one seed \\
+Prefix cache & prefill & history & \textbf{kept}: +8 points at a 15\,\% hit rate (one seed); +2.2 to +3.8 points on one L40S (3 seeds) \\
+HiCache (host KV) & memory & pool & none at 8~GB (pool smaller than the GPU pool); gain at 64~GB, one seed; on one L40S below its edge the hit triples but attainment does not move (3 seeds) \\
 Speculative decoding & decode & TPOT & harmful; dropped \\
 PD multiplexing & both & (b) & engine failures; not measured \\
 \bottomrule
@@ -97,7 +97,24 @@ FP8 weights and KV, same flags      & 2 & 219 & 5 & 498 & 26 & 1,297 \\
 
 \paragraph{Validation with real think time.} The estimate did not hold. At $U = 498$ (900~s, 1,197 requests) standard attainment was 0.757, and at 300, 375 and 450 users it was 0.850, 0.838 and 0.817, almost flat in load.\footnote{Sessions 4 and 4d of \file{docs/results/results-slo-table.md}; note 07, sections 3 and 7.} The misses at 300 users show what goes wrong. Of 61 TPOT misses, 54 contain a single gap of more than 300~ms between two tokens, and among answers longer than 100 tokens the median longest gap is 601~ms. One such gap gives a 10-token answer a TPOT of $600/9 = 67$~ms, a miss, and a 300-token answer about 27~ms, a pass. The prefill of a long prompt thus hits short answers at any load, which is what chunked prefill addresses (Section~\ref{sec:ch05-chunk}). Why the capacity search over-estimates by so much was not isolated. Note 07 first suspected bursts of requests above $C = 5$, but the flat curve does not support that; note 06 only observed that the number in flight fluctuates, with a p90 about twice its mean.
 
-\paragraph{FP8 KV cache.} Every capacity run switched FP8 weights and FP8 KV on together, so the share of the KV cache in the gain is not separated. In the spike, one short request had a TPOT of 20.8~ms with FP8 weights and 21.0~ms with FP8 weights and KV: the KV traffic of one request is too small to see. The pool was never the limit at the loads we ran: vLLM used under 6\,\% of it in run 7a, and the L40S at most 12\,\% (note 09, section 3; note 14, section 3). A larger pool should matter for longer contexts, which we did not run.
+\paragraph{FP8 KV cache.} Every capacity run on the L4 switched FP8 weights and FP8 KV on together, so there the share of the KV cache in the gain is not separated. In the spike, one short request had a TPOT of 20.8~ms with FP8 weights and 21.0~ms with FP8 weights and KV: the KV traffic of one request is too small to see. The pool was never the limit at the loads we ran: vLLM used under 6\,\% of it in run 7a, and the L40S at most 12\,\% (note 09, section 3; note 14, section 3). A larger pool should matter for longer contexts, which we did not run.
+
+A later run on one L40S separated the two (run 2352, 41g; CHANGELOG steps 232 and 238). It crossed FP8 and bf16 weights with FP8 and bf16 KV in SGLang, one seed, at 1,350 and 1,700 users; the one-L40S edge of this configuration is 1,434 users. Table~\ref{tab:ch05-kvdtype} shows that the weights carry most of the gain. With FP8 weights the TPOT p90 is 18 to 20~ms against 25 to 27~ms with bf16 weights, because decode reads half the weight bytes. The FP8 KV cache doubles the pool (521,399 against 260,699 tokens) but matters only near the KV limit: without it the standard attainment falls by 1.3 points at 1,350 users and by 9.5 points at 1,700. The share of valid answers stays at 99.3 to 99.7\,\% in every arm. This is one seed, a first pass.
+
+\begin{table}[tbp]
+\centering\small
+\caption{Weights and KV cache dtype crossed, SGLang on one L40S, seed 1 only (run 2352, 41g). Standard and strict attainment at 1,350 and 1,700 users. Source: \file{results/runs/20261127-2352\_session41g\_l40s-box-kv-dtype/report/}; CHANGELOG step 238.}\label{tab:ch05-kvdtype}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Weights / KV & KV pool (tokens) & std 1,350 & std 1,700 & strict 1,350 / 1,700 & TPOT p90 (ms) \\
+\midrule
+FP8 / FP8   & 521,399 & 0.958 & 0.899 & 0.788 / 0.643 & 18 / 20 \\
+FP8 / bf16  & 260,699 & 0.945 & 0.803 & 0.789 / 0.554 & 19 / 21 \\
+bf16 / FP8  & 471,678 & 0.751 & 0.126 & 0.531 / 0.066 & 25 / 27 \\
+bf16 / bf16 & 235,839 & 0.715 & 0.000 & 0.482 / 0.000 & 26 / 27 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsubsection{Quality of FP8 and INT4}\label{sec:ch05-quality}
 
@@ -156,6 +173,23 @@ HiCache (+8~GB host) & 0.414 & 0.782 & 0.939 & 14.6\,\% & 226~ms \\
 \end{table}
 
 The cache lifts standard attainment by 8.2 points (0.777 against 0.695) and cuts the TTFT p50 of later turns from 359 to 216~ms, although only 14.9\,\% of the prompt tokens were hits (vLLM: 13 to 14\,\% in runs 7a and 7b). We did not test why so few hits help so much; our reading is that the hits are the long histories of later turns, which are the prefills that cause misses. The hit rate is far below 90\,\% because in a 10-minute window with a mean think time of about 6~minutes few users reach a second turn (note 07, section 4). HiCache changes nothing (0.782, hit rate 14.6\,\%). Its 8~GB host pool holds about 108,000 tokens, fewer than the GPU pool, and because HiCache writes every entry through to the host, a host pool that small only shadows what the GPU still holds (note 20). A host pool several times the GPU pool behaves differently. With 64~GB on one L4, one seed per level, the hit rate rose from 23.1 to 34.6\,\% at 260 users and from 16.0 to 29.2\,\% at 520 users, and the standard attainment at 520 users rose from 0.582 to 0.770; at 260 users it moved from 0.914 to 0.927, within the spread of single runs. Chapter~\ref{sec:ch07} reports that run in full (Section~\ref{sec:ch07-hicache64}), with the simulation that predicted it and the reasons it is not yet a headline.
+
+The L4 gain of the prefix cache rests on one run. We repeated the comparison on one L40S near its edge with three seeds, 120~s of warm-up and a 600~s window, in both engines (runs 9300 and 9400, 41c and 41d, SGLang; 8100 and 8200, 41e and 41f, vLLM; CHANGELOG steps 230, 231 and 238). The same three request streams ran in both arms. Table~\ref{tab:ch05-prefix-l40s} shows a smaller but real gain: +2.2 to +3.8 points at the standard tier and +6 to +7 points at the strict tier, at a hit rate of 11.8 to 13.0\,\%. The seed standard deviation is 1 to 2 points. Our reading is that the L40S has more prefill headroom per user, so each saved prefill token matters less at the standard tier. The L4 number of 8.2 points is one seed.
+
+\begin{table}[tbp]
+\centering\small
+\caption{Prefix cache on and off on one L40S, mean $\pm$ sd over 3 seeds. SGLang: FP8 weights and KV, chunk 256, off is \texttt{--disable-radix-cache}. vLLM 0.30.0: budget 256, off is \texttt{--no-enable-prefix-caching}. Runs 9300, 9400 (41c, 41d), 8100, 8200 (41e, 41f); CHANGELOG step 238.}\label{tab:ch05-prefix-l40s}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Engine & $U$ & hit (on) & standard on & standard off & strict on / off \\
+\midrule
+SGLang & 1,350 & 13.0\,\% & $0.963 \pm 0.015$ & $0.940 \pm 0.017$ & 0.827 / 0.768 \\
+SGLang & 1,434 & 12.3\,\% & $0.951 \pm 0.010$ & $0.914 \pm 0.014$ & 0.790 / 0.717 \\
+vLLM   & 1,350 & 12.5\,\% & $0.980 \pm 0.011$ & $0.958 \pm 0.021$ & 0.864 / 0.807 \\
+vLLM   & 1,434 & 11.8\,\% & $0.972 \pm 0.010$ & $0.941 \pm 0.014$ & 0.826 / 0.766 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsubsection{Speculative decoding}\label{sec:ch05-sd}
 
@@ -237,7 +271,7 @@ SGLang (34b)            & 200 & 0.30 & 23 & 1.0 & 30 & 31 & 40 \\
 \end{tabular}
 \end{table}
 
-Our reading is that decode steps stall while a large prefill chunk runs: with a budget of 2,048 one iteration can carry up to 2,048 prompt tokens, which takes about 0.4~s on the L4 at the measured prefill speed ($2{,}048 \times 0.197$~ms, modelled), and every running request waits for it, more often when long prompts arrive. This fits the dependence on prompt length but was not tested: no run used a budget between 256 and 2,048 or switched chunked prefill off. It also corrects an earlier guess. The screen's single stream of 80~ms per token (Table~\ref{tab:ch05-engine-facts}) does not describe the engine at 2,048, whose TPOT p50 under load is 27~ms; the misses come from the tail, not the median. The comparison has limits: about 400 TensorRT-LLM requests per level against 2,053 for SGLang, 225 against 200 users, one seed, and no TTFT shares, because the draft analysis cut TTFT at 1~s and ignored the 2~s limit of rag and code (CHANGELOG step 192).
+Our first reading was that decode steps stall while a large prefill chunk runs: with a budget of 2,048 one iteration can carry up to 2,048 prompt tokens, which takes about 0.4~s on the L4 at the measured prefill speed ($2{,}048 \times 0.197$~ms, modelled). A later test on one L40S did not support it (runs 9100 and 8000, 41a and 41b, seed 0, one seed; CHANGELOG steps 229, 237 and 239). Budgets of 512, 1,024, 2,048 and 4,096 moved the standard attainment by at most 2.3 points. At 450 users the TPOT p90 stayed at about 63~ms in every arm and in every prompt bin (60 to 62~ms below 1,000 tokens, 64 to 70~ms from 1,000 to 2,999, 62 to 65~ms from 3,000 up), against 32 to 35~ms at 1,350 users; a warm-up of 120~s rules out the cold start. The tail is thus neither the token budget nor specific to long prompts, and its cause is open; our guess, not tested, is the scheduling at low batch. Switching chunked prefill off at a budget of 2,048 was much worse: $-30$ points at the standard tier, with 239 and 743 failed requests at 450 and 1,350 users, and no prompt of 3,000 tokens or more completed. The L4 analysis above also corrects an earlier guess. The screen's single stream of 80~ms per token (Table~\ref{tab:ch05-engine-facts}) does not describe the engine at 2,048, whose TPOT p50 under load is 27~ms; the misses come from the tail, not the median. The comparison has limits: about 400 TensorRT-LLM requests per level against 2,053 for SGLang, 225 against 200 users, one seed, and no TTFT shares, because the draft analysis cut TTFT at 1~s and ignored the 2~s limit of rag and code (CHANGELOG step 192).
 
 Between SGLang and vLLM the engine is therefore a second-order choice on one L4, provided that both run real FP8 arithmetic. TensorRT-LLM, in the build and settings we tried, is behind both on the L4 at either budget. SGLang stays the main engine because every technique of this chapter could be tried on it, it is ready in 1 to 2~minutes against about 7 for vLLM, and the platform parity check was made with it.
 
@@ -312,14 +346,14 @@ The same two numbers, taken only from the L4, predicted the L40S without refitti
 \begin{itemize}[leftmargin=1.5em,itemsep=2pt]
 \item \textbf{Baseline} (bf16, SGLang defaults): 0, 16 and 28 users on the synthetic workload. Strict fails because one decode step takes 31 to 34~ms; standard fails because a new prompt stalls every running decode.
 \item \textbf{FP8 weights and KV} cut the decode step from 33.9 to 21.6~ms, give a KV pool of 2.95 times as many tokens, about double the capacity estimate (214 to 498 users) and keep quality within the noise of two bf16 runs. INT4 loses quality and adds no standard capacity.
-\item \textbf{Chunked prefill of 256 tokens} cuts the p90 of the longest gap from 617 to 104~ms and the TPOT misses by 2.8 times, at the price of twice the TTFT misses; the net gain of 2.5 points is within noise. The prefix cache adds 8 points at a 15\,\% hit rate.
+\item \textbf{Chunked prefill of 256 tokens} cuts the p90 of the longest gap from 617 to 104~ms and the TPOT misses by 2.8 times, at the price of twice the TTFT misses; the net gain of 2.5 points is within noise. The prefix cache adds 8 points at a 15\,\% hit rate (one seed), and 2.2 to 3.8 points on one L40S near its edge (3 seeds).
 \item \textbf{Result}: about 225 users at the standard tier (borderline, three seeds); the relaxed tier holds at 260 and fails at 560; the strict tier never passes. The misses at the standard edge are mostly first-token misses tied to long prompts, well before the GPU's throughput limit.
-\item \textbf{Engines}: SGLang and vLLM are equal within noise on one L4 once vLLM uses real FP8 arithmetic. TensorRT-LLM failed its L4 screen at a token budget of 256, which is too small for that engine; with 2,048 it held 1,518 users on one L40S like vLLM, but on one L4 it still missed the standard tier at 150 to 300 users (0.767 to 0.789, one seed, run twice), because 18.5 to 21.6\,\% of its requests decode slower than 50~ms per token.
+\item \textbf{Engines}: SGLang and vLLM are equal within noise on one L4 once vLLM uses real FP8 arithmetic. TensorRT-LLM failed its L4 screen at a token budget of 256, which is too small for that engine; with 2,048 it held 1,518 users on one L40S like vLLM, but on one L4 it still missed the standard tier at 150 to 300 users (0.767 to 0.789, one seed, run twice), because 18.5 to 21.6\,\% of its requests decode slower than 50~ms per token. On one L40S budgets of 512 to 4,096 did not change this low-load TPOT tail, so its cause is open.
 \item \textbf{Paper model}: 17 to 24 times too optimistic at the standard tier. A slow prefill (17\,\% of peak) that Little's law never charges explains most of the gap; the calibrated simulator reproduces the L40S but is too pessimistic on the L4.
 \end{itemize}
 
 Three patterns run through the negative results. Changes aimed at decode speed beyond the weight bytes (backends, \texttt{torch.compile}, speculative decoding) did not help; only fewer bytes per weight (FP8, INT4) moved the decode step, and the extra 1~ms per running request remains unexplained. Changes aimed at the prefill stall (the chunk size) moved misses between TPOT and TTFT without lifting attainment beyond the spread. Changes that add KV memory (the FP8 KV cache as a capacity lever, HiCache with 8~GB) gained nothing, because the running requests used little of the pool at these loads; only a host pool several times the GPU pool, which keeps conversations until their next turn, raised the hit rate (Chapter~\ref{sec:ch07}). The levers left on one L4 are to make long-prompt prefill cheaper or to keep it away from short requests: the prefix cache does the first, and a second GPU for long prompts (Chapter~\ref{sec:ch06}) the second.
 
-\paragraph{Limits.} Single runs vary by about 5 points between days, and most comparisons rest on one seed with 300 to 1,000 requests; only differences beyond that spread (FP8 against bf16, EAGLE3, vLLM with Marlin, the size of the stalls) are findings, while chunk 256 against the default and FlashInfer against Triton are not. FP8 weights and the FP8 KV cache were never separated in a capacity run. The quality pack has 50 tasks per kind, one configuration per engine and no ground-truth benchmark. PD multiplexing was not measured. TensorRT-LLM ran on the L4 with one seed at budgets of 256 and 2,048 (the latter twice with the same seed), and the cause of its TPOT tail is inferred, not tested. The standard edge is at most about 225 users (the level of 240 was cut) and the relaxed edge lies between 260 and 560 (SGLang) or 320 and 615 (vLLM); the strict tier was not searched below 150 users, and no per-class strict target was run. All numbers are for one model and one mix with an assumed code share of 10\,\% (Chapter~\ref{sec:ch03}) and prompts of up to about 8,000 tokens; the traces contain longer ones.
+\paragraph{Limits.} Single runs vary by about 5 points between days, and most comparisons rest on one seed with 300 to 1,000 requests; only differences beyond that spread (FP8 against bf16, EAGLE3, vLLM with Marlin, the size of the stalls) are findings, while chunk 256 against the default and FlashInfer against Triton are not. FP8 weights and the FP8 KV cache were separated only on one L40S with one seed (41g). The quality pack has 50 tasks per kind, one configuration per engine and no ground-truth benchmark. PD multiplexing was not measured. TensorRT-LLM ran on the L4 with one seed at budgets of 256 and 2,048 (the latter twice with the same seed), and the cause of its TPOT tail is open: the budget test on one L40S (one seed) ruled out the token budget but found no cause. The standard edge is at most about 225 users (the level of 240 was cut) and the relaxed edge lies between 260 and 560 (SGLang) or 320 and 615 (vLLM); the strict tier was not searched below 150 users, and no per-class strict target was run. All numbers are for one model and one mix with an assumed code share of 10\,\% (Chapter~\ref{sec:ch03}) and prompts of up to about 8,000 tokens; the traces contain longer ones.
 
 Chapter~\ref{sec:ch06} asks what a second and a fourth GPU add and whether sending long prompts to their own GPU removes the head-of-line wait found here; Chapter~\ref{sec:ch07} studies the KV cache beyond the GPU pool.

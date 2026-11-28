@@ -167,7 +167,7 @@ PagedAttention is the memory layout used by vLLM and copied by every other engin
 - **SGLang** keeps a radix tree of token sequences; values are KV tensors; LRU eviction from the leaves
 - **vLLM** hashes full blocks: parent hash + block tokens + extras (LoRA id, image hash, cache salt); LRU free queue
 - **Papers report:** SGLang up to 5x throughput (blog, A10G, Llama-7B and Mixtral-8x7B), up to 6.4x in the arXiv abstract
-- **Ours:** +9 points standard SLO at a 14.9 % hit rate (evidence slides)
+- **Ours:** L4 +9 points standard SLO at a 14.9 % hit (1 seed); L40S +2 to 4 points at 12 to 13 % (3 seeds, SGLang and vLLM)
 
 </div>
 <figure>
@@ -179,7 +179,7 @@ PagedAttention is the memory layout used by vLLM and copied by every other engin
 > Reuse needs an identical prefix: change one early token and every later block misses
 
 <!--
-Prefix caching removes work instead of memory. If two requests start with the same tokens, the second does not need to prefill them again. SGLang stores prompts in a radix tree: each node is a run of tokens with its KV tensors, and a new request walks down the tree as far as it matches. vLLM does the same with hashed blocks, where each hash covers the parent hash, the tokens of the block and extra keys such as a LoRA id, an image hash or a cache salt. Only full blocks are cached, and both engines evict least recently used entries first. The SGLang blog reports up to five times the throughput on an A10G, and the paper abstract reports up to 6.4 times across several tasks. On our own workload the gain was smaller but real, which I show on the evidence slides. The limit is that the prefix must be identical.
+Prefix caching removes work instead of memory. If two requests start with the same tokens, the second does not need to prefill them again. SGLang stores prompts in a radix tree: each node is a run of tokens with its KV tensors, and a new request walks down the tree as far as it matches. vLLM does the same with hashed blocks, where each hash covers the parent hash, the tokens of the block and extra keys such as a LoRA id, an image hash or a cache salt. Only full blocks are cached, and both engines evict least recently used entries first. The SGLang blog reports up to five times the throughput on an A10G, and the paper abstract reports up to 6.4 times across several tasks. On our own workload the gain was smaller but real: nine points on one L4 with one seed, and two to four points on an L40S with three seeds in both SGLang and vLLM, which I show on the evidence slides. The limit is that the prefix must be identical.
 -->
 
 ---
@@ -300,14 +300,14 @@ This chart puts the architectures on one log scale. The hatched bar is a hypothe
 | INT4 in our run | the weights, not the KV (KV stayed FP8) | ours: perplexity +5 to 11 %, accuracy -1 point; slower than FP8 at 16 or more requests |
 
 <div class="cols gap-sm">
-<p class="tile sage">Ours, FP8 weights + FP8 KV: 72 KiB per token, about 2x the users of bf16, next-token accuracy within 0.5 point (note 07)</p>
+<p class="tile sage">Ours: FP8 weights + KV about 2x the users of bf16 (L4). Split on one L40S (1 seed): weights carry most; FP8 KV doubles the pool but costs only near its limit (standard 0.958 vs 0.945 at U 1,350, 0.899 vs 0.803 at 1,700)</p>
 <p class="tile red">NVFP4 KV needs Blackwell: SGLang refused it on our L4 (note 07 section 5)</p>
 </div>
 
 <style scoped>table{font-size:27px}.tile{font-size:27px}</style>
 
 <!--
-Quantising the cache is the second way to make every entry smaller. FP8 is the practical default: it halves the bytes and needs no retraining. In vLLM the plain fp8 setting uses scales of one, and per-head scales need a calibration step. TensorRT-LLM supports an FP8 cache on Hopper, Ada and Ampere. KIVI pushes to two bits. Its key finding is that keys should be quantised per channel and values per token. The paper reports 2.6 times lower peak memory including weights, batches up to four times larger and 2.35 to 3.47 times the throughput on Llama, Falcon and Mistral. In our own sessions the INT4 test was about the weights, not the cache, and it cost five to eleven percent perplexity. FP8 for weights and cache gave about twice the users of bf16 with almost the same accuracy. An NVFP4 cache is Blackwell-only, so SGLang refused it on the L4.
+Quantising the cache is the second way to make every entry smaller. FP8 is the practical default: it halves the bytes and needs no retraining. In vLLM the plain fp8 setting uses scales of one, and per-head scales need a calibration step. TensorRT-LLM supports an FP8 cache on Hopper, Ada and Ampere. KIVI pushes to two bits. Its key finding is that keys should be quantised per channel and values per token. The paper reports 2.6 times lower peak memory including weights, batches up to four times larger and 2.35 to 3.47 times the throughput on Llama, Falcon and Mistral. In our own sessions the INT4 test was about the weights, not the cache, and it cost five to eleven percent perplexity. FP8 for weights and cache gave about twice the users of bf16 with almost the same accuracy. On one L40S we then separated the two, with one seed. With FP8 weights, a bf16 cache instead of FP8 halves the pool, 261 against 521 thousand tokens, but the standard share drops only from 0.958 to 0.945 at 1,350 users; the loss appears near the pool's limit, 0.899 against 0.803 at 1,700. With bf16 weights the share falls to 0.75 and lower whatever the cache. So the weights carry most of the gain, and an FP8 cache pays when the cache is what runs out. An NVFP4 cache is Blackwell-only, so SGLang refused it on the L4.
 -->
 
 ---
@@ -614,21 +614,21 @@ Splitting prefill and decode puts the two phases on different GPUs, so a long pr
 
 <div class="card cream">
 
-### Our simulation (note 20)
+### Measured: 2 x L40S, 2 SGLang replicas (1 seed)
 
-Prefix hit at 520 users, round robin against sticky routing: 2 x L4 17.9 % vs 30.6 %; 4 x L4 14.1 % vs 39.4 %. Not measured on a GPU
-
-</div>
+Standard at 3,223 users: SGLang cache-aware 0.948, length 0.925, round robin 0.920, sticky 0.910. Hit: round robin 6.5 %, sticky 11.9 %, cache-aware 11.6 %
 
 </div>
+
+</div>
 </div>
 
-> Trade-off: a sticky replica collects the load too, so the router must price load against reuse
+> Sticky doubles the hit and still scores lowest: reuse pays only together with balanced queues
 
 <style scoped>.card p{font-size:28px}</style>
 
 <!--
-KV-aware routing moves the request to the cache instead of moving the cache to the request. In Dynamo, workers publish which blocks they store or remove, the router keeps a global radix tree of blocks per worker, and it picks the worker with the lowest cost: the uncached prefill blocks scaled by a load factor plus the decode blocks. Dynamo reports three times faster time-to-first-token and two times lower average latency against random routing, on 100 thousand real queries with a 70B model on two H100 nodes. That is vendor data from one workload. Preble, at ICLR 2025, balances reuse against load and reports 1.5 to 14.5 times lower average latency. Our own CPU simulation shows why it matters: with round robin each replica loses locality, and sticky routing roughly doubles or triples the hit rate on 2 and 4 GPUs. The risk is load piling up on the replica that holds a popular prefix.
+KV-aware routing moves the request to the cache instead of moving the cache to the request. In Dynamo, workers publish which blocks they store or remove, the router keeps a global radix tree of blocks per worker, and it picks the worker with the lowest cost: the uncached prefill blocks scaled by a load factor plus the decode blocks. Dynamo reports three times faster time-to-first-token and two times lower average latency against random routing, on 100 thousand real queries with a 70B model on two H100 nodes. That is vendor data from one workload. Preble, at ICLR 2025, balances reuse against load and reports 1.5 to 14.5 times lower average latency. We measured it on two L40S with two SGLang replicas, the same request stream for four routers, one seed. Sticky routing, which keeps a conversation on one replica, nearly doubles the hit against round robin, 11.9 against 6.5 percent, but has the lowest standard share, 0.910 against 0.920. SGLang's own cache-aware router gets the same hit and keeps the two queues even, and it is best at 0.948. Routing by prompt length is in between, and its long-prompt replica alone falls to 0.70. So reuse only pays together with balance, which matches what Dynamo's router did on two A100 in our earlier run. Gaps of one to three points are inside single-run noise; only the lead of cache-aware is suggestive.
 -->
 
 ---
@@ -703,11 +703,12 @@ A cache hit returns the first token sooner, so the time to first token (TTFT) le
 | Early Bird (Song et al., arXiv 2024) | co-tenant on a black-box API, times its own requests | SGLang v0.3.0, Llama-3.1-70B-GPTQ-INT4: 1 sample TPR 0.88 at FPR 0.10; 10 samples TPR 0.99 at FPR 0.003; prompt stealing recovers 89.0 % of tokens, about 112.7 queries per token |
 | Auditing prompt caching (Gu et al., ICML 2025) | normal API user, timing crafted prompts | global cache sharing at 7 providers; per-organisation at 2; per-user at 1; at least 5 providers changed after disclosure |
 | vLLM CVE-2025-46570 | same timing test | versions below 0.9.0, low severity (CVSS 2.6), AUC 0.99 with an 8-token prefix (advisory text; tested on vLLM 0.5.1, 70B GPTQ) |
+| **Ours** (1 x L40S, own engine, random tokens) | one probe, max_tokens 1 | vLLM 0.30 idle: AUC 0.94 to 1.0 for a shared prefix of 32 to 512 tokens; under load only 512 leaks (0.76 to 0.91); SGLang 0.5.20 alike at 512 |
 
-<style scoped>table{font-size:27px}</style>
+<style scoped>table{font-size:25px}</style>
 
 <!--
-Prefix caching has a security cost. A cache hit makes the first token faster, so anyone who can time requests can learn whether somebody else sent that prefix. The Early Bird paper shows a co-tenant attacker on a black-box API: against SGLang with Llama-3.1-70B it reports a true-positive rate of 0.88 at a false-positive rate of 0.10 from one sample, 0.99 and 0.003 from ten samples, and it recovers 89 percent of the tokens of a hidden prompt with about 113 queries per token. The auditing paper, at ICML 2025, tested real API providers and found global cache sharing at seven of them, per-organisation sharing at two, and per-user at one; at least five providers changed behaviour after disclosure. There is also a low-severity vLLM advisory, CVE-2025-46570 with a score of 2.6; I read its text, and the AUC of 0.99 with an 8-token prefix was measured on vLLM 0.5.1 with a 70B model.
+Prefix caching has a security cost. A cache hit makes the first token faster, so anyone who can time requests can learn whether somebody else sent that prefix. The Early Bird paper shows a co-tenant attacker on a black-box API: against SGLang with Llama-3.1-70B it reports a true-positive rate of 0.88 at a false-positive rate of 0.10 from one sample, 0.99 and 0.003 from ten samples, and it recovers 89 percent of the tokens of a hidden prompt with about 113 queries per token. The auditing paper, at ICML 2025, tested real API providers and found global cache sharing at seven of them, per-organisation sharing at two, and per-user at one; at least five providers changed behaviour after disclosure. There is also a low-severity vLLM advisory, CVE-2025-46570 with a score of 2.6; I read its text, and the AUC of 0.99 with an 8-token prefix was measured on vLLM 0.5.1 with a 70B model. We also measured it ourselves, only against our own engine on one L40S and only with random token ids. A victim sends a secret, then one probe shares its first L tokens or not, and we time the first token. On an idle vLLM a single probe tells a hit for a shared prefix of 32 tokens or more, AUC 0.94 to 1.0; 8 tokens cannot hit, because vLLM caches whole blocks of 16. Under load short prefixes disappear in the noise, but 512 tokens still leak, AUC 0.91 at 700 users and 0.76 at 1,300. SGLang behaves the same at 512 tokens.
 -->
 
 ---
@@ -718,7 +719,7 @@ Prefix caching has a security cost. A cache hit makes the first token faster, so
 
 | Defence | What it does | Price |
 |---|---|---|
-| Cache salt (vLLM, TensorRT-LLM) | salt goes into the first block hash; only equal salts share KV | no sharing across salts, so a lower hit rate |
+| Cache salt (vLLM, TensorRT-LLM) | salt goes into the first block hash; only equal salts share KV; ours: vLLM 0.30 honours it, AUC 0.38 to 0.65; SGLang 0.5.20 ignores it | no sharing across salts, so a lower hit rate |
 | Per-user or per-organisation isolation | OpenAI: caches not shared across organisations; Claude API: isolated per organisation, per workspace | shared system prompts no longer help other tenants |
 | Share in units of K tokens (Early Bird) | simulation: K = 4 cuts prompt recovery from 91.5 % to 49 % | reduces the signal, does not remove it |
 | Delay on hits, disclosure (Auditing paper) | hide the timing gap, publish the policy | slower hits; cost of a delay is not quantified |
@@ -727,7 +728,7 @@ Prefix caching has a security cost. A cache hit makes the first token faster, so
 > Isolation scope is the design choice: global, per organisation or per user
 
 <!--
-The defences all trade hit rate for isolation. In vLLM and TensorRT-LLM a cache salt goes into the hash of the first block, so only requests with the same salt share the cache. The big API providers isolate caches per organisation, and one also per workspace. The Early Bird paper suggests sharing only in units of K tokens: in their simulation K equal to four cut the recovery of a prompt from 91.5 to 49 percent, so it reduces the signal but does not remove it. The auditing paper recommends per-user caching, disclosing the policy, and adding a delay on hits. vLLM moved to the sha256 hash by default since version 0.11, because xxhash is not cryptographic. For our workload, sessions share almost nothing across users, 0.2 to 1.0 percent of prompt tokens, so per-session salting would cost little; that is our reading, specific to our generator.
+The defences all trade hit rate for isolation. In vLLM and TensorRT-LLM a cache salt goes into the hash of the first block, so only requests with the same salt share the cache. In our test vLLM 0.30 honoured it: with a per-user salt the probe never hit and the AUC stayed between 0.38 and 0.65, which is chance for 50 trials. SGLang 0.5.20 ignored the salt field, so there the isolation has to come from outside the engine; on an idle SGLang even short shared prefixes were separable, because hits came back two to three milliseconds slower than misses. The big API providers isolate caches per organisation, and one also per workspace. The Early Bird paper suggests sharing only in units of K tokens: in their simulation K equal to four cut the recovery of a prompt from 91.5 to 49 percent, so it reduces the signal but does not remove it. The auditing paper recommends per-user caching, disclosing the policy, and adding a delay on hits. vLLM moved to the sha256 hash by default since version 0.11, because xxhash is not cryptographic. For our workload, sessions share almost nothing across users, 0.2 to 1.0 percent of prompt tokens, so per-session salting would cost little; that is our reading, specific to our generator.
 -->
 
 ---
@@ -739,14 +740,14 @@ The defences all trade hit rate for isolation. In vLLM and TensorRT-LLM a cache 
 | Framework (version read) | Paging and reuse | Offload | Transfer for prefill/decode | Routing |
 |---|---|---|---|---|
 | vLLM (v0.32.0, 2026-10-18) | paged blocks; hashed prefix blocks, LRU | OffloadingConnector, LMCache, tiering spec | Nixl and Mooncake connectors (experimental) | not in the docs read |
-| SGLang (docs show no version) | radix tree, token level, LRU | HiCache: host and storage L3 | Mooncake or NIXL backend | cache-aware router (not tested by us) |
+| SGLang (docs show no version) | radix tree, token level, LRU | HiCache: host and storage L3 | Mooncake or NIXL backend | cache-aware router (ours: best of 4 routers, 1 seed) |
 | TensorRT-LLM (docs 2026-10-19 = release v1.4.0rc1) | paged blocks; radix search tree with 256-bit hashes, partial reuse | host_cache_size, priority retention | NIXL cache transceiver (UCX default) | through Dynamo |
 | Dynamo (docs latest v1.6.0; most pages v1.2.0 or dev) | engine-agnostic: vLLM, SGLang, TensorRT-LLM | KVBM tiers G1 to G4, or LMCache, HiCache, FlexKV | NIXL, GPU to GPU | KV-aware router, Planner |
 
 <style scoped>table{font-size:26px}</style>
 
 <!--
-This table compares the four engines on the five topics of the last slides. The versions matter, because these projects move fast: I read vLLM version 0.32.0 from 18 October 2026, the TensorRT-LLM documentation built on 19 October, which is the release candidate 1.4.0rc1, and for Dynamo the latest documentation is version 1.6.0 but most pages I could read were from version 1.2.0 or the dev branch. SGLang's pages show no version. vLLM and SGLang use paged or radix structures with LRU eviction. TensorRT-LLM adds partial reuse and priority retention. Dynamo is not an engine but a layer on top of the others that adds the tiers, NIXL transfer and the KV-aware router. The Dynamo documentation also changed: its offload guide now lists LMCache, HiCache and FlexKV as backends, but KVBM itself is still shipped in version 1.6.0: it has a configuration reference and launch scripts, only the offload tutorial does not mention it.
+This table compares the four engines on the five topics of the last slides. The versions matter, because these projects move fast: I read vLLM version 0.32.0 from 18 October 2026, the TensorRT-LLM documentation built on 19 October, which is the release candidate 1.4.0rc1, and for Dynamo the latest documentation is version 1.6.0 but most pages I could read were from version 1.2.0 or the dev branch. SGLang's pages show no version. vLLM and SGLang use paged or radix structures with LRU eviction. SGLang's cache-aware router is the one routing entry we have since measured ourselves, on the routing slide. TensorRT-LLM adds partial reuse and priority retention. Dynamo is not an engine but a layer on top of the others that adds the tiers, NIXL transfer and the KV-aware router. The Dynamo documentation also changed: its offload guide now lists LMCache, HiCache and FlexKV as backends, but KVBM itself is still shipped in version 1.6.0: it has a configuration reference and launch scripts, only the offload tutorial does not mention it.
 -->
 
 ---
@@ -764,20 +765,20 @@ This table compares the four engines on the five topics of the last slides. The 
 
 <div class="stat">
 <p class="label">Prefix cache</p>
-<p class="fig">+9 points</p>
-<p class="reading">standard SLO 0.69 off, 0.78 on, at a prefix hit of only 14.9 %</p>
+<p class="fig">+9 / +2 to 4</p>
+<p class="reading">L4: 0.69 off, 0.78 on, hit 14.9 %, 1 seed. L40S near its edge: +2.2 to 3.8 points, hit 12 to 13 %, 3 seeds, SGLang and vLLM</p>
 </div>
 <div class="stat blue">
 <p class="label">FP8 KV</p>
 <p class="fig">72 KiB</p>
-<p class="reading">per token, half of bf16; FP8 weights + KV roughly double the users (note 07)</p>
+<p class="reading">per token, half of bf16. L40S split: the weights carry most of the gain; FP8 KV counts near the pool limit</p>
 </div>
 
 </div>
 </div>
 
 <!--
-Now our own measurements, all on a single L4 with Qwen3-4B. First the prefix cache. At 498 simulated users, with real think times and 826 requests, the share of requests within the standard latency target was 0.69 with the radix cache off and 0.78 with it on. That is nine points, even though the prefix hit rate was only 14.9 percent, because each hit removes prefill work and prefill stalls are what break the target. This was one seed. Second, the FP8 cache: 36 layers, 8 KV heads, 128 dimensions, 2 for K and V, 1 byte gives 72 KiB per token, half of bf16. FP8 for weights and cache together gave roughly twice the users of bf16 per latency tier, with quality close to bf16. The third bar is HiCache with an 8 GB host pool: no change, which the next slide explains.
+Now our own measurements with Qwen3-4B; the chart is a single L4. First the prefix cache. At 498 simulated users, with real think times and 826 requests, the share of requests within the standard latency target was 0.69 with the radix cache off and 0.78 with it on. That is nine points, even though the prefix hit rate was only 14.9 percent, because each hit removes prefill work and prefill stalls are what break the target. That was one seed, so we repeated it on an L40S near its edge with three seeds and two engines. The gain is real but smaller: plus 2.3 and 3.8 points for SGLang at 1,350 and 1,434 users, plus 2.2 and 3.1 for vLLM, at a hit of 12 to 13 percent; the strict tier gains six to seven points. The L40S has more prefill headroom per user, so each saved token matters less. Second, the FP8 cache: 36 layers, 8 KV heads, 128 dimensions, 2 for K and V, 1 byte gives 72 KiB per token, half of bf16. FP8 for weights and cache together gave roughly twice the users of bf16. On the L40S, with one seed, the weights carry most of that; the FP8 cache matters only when the pool runs short. The third bar is HiCache with an 8 GB host pool: no change, which the next slide explains.
 -->
 
 ---
@@ -821,7 +822,7 @@ We first tried HiCache with an 8 GB host pool, and nothing changed: the prefix h
 
 ###### Evidence
 
-# Our evidence 3: HiCache with 64 GB works (1 seed)
+# Our evidence 3: a big host pool lifts the hit; the SLO only on a busy GPU
 
 <div class="cols fixed gap-md" style="--left:1000px">
 <figure>
@@ -835,15 +836,15 @@ We first tried HiCache with an 8 GB host pool, and nothing changed: the prefix h
 <p class="fig">0.58 to 0.77</p>
 <p class="reading">radix only 0.582, HiCache 64 GB 0.770; at 260 users 0.914 to 0.927; prefill busy -15 %</p>
 </div>
-<p class="tile cream">Prefix hit 23.1 to 34.6 % (260 users), 16.0 to 29.2 % (520). Open: does cached_tokens count host-tier loads?</p>
+<p class="tile cream">L4 hit 16.0 to 29.2 % at 520 users. L40S, 3 seeds, host pool 4x a capped GPU pool, 520 users: hit 5 to 15 % (HiCache and vLLM offload), host hits counted; strict 0.96 to 0.97 and standard 1.00 in every arm</p>
 
 </div>
 </div>
 
-> One seed, no error bars: supports the simulation, not yet a headline
+> Offload pays only where prefill is the bottleneck: the L4 was at 2x its edge, the L40S at a third
 
 <!--
-With a 64 GB host pool the result changed. This is a new measurement: one L4, Qwen3-4B in FP8, 260 and 520 users, one seed and no error bars, from our changelog step 158. The prefix hit rose from 23.1 to 34.6 percent at 260 users, and from 16.0 to 29.2 percent at 520. Prefill busy time fell about 15 percent. At 260 users the standard share barely changed, 0.914 to 0.927, because the GPU is not saturated. At 520 users it rose from 0.582 to 0.770. Our simulation had predicted a hit of 23 to 36 percent and 16 percent less prefill busy time, and both measured values fall inside that, so the prediction is supported. I want to be clear that it is one seed. Also open: whether the engine's cached-tokens counter includes tokens loaded back from the host tier.
+With a 64 GB host pool the result changed. This is a new measurement: one L4, Qwen3-4B in FP8, 260 and 520 users, one seed and no error bars, from our changelog step 158. The prefix hit rose from 23.1 to 34.6 percent at 260 users, and from 16.0 to 29.2 percent at 520. Prefill busy time fell about 15 percent. At 260 users the standard share barely changed, 0.914 to 0.927, because the GPU is not saturated. At 520 users it rose from 0.582 to 0.770. Our simulation had predicted a hit of 23 to 36 percent and 16 percent less prefill busy time, and both measured values fall inside that, so the prediction is supported, with one seed. We then repeated the test on one L40S with three seeds. The machine has less RAM, so we kept the ratio instead: the GPU pool capped at 40 thousand tokens and a host pool four times larger, at 520 users. The hit tripled, from about 5 to about 15 percent, for SGLang HiCache and for vLLM's native offload alike, and because the GPU pool is the same in both arms, those extra hits can only come from the host: the cached-tokens counter does include them. But the latency shares did not move: strict 0.96 to 0.97 and standard 1.00 in every arm, even with the prefix cache switched off. At 520 users one L40S is at about a third of its edge, while the L4 was at twice its edge. So offload pays only where prefill is the bottleneck. We also tried LMCache, but its version 0.5.0 does not work with vLLM 0.30 and torch 2.13, so we have no number for it.
 -->
 
 ---
@@ -908,13 +909,13 @@ KIVI, H2O, SnapKV and MagicPIG report benchmark quality. We measured quality onl
 
 ### 3. Sharing against isolation
 
-Every shared cache leaks timing; per-user salts remove the leak and the hit rate. Hybrid models add a fourth gap: prefix caching of a fixed state
+Every shared cache leaks timing (ours: one probe on an idle L40S); per-user salts remove the leak and the hit rate. Hybrid models add a fourth gap: prefix caching of a fixed state
 
 </div>
 </div>
 
 <div class="pills">
-<span>Our limits: 1 seed for HiCache 64 GB</span>
+<span>Our limits: the L4 offload lift is 1 seed; L40S routing 1 seed</span>
 <span>Synthetic generator, no shared system prompt (note 20)</span>
 <span class="hl">No offload number on L4 from anyone else</span>
 </div>
@@ -922,7 +923,7 @@ Every shared cache leaks timing; per-user salts remove the leak and the hit rate
 <style scoped>.card p{font-size:28px}.pills span{font-size:26px}.cards .card{min-height:470px}</style>
 
 <!--
-Three open problems, each tied to a technique from this talk. One: reuse beyond exact prefixes. Radix trees and block hashes miss when a single early token changes. CacheBlend reuses non-prefix chunks for retrieval workloads, and VLCache does similar for vision tokens, but the eviction policies of HiCache, KVBM and LMCache are not documented in what I read. Two: lossy methods on real workloads. KIVI, H2O, SnapKV and MagicPIG are evaluated on benchmarks, while we only measured quality for FP8 and INT4 weights, so an eviction method on a multi-turn assistant is untested. Three: sharing against isolation. Every shared cache leaks timing; per-user salts remove the leak and also the hit rate. Hybrid models add a gap, prefix caching for a fixed state. Our own limits are listed at the bottom: one seed, a synthetic generator, and no L4 offload number from other authors.
+Three open problems, each tied to a technique from this talk. One: reuse beyond exact prefixes. Radix trees and block hashes miss when a single early token changes. CacheBlend reuses non-prefix chunks for retrieval workloads, and VLCache does similar for vision tokens, but the eviction policies of HiCache, KVBM and LMCache are not documented in what I read. Two: lossy methods on real workloads. KIVI, H2O, SnapKV and MagicPIG are evaluated on benchmarks, while we only measured quality for FP8 and INT4 weights, so an eviction method on a multi-turn assistant is untested. Three: sharing against isolation. Every shared cache leaks timing, and on our own idle L40S one probe was enough; per-user salts remove the leak and also the hit rate. Hybrid models add a gap, prefix caching for a fixed state. Our own limits are listed at the bottom: the L4 offload lift and the L40S routing test are one seed each, the generator is synthetic, and there is no L4 offload number from other authors.
 -->
 
 ---
@@ -935,17 +936,17 @@ Three open problems, each tied to a technique from this talk. One: reuse beyond 
 |---|---|---|---|
 | GQA, MQA, MLA | KV heads or latent size | fixed at training time | none (model choice) |
 | Sliding window, hybrid layers | tokens kept per layer | forgets distant tokens; state not per token | none |
-| FP8 KV, KIVI | bytes per element | accuracy, calibration | FP8: 72 KiB per token, about 2x users |
+| FP8 KV, KIVI | bytes per element | accuracy, calibration | FP8 w + KV about 2x users; the KV part counts near the pool limit |
 | Eviction, MagicPIG | tokens kept in GPU memory | lost tokens, approximation | none |
 | PagedAttention | fragmentation | kernel indirection | on in every run |
-| Prefix reuse | prefill work | needs identical prefix; timing leak | +9 points standard |
-| Offload (HiCache) | recompute of evicted KV | host RAM, PCIe | 8 GB: 0; 64 GB: hit +11 to +13 points (1 seed) |
-| Prefill/decode split, routing | interference, recompute | KV transfer, load skew | split failed on L4 |
+| Prefix reuse | prefill work | needs identical prefix; timing leak | L4 +9 (1 seed), L40S +2 to 4 points (3 seeds); leak measured |
+| Offload (HiCache, vLLM) | recompute of evicted KV | host RAM, PCIe | hit +10 to +13 points; SLO gain only on a busy L4 (1 seed) |
+| Prefill/decode split, routing | interference, recompute | KV transfer, load skew | split failed on L4; routing wins by balance |
 
 <style scoped>table{font-size:25px}</style>
 
 <!--
-Here is the whole map in one table. Architecture changes, like fewer KV heads or hybrid layers, save the most and cost nothing at serving time, but they are decided when the model is trained. Quantisation saves bytes per element for a small accuracy cost; our FP8 numbers show it is the cheap first step. Eviction and sampling methods keep fewer tokens in GPU memory but lose tokens or accuracy. PagedAttention removes fragmentation and is on in every run we made. Prefix reuse removes prefill work and gave us nine points, at the price of needing an identical prefix and creating a timing leak. Offload recovers evicted cache, and it only paid with a 64 GB pool. Splitting prefill and decode removes interference but moves the whole cache, and failed on our L4 setup. For a deployment like ours the order is: FP8, prefix cache, then a large host pool.
+Here is the whole map in one table. Architecture changes, like fewer KV heads or hybrid layers, save the most and cost nothing at serving time, but they are decided when the model is trained. Quantisation saves bytes per element for a small accuracy cost; our FP8 numbers show it is the cheap first step, and most of it comes from the weights. Eviction and sampling methods keep fewer tokens in GPU memory but lose tokens or accuracy. PagedAttention removes fragmentation and is on in every run we made. Prefix reuse removes prefill work and gave us nine points on one L4 and two to four points on an L40S with three seeds, at the price of needing an identical prefix and creating a timing leak that we measured ourselves. Offload recovers evicted cache: a host pool several times the GPU pool adds ten to thirteen points of hit, but the latency share rose only on an L4 that was far past its edge. Splitting prefill and decode removes interference but moves the whole cache, and failed on our L4 setup; routing helped by balancing queues, not by reuse. For a deployment like ours the order is: FP8, prefix cache, balanced routing, then a large host pool where prefill is the bottleneck.
 -->
 
 ---
@@ -1017,10 +1018,10 @@ This is the second part of the references. Items 14 to 17 are the eviction and r
 29. The Early Bird Catches the Leak: Unveiling Timing Side Channels in LLM Serving Systems. arXiv 2024 (v5 2025). arxiv.org/abs/2409.20002
 30. Auditing Prompt Caching in Language Model APIs. ICML 2025. arxiv.org/abs/2502.07776
 31. vLLM CVE-2025-46570 osv.dev/GHSA-4qjh-9fv9-r85r; OpenAI and Anthropic prompt-caching docs (developers.openai.com, platform.claude.com)
-32. Our repository notes: docs/notes 05, 07, 12, 16, 18, 19, 20, 41; CHANGELOG steps 155 and 158
+32. Our repository notes: docs/notes 05, 07, 12, 16, 18, 19, 20, 41; CHANGELOG steps 155, 158 and 238 to 242 (L40S box runs on Hugging Face)
 
 </div>
 
 <!--
-This is the last part of the references. Items 26 and 27 are the routing and multimodal sources. For VisionZip and VLCache I only read a summary or a title, so no number from them is used as fact. Items 29 to 32 are the side-channel papers, an advisory and the providers' own documentation. The last item is our own work: the repository notes on techniques, sessions, simulations and framework research, and changelog steps 155 and 158. The measurements on the evidence slides come from those notes, they are single-seed where I said so, and none of them is a paper result. Thank you; questions are welcome, and I can open any of these links.
+This is the last part of the references. Items 26 and 27 are the routing and multimodal sources. For VisionZip and VLCache I only read a summary or a title, so no number from them is used as fact. Items 29 to 32 are the side-channel papers, an advisory and the providers' own documentation. The last item is our own work: the repository notes on techniques, sessions, simulations and framework research, and changelog steps 155 and 158, plus steps 238 to 242 for the L40S runs. The measurements on the evidence slides come from those notes, they are single-seed where I said so, and none of them is a paper result. Thank you; questions are welcome, and I can open any of these links.
 -->
