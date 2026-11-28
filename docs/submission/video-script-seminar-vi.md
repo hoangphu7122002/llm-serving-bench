@@ -1,6 +1,6 @@
 # Kịch bản video: Seminar: KV Cache Management Techniques for Efficient LLM Inference (các kỹ thuật quản lý KV cache để suy luận LLM hiệu quả)
 
-Deck: `docs/slides/seminar.md` (speaker notes, origin/main). Tổng thời gian ước tính: **20:25** (khoảng 1225 s). Lời đọc: khoảng 2983 tiếng (âm tiết) tiếng Việt, tức khoảng 150 tiếng mỗi phút. Slide 11, 18, 20 và 24 dày số liệu nên được thêm 5 s để đọc chậm.
+Deck: `docs/slides/seminar.md` (speaker notes, origin/main). Tổng thời gian ước tính: **20:55** (khoảng 1255 s). Lời đọc: khoảng 3060 tiếng (âm tiết) tiếng Việt, tức khoảng 150 tiếng mỗi phút. Slide 11, 18, 20 và 24 dày số liệu nên được thêm 5 s để đọc chậm.
 
 ## Danh sách kiểm tra khi quay
 
@@ -34,23 +34,23 @@ Deck: `docs/slides/seminar.md` (speaker notes, origin/main). Tổng thời gian 
 | 17 | Offload: các tầng nhớ và ai hỗ trợ | 40 s | 11:05 |
 | 18 | Offload trong sáu hệ thống | 45 s | 11:50 |
 | 19 | Chuyển KV cho kiểu tách prefill/decode | 40 s | 12:30 |
-| 20 | Định tuyến nhận biết KV | 45 s | 13:15 |
-| 21 | KV đa phương thức: quy mô của vấn đề | 30 s | 13:45 |
-| 22 | KV đa phương thức: cắt tỉa, cache, tái sử dụng | 30 s | 14:15 |
-| 23 | Kênh phụ của prefix cache | 35 s | 14:50 |
-| 24 | Biện pháp giảm thiểu và cái giá phải trả | 45 s | 15:35 |
-| 25 | So sánh các framework | 20 s | 15:55 |
-| 26 | Bằng chứng của chúng tôi 1: prefix cache và FP8 KV | 45 s | 16:40 |
-| 27 | Bằng chứng của chúng tôi 2: HiCache 8 GB không giúp gì | 40 s | 17:20 |
-| 28 | Bằng chứng của chúng tôi 3: HiCache 64 GB có hiệu quả (1 seed) | 40 s | 18:00 |
-| 29 | Kết quả âm tính trên L4 | 40 s | 18:40 |
-| 30 | Vấn đề còn mở | 35 s | 19:15 |
-| 31 | Tóm tắt: mỗi kỹ thuật tiết kiệm gì và tốn gì | 40 s | 19:55 |
-| 32 | Tài liệu tham khảo (1 trên 3) (bỏ qua hoặc 10 s) | 10 s | 20:05 |
-| 33 | Tài liệu tham khảo (2 trên 3) (bỏ qua hoặc 10 s) | 10 s | 20:15 |
-| 34 | Tài liệu tham khảo (3 trên 3) (bỏ qua hoặc 10 s) | 10 s | 20:25 |
+| 20 | Định tuyến nhận biết KV | 50 s | 13:20 |
+| 21 | KV đa phương thức: quy mô của vấn đề | 30 s | 13:50 |
+| 22 | KV đa phương thức: cắt tỉa, cache, tái sử dụng | 30 s | 14:20 |
+| 23 | Kênh phụ của prefix cache | 40 s | 15:00 |
+| 24 | Biện pháp giảm thiểu và cái giá phải trả | 45 s | 15:45 |
+| 25 | So sánh các framework | 25 s | 16:10 |
+| 26 | Bằng chứng của chúng tôi 1: prefix cache và FP8 KV | 50 s | 17:00 |
+| 27 | Bằng chứng của chúng tôi 2: HiCache 8 GB không giúp gì | 40 s | 17:40 |
+| 28 | Bằng chứng của chúng tôi 3: host pool lớn, L4 và L40S | 45 s | 18:25 |
+| 29 | Kết quả âm tính trên L4 | 40 s | 19:05 |
+| 30 | Vấn đề còn mở | 35 s | 19:40 |
+| 31 | Tóm tắt: mỗi kỹ thuật tiết kiệm gì và tốn gì | 45 s | 20:25 |
+| 32 | Tài liệu tham khảo (1 trên 3) (bỏ qua hoặc 10 s) | 10 s | 20:35 |
+| 33 | Tài liệu tham khảo (2 trên 3) (bỏ qua hoặc 10 s) | 10 s | 20:45 |
+| 34 | Tài liệu tham khảo (3 trên 3) (bỏ qua hoặc 10 s) | 10 s | 20:55 |
 
-**Tổng: 20:25**
+**Tổng: 20:55**
 
 ## Slide 1 — KV Cache Management Techniques for Efficient LLM Inference
 
@@ -86,7 +86,7 @@ Mình bắt đầu từ cái nền của mọi engine, là PagedAttention của 
 
 [~45s]
 
-Tiếp theo là prefix caching. Cái này khác một chút: nó bớt đi công việc chứ không bớt bộ nhớ. Ví dụ, hai request cùng bắt đầu bằng một đoạn hướng dẫn giống hệt nhau. Request thứ hai không cần prefill lại đoạn đó. SGLang lưu prompt trong một cây radix. Mỗi nút là một đoạn token cùng KV của nó, và request mới đi xuống cây đến chỗ nào còn khớp. vLLM làm tương tự bằng các block băm hash. SGLang báo thông lượng lên tới năm lần trên A10G, và bài báo báo tới 6.4 lần. Giới hạn là: phần prefix phải giống hệt nhau.
+Tiếp theo là prefix caching. Cái này khác một chút: nó bớt đi công việc chứ không bớt bộ nhớ. Ví dụ, hai request cùng bắt đầu bằng một đoạn hướng dẫn giống hệt nhau. Request thứ hai không cần prefill lại đoạn đó. SGLang lưu prompt trong một cây radix, còn vLLM dùng các block băm hash. SGLang báo thông lượng lên tới năm lần trên A10G. Với nhóm thì lợi ích nhỏ hơn: chín điểm trên một L4, và hai đến bốn điểm trên L40S với ba seed. Giới hạn là: phần prefix phải giống hệt nhau.
 
 ## Slide 7 — GQA, MQA, MLA
 
@@ -116,7 +116,7 @@ Bây giờ các bạn nhìn biểu đồ này. Nó đặt các kiến trúc lên
 
 [~55s]
 
-Giờ là lượng tử hóa cache, cách thứ hai để mỗi mục nhỏ hơn. FP8 là lựa chọn mặc định thực tế: nó giảm một nửa số byte và không cần huấn luyện lại. KIVI xuống tới hai bit. Phát hiện chính: Key nên lượng tử hóa theo từng channel, còn Value theo từng token. Bài báo cho biết bộ nhớ đỉnh thấp hơn 2.6 lần và thông lượng gấp 2.35 đến 3.47 lần. Về phía nhóm, test INT4 là trên trọng số, không phải trên cache, và làm perplexity tăng năm đến mười một phần trăm. Còn FP8 cho cả trọng số và cache cho số người dùng gấp khoảng hai lần bf16, với độ chính xác gần như không đổi.
+Giờ là lượng tử hóa cache, cách thứ hai để mỗi mục nhỏ hơn. FP8 là lựa chọn mặc định thực tế: nó giảm một nửa số byte và không cần huấn luyện lại. KIVI xuống tới hai bit: Key lượng tử hóa theo từng channel, Value theo từng token, và bài báo cho biết bộ nhớ đỉnh thấp hơn 2.6 lần. Về phía nhóm, test INT4 là trên trọng số, và làm perplexity tăng năm đến mười một phần trăm. FP8 cho cả trọng số và cache cho số người dùng gấp khoảng hai lần bf16. Trên một L40S, nhóm tách hai phần ra: phần lớn lợi ích đến từ trọng số. Cache FP8 chỉ có ý nghĩa khi pool gần đầy: ở 1,700 người dùng là 0.899 so với 0.803.
 
 ## Slide 12 — StreamingLLM
 
@@ -168,9 +168,9 @@ Câu hỏi tiếp theo: sao không đặt prefill và decode lên hai GPU khác 
 
 ## Slide 20 — Định tuyến nhận biết KV
 
-[~45s]
+[~50s]
 
-Còn nếu thay vì chuyển cache, mình chuyển request đến chỗ có cache? Đó là định tuyến nhận biết KV. Router giữ một cây radix toàn cục các block theo từng worker, và chọn worker có chi phí thấp nhất. Dynamo báo time-to-first-token nhanh hơn ba lần và độ trễ trung bình thấp hơn hai lần. Theo mô phỏng của nhóm, với round robin, mỗi replica mất locality. Sticky routing tăng hit rate khoảng gấp đôi hoặc gấp ba trên 2 và 4 GPU. Rủi ro: tải dồn vào replica đang giữ một prefix phổ biến.
+Còn nếu thay vì chuyển cache, mình chuyển request đến chỗ có cache? Đó là định tuyến nhận biết KV. Router của Dynamo giữ một cây radix các block theo từng worker, và chọn worker rẻ nhất. Dynamo báo token đầu nhanh hơn ba lần, nhưng đó là số của hãng. Nhóm đã đo bốn router trên hai L40S, một seed. Sticky routing tăng hit gần gấp đôi, từ 6.5 lên 11.9 phần trăm, nhưng lại có điểm thấp nhất, 0.910. Router cache-aware của SGLang có hit ngang vậy mà giữ hai hàng đợi đều nhau, nên tốt nhất, 0.948. Tức là tái sử dụng chỉ có lợi khi đi cùng cân bằng tải.
 
 ## Slide 21 — KV đa phương thức: quy mô của vấn đề
 
@@ -186,27 +186,27 @@ Có hai hướng. Một, cắt tỉa token hình ảnh. FastV báo giảm 45 ph�
 
 ## Slide 23 — Kênh phụ của prefix cache
 
-[~35s]
+[~40s]
 
-Rồi, giờ là mặt trái của việc chia sẻ cache. Cache hit làm token đầu nhanh hơn. Nên ai đo được thời gian request đều có thể biết người khác có gửi prefix đó hay không. Bài báo Early Bird tấn công một API black-box, và báo tỷ lệ true-positive 0.88 ở tỷ lệ false-positive 0.10, chỉ từ một mẫu. Nó khôi phục được 89 phần trăm token của một prompt bị giấu. Còn bài kiểm tra các nhà cung cấp thật thấy bảy nhà dùng chung cache trên toàn cục.
+Rồi, giờ là mặt trái của việc chia sẻ cache. Cache hit làm token đầu nhanh hơn. Nên ai đo được thời gian request đều có thể biết người khác có gửi prefix đó hay không. Bài báo Early Bird báo tỷ lệ true-positive 0.88 ở tỷ lệ false-positive 0.10, chỉ từ một mẫu. Nhóm cũng tự đo, chỉ trên engine của mình và chỉ với token ngẫu nhiên. Trên vLLM lúc rảnh, chỉ một lần thử là biết hit với prefix chung từ 32 token trở lên, AUC 0.94 đến 1.0. Khi có tải, chỉ prefix 512 token là còn lộ.
 
 ## Slide 24 — Biện pháp giảm thiểu và cái giá phải trả
 
 [~45s]
 
-Vậy phòng thủ thế nào? Mọi biện pháp đều đổi hit rate lấy sự cô lập. Trong vLLM và TensorRT-LLM, một cache salt được đưa vào hash của block đầu tiên,. Bài báo Early Bird đề xuất chỉ chia sẻ theo đơn vị K token. K bằng bốn làm mức khôi phục giảm từ 91.5 xuống 49 phần trăm. Với workload của nhóm, các session chỉ chia sẻ 0.2 đến 1.0 phần trăm token của prompt giữa các người dùng, nên salt theo từng session sẽ tốn rất ít. Đó là cách hiểu của nhóm, riêng cho generator của nhóm.
+Vậy phòng thủ thế nào? Mọi biện pháp đều đổi hit rate lấy sự cô lập. Trong vLLM và TensorRT-LLM, một cache salt được đưa vào hash của block đầu tiên. Nhóm thử thì vLLM làm đúng: AUC chỉ còn quanh mức đoán mò. Còn SGLang 0.5.20 bỏ qua salt, nên ở đó phải cô lập từ bên ngoài engine. Bài báo Early Bird đề xuất chỉ chia sẻ theo đơn vị K token. K bằng bốn làm mức khôi phục giảm từ 91.5 xuống 49 phần trăm. Với workload của nhóm, các session chỉ chia sẻ 0.2 đến 1.0 phần trăm token của prompt giữa các người dùng, nên salt theo từng session sẽ tốn rất ít.
 
 ## Slide 25 — So sánh các framework
 
-[~20s]
+[~25s]
 
-vLLM và SGLang dùng cấu trúc paged hoặc radix với loại bỏ LRU. TensorRT-LLM thêm tái sử dụng một phần và giữ lại theo mức ưu tiên. Dynamo không phải engine. Nó là một lớp nằm trên các engine khác, thêm các tầng nhớ, chuyển KV bằng NIXL và router nhận biết KV.
+vLLM và SGLang dùng cấu trúc paged hoặc radix với loại bỏ LRU. Router cache-aware của SGLang là thứ nhóm đã tự đo, ở slide định tuyến. TensorRT-LLM thêm tái sử dụng một phần và giữ lại theo mức ưu tiên. Dynamo là một lớp nằm trên các engine khác, thêm các tầng nhớ, chuyển KV bằng NIXL và router nhận biết KV.
 
 ## Slide 26 — Bằng chứng của chúng tôi 1: prefix cache và FP8 KV
 
-[~45s]
+[~50s]
 
-Giờ đến số đo của nhóm. Tất cả trên một GPU L4 với Qwen3-4B. Đầu tiên là prefix cache. Ở 498 người dùng mô phỏng, tỷ lệ đạt chuẩn là 0.69 khi tắt radix cache và 0.78 khi bật. Chín điểm. Cái này hơi bất ngờ, vì hit rate chỉ là 14.9 phần trăm. Lý do là mỗi lần hit bỏ được việc prefill, mà prefill bị nghẽn là thứ làm hỏng mục tiêu độ trễ. Đây là một seed. Thứ hai, cache FP8 là 72 KiB mỗi token, bằng một nửa bf16. FP8 cho cả trọng số và cache cho số người dùng gấp khoảng hai lần bf16 ở mỗi tier.
+Giờ đến số đo của nhóm, với Qwen3-4B. Biểu đồ là trên một GPU L4. Ở 498 người dùng mô phỏng, tỷ lệ đạt chuẩn là 0.69 khi tắt radix cache và 0.78 khi bật. Chín điểm, dù hit rate chỉ là 14.9 phần trăm, vì mỗi lần hit bỏ được việc prefill. Đây là một seed. Trên L40S, ba seed, cả SGLang và vLLM, lợi ích nhỏ hơn: hai đến bốn điểm, vì GPU này dư sức prefill hơn. Thứ hai, cache FP8 là 72 KiB mỗi token, bằng một nửa bf16. FP8 cho cả trọng số và cache cho số người dùng gấp khoảng hai lần bf16.
 
 ## Slide 27 — Bằng chứng của chúng tôi 2: HiCache 8 GB không giúp gì
 
@@ -214,11 +214,11 @@ Giờ đến số đo của nhóm. Tất cả trên một GPU L4 với Qwen3-4B.
 
 Vậy tại sao HiCache 8 GB không đổi gì? Số đo: hit là 14.6 phần trăm so với 14.9, và tỷ lệ đạt chuẩn là 0.78 ở cả hai. Mô phỏng CPU của nhóm cho thấy điều ngược lại. 8 GB là 108 nghìn token, nhỏ hơn GPU pool 154 nghìn token. Và HiCache ghi xuyên qua (write-through), nên bản sao ở host chỉ là cái bóng của những gì GPU đang giữ. Với host pool 16 GB, hit gần như không nhúc nhích, từ 21.6 lên 22.7 phần trăm. Nó chỉ tăng khi host pool gấp hai, bốn hoặc chín lần GPU pool.
 
-## Slide 28 — Bằng chứng của chúng tôi 3: HiCache 64 GB có hiệu quả (1 seed)
+## Slide 28 — Bằng chứng của chúng tôi 3: host pool lớn, L4 và L40S
 
-[~40s]
+[~45s]
 
-Vậy thử host pool lớn thì sao? Với 64 GB, kết quả đã khác. Prefix hit tăng từ 23.1 lên 34.6 phần trăm ở 260 người dùng, và từ 16.0 lên 29.2 phần trăm ở 520. Ở 260 người dùng, tỷ lệ đạt chuẩn gần như không đổi, vì GPU chưa bão hòa. Nhưng ở 520 người dùng, nó tăng từ 0.582 lên 0.770. Mô phỏng của nhóm dự đoán hit từ 23 đến 36 phần trăm, và số đo nằm trong khoảng đó, nên dự đoán được ủng hộ. Nhưng nhắc lại, đó chỉ là một seed.
+Vậy thử host pool lớn thì sao? Trên một L4 với host pool 64 GB, ở 520 người dùng, hit tăng từ 16.0 lên 29.2 phần trăm, và tỷ lệ đạt chuẩn tăng từ 0.582 lên 0.770. Đó là một seed. Nhóm làm lại trên một L40S với ba seed, host pool gấp bốn lần GPU pool. Hit tăng gấp ba, từ khoảng 5 lên khoảng 15 phần trăm, nhưng tỷ lệ đạt không nhúc nhích. Lý do: L4 lúc đó chạy gấp đôi ngưỡng của nó, còn L40S chỉ ở một phần ba. Vậy offload chỉ có lợi khi prefill là nút thắt.
 
 ## Slide 29 — Kết quả âm tính trên L4
 
@@ -230,13 +230,13 @@ Không phải cái gì cũng chạy tốt,. Nhóm tách prefill và decode trên
 
 [~35s]
 
-Còn ba vấn đề mở. Một: tái sử dụng vượt ra ngoài prefix khớp chính xác. Chỉ cần một token đầu bị đổi là cây radix và hash block đều đứt. Hai: các phương pháp có mất mát trên workload thật. Nhóm chỉ đo chất lượng cho FP8 và trọng số INT4, nên việc loại bỏ token trên trợ lý hội thoại nhiều lượt chưa được kiểm tra. Ba: chia sẻ so với cô lập. Salt theo từng người dùng xóa được rò rỉ, nhưng cũng xóa luôn hit rate.
+Còn ba vấn đề mở. Một: tái sử dụng vượt ra ngoài prefix khớp chính xác. Chỉ cần một token đầu bị đổi là cây radix và hash block đều đứt. Hai: các phương pháp có mất mát trên workload thật. Việc loại bỏ token trên trợ lý hội thoại nhiều lượt chưa được kiểm tra. Ba: chia sẻ so với cô lập. Cache dùng chung nào cũng lộ qua thời gian, và trên L40S lúc rảnh, một lần thử là đủ. Salt theo từng người dùng xóa được rò rỉ, nhưng cũng xóa luôn hit rate.
 
 ## Slide 31 — Tóm tắt: mỗi kỹ thuật tiết kiệm gì và tốn gì
 
-[~40s]
+[~45s]
 
-Thay đổi kiến trúc tiết kiệm nhiều nhất và không tốn gì lúc phục vụ, nhưng chúng được quyết định từ lúc huấn luyện. Lượng tử hóa là bước đầu rẻ tiền. Loại bỏ token giữ ít token hơn nhưng mất độ chính xác. Tái sử dụng prefix cho nhóm chín điểm, với cái giá là cần prefix giống hệt và rò rỉ qua thời gian. Offload chỉ có lợi với pool 64 GB. Tách prefill và decode thất bại trên cấu hình L4 của nhóm. Vậy với một hệ thống như của nhóm, thứ tự là: FP8, prefix cache, rồi một host pool lớn.
+Thay đổi kiến trúc tiết kiệm nhiều nhất, nhưng chúng được quyết định từ lúc huấn luyện. Lượng tử hóa là bước đầu rẻ tiền. Tái sử dụng prefix cho nhóm chín điểm trên L4 và hai đến bốn điểm trên L40S, với cái giá là rò rỉ qua thời gian. Offload làm tăng hit, nhưng tỷ lệ đạt chỉ tốt lên khi GPU bận. Tách prefill và decode thất bại trên L4; định tuyến có lợi nhờ cân bằng hàng đợi. Vậy với một hệ thống như của nhóm, thứ tự là: FP8, prefix cache, định tuyến cân bằng, rồi một host pool lớn ở nơi prefill là nút thắt.
 
 ## Slide 32 — Tài liệu tham khảo (1 trên 3)
 
@@ -257,4 +257,4 @@ Các bài về loại bỏ token, tài liệu framework, Mooncake, DistServe và
 [~10s]
 [bỏ qua hoặc 10 s]
 
-Cảm ơn các bạn. Mọi câu hỏi đều được chào đón, và mình có thể mở bất kỳ link nào trong số này.
+Cảm ơn các bạn. Các lần chạy L40S của nhóm nằm ở changelog, bước 238 đến 242. Mọi câu hỏi đều được chào đón.

@@ -434,7 +434,7 @@ This is where the datasheet number goes. Start with 5,301 users from the datashe
 | Technique | What it changes | Result on one L4 |
 |---|---|---|
 | FP8 weights + FP8 KV | weights 8 to 4 GB, KV bytes halved | standard share at C = 8: 0.62 to 0.92 |
-| Prefix (radix) cache | skips re-reading shared history | +9 points standard, at a 14.9 % hit rate |
+| Prefix (radix) cache | skips re-reading shared history | +9 points standard at a 14.9 % hit (1 seed); L40S +2 to 4 (3 seeds) |
 | Chunked prefill 256 | slices a long prompt between decode steps | longest gap p90 617 to 104 ms |
 | Speculative decoding | drafts tokens, verifies in one step | EAGLE3 worst under load, dropped; NGRAM works, first request 122 s |
 | torch.compile, lpm schedule | faster kernels, smarter order | 0.75 and 0.79 against 0.84: dropped |
@@ -442,7 +442,7 @@ This is where the datasheet number goes. Start with 5,301 users from the datashe
 > Two techniques paid off (FP8, prefix cache); one moves the misses (chunking); the rest did nothing
 
 <!--
-These are the single-GPU techniques, each tested on one L4 with the same workload. FP8 for weights and KV cache is the big one: at a concurrency of eight, the standard-tier share goes from 0.62 to 0.92. The prefix cache is worth 9 points at the standard tier even at a hit rate of only 15 percent. Chunked prefill with a chunk of 256 tokens removes the long stalls between decode steps but moves the misses to the first token, which I show next. Speculative decoding with EAGLE3 was the worst variant under load and slower at concurrency one, so we dropped it; the n-gram variant works but its first request took 122 seconds. torch.compile and the lpm scheduling policy lowered the standard share, 0.75 and 0.79 against 0.84. All single seed except where stated. Sources: docs/notes/07, docs/notes/06, CHANGELOG steps 12 and 37.
+These are the single-GPU techniques, each tested on one L4 with the same workload. FP8 for weights and KV cache is the big one: at a concurrency of eight, the standard-tier share goes from 0.62 to 0.92. The prefix cache is worth 9 points at the standard tier even at a hit rate of only 15 percent, with one seed; on an L40S with three seeds it was 2 to 4 points. Chunked prefill with a chunk of 256 tokens removes the long stalls between decode steps but moves the misses to the first token, which I show next. Speculative decoding with EAGLE3 was the worst variant under load and slower at concurrency one, so we dropped it; the n-gram variant works but its first request took 122 seconds. torch.compile and the lpm scheduling policy lowered the standard share, 0.75 and 0.79 against 0.84. All single seed except where stated. Sources: docs/notes/07, docs/notes/06, CHANGELOG steps 12 and 37.
 -->
 
 ---
@@ -513,17 +513,17 @@ Accuracy −0.5 / −0.3 / −0.0 points (chat / RAG / code), perplexity +0.1 / 
 </div>
 </div>
 
-> FP8 weights and KV: the standard share at C = 8 goes from 0.62 to 0.92, quality within noise
+> FP8 weights and KV: 0.62 to 0.92 at C = 8, quality within noise; on one L40S the weights carry most of it
 
 <!--
-Precision changes both memory terms. bf16 to FP8 halves the weight bytes, 8 to 4 GB, and the KV bytes per token, 144 to 72 KiB. At a concurrency of eight the standard-tier share goes from 0.62 to 0.92, and the time per token drops from 38 to 24 milliseconds at concurrency four. The quality check matters: FP8 loses at most 0.5 point of next-token accuracy and under one percent of perplexity, which is within the noise floor measured by running bf16 twice. INT4 weights are measurably worse, about one point of accuracy and 5 to 11 percent of perplexity. INT4 is faster at low load because decode reads fewer weight bytes, 15 against 24 milliseconds per token, but at concurrency 16 and above it loses its edge because it must dequantise. NVFP4 KV needs Blackwell and did not run on the L4. One seed. Source: docs/notes/07 sections 1, 2 and 5.
+Precision changes both memory terms. bf16 to FP8 halves the weight bytes, 8 to 4 GB, and the KV bytes per token, 144 to 72 KiB. At a concurrency of eight the standard-tier share goes from 0.62 to 0.92, and the time per token drops from 38 to 24 milliseconds at concurrency four. The quality check matters: FP8 loses at most 0.5 point of next-token accuracy and under one percent of perplexity, which is within the noise floor measured by running bf16 twice. INT4 weights are measurably worse, about one point of accuracy and 5 to 11 percent of perplexity. INT4 is faster at low load because decode reads fewer weight bytes, 15 against 24 milliseconds per token, but at concurrency 16 and above it loses its edge because it must dequantise. NVFP4 KV needs Blackwell and did not run on the L4. Which half gives the gain? On one L40S we split weights and cache, one seed. With FP8 weights, a bf16 cache halves the pool, 261 against 521 thousand tokens, yet the standard share moves only from 0.958 to 0.945 at 1,350 users and from 0.899 to 0.803 at 1,700, near the pool limit. With bf16 weights it falls to 0.75 at 1,350 and near zero at 1,700, whatever the cache. So the weights carry most of the gain; the FP8 cache pays when the cache runs out. One seed. Sources: docs/notes/07 sections 1, 2 and 5, CHANGELOG step 238.
 -->
 
 ---
 
 ###### One GPU
 
-# Prefix cache: +9 points for free
+# Prefix cache: +9 points on L4, +2 to 4 on L40S
 
 <div class="cols fixed" style="--left:960px">
 <figure>
@@ -549,10 +549,10 @@ A cached token is a prefill token not computed, and prefill is what the L4 lacks
 </div>
 </div>
 
-> Only a 14.9 % hit in a 10-minute level, yet +9 points: about 15 % fewer prefill tokens
+> L4: +9 points at a 14.9 % hit, 1 seed. L40S, 3 seeds, SGLang and vLLM: +2.2 to 3.8 points at 12 to 13 %
 
 <!--
-The prefix cache, SGLang's radix tree, keeps the KV of prompts already processed so a repeated prefix is not recomputed. Chat sessions are the ideal case: every turn re-sends the whole conversation, and in the BurstGPT sessions 90.4 percent of prompt tokens had been seen in the previous turn, an upper bound. Our measured level is much lower. In a 10-minute level with a mean think time of six minutes, few users reach a second turn, so the hit rate was only 14.9 percent. Even so, the standard-tier share goes from 0.69 with the cache off to 0.78 with it on, nine points, because about 15 percent fewer prefill tokens relieve the bottleneck. The right bar, HiCache with an 8 GB host pool, adds nothing; that is the offload story later. One seed. Sources: docs/notes/07 section 4, docs/notes/13 section 3.
+The prefix cache, SGLang's radix tree, keeps the KV of prompts already processed so a repeated prefix is not recomputed. Chat sessions are the ideal case: every turn re-sends the whole conversation, and in the BurstGPT sessions 90.4 percent of prompt tokens had been seen in the previous turn, an upper bound. Our measured level is much lower. In a 10-minute level with a mean think time of six minutes, few users reach a second turn, so the hit rate was only 14.9 percent. Even so, the standard-tier share goes from 0.69 with the cache off to 0.78 with it on, nine points, because about 15 percent fewer prefill tokens relieve the bottleneck. The right bar, HiCache with an 8 GB host pool, adds nothing; that is the offload story later. That was one seed, so we repeated it on one L40S near its edge with three seeds and both engines. The gain is real but smaller: SGLang plus 2.3 and 3.8 points at 1,350 and 1,434 users, vLLM plus 2.2 and 3.1, at a hit of 12 to 13 percent; the strict tier gains 6 to 7 points. A bigger GPU has more prefill headroom per user, so each saved prompt token matters less at the standard tier. Sources: docs/notes/07 section 4, docs/notes/13 section 3, CHANGELOG step 238.
 -->
 
 ---
@@ -585,10 +585,10 @@ We compared the three engines with the same FP8 configuration and the same load.
 
 <p class="small">Token budget 2,048, FP8, 1 seed. 34c repeats 34a in a new container: the two agree within 0.02. TRT-LLM at U = 225, SGLang at U = 200; about 400 against 2,053 requests.</p>
 
-> The miss is a decode-stall tail on long prompts, not queueing; the cause is inferred, not tested
+> A TPOT tail, not queueing. Tested on one L40S: budgets 512 to 4,096 leave it unchanged, so not the budget; cause open
 
 <!--
-We reran TensorRT-LLM on one L4 with the larger token budget of 2,048, FP8 weights and KV, one seed, at 150, 225 and 300 users. Standard attainment was 0.767, 0.772 and 0.788 in run 34a, and 0.768, 0.789 and 0.776 in run 34c, which repeats the same plan and seed in a new container, so the two agree within 0.02. It fails already at 150 users and does not fall as load grows, while SGLang holds 0.906 at 225. At 150 users the GPU was only half busy, 50 percent, and the miss was the same, so this is not a capacity limit. Panel b: the share of requests with a time per output token above the 50 millisecond standard limit is 19.5 and 18.5 percent for TensorRT-LLM against 1.0 percent for SGLang, and 21.6 percent at 150 users. The medians are close: TPOT 27 against 23 milliseconds, so our earlier guess that single-stream decode is slow, 80 milliseconds, was wrong. Panel c: the TPOT p90 by prompt length is 55, 71 and 129 milliseconds for TensorRT-LLM against 30, 31 and 40 for SGLang. It is worst for long prompts, which fits a large prefill chunk holding the step while running requests wait. That cause is our reading; we did not run a smaller budget or chunked prefill off. Limits: one seed, about 400 requests for TensorRT-LLM against 2,053 for SGLang, and SGLang at 200 users, not 225. Sources: CHANGELOG steps 190, 191, 192; report chapter 5, figure fig-ch05-trtllm-l4.
+We reran TensorRT-LLM on one L4 with the larger token budget of 2,048, FP8 weights and KV, one seed, at 150, 225 and 300 users. Standard attainment was 0.767, 0.772 and 0.788 in run 34a, and 0.768, 0.789 and 0.776 in run 34c, which repeats the same plan and seed in a new container, so the two agree within 0.02. It fails already at 150 users and does not fall as load grows, while SGLang holds 0.906 at 225. At 150 users the GPU was only half busy, 50 percent, and the miss was the same, so this is not a capacity limit. Panel b: the share of requests with a time per output token above the 50 millisecond standard limit is 19.5 and 18.5 percent for TensorRT-LLM against 1.0 percent for SGLang, and 21.6 percent at 150 users. The medians are close: TPOT 27 against 23 milliseconds, so our earlier guess that single-stream decode is slow, 80 milliseconds, was wrong. Panel c: the TPOT p90 by prompt length is 55, 71 and 129 milliseconds for TensorRT-LLM against 30, 31 and 40 for SGLang. It is worst for long prompts, which made us guess that a large prefill chunk holds the step while running requests wait. We then tested that guess on one L40S, one seed. Budgets of 512, 1,024, 2,048 and 4,096 moved the standard share by at most 2.3 points, and the TPOT p90 at 450 users stayed at about 63 milliseconds in every arm and in every prompt-length bin, against 32 to 35 at 1,350 users. So the tail is not the budget and not specific to long prompts there; its cause is still open. Turning chunked prefill off was much worse: minus 30 points, and no prompt of 3,000 tokens or more completed. Limits: one seed, about 400 requests for TensorRT-LLM against 2,053 for SGLang, and SGLang at 200 users, not 225. Sources: CHANGELOG steps 190, 191, 192 and 239; report chapter 5, figure fig-ch05-trtllm-l4.
 -->
 
 ---
@@ -859,10 +859,10 @@ Hit 23.1 to 34.6 % (U = 260), 16.0 to 29.2 % (U = 520). Prefill busy −15 %. St
 </div>
 </div>
 
-> Prediction supported: 1 seed, no error bars, so three seeds before it is a headline
+> Prediction supported on a busy L4 (1 seed); 3 seeds on an L40S with headroom: hit 5 to 15 %, no SLO change
 
 <!--
-We then ran the check the simulation asked for: one L4, SGLang with a 64 GB host pool, against radix only, with a warm-up of 20 minutes and a 10-minute window at 260 and 520 users. The simulation predicted a hit rate from 23 to 36 percent and 16 percent less prefill work. Measured: the hit goes from 23.1 to 34.6 percent at 260 users and from 16.0 to 29.2 at 520; prefill busy time drops by 15 percent; the standard-tier share at 520 users goes from 0.582 to 0.770, and relaxed from 0.869 to 0.951 at 520. Both measured values fall inside the prediction, so it is supported. This is one seed and has no error bars: the gain at 520 users is large enough to deserve three seeds before it is a headline. Still open: whether SGLang counts tokens loaded back from the host tier as cached. Source: CHANGELOG Step 158 (PR 209, run 20261023-1225).
+We then ran the check the simulation asked for: one L4, SGLang with a 64 GB host pool, against radix only, with a warm-up of 20 minutes and a 10-minute window at 260 and 520 users. The simulation predicted a hit rate from 23 to 36 percent and 16 percent less prefill work. Measured: the hit goes from 23.1 to 34.6 percent at 260 users and from 16.0 to 29.2 at 520; prefill busy time drops by 15 percent; the standard-tier share at 520 users goes from 0.582 to 0.770, and relaxed from 0.869 to 0.951 at 520. Both measured values fall inside the prediction, so it is supported. This is one seed and has no error bars. We repeated the test with three seeds on one L40S. Its machine has less RAM, so we kept the ratio: a GPU pool capped at 40 thousand tokens and a 12 GB host pool, four times larger, at 520 users. The hit went from about 5 to about 15 percent, and since the GPU pool is the same in both arms, SGLang does count host hits as cached. But strict stayed at 0.96 and standard at 1.00 in both arms: at 520 users one L40S is at a third of its edge, while the L4 was at twice its edge. So the host pool pays only where prefill is the bottleneck. Sources: CHANGELOG Step 158 (PR 209, run 20261023-1225) and Step 240.
 -->
 
 ---
@@ -878,19 +878,19 @@ We then ran the check the simulation asked for: one L4, SGLang with a 64 GB host
 | U = 520, baseline | 0.162 | 0.783 | 0.294 | 0.958 |
 | U = 520, offload | 0.289 | 0.799 | 0.304 | 0.954 |
 
-<p class="small">1 seed, noise 0.02 to 0.05, 0 failed requests. Host hits are counted in cached tokens. Not tested: more seeds, the LMCache backend.</p>
+<p class="small">1 seed, noise 0.02 to 0.05, 0 failed requests. Host hits are counted in cached tokens. One L40S, 3 seeds, 40k-token GPU pool, 11 GiB host, U 520: hit 0.05 to 0.14, strict 0.97 both, standard 1.00. LMCache 0.5.0: version incompatible with vLLM 0.30, not measured.</p>
 
 > The prefix hit rises 11.5 to 12.7 points at both loads; attainment stays inside noise, so no pass claim
 
 <!--
-We repeated the host-offload check with vLLM 0.30 native offload, on one L4, FP8 KV cache, a 64 GiB host pool. It works with no error, and the host hits show up in cached tokens, so our prefix-hit metric sees them. At 320 users the prefix hit goes from 0.233 to 0.348, and at 520 users from 0.162 to 0.289, so a stable gain of 11.5 and 12.7 points, close to SGLang HiCache on the previous slide. But the attainment moves are inside the noise: standard 0.904 to 0.915 and 0.783 to 0.799, strict and relaxed the same. More cache hits did not become a lower first-token latency here, because the prefill saved is small next to queueing at this load. One seed each; we did not test the LMCache backend or more seeds, so we claim no pass. Sources: CHANGELOG steps 169 and 170.
+We repeated the host-offload check with vLLM 0.30 native offload, on one L4, FP8 KV cache, a 64 GiB host pool. It works with no error, and the host hits show up in cached tokens, so our prefix-hit metric sees them. At 320 users the prefix hit goes from 0.233 to 0.348, and at 520 users from 0.162 to 0.289, so a stable gain of 11.5 and 12.7 points, close to SGLang HiCache on the previous slide. But the attainment moves are inside the noise: standard 0.904 to 0.915 and 0.783 to 0.799, strict and relaxed the same. More cache hits did not become a lower first-token latency here, because the prefill saved is small next to queueing at this load. One seed each, so on the L4 we claim no pass. On one L40S we repeated it with three seeds, a GPU pool capped at 40 thousand tokens and an 11 GiB host tier at 520 users: the hit rose from 0.05 to 0.14, and strict 0.97 and standard 1.00 did not move, the same as with the prefix cache switched off, because that GPU has headroom at this load. The LMCache backend did not start: LMCache 0.5.0 does not load with vLLM 0.30 and torch 2.13, so we report it as not measured. Sources: CHANGELOG steps 169, 170 and 240.
 -->
 
 ---
 
 ###### KV cache offload
 
-# Simulation, and what the HPC Lab would test
+# Simulation, and what the L40S box measured
 
 <div class="cols">
 <div class="card cream big">
@@ -904,19 +904,19 @@ We repeated the host-offload check with vLLM 0.30 native offload, on one L4, FP8
 </div>
 <div class="card sage big">
 
-### What a bigger node would test
+### Measured on 1 and 2 × L40S
 
-- GPUs where the KV really overflows (L40S, H100), 3 seeds, longer warm-up
-- Done since: vLLM host offload on L4, TensorRT-LLM on L40S and L4, Dynamo on 2 × A100
-- Still open: LMCache, a KV pool shared over NVLink, prefill/decode split (NIXL fails on Modal), 3 seeds
+- Host tier 4× the GPU pool, 3 seeds: hit 5 to 15 %, SLO unchanged at a third of the edge
+- 2 replicas, U 3,223, 1 seed: cache-aware 0.948, length 0.925, round robin 0.920, sticky 0.910; sticky hit 6.5 to 11.9 %
+- Still open: LMCache (version clash), a pool shared over NVLink, prefill/decode split
 
 </div>
 </div>
 
-> Offload and sticky routing are two answers to one problem: a user comes back after the GPU forgot
+> More cache hits are not more users: sticky routing doubled the hit and scored lowest; balance decides
 
 <!--
-Beyond the single-GPU check, the simulation predicts the following. On one L4 in steady state, a 64 GB pool cuts prefill work by 20 to 24 percent and 128 GB by 25 to 32 percent; PCIe reload is not the problem, even ten times slower changes little. On two L4, a shared pool is a substitute for sticky routing, not an addition: round robin gives 17.9 percent hit, sticky routing 30.6, a shared 64 GB pool 40.5. The assumptions matter: our generator re-sends the history verbatim and has no shared system prompt or shared documents, and the 3 microseconds per token reload cost is an estimate. With a node of bigger GPUs from the HPC Lab we would test offload where the KV truly overflows, with three seeds and a longer warm-up, compare the frameworks, and test a pool shared over NVLink. Source: docs/notes/20 sections 3 and 4, docs/plan/deliverables.md.
+Beyond the single-GPU check, the simulation predicts the following. On one L4 in steady state, a 64 GB pool cuts prefill work by 20 to 24 percent and 128 GB by 25 to 32 percent; PCIe reload is not the problem, even ten times slower changes little. On two L4, a shared pool is a substitute for sticky routing, not an addition: round robin gives 17.9 percent hit, sticky routing 30.6, a shared 64 GB pool 40.5. The assumptions matter: our generator re-sends the history verbatim and has no shared system prompt or shared documents, and the 3 microseconds per token reload cost is an estimate. On the two-L40S box we then measured both answers. The host tier, with three seeds, tripled the hit but changed no latency share at a load the GPU handles easily. Routing, with one seed and four routers on two SGLang replicas at 3,223 users: sticky routing nearly doubles the hit over round robin, 6.5 to 11.9 percent, yet scores lowest, 0.910 against 0.920. SGLang's cache-aware router gets the same hit and keeps both queues even, and it is best at 0.948; length routing is 0.925, but its long-prompt replica alone falls to 0.70. So reuse only helps together with balance, as the Dynamo router showed on two A100. Gaps of one to three points are inside single-run noise. Still open: LMCache, which did not start with our vLLM version, a pool shared over NVLink, and the prefill/decode split. Sources: docs/notes/20 sections 3 and 4, CHANGELOG steps 240 and 241.
 -->
 
 ---
@@ -1359,7 +1359,7 @@ Routing long and short prompts apart gave 2.5 to 2.8 × on two GPUs
 
 ### 3 · A technique needs its workload
 
-Prefix cache +9 points, offload only with a big host pool; split, TP and MoE failed on L4
+Prefix cache +9 points on L4, +2 to 4 on L40S; offload only with a big pool on a busy GPU; split, TP and MoE failed
 
 </div>
 
@@ -1368,7 +1368,7 @@ Prefix cache +9 points, offload only with a big host pool; split, TP and MoE fai
 
 ### The limits
 
-- L4 only; the cost is a list-price estimate
+- Mostly L4, L40S at the end; the cost is a list-price estimate
 - Simulated users, think time modelled from BurstGPT
 - BurstGPT timestamps are whole seconds
 - Synthetic prompt structure: no shared system prompt
@@ -1380,7 +1380,7 @@ Prefix cache +9 points, offload only with a big host pool; split, TP and MoE fai
 </div>
 
 <!--
-Three lessons. One: measure, do not trust the datasheet. The paper model was 17 to 20 times too optimistic on the L4 because prefill and the queue are missing from Little's law. Two: prefill sets the user count. Routing long and short prompts to different replicas gave 2.5 to 2.8 times the one-GPU edge on two GPUs, which no extra hardware would have done. Three: a technique is only as good as the workload it meets. The prefix cache gives nine points at a 15 percent hit; offload needs a host pool several times the GPU pool; prefill and decode split, tensor parallel and the MoE failed on L4 and PCIe. And the limits, honestly: we only used L4; users are simulated and their think time is modelled from BurstGPT, whose timestamps are whole seconds; our prompts have a synthetic structure with no shared system prompt; many results are one seed; the dollar numbers are estimates; and on AWS cases B and H did not meet their gates.
+Three lessons. One: measure, do not trust the datasheet. The paper model was 17 to 20 times too optimistic on the L4 because prefill and the queue are missing from Little's law. Two: prefill sets the user count. Routing long and short prompts to different replicas gave 2.5 to 2.8 times the one-GPU edge on two GPUs, which no extra hardware would have done. Three: a technique is only as good as the workload it meets. The prefix cache gives nine points at a 15 percent hit on one L4 with one seed, and two to four points on an L40S with three seeds; offload needs a host pool several times the GPU pool, and even then it lifts latency only on a GPU that is short of prefill; prefill and decode split, tensor parallel and the MoE failed on L4 and PCIe. And the limits, honestly: we used mostly L4, with L40S runs at the end; users are simulated and their think time is modelled from BurstGPT, whose timestamps are whole seconds; our prompts have a synthetic structure with no shared system prompt; many results are one seed; the dollar numbers are estimates; and on AWS cases B and H did not meet their gates.
 -->
 
 ---
@@ -1399,8 +1399,8 @@ Three lessons. One: measure, do not trust the datasheet. The paper model was 17 
 
 ### With more GPU time (HPC Lab)
 
-- KV offload where the KV overflows: 3 seeds, longer warm-up
-- Prefill/decode split with real fast links (NIXL fails on Modal), LMCache, 3 seeds on every engine run
+- KV offload on a GPU at its edge, 3 seeds (done on L40S with headroom: hit up, SLO flat)
+- Prefill/decode split with real fast links (NIXL fails on Modal), LMCache with a compatible version, 3 seeds on every engine run
 - AWS cases B and H again with a warm snapshot, and a final run through the gateway
 
 </div>
@@ -1409,7 +1409,7 @@ Three lessons. One: measure, do not trust the datasheet. The paper model was 17 
 > One L4 holds about 225 users at the standard tier, and a serverless endpoint serves them
 
 <!--
-So, how many users can one L4 serve? About 225 at the standard latency tier, FP8 weights and KV cache, three seeds, borderline. Two L4 with length-aware routing serve 640, about 320 per GPU. The strict tier is never met, because 29 percent of prompts need more than half a second of prefill, so a real service should define its tiers per prompt length class. And we built the endpoint that serves them: a gateway with fair share, a scaler that goes to zero, a batch API, and a GPU snapshot that cuts the start to seconds. With more GPU time, from a node at the HPC Lab, we would run the KV offload check with three seeds where the KV truly overflows, test prefill and decode split over fast links, compare TensorRT-LLM with vLLM and SGLang, and rerun the AWS cases B and H with a warm snapshot.
+So, how many users can one L4 serve? About 225 at the standard latency tier, FP8 weights and KV cache, three seeds, borderline. Two L4 with length-aware routing serve 640, about 320 per GPU. The strict tier is never met, because 29 percent of prompts need more than half a second of prefill, so a real service should define its tiers per prompt length class. And we built the endpoint that serves them: a gateway with fair share, a scaler that goes to zero, a batch API, and a GPU snapshot that cuts the start to seconds. With more GPU time, from a node at the HPC Lab, we would run the KV offload check with three seeds on a GPU at its edge, since on an L40S with headroom it raised the hit but not the latency share, test prefill and decode split over fast links, compare TensorRT-LLM with vLLM and SGLang, and rerun the AWS cases B and H with a warm snapshot.
 -->
 
 ---
