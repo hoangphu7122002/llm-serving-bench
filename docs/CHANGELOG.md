@@ -2302,3 +2302,10 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **44b replicas:** holds **950** (0.922, strict 0.532); 1000 → 0.888, 1200 → 0.867, 1600 → 0.531. 4B 40b = 3223.
 - **Read:** with KV room the MoE does 2.6–4.4× its 2 × L4 result (< 160), replicas beat TP again (950 vs 700), but it serves only 29–41 % of the 4B's users on the same GPUs; the strict tier falls first. No quality comparison.
 - **Docs:** report Ch6 §moe + Ch10, mini-project slide 26 text and notes, VI/EN video script slide 26.
+
+## Step 246 — slides: one picture + one line per slide; one presenter's voice (2026-11-29)
+
+- **Why:** the presenter records alone and found the text-heavy slides hard to explain.
+- **#307 mini-project:** 16 text slides (3, 4, 11, 12, 14, 18, 23, 27, 29, 30, 37, 41, 42, 44, 46, 47) → one chart/diagram or number tiles + the red takeaway; new charts in `make_mini_figures.py` from repo data; removed text kept in the notes.
+- **#308 seminar:** 17 slides (7–9, 11, 13–15, 18–25, 30, 31) → paper figures with a source line (DeepSeek-V2, Mistral 7B, H2O, SnapKV, MagicPIG; `figures/web/SOURCES.md`) or own diagrams (`make_seminar_figures.py`). DeepSeek-V2 and H2O figures are arXiv-licence: redraw before any public release.
+- **VI scripts:** one presenter — "em" in both (#306 and this PR); no "chúng em", "chúng tôi" or "nhóm" for the presenter.
