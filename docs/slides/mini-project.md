@@ -775,6 +775,8 @@ Beyond the single-GPU check, the simulation predicts the following. On one L4 in
 
 # The endpoint as built: laptop version
 
+<style scoped>figure img { max-height: 560px; width: auto; }</style>
+
 <figure>
 <img src="../serve/figures/serve-stack-color.png" alt="Laptop stack in Docker Compose: apps call the gateway, which takes a slot or waits in Redis and streams from the Modal app llmep-llm-short (0 to 4 L4 replicas) or a fake engine; Prometheus alerts Alertmanager, which posts to the scaler; the Batch API puts files in S3 and tasks in SQS on LocalStack, and a batch worker calls the gateway at batch priority" width="1220">
 </figure>
@@ -941,6 +943,8 @@ During a start the user must not see a broken service. We chose one rule with th
 
 # Batch API and workers
 
+<style scoped>figure img { max-height: 560px; width: auto; }</style>
+
 <figure>
 <img src="../serve/figures/serve-batch-color.png" alt="Batch flow on AWS: the batch job calls llmep-batch-api, which puts the file in S3 and one task per line on SQS llmep-batch-tasks; SQS starts llmep-worker, which calls llmep-gateway at batch priority and writes the result to S3 and the count to DynamoDB llmep-batches; after 6 tries a task goes to the DLQ, a CloudWatch alarm and SNS e-mail the operator; EventBridge runs llmep-sweeper every 5 minutes" width="1020">
 </figure>
@@ -956,6 +960,8 @@ This is the batch path as Terraform builds it on AWS. The Batch API Lambda takes
 ###### Endpoint
 
 # The same system on AWS
+
+<style scoped>figure img { max-height: 560px; width: auto; }</style>
 
 <figure>
 <img src="../serve/figures/serve-aws-color.png" alt="AWS layout in ap-southeast-1 without a VPC, 55 llmep resources: apps call the llmep-gateway Function URL, which takes a slot in DynamoDB llmep-admission and streams from the Modal app llmep-llm-short (0 to 4 L4 replicas); EventBridge runs llmep-scaler every minute, which reads the Modal token from Parameter Store and sets min_containers; batch jobs call llmep-batch-api, which writes S3 and llmep-batches and queues tasks on SQS; SQS starts llmep-worker; a DLQ alarm e-mails the operator through SNS; llmep-sweeper runs every 5 minutes; an EC2 GPU pool and the llm-long, embed and vlm apps are not built" width="1080">
