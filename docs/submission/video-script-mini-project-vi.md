@@ -70,7 +70,7 @@ Deck: `docs/slides/mini-project.md` (speaker notes, origin/main). Tổng thời 
 
 [~30s]
 
-Xin chào các thầy cô và các bạn. Hôm nay chúng em trình bày mini-project: một GPU rẻ phục vụ được bao nhiêu người dùng mà độ trễ vẫn ổn. Một công ty đưa chúng em mô hình Qwen3-4B-Instruct-2507 và hai đến bốn GPU NVIDIA L4. Chúng em trả lời bằng trace thật, một mô hình trên giấy, và các phép đo trên GPU thật. Sau đó chúng em xây luôn endpoint.
+Xin chào các thầy cô và các bạn. Hôm nay em trình bày mini-project: một GPU rẻ phục vụ được bao nhiêu người dùng mà độ trễ vẫn ổn. Một công ty đưa em mô hình Qwen3-4B-Instruct-2507 và hai đến bốn GPU NVIDIA L4. Em trả lời bằng trace thật, một mô hình trên giấy, và các phép đo trên GPU thật. Sau đó em xây luôn endpoint.
 
 ## Slide 2 — Bài toán và kịch bản
 
@@ -82,19 +82,19 @@ Rồi, trước hết là bài toán. Một công ty muốn có trợ lý nội 
 
 [~50s]
 
-Vậy độ trễ được đo thế nào? Mỗi request có hai con số. TTFT, thời gian tới token đầu, là thời gian người dùng chờ trước khi câu trả lời bắt đầu. TPOT, thời gian cho mỗi token đầu ra, cho biết câu trả lời chảy mượt hay giật. Từ đó có ba mức. Mức strict là nửa giây và 30 mili giây. Mức standard là một giây và 50 mili giây. Đây là mức chúng em cam kết, vì quá một giây thì mạch suy nghĩ của người dùng bị đứt. Mức relaxed là hai giây và 100 mili giây. Một mức được coi là đạt khi ít nhất 90 phần trăm request thỏa cả hai giới hạn.
+Vậy độ trễ được đo thế nào? Mỗi request có hai con số. TTFT, thời gian tới token đầu, là thời gian người dùng chờ trước khi câu trả lời bắt đầu. TPOT, thời gian cho mỗi token đầu ra, cho biết câu trả lời chảy mượt hay giật. Từ đó có ba mức. Mức strict là nửa giây và 30 mili giây. Mức standard là một giây và 50 mili giây. Đây là mức em cam kết, vì quá một giây thì mạch suy nghĩ của người dùng bị đứt. Mức relaxed là hai giây và 100 mili giây. Một mức được coi là đạt khi ít nhất 90 phần trăm request thỏa cả hai giới hạn.
 
 ## Slide 4 — 49,1 M request và 4V
 
 [~35s]
 
-Giờ đến dữ liệu. Chúng em dùng ba trace công khai. Cộng lại là 49,1 triệu request và 93 tỷ token, nằm trong một file Parquet 353 MB. Nhìn theo 4V: prompt trung vị nằm giữa 340 và 1.930 token, nhưng cái đuôi dài tới 126 nghìn. Về velocity, giờ bận nhất gấp 1,7 đến 19,9 lần mức trung bình. Về veracity, trace chỉ có số token và thời điểm, không có nội dung và không có thời gian suy nghĩ của người dùng, nên phần đó chúng em phải mô hình hóa.
+Giờ đến dữ liệu. Em dùng ba trace công khai. Cộng lại là 49,1 triệu request và 93 tỷ token, nằm trong một file Parquet 353 MB. Nhìn theo 4V: prompt trung vị nằm giữa 340 và 1.930 token, nhưng cái đuôi dài tới 126 nghìn. Về velocity, giờ bận nhất gấp 1,7 đến 19,9 lần mức trung bình. Về veracity, trace chỉ có số token và thời điểm, không có nội dung và không có thời gian suy nghĩ của người dùng, nên phần đó em phải mô hình hóa.
 
 ## Slide 5 — Phân bố độ dài prompt
 
 [~30s]
 
-Đây là phân bố độ dài prompt. Các thầy cô nhìn đường nét đứt: đó là mốc 3.000 token. Phần lớn prompt ngắn, nhưng đường cong nào cũng có đuôi dài. Trên L4, một prompt 3.000 token cần hơn nửa giây chỉ để đọc xong. Khoảng 29 phần trăm prompt trong bộ tạo tải của chúng em dài như vậy. Vì thế mức strict sẽ không bao giờ đạt.
+Đây là phân bố độ dài prompt. Các thầy cô nhìn đường nét đứt: đó là mốc 3.000 token. Phần lớn prompt ngắn, nhưng đường cong nào cũng có đuôi dài. Trên L4, một prompt 3.000 token cần hơn nửa giây chỉ để đọc xong. Khoảng 29 phần trăm prompt trong bộ tạo tải của em dài như vậy. Vì thế mức strict sẽ không bao giờ đạt.
 
 ## Slide 6 — Lượt đến: dồn cục và giờ cao điểm
 
@@ -106,7 +106,7 @@ Request đến theo từng đợt, không phải Poisson. Hệ số giờ cao đ
 
 [~25s]
 
-Để nói về 49 triệu request, chúng em gán nhãn bằng một quy tắc cố định. Azure code là code. Prompt từ 2.048 token trở lên với câu trả lời tối đa 100 token là RAG. Phần còn lại là chat. Kết quả là 57,4 phần trăm chat, 8,4 phần trăm RAG và 34,2 phần trăm code.
+Để nói về 49 triệu request, em gán nhãn bằng một quy tắc cố định. Azure code là code. Prompt từ 2.048 token trở lên với câu trả lời tối đa 100 token là RAG. Phần còn lại là chat. Kết quả là 57,4 phần trăm chat, 8,4 phần trăm RAG và 34,2 phần trăm code.
 
 ## Slide 8 — Prefill hay decode: theo token, theo thời gian GPU
 
@@ -119,7 +119,7 @@ Cái này hơi bất ngờ. Tính theo token, loại nào cũng nặng về pref
 [~15s]
 [bỏ qua hoặc 10 s]
 
-Cùng ba truy vấn, ba công cụ, kết quả giống hệt nhau. DuckDB thắng ở các truy vấn group-by, 0,28 và 0,33 giây. Polars nhanh nhất ở percentile, 3,0 giây. Nên chúng em dùng DuckDB và Polars, không dùng Spark.
+Cùng ba truy vấn, ba công cụ, kết quả giống hệt nhau. DuckDB thắng ở các truy vấn group-by, 0,28 và 0,33 giây. Polars nhanh nhất ở percentile, 3,0 giây. Nên em dùng DuckDB và Polars, không dùng Spark.
 
 ## Slide 10 — Roofline của L4: prefill và decode
 
@@ -131,7 +131,7 @@ Giờ qua mô hình trên giấy. Roofline cho biết cái gì giới hạn mộ
 
 [~30s]
 
-Hai công thức giải thích gần hết chuyện bộ nhớ. Với Qwen3-4B, KV cache là 144 KiB mỗi token ở bf16 và 72 KiB ở FP8. Trọng số là 8 GB ở bf16 và 4 GB ở FP8. Sàn của decode là 27,4 mili giây ở bf16 và 13,8 ở FP8. Chúng em đo được 33,9 và 21,6, khá gần sàn. Prefill thì tệ hơn: datasheet nói 0,033 mili giây mỗi token, đo thật là 0,197.
+Hai công thức giải thích gần hết chuyện bộ nhớ. Với Qwen3-4B, KV cache là 144 KiB mỗi token ở bf16 và 72 KiB ở FP8. Trọng số là 8 GB ở bf16 và 4 GB ở FP8. Sàn của decode là 27,4 mili giây ở bf16 và 13,8 ở FP8. Em đo được 33,9 và 21,6, khá gần sàn. Prefill thì tệ hơn: datasheet nói 0,033 mili giây mỗi token, đo thật là 0,197.
 
 ## Slide 12 — Định luật Little: từ request ra người dùng
 
@@ -149,7 +149,7 @@ Vậy con số đã đi đâu? Các thầy cô đọc từ trái sang phải. B�
 
 [~35s]
 
-Rồi, giờ đến một GPU. Chúng em thử từng kỹ thuật trên một L4 với cùng tải. FP8 cho trọng số và KV cache là cái lớn nhất: ở concurrency tám, tỷ lệ đạt standard tăng từ 0,62 lên 0,92. Prefix cache đáng giá 9 điểm trên L4 với một seed, và 2 đến 4 điểm trên L40S với ba seed. Chunked prefill chỉ dời chỗ các lần trượt. EAGLE3 tệ nhất khi có tải, nên chúng em bỏ. Hầu hết chỉ chạy một seed.
+Rồi, giờ đến một GPU. Em thử từng kỹ thuật trên một L4 với cùng tải. FP8 cho trọng số và KV cache là cái lớn nhất: ở concurrency tám, tỷ lệ đạt standard tăng từ 0,62 lên 0,92. Prefix cache đáng giá 9 điểm trên L4 với một seed, và 2 đến 4 điểm trên L40S với ba seed. Chunked prefill chỉ dời chỗ các lần trượt. EAGLE3 tệ nhất khi có tải, nên em bỏ. Hầu hết chỉ chạy một seed.
 
 ## Slide 15 — Chunked prefill: đứng hình so với chờ token đầu
 
@@ -173,26 +173,26 @@ Prefix cache giữ lại KV của các prompt đã xử lý, để prefix lặp 
 
 [~30s]
 
-Giờ so ba engine, cùng cấu hình FP8 và cùng tải. SGLang là engine chính của chúng em: standard ở ngưỡng biên tại 225 người dùng, 0,906 cộng trừ 0,017. vLLM nhìn tốt hơn ở một seed, nhưng ba seed thì hai bên tương đương trong nhiễu. TensorRT-LLM đạt 0,667 và 0,672 với budget 256, một cấu hình sai mà chúng em phát hiện sau. Chạy lại với 2.048 nó vẫn trượt, 0,767 đến 0,789.
+Giờ so ba engine, cùng cấu hình FP8 và cùng tải. SGLang là engine chính của em: standard ở ngưỡng biên tại 225 người dùng, 0,906 cộng trừ 0,017. vLLM nhìn tốt hơn ở một seed, nhưng ba seed thì hai bên tương đương trong nhiễu. TensorRT-LLM đạt 0,667 và 0,672 với budget 256, một cấu hình sai mà em phát hiện sau. Chạy lại với 2.048 nó vẫn trượt, 0,767 đến 0,789.
 
 ## Slide 19 — TensorRT-LLM trên một L4: budget 2.048 vẫn trượt
 
 [~20s]
 [bỏ qua hoặc 10 s]
 
-TensorRT-LLM với budget 2.048 trượt ngay từ 150 người dùng, do đuôi dài của thời gian mỗi token, không phải do hàng đợi. Chúng em đoán là do budget, nên thử trên một L40S: budget từ 512 đến 4.096 đều không đổi cái đuôi đó. Vậy không phải do budget, nguyên nhân vẫn còn mở.
+TensorRT-LLM với budget 2.048 trượt ngay từ 150 người dùng, do đuôi dài của thời gian mỗi token, không phải do hàng đợi. Em đoán là do budget, nên thử trên một L40S: budget từ 512 đến 4.096 đều không đổi cái đuôi đó. Vậy không phải do budget, nguyên nhân vẫn còn mở.
 
 ## Slide 20 — Số người dùng trên mỗi L4 ở từng mức
 
 [~35s]
 
-Đây là kết quả chính của phần một GPU. Trục ngang là số người dùng, trục dọc là tỷ lệ request đạt. Chấm có thanh sai số là ba seed, đường nét đứt là vạch 0,90. Mức standard nằm sát vạch ở 225 người dùng: trung bình 0,906, nhưng trung bình trừ một độ lệch chuẩn là 0,889. Nên chúng em gọi là ở ngưỡng biên. Ở 260 thì trượt. Relaxed giữ được ở 260 và trượt khi tới 560. Strict không bao giờ đạt. Vậy một L4 phục vụ khoảng 225 người.
+Đây là kết quả chính của phần một GPU. Trục ngang là số người dùng, trục dọc là tỷ lệ request đạt. Chấm có thanh sai số là ba seed, đường nét đứt là vạch 0,90. Mức standard nằm sát vạch ở 225 người dùng: trung bình 0,906, nhưng trung bình trừ một độ lệch chuẩn là 0,889. Nên em gọi là ở ngưỡng biên. Ở 260 thì trượt. Relaxed giữ được ở 260 và trượt khi tới 560. Strict không bao giờ đạt. Vậy một L4 phục vụ khoảng 225 người.
 
 ## Slide 21 — Soak 60 phút và giới hạn công suất của L4
 
 [~25s]
 
-Một câu hỏi tự nhiên: chạy lâu thì có xuống không? Chúng em soak 60 phút ở 200 người dùng: standard 0,923, strict 0,695, relaxed 0,983, trên 2.053 request. Không có gì trôi dạt. Một phát hiện thêm: L4 bị giới hạn công suất trong 85 phần trăm số mẫu, nên các ngưỡng của chúng em đã gồm giới hạn này.
+Một câu hỏi tự nhiên: chạy lâu thì có xuống không? Em soak 60 phút ở 200 người dùng: standard 0,923, strict 0,695, relaxed 0,983, trên 2.053 request. Không có gì trôi dạt. Một phát hiện thêm: L4 bị giới hạn công suất trong 85 phần trăm số mẫu, nên các ngưỡng của em đã gồm giới hạn này.
 
 ## Slide 22 — Định tuyến theo độ dài và mở rộng
 
@@ -217,7 +217,7 @@ Cũng có những thứ nghe hay nhưng thất bại. Ba cách bố trí đã th
 
 [~50s]
 
-Cuối cùng chúng em có hai L40S trên một máy, nối với nhau chỉ bằng PCIe. Một GPU ở đó khớp với L40S trên Modal trong phạm vi 0,02 cho cả ba engine. Hai replica với router theo độ dài giữ được 3.223 người dùng với SGLang và 3.548 với vLLM, gấp 2,2 đến 2,5 lần một GPU. Còn tensor parallel 2 chỉ giữ được 1.702. Cái này hơi bất ngờ, nên chúng em đã đo lý do. Mỗi lần all-reduce đều đi qua bộ nhớ host, tốn khoảng 15 phần trăm một bước decode, và thêm 9 mili giây ở mỗi bước có một chunk prefill. TensorRT-LLM với hai replica trượt ở mọi mức, luôn là do thời gian mỗi token. Mỗi cấu hình chỉ một seed.
+Cuối cùng em có hai L40S trên một máy, nối với nhau chỉ bằng PCIe. Một GPU ở đó khớp với L40S trên Modal trong phạm vi 0,02 cho cả ba engine. Hai replica với router theo độ dài giữ được 3.223 người dùng với SGLang và 3.548 với vLLM, gấp 2,2 đến 2,5 lần một GPU. Còn tensor parallel 2 chỉ giữ được 1.702. Cái này hơi bất ngờ, nên em đã đo lý do. Mỗi lần all-reduce đều đi qua bộ nhớ host, tốn khoảng 15 phần trăm một bước decode, và thêm 9 mili giây ở mỗi bước có một chunk prefill. TensorRT-LLM với hai replica trượt ở mọi mức, luôn là do thời gian mỗi token. Mỗi cấu hình chỉ một seed.
 
 ## Slide 26 — MoE 30B và chi phí của multi-LoRA
 
@@ -236,26 +236,26 @@ Giờ qua offload. Offload giữ KV bị đẩy ra trong bộ nhớ host. Lần 
 
 [~40s]
 
-Vậy chúng em chạy phép kiểm tra mà mô phỏng yêu cầu, với host pool 64 GB trên L4. Ở 520 người dùng, hit tăng từ 16,0 lên 29,2 phần trăm, nằm trong dự đoán, và tỷ lệ đạt standard tăng từ 0,582 lên 0,770, một seed. Trên một L40S, ba seed, host pool gấp bốn lần pool GPU, hit tăng từ 5 lên 15 phần trăm, nhưng SLO không nhúc nhích: GPU đó mới ở một phần ba ngưỡng, còn L4 ở gấp đôi ngưỡng. Vậy offload chỉ có lợi khi prefill là nút thắt.
+Vậy em chạy phép kiểm tra mà mô phỏng yêu cầu, với host pool 64 GB trên L4. Ở 520 người dùng, hit tăng từ 16,0 lên 29,2 phần trăm, nằm trong dự đoán, và tỷ lệ đạt standard tăng từ 0,582 lên 0,770, một seed. Trên một L40S, ba seed, host pool gấp bốn lần pool GPU, hit tăng từ 5 lên 15 phần trăm, nhưng SLO không nhúc nhích: GPU đó mới ở một phần ba ngưỡng, còn L4 ở gấp đôi ngưỡng. Vậy offload chỉ có lợi khi prefill là nút thắt.
 
 ## Slide 29 — vLLM host offload: nhiều cache hit hơn, SLO không tăng
 
 [~20s]
 
-Với vLLM offload trên L4, prefix hit tăng từ 0,233 lên 0,348 ở 320 người dùng, nhưng tỷ lệ đạt vẫn nằm trong nhiễu. Trên L40S với ba seed cũng vậy: hit từ 0,05 lên 0,14, SLO không đổi. LMCache không chạy được với bản vLLM của chúng em, nên không có số đo.
+Với vLLM offload trên L4, prefix hit tăng từ 0,233 lên 0,348 ở 320 người dùng, nhưng tỷ lệ đạt vẫn nằm trong nhiễu. Trên L40S với ba seed cũng vậy: hit từ 0,05 lên 0,14, SLO không đổi. LMCache không chạy được với bản vLLM của em, nên không có số đo.
 
 ## Slide 30 — Mô phỏng, và những gì máy L40S đã đo được
 
 [~15s]
 [bỏ qua hoặc 10 s]
 
-Trên hai L40S, chúng em đo định tuyến, một seed, ở 3.223 người dùng. Sticky routing tăng hit gần gấp đôi nhưng điểm thấp nhất, 0,910; router cache-aware của SGLang tốt nhất, 0,948. Nhiều cache hit hơn không có nghĩa là nhiều người dùng hơn: cân bằng tải mới quyết định.
+Trên hai L40S, em đo định tuyến, một seed, ở 3.223 người dùng. Sticky routing tăng hit gần gấp đôi nhưng điểm thấp nhất, 0,910; router cache-aware của SGLang tốt nhất, 0,948. Nhiều cache hit hơn không có nghĩa là nhiều người dùng hơn: cân bằng tải mới quyết định.
 
 ## Slide 31 — Endpoint đã xây: bản chạy trên laptop
 
 [~30s]
 
-Rồi, giờ đến phần xây hệ thống. Người dùng gọi một URL kiểu OpenAI trên một gateway. Gateway kiểm tra key của phòng ban, áp dụng giới hạn chia đều, lấy một slot, rồi chuyển tiếp luồng token. Pool là SGLang trên một L4 cho mỗi replica trên Modal, từ không đến bốn replica, dùng GPU snapshot để khởi động nhanh. Gateway là code do chính chúng em viết.
+Rồi, giờ đến phần xây hệ thống. Người dùng gọi một URL kiểu OpenAI trên một gateway. Gateway kiểm tra key của phòng ban, áp dụng giới hạn chia đều, lấy một slot, rồi chuyển tiếp luồng token. Pool là SGLang trên một L4 cho mỗi replica trên Modal, từ không đến bốn replica, dùng GPU snapshot để khởi động nhanh. Gateway là code do chính em viết.
 
 ## Slide 32 — Hàng đợi và quá tải
 
@@ -318,13 +318,13 @@ Embedding truy vấn đã được đo. Lập chỉ mục hàng loạt trên GPU
 
 [~25s]
 
-Chúng em chạy chín bài kiểm tra, từ A đến I, trên L4 thật. Một cold start trả lời chat đầu tiên sau 60 giây. Quá tải đưa dung lượng từ 8 lên 16 slot. Khi rảnh, hệ thống về lại không. Bài H tìm ra một lỗi thật: chỉ 20 trên 200 task batch hoàn thành. Sau khi sửa, 200 trên 200 trong 28 giây.
+Em chạy chín bài kiểm tra, từ A đến I, trên L4 thật. Một cold start trả lời chat đầu tiên sau 60 giây. Quá tải đưa dung lượng từ 8 lên 16 slot. Khi rảnh, hệ thống về lại không. Bài H tìm ra một lỗi thật: chỉ 20 trên 200 task batch hoàn thành. Sau khi sửa, 200 trên 200 trong 28 giây.
 
 ## Slide 42 — AWS: A và D đạt; B và H trượt ngưỡng
 
 [~30s]
 
-Trên AWS thì kết quả không đẹp bằng, và chúng em nói thẳng. A và D đạt. B và H trượt ngưỡng, nên chúng em không tuyên bố đạt. B: gateway không có hàng đợi, nên 71 phần trăm trong 193 chat trả về 200, còn ngưỡng là 80. H: 194 trên 200 task batch hoàn thành đúng hạn, vì worker concurrency là 2. Nghĩa là chậm, không phải sai.
+Trên AWS thì kết quả không đẹp bằng, và em nói thẳng. A và D đạt. B và H trượt ngưỡng, nên em không tuyên bố đạt. B: gateway không có hàng đợi, nên 71 phần trăm trong 193 chat trả về 200, còn ngưỡng là 80. H: 194 trên 200 task batch hoàn thành đúng hạn, vì worker concurrency là 2. Nghĩa là chậm, không phải sai.
 
 ## Slide 43 — SLO qua gateway, trên một L4 thật
 
@@ -354,7 +354,7 @@ Rồi, tới phần kết. Ba bài học. Một: hãy đo, đừng tin datasheet
 
 [~35s]
 
-Vậy câu trả lời là gì? Một L4 phục vụ được khoảng 225 người ở mức standard, ba seed, ở ngưỡng biên. Hai L4 với định tuyến theo độ dài phục vụ 640, khoảng 320 mỗi GPU. Mức strict không bao giờ đạt, nên các mức nên phụ thuộc vào độ dài prompt. Chúng em cũng xây endpoint: gateway chia đều, scaler về không, batch API, và snapshot. Nếu có thêm thời gian GPU, chúng em sẽ chạy lại offload với ba seed trên một GPU sát ngưỡng, vì trên L40S còn dư sức, nó chỉ làm tăng hit.
+Vậy câu trả lời là gì? Một L4 phục vụ được khoảng 225 người ở mức standard, ba seed, ở ngưỡng biên. Hai L4 với định tuyến theo độ dài phục vụ 640, khoảng 320 mỗi GPU. Mức strict không bao giờ đạt, nên các mức nên phụ thuộc vào độ dài prompt. Em cũng xây endpoint: gateway chia đều, scaler về không, batch API, và snapshot. Nếu có thêm thời gian GPU, em sẽ chạy lại offload với ba seed trên một GPU sát ngưỡng, vì trên L40S còn dư sức, nó chỉ làm tăng hit.
 
 ## Slide 48 — Câu hỏi
 
