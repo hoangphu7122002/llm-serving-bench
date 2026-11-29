@@ -224,7 +224,7 @@ At the end we got two L40S on one machine, linked only by PCIe. One GPU there ma
 [~10s]
 [skip or 10 s]
 
-A 30B mixture-of-experts model on two L4 fails the standard tier at 160 users, 0.669. Multi-LoRA with 16 adapters costs about 3 points at 225 users.
+A 30B mixture-of-experts model on two L4 fails the standard tier at 160 users, 0.669. On two L40S it holds 700 users with tensor parallel and 950 with two replicas, against 1,702 and 3,223 for the 4B. Multi-LoRA with 16 adapters costs about 3 points at 225 users.
 
 ## Slide 27 — Offload with an 8 GB host pool: no gain
 
