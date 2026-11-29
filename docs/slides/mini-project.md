@@ -70,30 +70,15 @@ The scenario is simple and realistic. A company wants an internal assistant for 
 
 # The three latency targets
 
-<div class="stats">
-<div class="stat red">
-<p class="label">Strict</p>
-<p class="fig">0.5 s</p>
-<p class="reading">to the first token, then 30 ms per token. Feels live, like a search box</p>
-</div>
-<div class="stat cream">
-<p class="label">Standard</p>
-<p class="fig">1 s</p>
-<p class="reading">then 50 ms per token. The user's train of thought is not broken: the promise we make</p>
-</div>
-<div class="stat blue">
-<p class="label">Relaxed</p>
-<p class="fig">2 s</p>
-<p class="reading">then 100 ms per token. Noticeable but acceptable: the fallback tier</p>
-</div>
-</div>
-
-TTFT is the time to first token; TPOT is the time per output token. RAG and code requests get twice the TTFT limit.
+<figure>
+<img src="../report/figures/fig-ch01-slo-tiers.png" alt="Three nested boxes of TTFT against TPOT: strict 0.5 s and 30 ms, standard 1 s and 50 ms, relaxed 2 s and 100 ms; for rag and code the TTFT limits are doubled. A request with the mean prompt of 2,004 tokens sits inside strict, one with 7,686 tokens misses strict" width="930">
+<figcaption>TTFT = time to first token, TPOT = time per output token. Tiers from configs/slo.yaml; report figure fig-ch01-slo-tiers</figcaption>
+</figure>
 
 > A tier passes when at least 90 % of all requests meet both of its limits
 
 <!--
-We judge a service with two numbers per request. TTFT, the time to first token, is how long the user waits before the answer starts. TPOT, the time per output token, is how smooth the stream is once it started. Three tiers combine them. Strict is half a second and 30 milliseconds. Standard is one second and 50 milliseconds, and it is the tier we promise, because one second is the classic limit where a user's flow of thought is not broken. Relaxed is two seconds and 100 milliseconds and is the fallback. For RAG and code requests the first-token limit is doubled. A tier passes when at least 90 percent of all requests meet both limits; failed requests count as misses. Source: configs/slo.yaml.
+We judge a service with two numbers per request. TTFT, the time to first token, is how long the user waits before the answer starts. TPOT, the time per output token, is how smooth the stream is once it started. Three tiers combine them. Strict is half a second and 30 milliseconds. Standard is one second and 50 milliseconds, and it is the tier we promise, because one second is the classic limit where a user's flow of thought is not broken. Relaxed is two seconds and 100 milliseconds and is the fallback. Strict feels live, like a search box; relaxed is noticeable but acceptable. For RAG and code requests the first-token limit is doubled, the right panel. The circle is one request with the mean prompt of 2,004 tokens on an empty L4, the square one with a prompt of 7,686 tokens: the long prompt misses the strict tier even on an idle GPU. A tier passes when at least 90 percent of all requests meet both limits; failed requests count as misses. Source: configs/slo.yaml, report figure fig-ch01-slo-tiers.
 -->
 
 ---
@@ -102,47 +87,15 @@ We judge a service with two numbers per request. TTFT, the time to first token, 
 
 # 49.1 M requests and the 4V
 
-<div class="cards">
-<div class="card cream">
-
-### Volume
-
-49.1 M requests, 93 B tokens, 353 MB Parquet
-
-</div>
-<div class="card sage">
-
-### Variety
-
-Prompt median 340 to 1,930 tokens, p99 up to 7.7k, max 126k
-
-</div>
-<div class="card blue">
-
-### Velocity
-
-Peak hour 1.7 to 19.9 × the mean, bursty (CV above 1)
-
-</div>
-<div class="card red">
-
-### Veracity
-
-No think time, token counts only: modelled
-
-</div>
-</div>
-
-| Trace | Requests | Prompt p50 | Prompt p99 | Output p50 | Peak hour ÷ mean |
-|---|---|---|---|---|---|
-| Azure conversation | 27.3 M | 928 | 6,683 | 41 | 1.7 |
-| Azure code | 16.8 M | 1,930 | 7,685 | 8 | 3.0 |
-| BurstGPT | 5.0 M | 340 | 3,482 | 14 | 19.9 |
+<figure>
+<img src="figures/mini-4v.png" alt="Three panels per trace. Volume: 27.3 M Azure conversation, 16.8 M Azure code, 5.0 M BurstGPT requests, 49.1 M in total. Variety: prompt median 928, 1,930 and 340 tokens, p99 6.7k, 7.7k and 3.5k, BurstGPT max 126k. Velocity: peak hour 1.7, 3.0 and 19.9 times the mean, CV 1.7, 2.0 and 17.2" width="1500">
+<figcaption>Data: results/traces/lengths.csv and arrivals.csv. Veracity: token counts and timestamps only, no text, no think time</figcaption>
+</figure>
 
 > Real traffic is long-tailed and bursty, and it carries no text and no think time
 
 <!--
-We use three public traces: Azure conversation with 27.3 million requests, Azure code with 16.8 million, and BurstGPT with 5.0 million. Together that is 49.1 million requests and 93 billion tokens, stored in a 353 MB Parquet file. Volume: tens of millions of rows. Variety: the prompt median is between 340 and 1,930 tokens depending on the trace, but the tail reaches 126 thousand tokens. Velocity: the busiest hour is 1.7 to 19.9 times the mean. Veracity: the traces hold token counts and timestamps but no text and no think time, so think time has to be modelled. The next slides show each of these with one figure. Source: docs/notes/13-trace-analysis-rq1-4v.md.
+We use three public traces: Azure conversation with 27.3 million requests, Azure code with 16.8 million, and BurstGPT with 5.0 million. Together that is 49.1 million requests and 93 billion tokens, stored in a 353 MB Parquet file. Volume: tens of millions of rows. Variety: the prompt median is between 340 and 1,930 tokens depending on the trace, 928 for Azure conversation, p99 6,683, 7,685 and 3,482, and the tail reaches 126 thousand tokens. Output medians are short: 41, 8 and 14 tokens. Velocity: the busiest hour is 1.7, 3.0 and 19.9 times the mean, bursty, with an inter-arrival CV above 1. Veracity: the traces hold token counts and timestamps but no text and no think time, so think time has to be modelled. The next slides show each of these with one figure. Source: docs/notes/13-trace-analysis-rq1-4v.md.
 -->
 
 ---
@@ -341,20 +294,15 @@ The roofline shows what limits a step. The horizontal axis is how many tokens ar
 
 # Bytes per token, in bf16 and FP8
 
-Size of the KV cache per token = **layers × KV heads × head dim × 2 (K and V) × bytes per element**. Qwen3-4B: 36 × 8 × 128 × 2.
-
-| Qwen3-4B on one L4 | bf16 | FP8 |
-|---|---|---|
-| Weights | 8 GB | 4 GB |
-| KV cache per token | 144 KiB (147,456 B) | 72 KiB (73,728 B) |
-| Decode floor per step (weights ÷ 300 GB/s) | 27.4 ms | 13.8 ms |
-| Measured idle time per token | 33.9 ms | 21.6 ms |
-| Prefill per token, FP8 | | 0.033 ms datasheet, 0.197 ms measured |
+<figure>
+<img src="figures/mini-bytes.png" alt="Four panels, bf16 against FP8 for Qwen3-4B on one L4: weights 8 and 4 GB; KV cache per token 144 and 72 KiB; decode time per token, floor 27.4 and 13.8 ms against measured 33.9 and 21.6 ms; FP8 prefill per token 0.033 ms datasheet against 0.197 ms measured" width="1560">
+<figcaption>KV per token = layers × KV heads × head dim × 2 × bytes = 36 × 8 × 128 × 2 × (2 or 1). Data: docs/report/figures/data/ch05-fp8-floor.csv, ch07-kv-bytes.csv, ch04-calibration.csv</figcaption>
+</figure>
 
 > FP8 halves the bytes both ways, and the measured numbers are 1.2 to 6 × slower than the datasheet
 
 <!--
-Two formulas explain most of the memory story. The KV cache stores keys and values for every past token; its size per token is layers times KV heads times head dimension times two times bytes per element. For Qwen3-4B that is 36 layers, 8 KV heads and a head dimension of 128, so 72 KiB per token in FP8 and 144 KiB in bf16. SGLang's FP8 pool on one L4 holds 199,770 tokens, about 14.7 GB. The weights are 8 GB in bf16 and 4 GB in FP8. Decode reads all weights each step, so the floor is 27.4 milliseconds in bf16 and 13.8 in FP8 at 300 GB per second; we measured 33.9 and 21.6. Prefill is worse: the datasheet says 0.033 milliseconds per token, we measured 0.197, which is 17 percent of the FP8 peak. Sources: docs/GLOSSARY.md, docs/notes/12 sections 1 to 2, docs/notes/20.
+Two formulas explain most of the memory story. The KV cache stores keys and values for every past token; its size per token is layers times KV heads times head dimension times two times bytes per element. For Qwen3-4B that is 36 layers, 8 KV heads and a head dimension of 128, so 72 KiB per token in FP8 and 144 KiB in bf16, exactly 73,728 and 147,456 bytes. SGLang's FP8 pool on one L4 holds 199,770 tokens, about 14.7 GB. The weights are 8 GB in bf16 and 4 GB in FP8. Decode reads all weights each step, so the floor is 27.4 milliseconds in bf16 and 13.8 in FP8 at 300 GB per second; we measured 33.9 and 21.6. Prefill is worse: the datasheet says 0.033 milliseconds per token, we measured 0.197, which is 17 percent of the FP8 peak. Sources: docs/GLOSSARY.md, docs/notes/12 sections 1 to 2, docs/notes/20.
 -->
 
 ---
@@ -363,42 +311,15 @@ Two formulas explain most of the memory story. The KV cache stores keys and valu
 
 # Little's law: from requests to users
 
-<div class="cols fixed" style="--left:760px">
-<div class="col">
-
-<div class="card cream big">
-
-### The formula
-
-**users = concurrency × (think time + response time) ÷ response time**
-
-A user only occupies the GPU while waiting for an answer
-
-</div>
-<div class="card sage roomy">
-
-### One worked number
-
-30 requests in flight × (30 s thinking + 10 s waiting) ÷ 10 s = **120 users**
-
-</div>
-
-</div>
-<div class="col-tight">
-
-| Standard-tier users on one L4, FP8 | Strict | Standard | Relaxed |
-|---|---|---|---|
-| Paper model, datasheet | 3,907 | 5,301 | 5,933 |
-| Little's law on measured concurrency | ~219 | ~498 | ~1,297 |
-| Measured | never | ~225 | holds at 260 |
-
-</div>
-</div>
+<figure>
+<img src="../report/figures/fig-ch01-closed-loop.png" alt="Left: the closed loop of one user: reads and thinks for Z, sends a request, waits R for the answer. Right: 8 users with R = 10 s and Z = 30 s on a time line; at any instant only 2 requests are in flight (8 x 10 / 40)" width="1240">
+<figcaption>users = concurrency × (think time + response time) ÷ response time. Report figure fig-ch01-closed-loop</figcaption>
+</figure>
 
 > The paper model says thousands, Little's law on measurements says hundreds, the real edge is lower still
 
 <!--
-Little's law turns requests in flight into users. A user occupies the GPU only while waiting for an answer, not while reading and thinking, so users equal concurrency times think time plus response time, divided by response time. The illustration: thirty requests in flight, thirty seconds of thinking and ten seconds of waiting give 120 users. Now apply it. The paper model with datasheet numbers predicts 3,907, 5,301 and 5,933 users for the three tiers. A concurrency search on a real L4, with a mean think time of 351.5 seconds, gives about 219, 498 and 1,297 users by Little's law. The measured edge is lower still: strict never passes, standard is borderline at 225, relaxed holds at 260. Validation at 498 users gave 0.76 at the standard tier, a fail. Sources: docs/notes/07 section 3, docs/notes/12 section 1, docs/results/final-capacity-summary.md.
+Little's law turns requests in flight into users. A user occupies the GPU only while waiting for an answer, not while reading and thinking, so users equal concurrency times think time plus response time, divided by response time. The figure: eight users who each wait 10 seconds and think 30 seconds keep only two requests in flight at any instant, eight times 10 over 40. The worked number: thirty requests in flight, thirty seconds of thinking and ten seconds of waiting give 120 users. Now apply it. The paper model with datasheet numbers predicts 3,907, 5,301 and 5,933 users for the three tiers. A concurrency search on a real L4, with a mean think time of 351.5 seconds, gives about 219, 498 and 1,297 users by Little's law. The measured edge is lower still: strict never passes, standard is borderline at 225, relaxed holds at 260. Validation at 498 users gave 0.76 at the standard tier, a fail. Sources: docs/notes/07 section 3, docs/notes/12 section 1, docs/results/final-capacity-summary.md.
 -->
 
 ---
@@ -431,18 +352,15 @@ This is where the datasheet number goes. Start with 5,301 users from the datashe
 
 # The techniques we tried on one L4
 
-| Technique | What it changes | Result on one L4 |
-|---|---|---|
-| FP8 weights + FP8 KV | weights 8 to 4 GB, KV bytes halved | standard share at C = 8: 0.62 to 0.92 |
-| Prefix (radix) cache | skips re-reading shared history | +9 points standard at a 14.9 % hit (1 seed); L40S +2 to 4 (3 seeds) |
-| Chunked prefill 256 | slices a long prompt between decode steps | longest gap p90 617 to 104 ms |
-| Speculative decoding | drafts tokens, verifies in one step | EAGLE3 worst under load, dropped; NGRAM works, first request 122 s |
-| torch.compile, lpm schedule | faster kernels, smarter order | 0.75 and 0.79 against 0.84: dropped |
+<figure>
+<img src="figures/mini-tech-scorecard.png" alt="Standard-tier share before and after each technique on one L4, one seed: FP8 weights and KV 0.62 to 0.92 at C = 8; prefix cache 0.69 to 0.78 at U = 498; chunked prefill 256 0.82 to 0.84 at U = 450; torch.compile 0.84 to 0.75 and lpm schedule 0.84 to 0.79, both dropped; speculative decoding dropped" width="1400">
+<figcaption>Data: note 07 sections 1 and 4, docs/report/figures/data/ch05-u450-variants.csv</figcaption>
+</figure>
 
 > Two techniques paid off (FP8, prefix cache); one moves the misses (chunking); the rest did nothing
 
 <!--
-These are the single-GPU techniques, each tested on one L4 with the same workload. FP8 for weights and KV cache is the big one: at a concurrency of eight, the standard-tier share goes from 0.62 to 0.92. The prefix cache is worth 9 points at the standard tier even at a hit rate of only 15 percent, with one seed; on an L40S with three seeds it was 2 to 4 points. Chunked prefill with a chunk of 256 tokens removes the long stalls between decode steps but moves the misses to the first token, which I show next. Speculative decoding with EAGLE3 was the worst variant under load and slower at concurrency one, so we dropped it; the n-gram variant works but its first request took 122 seconds. torch.compile and the lpm scheduling policy lowered the standard share, 0.75 and 0.79 against 0.84. All single seed except where stated. Sources: docs/notes/07, docs/notes/06, CHANGELOG steps 12 and 37.
+These are the single-GPU techniques, each tested on one L4 with the same workload. FP8 for weights and KV cache is the big one: it takes the weights from 8 to 4 GB and halves the KV bytes, and at a concurrency of eight, the standard-tier share goes from 0.62 to 0.92. The prefix cache skips re-reading shared history: it is worth 9 points at the standard tier, 0.69 to 0.78, even at a hit rate of only 15 percent, 14.9, with one seed; on an L40S with three seeds it was 2 to 4 points. Chunked prefill with a chunk of 256 tokens slices a long prompt between decode steps; it cuts the longest gap p90 from 617 to 104 milliseconds and lifts the share only from 0.82 to 0.84, but moves the misses to the first token, which I show next. Speculative decoding drafts tokens and verifies them in one step; with EAGLE3 it was the worst variant under load and slower at concurrency one, so we dropped it; the n-gram variant works but its first request took 122 seconds. torch.compile, for faster kernels, and the lpm scheduling policy, for a smarter order, lowered the standard share, 0.75 and 0.79 against 0.84. All single seed except where stated. Sources: docs/notes/07, docs/notes/06, CHANGELOG steps 12 and 37.
 -->
 
 ---
@@ -561,16 +479,15 @@ The prefix cache, SGLang's radix tree, keeps the KV of prompts already processed
 
 # SGLang, vLLM and TensorRT-LLM on one L4
 
-| Engine | Standard tier at the edge (FP8) | Effort to run |
-|---|---|---|
-| SGLang 0.5.20 | 225: 0.906 ± 0.017, borderline · 260: 0.886 ± 0.021, fails (3 seeds) | Our main engine; every capacity result |
-| vLLM 0.30.0 | 300: 0.912, passes (1 seed) · 320: 0.861 ± 0.045, fails (3 seeds) | Needs the Triton linear backend: the default Marlin FP8 scored 0.607 at 450, Triton 0.825 |
-| TensorRT-LLM | Budget 256: 260: 0.667 · 320: 0.672, stopped. Budget 2,048: 0.767 to 0.789 at 150 to 300, fails (1 seed) | A release candidate and a container; the budget must be raised by hand |
+<figure>
+<img src="figures/mini-engines-l4.png" alt="Standard-tier share against users on one L4, FP8: SGLang 0.906 at 225 and 0.886 at 260 with three-seed error bars; vLLM 0.912 at 300 (1 seed) and 0.861 at 320 (3 seeds); TensorRT-LLM with budget 256 at 0.667 and 0.672; with budget 2,048 between 0.767 and 0.789 at 150 to 300 users" width="1080">
+<figcaption>SGLang 0.5.20, vLLM 0.30.0. Data: docs/report/figures/data/ch05-trtllm-l4.csv, docs/results/results-slo-table.md</figcaption>
+</figure>
 
 > SGLang and vLLM are the same within noise; TensorRT-LLM misses the standard tier on an L4 even with budget 2,048
 
 <!--
-We compared the three engines with the same FP8 configuration and the same load. SGLang is our main engine: with three seeds the standard tier is borderline at 225 users, 0.906 plus or minus 0.017, and fails at 260. vLLM looks better in single seeds, 0.912 at 300, but three seeds at 320 give 0.861 plus or minus 0.045, so the two are the same within noise. vLLM needed one non-default setting, the Triton linear backend: its default Marlin FP8 path scored 0.607 at 450 users against 0.825. TensorRT-LLM with the shared budget of 256 gave 0.667 and 0.672, far below, so we stopped at the decision gate; it needed a release-candidate container. Later we found that budget 256 is a mis-setting for this engine (next slide) and reran it with 2,048: it still fails, 0.767 to 0.789. Sources: docs/notes/22-trtllm.md, docs/results/results-slo-table.md, docs/notes/15, CHANGELOG steps 190 and 191.
+We compared the three engines with the same FP8 configuration and the same load. SGLang 0.5.20 is our main engine and gives every capacity result: with three seeds the standard tier is borderline at 225 users, 0.906 plus or minus 0.017, and fails at 260. vLLM 0.30.0 looks better in single seeds, 0.912 at 300, a pass, but three seeds at 320 give 0.861 plus or minus 0.045, so the two are the same within noise. vLLM needed one non-default setting, the Triton linear backend: its default Marlin FP8 path scored 0.607 at 450 users against 0.825. TensorRT-LLM with the shared budget of 256 gave 0.667 and 0.672, far below, so we stopped at the decision gate; it needed a release-candidate container, and its budget must be raised by hand. Later we found that budget 256 is a mis-setting for this engine (next slide) and reran it with 2,048 at 150 to 300 users, one seed: it still fails, 0.767 to 0.789. Sources: docs/notes/22-trtllm.md, docs/results/results-slo-table.md, docs/notes/15, CHANGELOG steps 190 and 191.
 -->
 
 ---
@@ -680,37 +597,15 @@ With two or four GPUs the best layout we measured is two independent replicas, w
 
 # Bigger GPUs: TensorRT-LLM and Dynamo
 
-<div class="cols">
-<div class="col">
-
-### TensorRT-LLM on one L40S (standard share)
-
-| U | TRT-LLM | SGLang | vLLM |
-|---|---|---|---|
-| 1,350 | 0.950 | 0.982 | 0.985 |
-| 1,518 | 0.933 | 0.849 | 0.959 |
-| 1,687 | 0.891 | 0.733 | 0.883 |
-
-</div>
-<div class="col">
-
-### Dynamo, 2 × A100, 2 workers
-
-| U | KV router | Round robin |
-|---|---|---|
-| 1,500 | 0.983 | 0.898 |
-| 2,250 | 0.960 | 0.871 |
-| 3,000 | 0.863 | 0.652 |
-
-</div>
-</div>
-
-<p class="small">1 seed, noise 0.02 to 0.05. TRT-LLM at token budget 256 collapsed (0.001 at 1,350); with 2,048 it holds. Prefill/decode split could not start: NIXL fails on Modal, as on L4.</p>
+<figure>
+<img src="../report/figures/fig-ch10-engines.png" alt="Left: standard attainment on one L40S at 1,350, 1,518 and 1,687 users: TensorRT-LLM budget 2,048 0.950, 0.933, 0.891; budget 256 near 0; SGLang 0.982, 0.849, 0.733; vLLM 0.985, 0.959, 0.883. Right: Dynamo on two A100, KV-aware router 0.983, 0.960, 0.863 against round robin 0.898, 0.871, 0.652 at 1,500, 2,250 and 3,000 users" width="1300">
+<figcaption>1 seed, noise 0.02 to 0.05. Data: ch10-dynamo-a100.csv, CHANGELOG steps 167 and 168</figcaption>
+</figure>
 
 > Engines are within noise at 1,518 and 1,687; the KV router wins by balancing load, not by cache reuse
 
 <!--
-Two new runs on bigger GPUs, one seed each, noise 0.02 to 0.05. First, TensorRT-LLM on one L40S. Our first run collapsed to 0.001 because we gave it the same token budget of 256 as the other engines; in TensorRT-LLM that budget is shared with decode tokens and each iteration takes about 30 milliseconds, so a long prompt needs many iterations. Equal flag values are not equal settings. With a budget of 2,048 it holds the standard tier at 1,518 users with 0.933, like vLLM at 0.959 and unlike SGLang at 0.849; at 1,687 it is at 0.891, just under the 0.90 gate, and vLLM at 0.883. Below 1,500 it is a little behind because of per-token time. So the three engines are within noise of each other at 1,518 and 1,687, and SGLang is clearly behind there. The statement that TensorRT-LLM is much slower is wrong. Second, Dynamo 1.6.0 on two A100 with NVLink, aggregated mode with two workers: the KV-aware router beats round robin, 0.983 against 0.898 at 1,500 users and 0.863 against 0.652 at 3,000. The prefix hit is about the same, 5 to 9 percent, so the gain is load balance: worker queue wait 1.4 seconds against 3.1 at 3,000. The prefill/decode split could not start: the NIXL transfer library fails in the Modal sandbox, the same as on L4. Sources: CHANGELOG steps 167 and 168.
+Two new runs on bigger GPUs, one seed each, noise 0.02 to 0.05. First, TensorRT-LLM on one L40S. Our first run collapsed to 0.001 because we gave it the same token budget of 256 as the other engines; in TensorRT-LLM that budget is shared with decode tokens and each iteration takes about 30 milliseconds, so a long prompt needs many iterations. Equal flag values are not equal settings. With a budget of 2,048 it holds the standard tier at 1,518 users with 0.933, like vLLM at 0.959 and unlike SGLang at 0.849; at 1,687 it is at 0.891, just under the 0.90 gate, and vLLM at 0.883. Below 1,500 it is a little behind because of per-token time: 0.950 at 1,350 against 0.982 for SGLang and 0.985 for vLLM, where SGLang falls to 0.733 at 1,687. So the three engines are within noise of each other at 1,518 and 1,687, and SGLang is clearly behind there. The statement that TensorRT-LLM is much slower is wrong. Second, Dynamo 1.6.0 on two A100 with NVLink, aggregated mode with two workers: the KV-aware router beats round robin, 0.983 against 0.898 at 1,500 users, 0.960 against 0.871 at 2,250 and 0.863 against 0.652 at 3,000. The prefix hit is about the same, 5 to 9 percent, so the gain is load balance: worker queue wait 1.4 seconds against 3.1 at 3,000. The prefill/decode split could not start: the NIXL transfer library fails in the Modal sandbox, the same as on L4. Sources: CHANGELOG steps 167 and 168.
 -->
 
 ---
@@ -793,40 +688,15 @@ Two extensions of the problem. First, with two L4: many 4B replicas, or one 30B-
 
 # Offload with an 8 GB host pool: no gain
 
-<div class="cols fixed top" style="--left:700px">
-<div class="card cream big">
-
-### Setup
-
-- SGLang **HiCache**: the GPU pool backed by host RAM
-- Host pool **8 GB**, about 108 k tokens at 72 KiB per token
-- 498 users, 10 minutes, 1 seed
-
-</div>
-<div class="col-tight">
-
-<div class="stats">
-<div class="stat cream">
-<p class="label">Standard share</p>
-<p class="fig">0.78 = 0.78</p>
-<p class="reading">radix only against HiCache, 8 GB</p>
-</div>
-<div class="stat blue">
-<p class="label">Prefix hit</p>
-<p class="fig">14.9 → 14.6 %</p>
-<p class="reading">no extra hits from the host pool</p>
-</div>
-</div>
-
-<p>8 GB is smaller than the 154 k-token GPU pool, and HiCache writes through: the host copy only shadows the GPU. A CPU simulation reproduced the 14.9 % hit and zero host hits.</p>
-
-</div>
-</div>
+<figure>
+<img src="figures/mini-offload8.png" alt="Left: the GPU pool of one L4 holds 154,343 KV tokens, the 8 GB host pool 108,506. Right: standard-tier share at 498 users is 0.78 with radix only and 0.78 with HiCache and 8 GB host; prefix hit 14.9 and 14.6 percent" width="1400">
+<figcaption>SGLang HiCache, 498 users, 10 min, 1 seed. Data: note 20 section 2, docs/report/figures/data/ch07-pools.csv, note 07 section 4</figcaption>
+</figure>
 
 > A host pool only helps when it is several times the GPU pool
 
 <!--
-KV cache offload keeps evicted KV in host memory instead of dropping it. SGLang calls it HiCache. Our first test gave nothing: the standard share stayed at 0.78 and the prefix hit went from 14.9 to 14.6 percent. At first we thought the GPU pool never filled. A CPU simulation of our workload gave the real reason: 8 GB of host memory is about 108 thousand tokens, smaller than the 154 thousand token GPU pool, and HiCache writes through, so the host copy only shadows what is on the GPU and adds nothing. The simulation reproduced the measured hit rate and showed zero host hits. The rule is that offload only helps when the host pool is several times the GPU pool. Source: docs/notes/20 section 2 and docs/notes/07 section 4.
+KV cache offload keeps evicted KV in host memory instead of dropping it. SGLang calls it HiCache: the GPU pool backed by host RAM. Our first test, 498 users for 10 minutes, one seed, with an 8 GB host pool, gave nothing: the standard share stayed at 0.78 and the prefix hit went from 14.9 to 14.6 percent. At first we thought the GPU pool never filled. A CPU simulation of our workload gave the real reason: 8 GB of host memory is about 108 thousand tokens at 72 KiB per token, smaller than the 154 thousand token GPU pool, and HiCache writes through, so the host copy only shadows what is on the GPU and adds nothing. The simulation reproduced the measured hit rate and showed zero host hits. The rule is that offload only helps when the host pool is several times the GPU pool. Source: docs/notes/20 section 2 and docs/notes/07 section 4.
 -->
 
 ---
@@ -871,19 +741,15 @@ We then ran the check the simulation asked for: one L4, SGLang with a 64 GB host
 
 # vLLM host offload: more cache hits, no SLO gain
 
-| One L4, FP8 KV, 64 GiB host pool | Prefix hit | Standard | Strict | Relaxed |
-|---|---|---|---|---|
-| U = 320, baseline | 0.233 | 0.904 | 0.575 | 0.989 |
-| U = 320, offload | 0.348 | 0.915 | 0.603 | 0.981 |
-| U = 520, baseline | 0.162 | 0.783 | 0.294 | 0.958 |
-| U = 520, offload | 0.289 | 0.799 | 0.304 | 0.954 |
-
-<p class="small">1 seed, noise 0.02 to 0.05, 0 failed requests. Host hits are counted in cached tokens. One L40S, 3 seeds, 40k-token GPU pool, 11 GiB host, U 520: hit 0.05 to 0.14, strict 0.97 both, standard 1.00. LMCache 0.5.0: version incompatible with vLLM 0.30, not measured.</p>
+<figure>
+<img src="figures/mini-vllm-offload.png" alt="One L4, vLLM, FP8 KV, 64 GiB host pool, 1 seed. Prefix hit: 0.233 to 0.348 at U = 320 and 0.162 to 0.289 at U = 520. Standard share: 0.904 to 0.915 and 0.783 to 0.799" width="1400">
+<figcaption>One L4, FP8 KV, 64 GiB host pool, 1 seed, 0 failed. Data: CHANGELOG steps 169 and 170</figcaption>
+</figure>
 
 > The prefix hit rises 11.5 to 12.7 points at both loads; attainment stays inside noise, so no pass claim
 
 <!--
-We repeated the host-offload check with vLLM 0.30 native offload, on one L4, FP8 KV cache, a 64 GiB host pool. It works with no error, and the host hits show up in cached tokens, so our prefix-hit metric sees them. At 320 users the prefix hit goes from 0.233 to 0.348, and at 520 users from 0.162 to 0.289, so a stable gain of 11.5 and 12.7 points, close to SGLang HiCache on the previous slide. But the attainment moves are inside the noise: standard 0.904 to 0.915 and 0.783 to 0.799, strict and relaxed the same. More cache hits did not become a lower first-token latency here, because the prefill saved is small next to queueing at this load. One seed each, so on the L4 we claim no pass. On one L40S we repeated it with three seeds, a GPU pool capped at 40 thousand tokens and an 11 GiB host tier at 520 users: the hit rose from 0.05 to 0.14, and strict 0.97 and standard 1.00 did not move, the same as with the prefix cache switched off, because that GPU has headroom at this load. The LMCache backend did not start: LMCache 0.5.0 does not load with vLLM 0.30 and torch 2.13, so we report it as not measured. Sources: CHANGELOG steps 169, 170 and 240.
+We repeated the host-offload check with vLLM 0.30 native offload, on one L4, FP8 KV cache, a 64 GiB host pool. It works with no error, and the host hits show up in cached tokens, so our prefix-hit metric sees them. At 320 users the prefix hit goes from 0.233 to 0.348, and at 520 users from 0.162 to 0.289, so a stable gain of 11.5 and 12.7 points, close to SGLang HiCache on the previous slide. But the attainment moves are inside the noise: standard 0.904 to 0.915 and 0.783 to 0.799; strict 0.575 to 0.603 and 0.294 to 0.304, relaxed 0.989 to 0.981 and 0.958 to 0.954, so the same. Noise is 0.02 to 0.05, and no request failed. More cache hits did not become a lower first-token latency here, because the prefill saved is small next to queueing at this load. One seed each, so on the L4 we claim no pass. On one L40S we repeated it with three seeds, a GPU pool capped at 40 thousand tokens and an 11 GiB host tier at 520 users: the hit rose from 0.05 to 0.14, and strict 0.97 and standard 1.00 did not move in either arm, the same as with the prefix cache switched off, because that GPU has headroom at this load. The LMCache backend did not start: LMCache 0.5.0 does not load with vLLM 0.30 and torch 2.13, so we report it as not measured. Sources: CHANGELOG steps 169, 170 and 240.
 -->
 
 ---
@@ -892,31 +758,15 @@ We repeated the host-offload check with vLLM 0.30 native offload, on one L4, FP8
 
 # Simulation, and what the L40S box measured
 
-<div class="cols">
-<div class="card cream big">
-
-### Simulation (note 20, no GPU)
-
-- 1 × L4, steady state: 64 GB host pool cuts prefill work 20 to 24 %, 128 GB 25 to 32 %
-- 2 × L4: sticky routing 17.9 to 30.6 % hit; a shared 64 GB pool 40.5 %
-- Assumes our load: history re-sent, no shared system prompt, reload 3 µs per token (estimate)
-
-</div>
-<div class="card sage big">
-
-### Measured on 1 and 2 × L40S
-
-- Host tier 4× the GPU pool, 3 seeds: hit 5 to 15 %, SLO unchanged at a third of the edge
-- 2 replicas, U 3,223, 1 seed: cache-aware 0.948, length 0.925, round robin 0.920, sticky 0.910; sticky hit 6.5 to 11.9 %
-- Still open: LMCache (version clash), a pool shared over NVLink, prefill/decode split
-
-</div>
-</div>
+<figure>
+<img src="figures/mini-sim-vs-box.png" alt="Left: simulated change of prefill work on one L4 against host pool size, about -24 percent at 64 GB and -30 to -32 percent at 128 GB, for 260 and 520 users. Right: standard-tier share of four routers on two SGLang replicas on 2 x L40S at 3,223 users: cache-aware 0.948 (hit 11.6 %), length-aware 0.925 (11.5 %), round robin 0.920 (6.5 %), sticky 0.910 (11.9 %)" width="1500">
+<figcaption>Data: docs/report/figures/data/ch07-sim-offload.csv (note 20); routers CHANGELOG step 241, 1 seed</figcaption>
+</figure>
 
 > More cache hits are not more users: sticky routing doubled the hit and scored lowest; balance decides
 
 <!--
-Beyond the single-GPU check, the simulation predicts the following. On one L4 in steady state, a 64 GB pool cuts prefill work by 20 to 24 percent and 128 GB by 25 to 32 percent; PCIe reload is not the problem, even ten times slower changes little. On two L4, a shared pool is a substitute for sticky routing, not an addition: round robin gives 17.9 percent hit, sticky routing 30.6, a shared 64 GB pool 40.5. The assumptions matter: our generator re-sends the history verbatim and has no shared system prompt or shared documents, and the 3 microseconds per token reload cost is an estimate. On the two-L40S box we then measured both answers. The host tier, with three seeds, tripled the hit but changed no latency share at a load the GPU handles easily. Routing, with one seed and four routers on two SGLang replicas at 3,223 users: sticky routing nearly doubles the hit over round robin, 6.5 to 11.9 percent, yet scores lowest, 0.910 against 0.920. SGLang's cache-aware router gets the same hit and keeps both queues even, and it is best at 0.948; length routing is 0.925, but its long-prompt replica alone falls to 0.70. So reuse only helps together with balance, as the Dynamo router showed on two A100. Gaps of one to three points are inside single-run noise. Still open: LMCache, which did not start with our vLLM version, a pool shared over NVLink, and the prefill/decode split. Sources: docs/notes/20 sections 3 and 4, CHANGELOG steps 240 and 241.
+Beyond the single-GPU check, the simulation predicts the following. On one L4 in steady state, a 64 GB pool cuts prefill work by 20 to 24 percent and 128 GB by 25 to 32 percent; PCIe reload is not the problem, even ten times slower changes little. On two L4, a shared pool is a substitute for sticky routing, not an addition: round robin gives 17.9 percent hit, sticky routing 30.6, a shared 64 GB pool 40.5. The assumptions matter: our generator re-sends the history verbatim and has no shared system prompt or shared documents, and the 3 microseconds per token reload cost is an estimate. On the two-L40S box we then measured both answers. The host tier, four times the GPU pool, with three seeds, tripled the hit, 5 to 15 percent, but changed no latency share at a third of the edge, a load the GPU handles easily. Routing, with one seed and four routers on two SGLang replicas at 3,223 users: sticky routing nearly doubles the hit over round robin, 6.5 to 11.9 percent, yet scores lowest, 0.910 against 0.920. SGLang's cache-aware router gets the same hit and keeps both queues even, and it is best at 0.948; length routing is 0.925, but its long-prompt replica alone falls to 0.70. So reuse only helps together with balance, as the Dynamo router showed on two A100. Gaps of one to three points are inside single-run noise. The left panel is the one-L4 simulation curve: at 128 GB the cut is 30 and 32 percent for 260 and 520 users. Still open: LMCache, which did not start with our vLLM version, a pool shared over NVLink, and the prefill/decode split. Sources: docs/notes/20 sections 3 and 4, CHANGELOG steps 240 and 241.
 -->
 
 ---
@@ -1072,33 +922,17 @@ A cold start of the pool, from container start to a healthy chat, took 235 secon
 
 # What the user sees while a replica starts
 
-<div class="stats">
-<div class="stat blue">
-<p class="label">Pool at zero</p>
-<p class="fig">wait 90 s</p>
-<p class="reading">The gateway holds the request instead of answering 503</p>
-</div>
-<div class="stat cream">
-<p class="label">Pool full</p>
-<p class="fig">503 at once</p>
-<p class="reading">With Retry-After; the refusal tells the scaler to add a replica</p>
-</div>
-<div class="stat">
-<p class="label">Over the share</p>
-<p class="fig">429</p>
-<p class="reading">Only the gateway's own fair-share limiter says it</p>
-</div>
-</div>
+<figure>
+<img src="figures/mini-coldstart-user.png" alt="Time line of the first chat to a pool at zero on a real L4 with the snapshot on. Before the rule: 503 at 30 s, then a 200 about 21 s later after a retry. With the rule: the gateway holds the request and answers 200 after 60 s, inside the 90 s cold-start timeout" width="1500">
+<figcaption>Data: CHANGELOG steps 146 and 148</figcaption>
+</figure>
 
-<div class="cols gap-md">
-<p>Measured on a real L4 with the snapshot on: the first chat answered 200 after <strong>60 s</strong>. Before the rule: a 503 at 30 s, then a 200 about 21 s later.</p>
-<p>A client or load balancer in front must allow 90 s idle (an ALB defaults to 60 s). A <code>queued</code> status event is sent only to keys that opt in.</p>
-</div>
+**Pool at zero:** wait up to 90 s · **Pool full:** 503 at once · **Over the share:** 429
 
 > The rule we chose: wait for a cold start, refuse at once when full
 
 <!--
-During a start the user must not see a broken service. We chose one rule with three cases. If the pool has no replica at all, the gateway holds the request up to 90 seconds, the cold-start timeout, instead of answering 503. On a real L4 with the snapshot on, the first chat was answered with a 200 after 60 seconds; before the rule the client got a 503 at 30 seconds and a 200 about 21 seconds later. If the pool has replicas but is full, the gateway answers 503 with Retry-After at once, and that refusal is the signal that makes the scaler add a replica. A 429 only ever comes from the gateway's own fair-share limiter. The limits: the client and any load balancer in front must tolerate 90 seconds of idle connection, and the queued status event is only sent to keys that opt in. Source: CHANGELOG steps 145 and 148, endpoint gateway settings.
+During a start the user must not see a broken service. We chose one rule with three cases. If the pool has no replica at all, the gateway holds the request up to 90 seconds, the cold-start timeout, instead of answering 503. On a real L4 with the snapshot on, the first chat was answered with a 200 after 60 seconds; before the rule the client got a 503 at 30 seconds and a 200 about 21 seconds later. If the pool has replicas but is full, the gateway answers 503 with Retry-After at once, and that refusal is the signal that makes the scaler add a replica. A 429 only ever comes from the gateway's own fair-share limiter. The limits: the client and any load balancer in front must tolerate 90 seconds of idle connection, and an AWS application load balancer defaults to 60 seconds; the queued status event is only sent to keys that opt in. Source: CHANGELOG steps 145, 146 and 148, endpoint gateway settings.
 -->
 
 ---
@@ -1155,22 +989,15 @@ Two ways to embed. A query, about one call per second, shares an LLM GPU and ret
 
 # Nine real-GPU checks, nine passes
 
-| Case | What it tests | Result on real L4s |
-|---|---|---|
-| A cold start | first chat after 0 containers | 200 after 60 s |
-| B overload | 1 to 2 replicas | capacity 8 to 16, 100 % 200 |
-| C burst | 1 to 4 replicas | capacity peak 32, 71 % 200 while scaling |
-| D idle | back to 0 | capacity 0, no break |
-| E warm schedule | replica before the peak | capacity 8, chat 200 in 1.7 s |
-| F kill a container | chats keep flowing | 100 % 200 |
-| G gateway restart | state survives | capacity 24 before and after |
-| H batch of 200 | batch next to chat | 200 of 200 in 28 s, after a bug fix |
-| I scaler dies | replicas stay | chats 100 % 200 |
+<figure>
+<img src="figures/mini-checks.png" alt="Nine green tiles, all passed: A cold start, first chat 200 after 60 s; B overload, capacity 8 to 16, 100 % 200; C burst, capacity peak 32, 71 % 200 while scaling; D idle, back to capacity 0; E warm schedule, capacity 8 before the peak, chat 200 in 1.7 s; F kill a container, 100 % 200; G gateway restart, capacity 24 before and after; H batch of 200, 200 of 200 in 28 s after a bug fix; I scaler dies, replicas stay" width="1240">
+<figcaption>Data: CHANGELOG steps 146, 150 and 151</figcaption>
+</figure>
 
 > Laptop gateway, pool on Modal, 8 slots per replica: the local gate is 9 of 9
 
 <!--
-We tested the control loop on real GPUs, not only on a fake engine. Nine cases, A to I, each with a pass condition read from the scaler state, from Modal and from the chat results. The gateway ran on the laptop and the pool on Modal with real L4s. A: a cold start answered the first chat after 60 seconds. B: overload took capacity from 8 to 16 slots with every request answered. C: a burst grew the pool to its ceiling of 32 slots. D: idle went back to zero. E: a warm schedule had capacity before any request. F: a killed container did not break the chats. G: a gateway restart kept the capacity. I: killing the scaler left the replicas running. H found a real bug: a batch task could be queued before its batch was marked in progress, so a worker dropped it; 20 of 200 tasks finished. After the fix, 200 of 200 in 28 seconds. Sources: CHANGELOG steps 146, 150 and 151.
+We tested the control loop on real GPUs, not only on a fake engine. Nine cases, A to I, each with a pass condition read from the scaler state, from Modal and from the chat results. The gateway ran on the laptop and the pool on Modal with real L4s. A: a cold start from zero containers answered the first chat after 60 seconds. B: overload took the pool from 1 to 2 replicas, capacity from 8 to 16 slots, with every request answered. C: a burst grew the pool from 1 to 4 replicas, to its ceiling of 32 slots, with 71 percent of chats answered 200 while it scaled. D: idle went back to zero with no break. E: a warm schedule put a replica up before the peak, capacity 8 before any request, and a chat was answered in 1.7 seconds. F: a killed container did not break the chats. G: a gateway restart kept the capacity, 24 slots before and after. I: killing the scaler left the replicas running and the chats at 100 percent 200. H found a real bug: a batch task could be queued before its batch was marked in progress, so a worker dropped it; 20 of 200 tasks finished. After the fix, 200 of 200 in 28 seconds. Sources: CHANGELOG steps 146, 150 and 151.
 -->
 
 ---
@@ -1179,40 +1006,15 @@ We tested the control loop on real GPUs, not only on a fake engine. Nine cases, 
 
 # AWS: A and D pass; B and H miss their gates
 
-<div class="cards">
-<div class="card sage">
-
-### Applied
-
-55 resources by Terraform in one region: gateway and Batch API Lambdas behind function URLs, DynamoDB, SQS, S3, scaler and sweeper schedules. Health checks answer 200; no key gives 401
-
-</div>
-<div class="card cream">
-
-### The quota
-
-The account allowed **10** concurrent Lambda executions in total, so the scaler could not reserve any and a demo with many streams was blocked. The limit is now 1,000
-
-</div>
-<div class="card red">
-
-### B and H: gates missed
-
-After the scaler fix (#211): **B** 71 % of 193 chats answered 200 (gate 80 %); **H** 194 of 200 batch tasks done in 1,800 s. One run each
-
-</div>
-</div>
-
-| Where the cases ran | Result |
-|---|---|
-| Laptop gateway, pool on Modal (real L4) | 9 of 9 pass |
-| AWS, before the fix | A cold start: 200 after 28 s. D idle: pass |
-| AWS, after the fix | B: FAIL (gate). H: FAIL (gate), 0 failed. D: FAIL (invariant) |
+<figure>
+<img src="figures/mini-aws-gates.png" alt="Grid of cases A, B, D and H against where they ran. Laptop gateway with the pool on Modal: all pass. AWS before the fix: A passes, 200 after 28 s; D passes. AWS after the fix (#211): B fails, 71 % of 193 chats 200 against a gate of 80 %; D fails its invariant, capacity one to two ticks behind; H fails, 194 of 200 in 1,800 s with 0 failed" width="1400">
+<figcaption>One run each, no repeats. Data: docs/notes/42-aws-serverless-results.md, CHANGELOG steps 141, 142, 146 to 151 and 159</figcaption>
+</figure>
 
 > Nine of nine pass on the laptop stack; on AWS the logic works but three gates are not met
 
 <!--
-The same stack was applied on AWS with Terraform: 55 resources in one region, the two web Lambdas behind streaming function URLs, DynamoDB for slots and state, SQS and S3 for the Batch API, and scheduled scaler and sweeper functions. The account allowed only 10 concurrent Lambda executions, shared with other functions, so calls were throttled; the quota is now 1,000. Before the scaler fix, case A passed with a first chat 200 after 28 seconds and case D passed. The first run of B found stale scaler memory in DynamoDB, fixed in PR 211. After the fix the scale-up worked as designed: first replica within 17 seconds of the first refusals, then up to three, back to zero when idle, each set_replicas call 0.5 to 0.7 seconds. But three gates failed and we claim no pass. B: capacity went from 8 to 16 as designed, but the gateway has no queue, so callers that arrived while capacity was still 8 got 503; 71 percent of 193 chats were 200, the gate is 80. H: 194 of 200 batch tasks finished inside the 1,800 second limit with none failed, and chat stayed at 100 percent 200 of 258; it is slow, not wrong, because worker concurrency is 2. D: capacity reached zero, but two samples showed capacity one to two scaler ticks behind the replicas, so the invariant check failed; PR 218 adds a grace window. Also, a fresh pool deploy invalidates the snapshot, so the first capacity took about 5 minutes and the gateway answered 503 after its 90 seconds. One deploy per run, no repeats, so no variance. Sources: docs/notes/42-aws-serverless-results.md, CHANGELOG steps 141, 142 and 159.
+The same stack was applied on AWS with Terraform: 55 resources in one region, the two web Lambdas behind streaming function URLs, DynamoDB for slots and state, SQS and S3 for the Batch API, and scheduled scaler and sweeper functions. Health checks answered 200, and a call with no key got 401. The account allowed only 10 concurrent Lambda executions in total, shared with other functions, so the scaler could not reserve any, calls were throttled and a demo with many streams was blocked; the quota is now 1,000. Before the scaler fix, case A passed with a first chat 200 after 28 seconds and case D passed. The first run of B found stale scaler memory in DynamoDB, fixed in PR 211. After the fix the scale-up worked as designed: first replica within 17 seconds of the first refusals, then up to three, back to zero when idle, each set_replicas call 0.5 to 0.7 seconds. But three gates failed and we claim no pass. B: capacity went from 8 to 16 as designed, but the gateway has no queue, so callers that arrived while capacity was still 8 got 503; 71 percent of 193 chats were 200, the gate is 80. H: 194 of 200 batch tasks finished inside the 1,800 second limit with none failed, and chat stayed at 100 percent 200 of 258; it is slow, not wrong, because worker concurrency is 2. D: capacity reached zero, but two samples showed capacity one to two scaler ticks behind the replicas, so the invariant check failed; PR 218 adds a grace window. Also, a fresh pool deploy invalidates the snapshot, so the first capacity took about 5 minutes and the gateway answered 503 after its 90 seconds. One deploy per run, no repeats, so no variance. Sources: docs/notes/42-aws-serverless-results.md, CHANGELOG steps 141, 142 and 159.
 -->
 
 ---
@@ -1257,42 +1059,15 @@ Last, we measured the SLO through the gateway on one real L4. Simulated users wi
 
 # Users per GPU and per dollar
 
-| Layout (SGLang, FP8 + FP8 KV) | Standard edge | Per GPU | Per $/h |
-|---|---|---|---|
-| 1 × L4 | ~225, borderline (3 seeds) | ~225 | ~281 |
-| 2 × L4, length-aware | 640 holds, 800 fails (3 seeds) | ~320 | ~400 |
-| 4 × L4, 2 long + 2 short | 1,200 holds, 1,500 fails (1 seed) | ~300 | ~375 |
-
-<p class="small">Cost assumes USD 0.80 per L4-hour (Modal list price, GPU only; CPU and memory add about 40 %). Strict never passes, on any layout (about 0.60, 0.55 to 0.63, 0.67). Source: docs/results/final-capacity-summary.md.</p>
-
-<div class="cards">
-<div class="card sage">
-
-### Close to linear
-
-2 × L4 is 2.5 to 2.8 × one L4; 4 × L4 is 1.9 × two
-
-</div>
-<div class="card cream">
-
-### Strict never passes
-
-29 % of prompts are 3,000 tokens or longer: the ceiling is about 0.71
-
-</div>
-<div class="card red">
-
-### What did not help
-
-TP=2, prefill/decode split, sticky routing, threshold 4,000, admission control (0.751 at 1,500), TensorRT-LLM, 30B MoE
-
-</div>
-</div>
+<figure>
+<img src="figures/mini-per-gpu.png" alt="Standard tier, SGLang, FP8 weights and KV. Users per GPU: about 225 on one L4, 320 on two, 300 on four. Users per USD per hour: about 281, 400 and 375" width="1400">
+<figcaption>USD 0.80 per L4-hour, Modal list price, GPU only. Data: docs/report/figures/data/ch10-capacity.csv (docs/results/final-capacity-summary.md)</figcaption>
+</figure>
 
 > The best price is two L4: about 400 users per dollar-hour
 
 <!--
-The summary table of the whole study. For each layout, the number of users at the standard edge, per GPU, and per dollar-hour at an assumed 0.80 dollars per L4-hour, GPU only. One L4: about 225 users, borderline, 281 per dollar-hour. Two L4 with length-aware routing: 640 users hold and 800 fail, three seeds, about 320 per GPU and 400 per dollar-hour. Four L4: 1,200 hold, 1,500 fail on one seed, about 300 per GPU and 375 per dollar-hour. So scaling is close to linear but a user is not cheaper beyond two GPUs. Strict never passes on any layout. The edge of four GPUs between 1,200 and 1,500 is not pinned. The price is the Modal list price of the GPU alone, not a bill; adding CPU and memory (about 0.32 dollars per hour) raises every dollar figure by 40 percent, so read the dollar columns as relative. Every number is a cell of the SLO table in docs/results/results-slo-table.md.
+The summary table of the whole study. For each layout, the number of users at the standard edge, per GPU, and per dollar-hour at an assumed 0.80 dollars per L4-hour, GPU only. One L4: about 225 users, borderline, 281 per dollar-hour. Two L4 with length-aware routing: 640 users hold and 800 fail, three seeds, about 320 per GPU and 400 per dollar-hour. Four L4: 1,200 hold, 1,500 fail on one seed, about 300 per GPU and 375 per dollar-hour. So scaling is close to linear, two L4 are 2.5 to 2.8 times one and four are 1.9 times two, but a user is not cheaper beyond two GPUs. Strict never passes on any layout, about 0.60, 0.55 to 0.63 and 0.67: 29 percent of prompts are 3,000 tokens or longer, so its ceiling is about 0.71. What did not help: tensor parallel 2, the prefill/decode split, sticky routing, a threshold of 4,000, admission control (0.751 at 1,500), TensorRT-LLM and the 30B MoE. The edge of four GPUs between 1,200 and 1,500 is not pinned. The price is the Modal list price of the GPU alone, not a bill; adding CPU and memory (about 0.32 dollars per hour) raises every dollar figure by 40 percent, so read the dollar columns as relative. Every number is a cell of the SLO table in docs/results/results-slo-table.md.
 -->
 
 ---
@@ -1338,49 +1113,28 @@ Converting the table to a price: about 3.6 dollars an hour per thousand users on
 
 # Three lessons and the limits
 
-<div class="cols">
-<div class="col-tight">
-
-<div class="card cream">
-
-### 1 · Measure, do not trust the datasheet
-
-The paper model was 17 to 20 × too optimistic; prefill and the queue explain it
-
+<div class="stats">
+<div class="stat cream">
+<p class="label">1 · Measure</p>
+<p class="fig">17–20 ×</p>
+<p class="reading">The paper model was this optimistic: prefill and the queue</p>
 </div>
-<div class="card sage">
-
-### 2 · Prefill sets the user count
-
-Routing long and short prompts apart gave 2.5 to 2.8 × on two GPUs
-
+<div class="stat">
+<p class="label">2 · Prefill sets the count</p>
+<p class="fig">2.5–2.8 ×</p>
+<p class="reading">Long and short prompts routed apart, on two GPUs</p>
 </div>
-<div class="card blue">
-
-### 3 · A technique needs its workload
-
-Prefix cache +9 points on L4, +2 to 4 on L40S; offload only with a big pool on a busy GPU; split, TP and MoE failed
-
-</div>
-
-</div>
-<div class="card red big">
-
-### The limits
-
-- Mostly L4, L40S at the end; the cost is a list-price estimate
-- Simulated users, think time modelled from BurstGPT
-- BurstGPT timestamps are whole seconds
-- Synthetic prompt structure: no shared system prompt
-- Many results are one seed
-- The L4 runs at its power cap (85 % of samples in one hour); other hosts may differ
-- AWS cases B and H missed their gates
-
+<div class="stat blue">
+<p class="label">3 · Workload decides</p>
+<p class="fig">+9 / +2–4</p>
+<p class="reading">Prefix cache points, L4 / L40S; split, TP and MoE failed</p>
 </div>
 </div>
+
+<p class="small"><strong>Limits:</strong> mostly L4 · simulated users · many results one seed · list-price cost · AWS B and H missed</p>
 
 <!--
-Three lessons. One: measure, do not trust the datasheet. The paper model was 17 to 20 times too optimistic on the L4 because prefill and the queue are missing from Little's law. Two: prefill sets the user count. Routing long and short prompts to different replicas gave 2.5 to 2.8 times the one-GPU edge on two GPUs, which no extra hardware would have done. Three: a technique is only as good as the workload it meets. The prefix cache gives nine points at a 15 percent hit on one L4 with one seed, and two to four points on an L40S with three seeds; offload needs a host pool several times the GPU pool, and even then it lifts latency only on a GPU that is short of prefill; prefill and decode split, tensor parallel and the MoE failed on L4 and PCIe. And the limits, honestly: we used mostly L4, with L40S runs at the end; users are simulated and their think time is modelled from BurstGPT, whose timestamps are whole seconds; our prompts have a synthetic structure with no shared system prompt; many results are one seed; the dollar numbers are estimates; and on AWS cases B and H did not meet their gates.
+Three lessons. One: measure, do not trust the datasheet. The paper model was 17 to 20 times too optimistic on the L4 because prefill and the queue are missing from Little's law. Two: prefill sets the user count. Routing long and short prompts to different replicas gave 2.5 to 2.8 times the one-GPU edge on two GPUs, which no extra hardware would have done. Three: a technique is only as good as the workload it meets. The prefix cache gives nine points at a 15 percent hit on one L4 with one seed, and two to four points on an L40S with three seeds; offload needs a host pool several times the GPU pool, and even then it lifts latency only on a GPU that is short of prefill; prefill and decode split, tensor parallel and the MoE failed on L4 and PCIe. And the limits, honestly: we used mostly L4, with L40S runs at the end; users are simulated and their think time is modelled from BurstGPT, whose timestamps are whole seconds; our prompts have a synthetic structure with no shared system prompt; many results are one seed; the dollar numbers are list-price estimates; the L4 runs at its power cap, 85 percent of samples in one hour, so other hosts may differ; and on AWS cases B and H did not meet their gates.
 -->
 
 ---
@@ -1389,27 +1143,30 @@ Three lessons. One: measure, do not trust the datasheet. The paper model was 17 
 
 # The answer, and what more GPU time would add
 
-<div class="cols fixed" style="--left:780px">
+<div class="stats">
 <div class="stat cream">
-<p class="label">The answer</p>
+<p class="label">One L4, standard tier</p>
 <p class="fig">~225 users</p>
-<p class="reading">per L4 at the standard tier, ~320 per GPU on two with length-aware routing, strict never</p>
+<p class="reading">FP8 weights and KV, 3 seeds, borderline</p>
 </div>
-<div class="card sage big">
-
-### With more GPU time (HPC Lab)
-
-- KV offload on a GPU at its edge, 3 seeds (done on L40S with headroom: hit up, SLO flat)
-- Prefill/decode split with real fast links (NIXL fails on Modal), LMCache with a compatible version, 3 seeds on every engine run
-- AWS cases B and H again with a warm snapshot, and a final run through the gateway
-
+<div class="stat">
+<p class="label">Two L4, length-aware</p>
+<p class="fig">~320 / GPU</p>
+<p class="reading">640 users hold: the best price</p>
+</div>
+<div class="stat red">
+<p class="label">Strict tier</p>
+<p class="fig">never</p>
+<p class="reading">Long prompts need more than 0.5 s of prefill</p>
 </div>
 </div>
+
+<p class="small"><strong>Next, with more GPU time:</strong> offload on a GPU at its edge · prefill/decode split on fast links · AWS B and H again</p>
 
 > One L4 holds about 225 users at the standard tier, and a serverless endpoint serves them
 
 <!--
-So, how many users can one L4 serve? About 225 at the standard latency tier, FP8 weights and KV cache, three seeds, borderline. Two L4 with length-aware routing serve 640, about 320 per GPU. The strict tier is never met, because 29 percent of prompts need more than half a second of prefill, so a real service should define its tiers per prompt length class. And we built the endpoint that serves them: a gateway with fair share, a scaler that goes to zero, a batch API, and a GPU snapshot that cuts the start to seconds. With more GPU time, from a node at the HPC Lab, we would run the KV offload check with three seeds on a GPU at its edge, since on an L40S with headroom it raised the hit but not the latency share, test prefill and decode split over fast links, compare TensorRT-LLM with vLLM and SGLang, and rerun the AWS cases B and H with a warm snapshot.
+So, how many users can one L4 serve? About 225 at the standard latency tier, FP8 weights and KV cache, three seeds, borderline. Two L4 with length-aware routing serve 640, about 320 per GPU. The strict tier is never met, because 29 percent of prompts need more than half a second of prefill, so a real service should define its tiers per prompt length class. And we built the endpoint that serves them: a gateway with fair share, a scaler that goes to zero, a batch API, and a GPU snapshot that cuts the start to seconds. With more GPU time, from a node at the HPC Lab, we would run the KV offload check with three seeds on a GPU at its edge, since on an L40S with headroom it raised the hit but not the latency share, test prefill and decode split over fast links, since NIXL fails on Modal, try LMCache with a compatible version, compare TensorRT-LLM with vLLM and SGLang with three seeds on every engine run, and rerun the AWS cases B and H with a warm snapshot, plus a final run through the gateway.
 -->
 
 ---
