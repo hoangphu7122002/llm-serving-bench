@@ -258,7 +258,7 @@ section.lead-text > p, section.lead-text > ul { font-size: 32px; }
 }
 
 /* ---------- layout: figure (image + caption) ---------- */
-figure { display: flex; flex-direction: column; gap: 10px; }
+figure { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 figure img {
   display: block;
   box-sizing: border-box;
@@ -269,10 +269,11 @@ figure img {
   max-width: 100%;
 }
 figure.fill img { width: 100%; height: auto; max-height: 640px; }
-figure figcaption, .caption { font-size: 24px; line-height: 1.5; color: var(--ink-2); }
+figure figcaption, .caption { text-align: center; font-size: 24px; line-height: 1.5; color: var(--ink-2); }
 .figs { display: flex; gap: 48px; align-items: flex-start; }
 .figs.center { justify-content: center; }
 img { max-width: 100%; }
+p > img:only-child, section > img { display: block; margin-left: auto; margin-right: auto; }
 
 /* ---------- layout: table ---------- */
 table {
