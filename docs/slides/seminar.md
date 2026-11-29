@@ -8,6 +8,13 @@ size: 16:9
 # Separate from the mini-project deck; the serving endpoint is excluded. Layouts: docs/slides/README.md.
 # Figures: docs/slides/figures/make_seminar_figures.py (run with .venv/bin/python). `make slides-todo` lists what is left.
 # Rule: paper results are written as "paper reports X on model Y"; every UNVERIFIED mark stays on the slide or in its note.
+# Picture slides: one figure.hero + a band; detail lives in the note. Paper figures: figures/web/ (SOURCES.md there).
+style: |
+  section:has(figure.hero) { gap: 20px; }
+  figure.hero { align-items: center; min-height: 0; }
+  figure.hero img { width: auto; height: auto; max-width: 100%; max-height: 600px; min-height: 0; }
+  figure.hero figcaption { text-align: center; }
+  p.take { font-size: 28px; line-height: 1.4; color: var(--ink); text-align: center; }
 ---
 
 <!-- _class: cover -->
@@ -188,22 +195,19 @@ Prefix caching removes work instead of memory. If two requests start with the sa
 
 # GQA, MQA, MLA
 
-| Method | KV per token | What the paper reports |
-|---|---|---|
-| MHA | 2 x L x H x d x b | baseline: every query head has its own K and V |
-| MQA (Shazeer, 2019) | one K and V shared by all heads: 1/H of MHA | much faster decoding, only minor quality loss; uptraining from MHA takes 5 % of pre-training compute (GQA paper) |
-| GQA (Ainslie et al., EMNLP 2023) | G groups, 1 < G < H: G/H of MHA | uptrained GQA reaches quality close to MHA with speed comparable to MQA |
-| MLA (DeepSeek-V2, 2024) | one shared latent: L x (kv_lora_rank + rope dim) x b | KV cache -93.3 % against DeepSeek 67B, 5.76x generation throughput |
+<figure class="hero">
+<img src="figures/web/deepseek-v2-mla.png" alt="Four panels: MHA caches keys and values for every head, GQA one per group, MQA one for all heads, MLA one compressed latent that is projected back to keys and values" width="1910" height="501">
+<figcaption>Figure: DeepSeek-AI, DeepSeek-V2 (arXiv 2024), Fig. 3. Hatched = cached during inference</figcaption>
+</figure>
 
-<div class="cols gap-sm">
-<p class="tile blue">DeepSeek-V3 (config): 68.6 KiB per token with MLA, against 4,880 KiB if every head were cached (our computation, about 71x)</p>
-<p class="tile cream">Trade-off: the saving is fixed when the model is trained; serving can only choose a model that already has it</p>
-</div>
+<p class="take">DeepSeek-V3: 68.6 KiB per token with MLA, against 4,880 KiB if every head were cached (computed)</p>
 
-<style scoped>table{font-size:28px}.tile{font-size:28px}</style>
+> The saving is fixed when the model is trained: serving can only pick a model that has it
 
 <!--
-The cheapest way to shrink the cache is to store fewer Keys and Values. Multi-head attention gives every query head its own K and V. Multi-query attention, from Shazeer in 2019, shares one K and V across all heads, which makes decoding much faster at the price of minor quality loss. Grouped-query attention, from Ainslie and colleagues at EMNLP 2023, is the middle way: a few groups, and the paper reports quality close to multi-head attention with speed comparable to multi-query. Almost every current open model uses it, including the Qwen3 models we serve. Multi-head latent attention, from DeepSeek-V2, stores one shared latent per token instead of separate keys and values. The paper reports a 93.3 percent smaller cache than DeepSeek 67B and 5.76 times the generation throughput. From the DeepSeek-V3 config I computed 68.6 KiB per token against 4,880 KiB if all heads were cached. All of this is decided at training time.
+The cheapest way to shrink the cache is to store fewer Keys and Values. The picture, from the DeepSeek-V2 paper, shows all four layouts; hatched vectors are what stays in the cache. Multi-head attention gives every query head its own K and V. Multi-query attention, from Shazeer in 2019, shares one K and V across all heads, which makes decoding much faster at the price of minor quality loss. Grouped-query attention, from Ainslie and colleagues at EMNLP 2023, is the middle way: a few groups, and the paper reports quality close to multi-head attention with speed comparable to multi-query. Almost every current open model uses it, including the Qwen3 models we serve. Multi-head latent attention, from DeepSeek-V2, stores one shared latent per token instead of separate keys and values. The paper reports a 93.3 percent smaller cache than DeepSeek 67B and 5.76 times the generation throughput. From the DeepSeek-V3 config I computed 68.6 KiB per token against 4,880 KiB if all heads were cached. All of this is decided at training time.
+
+Detail moved from the slide (not spoken): KV per token: MHA 2 x L x H x d x b, every query head has its own K and V. MQA (Shazeer, 2019): one K and V shared by all heads, 1/H of MHA; much faster decoding, only minor quality loss; uptraining from MHA takes 5 % of pre-training compute (GQA paper). GQA (Ainslie et al., EMNLP 2023): G groups, 1 < G < H, G/H of MHA; uptrained GQA reaches quality close to MHA with speed comparable to MQA. MLA (DeepSeek-V2, 2024): one shared latent, L x (kv_lora_rank + rope dim) x b; KV cache -93.3 % against DeepSeek 67B, 5.76x generation throughput. DeepSeek-V3: 68.6 against 4,880 KiB is about 71x.
 -->
 
 ---
@@ -212,39 +216,19 @@ The cheapest way to shrink the cache is to store fewer Keys and Values. Multi-he
 
 # Sliding window
 
-<div class="cards">
-<div class="card blue">
+<figure class="hero">
+<img src="figures/web/mistral-swa.png" alt="Left: causal mask of vanilla attention. Middle: sliding-window mask, each token sees only the last W tokens. Right: stacked layers widen the effective context" width="1648" height="631">
+<figcaption>Figure: Jiang et al., Mistral 7B (arXiv 2023), Fig. 1 (here W = 3), CC BY 4.0</figcaption>
+</figure>
 
-### The idea
+<p class="take">Mistral 7B: at most 512 MiB per sequence; Gemma 3 27B at 128k: about 11.2 GB against 66.6 GB (computed)</p>
 
-A layer attends only to the last W tokens, so its KV per sequence is capped at W x bytes per token, however long the text
-
-</div>
-<div class="card sage">
-
-### Mistral 7B
-
-Window 4,096 with GQA (8 KV heads, 128 KiB per token): at most 4,096 x 128 KiB = 512 MiB per sequence (computed from its config)
-
-</div>
-<div class="card cream">
-
-### Gemma 3
-
-5 local layers (window 1,024) for 1 global; the report says this cuts the KV cache that explodes with long context. At 128k tokens, 27B: about 11.2 GB against 66.6 GB all-global (computed; 10 global layers, read from the HF config rule)
-
-</div>
-</div>
-
-<div class="cols gap-sm">
-<p class="tile red">What it forgets: tokens outside the window in the local layers; only the global layers still see the whole text</p>
-<p class="tile sage">In engines: TensorRT-LLM takes a per-layer max_attention_window list; vLLM warns that sliding-window layers are more sensitive to an FP8 cache (skip-layers flag)</p>
-</div>
-
-<style scoped>.card p{font-size:28px}.tile{font-size:28px}</style>
+> The cache is capped at W tokens per layer; local layers forget what falls outside the window
 
 <!--
-A sliding window caps the cache instead of shrinking each entry. A layer with a window of W tokens only attends to the last W tokens, so its cache never grows beyond W times the bytes per token. Mistral 7B uses a window of 4,096 together with grouped-query attention, so from its configuration the cap is 512 MiB per sequence. Gemma 3 mixes five local layers with a window of 1,024 and one global layer; the technical report says this ratio was chosen to reduce the KV memory that explodes with long context. My computation for the 27B model at 128 thousand tokens gives about 11 GB against 67 GB with all-global layers, and the ten global layers (layers 5, 11, up to 59) follow from the Hugging Face configuration rule that every sixth layer is global. The cost is that local layers forget distant tokens; only the global layers see everything. Engines support this per layer, and vLLM notes that sliding-window layers are more sensitive to FP8.
+A sliding window caps the cache instead of shrinking each entry. A layer with a window of W tokens only attends to the last W tokens, so its cache never grows beyond W times the bytes per token. Mistral 7B uses a window of 4,096 together with grouped-query attention, so from its configuration the cap is 512 MiB per sequence. Gemma 3 mixes five local layers with a window of 1,024 and one global layer; the technical report says this ratio was chosen to reduce the KV memory that explodes with long context. My computation for the 27B model at 128 thousand tokens gives about 11 GB against 67 GB with all-global layers, and the ten global layers (layers 5, 11, up to 59) follow from the Hugging Face configuration rule that every sixth layer is global. The cost is that local layers forget distant tokens; only the global layers see everything. Engines support this per layer, and vLLM notes that sliding-window layers are more sensitive to FP8. The picture is from the Mistral paper: the middle mask shows the window, and the right panel shows that stacked layers still pass information further back, W tokens per layer.
+
+Detail moved from the slide (not spoken): a layer attends only to the last W tokens, so its KV per sequence is capped at W x bytes per token. Mistral 7B: window 4,096 with GQA (8 KV heads, 128 KiB per token), at most 4,096 x 128 KiB = 512 MiB per sequence (computed from its config). Gemma 3: 5 local layers (window 1,024) for 1 global; the report says this cuts the KV cache that explodes with long context; 27B at 128k tokens about 11.2 GB against 66.6 GB all-global (computed; 10 global layers, read from the HF config rule). What it forgets: tokens outside the window in the local layers; only the global layers still see the whole text. In engines: TensorRT-LLM takes a per-layer max_attention_window list; vLLM warns that sliding-window layers are more sensitive to an FP8 cache (skip-layers flag).
 -->
 
 ---
@@ -253,21 +237,17 @@ A sliding window caps the cache instead of shrinking each entry. A layer with a 
 
 # Hybrid and linear attention
 
-| Model | Layout | KV per token | Fixed state per sequence |
-|---|---|---|---|
-| Qwen3-Next-80B-A3B | 48 layers: 12 attention, 36 Gated DeltaNet (1 in 4) | 24 KiB (computed from config) | about 38 MB bf16 (computed; state dtype UNVERIFIED) |
-| Jamba (2024) | Transformer and Mamba layers interleaved, with MoE | paper: small memory footprint, 256K context, fits one 80 GB GPU | not given in the abstract |
-| Mamba (Gu and Dao, 2023) | selective state-space layers, no attention | none | paper: 5x the throughput of Transformers |
+<figure class="hero">
+<img src="figures/fig_hybrid.png" alt="A strip of 48 layers, every fourth full attention; below, a schematic: attention KV grows with tokens while the linear layers keep a flat, fixed state" width="3060" height="1167">
+<figcaption>Layout and sizes computed from the Qwen3-Next config; curves schematic, not to scale</figcaption>
+</figure>
 
-<div class="cols gap-sm">
-<p class="tile blue">Gated DeltaNet (ICLR 2025) is the linear layer behind Qwen3-Next: gating erases memory, the delta rule updates it</p>
-<p class="tile red">Open: a fixed state is not per token, so prefix caching needs state snapshots at block boundaries (not researched, UNVERIFIED); vLLM says its offload is not optimised for hybrid models</p>
-</div>
-
-<style scoped>table{font-size:28px}.tile{font-size:28px}</style>
+> Open: a fixed state is not per token, so prefix caching needs state snapshots (UNVERIFIED)
 
 <!--
 The most radical change is to remove the per-token cache from most layers. A linear-attention or state-space layer keeps a fixed-size state per sequence, no matter how long the text is. Qwen3-Next mixes 12 full-attention layers with 36 Gated DeltaNet layers, one attention layer in every four. From its config I computed 24 KiB per token for the attention layers plus a fixed state of about 38 megabytes per sequence in bf16; the state data type is unverified, it could be fp32 and twice as large. Jamba interleaves Transformer and Mamba layers and reports a small memory footprint and 256K context on one 80 GB GPU. Mamba reports five times the throughput of Transformers. The serving catch is that a fixed state cannot be split into prefix blocks, so prefix caching needs snapshots; I did not research that, so it is marked as open.
+
+Detail moved from the slide (not spoken): Qwen3-Next-80B-A3B, 48 layers, 12 attention and 36 Gated DeltaNet (1 in 4); 24 KiB per token (computed from config); fixed state about 38 MB bf16 per sequence (computed; state dtype UNVERIFIED). Jamba (2024): Transformer and Mamba layers interleaved, with MoE; paper: small memory footprint, 256K context, fits one 80 GB GPU; fixed state not given in the abstract. Mamba (Gu and Dao, 2023): selective state-space layers, no attention, no KV per token; paper: 5x the throughput of Transformers. Gated DeltaNet (ICLR 2025) is the linear layer behind Qwen3-Next: gating erases memory, the delta rule updates it. Open: prefix caching needs state snapshots at block boundaries (not researched, UNVERIFIED); vLLM says its offload is not optimised for hybrid models.
 -->
 
 ---
@@ -293,21 +273,17 @@ This chart puts the architectures on one log scale. The hatched bar is a hypothe
 
 # FP8, INT4, KIVI
 
-| Method | What is quantised | Reported or measured |
-|---|---|---|
-| FP8 KV (vLLM, TensorRT-LLM, SGLang) | K and V stored in 8 bits, scales per tensor or per head | bytes halve; vLLM default fp8 uses scales 1.0, per-head scales need calibration; FP8 KV runs on Hopper, Ada, Ampere (TensorRT-LLM docs) |
-| KIVI (ICML 2024) | 2-bit K per channel, V per token, no tuning | paper: peak memory 2.6x lower incl. weights, batch up to 4x, 2.35x to 3.47x throughput (Llama, Falcon, Mistral) |
-| INT4 in our run | the weights, not the KV (KV stayed FP8) | ours: perplexity +5 to 11 %, accuracy -1 point; slower than FP8 at 16 or more requests |
+<figure class="hero">
+<img src="figures/fig_quant.png" alt="Left: Qwen3-4B KV per token 144 KiB in bf16, 72 KiB in FP8. Middle: KIVI quantises keys per channel and values per token. Right: our L40S run, standard share with FP8 against bf16 KV at 1,350 and 1,700 users" width="2414" height="1204">
+<figcaption>Bytes computed from the config; KIVI sketch after the paper (ICML 2024); right: ours, 1 x L40S, 1 seed</figcaption>
+</figure>
 
-<div class="cols gap-sm">
-<p class="tile sage">Ours: FP8 weights + KV about 2x the users of bf16 (L4). Split on one L40S (1 seed): weights carry most; FP8 KV doubles the pool but costs only near its limit (standard 0.958 vs 0.945 at U 1,350, 0.899 vs 0.803 at 1,700)</p>
-<p class="tile red">NVFP4 KV needs Blackwell: SGLang refused it on our L4 (note 07 section 5)</p>
-</div>
-
-<style scoped>table{font-size:27px}.tile{font-size:27px}</style>
+> Ours: FP8 about doubles the users of bf16 (L4); the weights carry most of it
 
 <!--
 Quantising the cache is the second way to make every entry smaller. FP8 is the practical default: it halves the bytes and needs no retraining. In vLLM the plain fp8 setting uses scales of one, and per-head scales need a calibration step. TensorRT-LLM supports an FP8 cache on Hopper, Ada and Ampere. KIVI pushes to two bits. Its key finding is that keys should be quantised per channel and values per token. The paper reports 2.6 times lower peak memory including weights, batches up to four times larger and 2.35 to 3.47 times the throughput on Llama, Falcon and Mistral. In our own sessions the INT4 test was about the weights, not the cache, and it cost five to eleven percent perplexity. FP8 for weights and cache gave about twice the users of bf16 with almost the same accuracy. On one L40S we then separated the two, with one seed. With FP8 weights, a bf16 cache instead of FP8 halves the pool, 261 against 521 thousand tokens, but the standard share drops only from 0.958 to 0.945 at 1,350 users; the loss appears near the pool's limit, 0.899 against 0.803 at 1,700. With bf16 weights the share falls to 0.75 and lower whatever the cache. So the weights carry most of the gain, and an FP8 cache pays when the cache is what runs out. An NVFP4 cache is Blackwell-only, so SGLang refused it on the L4.
+
+Detail moved from the slide (not spoken): FP8 KV (vLLM, TensorRT-LLM, SGLang): K and V stored in 8 bits, scales per tensor or per head; bytes halve; vLLM default fp8 uses scales 1.0, per-head scales need calibration; FP8 KV runs on Hopper, Ada, Ampere (TensorRT-LLM docs). KIVI (ICML 2024): 2-bit K per channel, V per token, no tuning; paper: peak memory 2.6x lower incl. weights, batch up to 4x, 2.35x to 3.47x throughput (Llama, Falcon, Mistral). INT4 in our run: the weights, not the KV (KV stayed FP8); ours: perplexity +5 to 11 %, accuracy -1 point; slower than FP8 at 16 or more requests. Split on one L40S (1 seed): standard 0.958 vs 0.945 at U 1,350, 0.899 vs 0.803 at 1,700 (FP8 vs bf16 KV, FP8 weights). NVFP4 KV needs Blackwell: SGLang refused it on our L4 (note 07 section 5).
 -->
 
 ---
@@ -358,40 +334,19 @@ StreamingLLM starts from an observation: when a window of recent tokens is used 
 
 # H2O
 
-<div class="cards">
-<div class="card blue">
+<figure class="hero">
+<img src="figures/web/h2o-attention-maps.png" alt="Four 10 by 10 attention maps: dynamic sparsity, a strided pattern, a local window, and the local window plus heavy-hitter columns kept by H2O (green)" width="1461" height="385">
+<figcaption>Figure: Zhang et al., H2O (NeurIPS 2023), Fig. 1, upper row. Green = heavy hitters kept beside the recent window</figcaption>
+</figure>
 
-### Keeps
+<p class="take">Keeps the heavy hitters (tokens that get most attention) plus the newest tokens, re-chosen every step</p>
 
-Heavy hitters, the few tokens that collect most of the attention, plus the newest tokens, under a fixed budget; chosen again at every step
-
-</div>
-<div class="card sage">
-
-### Paper reports (NeurIPS 2023)
-
-With 20 % heavy hitters on OPT-6.7B and OPT-30B: up to 29x, 29x and 3x the throughput of DeepSpeed Zero-Inference, Hugging Face Accelerate and FlexGen; up to 1.9x lower latency at the same batch size
-
-</div>
-<div class="card red">
-
-### Trade-off
-
-Needs attention scores to rank tokens; an evicted token cannot come back; the baselines are offloading systems, not other eviction methods
-
-</div>
-</div>
-
-<div class="pills">
-<span>Heavy hitters + recent</span>
-<span>Dynamic submodular view with a guarantee</span>
-<span class="hl">Budget set by the user</span>
-</div>
-
-<style scoped>.card p{font-size:30px}.card h3{font-size:34px}.pills span{font-size:26px}.cards .card{min-height:470px}</style>
+> Paper: up to 29x the throughput of offloading baselines; an evicted token never returns
 
 <!--
-H2O keeps a small, changing set of tokens. The authors observe that a handful of tokens, the heavy hitters, receive most of the attention value, and that removing them hurts a lot. H2O keeps the heavy hitters and the most recent tokens inside a fixed budget, and decides again at every decoding step, which they frame as a dynamic submodular problem with a theoretical guarantee. On OPT, LLaMA and GPT-NeoX the paper reports that with 20 percent heavy hitters the throughput on OPT-6.7B and OPT-30B is up to 29 times that of DeepSpeed Zero-Inference and Hugging Face Accelerate, and 3 times FlexGen, and latency is up to 1.9 times lower at the same batch size. Note that these baselines are offloading systems. The cost is that you need the attention scores to rank tokens, and an evicted token never returns.
+H2O keeps a small, changing set of tokens. The authors observe that a handful of tokens, the heavy hitters, receive most of the attention value, and that removing them hurts a lot. H2O keeps the heavy hitters and the most recent tokens inside a fixed budget, and decides again at every decoding step, which they frame as a dynamic submodular problem with a theoretical guarantee. On OPT, LLaMA and GPT-NeoX the paper reports that with 20 percent heavy hitters the throughput on OPT-6.7B and OPT-30B is up to 29 times that of DeepSpeed Zero-Inference and Hugging Face Accelerate, and 3 times FlexGen, and latency is up to 1.9 times lower at the same batch size. Note that these baselines are offloading systems. The cost is that you need the attention scores to rank tokens, and an evicted token never returns. In the picture from the paper, the last map is a local window plus a few green columns: those are the heavy hitters that H2O keeps.
+
+Detail moved from the slide (not spoken): keeps heavy hitters plus the newest tokens under a fixed budget, chosen again at every step; budget set by the user; dynamic submodular view with a guarantee. Paper reports (NeurIPS 2023), with 20 % heavy hitters on OPT-6.7B and OPT-30B: up to 29x, 29x and 3x the throughput of DeepSpeed Zero-Inference, Hugging Face Accelerate and FlexGen; up to 1.9x lower latency at the same batch size. Trade-off: needs attention scores to rank tokens; an evicted token cannot come back; the baselines are offloading systems, not other eviction methods.
 -->
 
 ---
@@ -400,40 +355,19 @@ H2O keeps a small, changing set of tokens. The authors observe that a handful of
 
 # SnapKV
 
-<div class="cards">
-<div class="card blue">
+<figure class="hero">
+<img src="figures/web/snapkv-workflow.png" alt="SnapKV workflow: the observation window at the end of the prompt votes for important prefix positions per head; these are clustered and kept with the window as the compressed KV" width="1678" height="523">
+<figcaption>Figure: Li et al., SnapKV (NeurIPS 2024), Fig. 1, CC BY 4.0</figcaption>
+</figure>
 
-### Keeps
+<p class="take">The end of the prompt (observation window) picks, per head, which positions to keep, once</p>
 
-For each attention head, the prompt positions that the last tokens of the prompt (an observation window) attend to; chosen once, before decoding
-
-</div>
-<div class="card sage">
-
-### Paper reports (NeurIPS 2024)
-
-At 16K input tokens: 3.6x faster generation and 8.2x better memory efficiency; comparable quality on 16 long-sequence datasets; 380K tokens on one A100-80GB with a negligible drop on Needle-in-a-Haystack
-
-</div>
-<div class="card red">
-
-### Trade-off
-
-It compresses the prompt only; the choice depends on what the end of the prompt looks at, so a question placed far from the end is a risk (our reading, not tested)
-
-</div>
-</div>
-
-<div class="pills">
-<span>Fine-tuning free</span>
-<span>One selection per prompt</span>
-<span class="hl">Long prompts, short answers</span>
-</div>
-
-<style scoped>.card p{font-size:30px}.card h3{font-size:34px}.pills span{font-size:26px}.cards .card{min-height:470px}</style>
+> Paper at 16K input: 3.6x faster generation, 8.2x better memory efficiency
 
 <!--
 SnapKV is an eviction method for long prompts. Its finding is that each attention head keeps looking at the same prompt features during generation, and that these features can be found early, by looking at an observation window at the end of the prompt. So SnapKV selects the important positions per head once, right after prefill, and keeps only those. It needs no fine-tuning. The paper, at NeurIPS 2024, reports at 16K input tokens a 3.6 times faster generation and 8.2 times better memory efficiency, comparable accuracy on 16 long-sequence datasets, and 380K tokens of context on one A100 80 GB with a negligible drop on needle in a haystack. The trade-off is my reading, not tested: the selection depends on what the end of the prompt attends to, so a prompt whose question is not at the end is riskier.
+
+Detail moved from the slide (not spoken): keeps, for each attention head, the prompt positions that the last tokens of the prompt (an observation window) attend to; chosen once, before decoding; fine-tuning free; one selection per prompt; suits long prompts with short answers. Paper reports (NeurIPS 2024) at 16K input tokens: 3.6x faster generation and 8.2x better memory efficiency; comparable quality on 16 long-sequence datasets; 380K tokens on one A100-80GB with a negligible drop on Needle-in-a-Haystack. Trade-off: it compresses the prompt only; a question placed far from the end is a risk (our reading, not tested).
 -->
 
 ---
@@ -442,33 +376,19 @@ SnapKV is an eviction method for long prompts. Its finding is that each attentio
 
 # MagicPIG (LSH)
 
-<div class="cols fixed gap-md" style="--left:900px">
-<div class="col">
+<figure class="hero">
+<img src="figures/web/magicpig-partition.png" alt="Left: memory hierarchy, small fast GPU VRAM over PCIe to large slower CPU DRAM. Right: workload partition, model parameters and random projectors on the GPU, KV cache and hash tables on the CPU" width="1850" height="625">
+<figcaption>Figure: Chen et al., MagicPIG (arXiv 2024), Fig. 7, CC BY 4.0</figcaption>
+</figure>
 
-- **Premise:** attention is not always as sparse as expected, so TopK selection hurts some tasks
-- **Idea:** sample the attention with locality-sensitive hashing (LSH) and keep every token; hash tables and attention run on the **CPU**, where the KV lives
-- **Paper reports** (arXiv 2024): up to 5x decoding throughput on several GPUs; 54 ms per token on one RTX 4090 for Llama-3.1-8B-Instruct at 96k context
-- **Trade-off:** approximate output; needs a strong CPU and a lot of host memory
+<p class="take">Keeps every token; samples attention with LSH; the KV cache and hash tables live on the CPU</p>
 
-</div>
-<div class="col">
-
-<div class="stat blue">
-<p class="label">Reported latency</p>
-<p class="fig">54 ms</p>
-<p class="reading">decoding latency, Llama-3.1-8B-Instruct, 96k context, one RTX 4090 (paper reports)</p>
-</div>
-<div class="stat">
-<p class="label">Reported throughput</p>
-<p class="fig">up to 5x</p>
-<p class="reading">decoding throughput across various GPU hardware (paper reports)</p>
-</div>
-
-</div>
-</div>
+> Paper: up to 5x decoding throughput; 54 ms per token at 96k context on one RTX 4090
 
 <!--
-MagicPIG takes the opposite route from eviction: it keeps every token. The authors show that selecting the top-K tokens by attention score hurts on some tasks, because attention is not always as sparse as expected. They propose sampling instead, with locality-sensitive hashing and theoretical guarantees for the estimate. The system is heterogeneous: the KV cache and the hash tables live in CPU memory, and the CPU computes the sampled attention, so the GPU memory is not the limit. The paper reports up to five times higher decoding throughput on various GPUs, and 54 milliseconds per token for Llama-3.1-8B-Instruct at 96 thousand tokens of context on a single RTX 4090. The trade-off is that the result is approximate and you need a strong CPU and a lot of host memory.
+MagicPIG takes the opposite route from eviction: it keeps every token. The authors show that selecting the top-K tokens by attention score hurts on some tasks, because attention is not always as sparse as expected. They propose sampling instead, with locality-sensitive hashing and theoretical guarantees for the estimate. The system is heterogeneous: the KV cache and the hash tables live in CPU memory, and the CPU computes the sampled attention, so the GPU memory is not the limit. The paper reports up to five times higher decoding throughput on various GPUs, and 54 milliseconds per token for Llama-3.1-8B-Instruct at 96 thousand tokens of context on a single RTX 4090. The trade-off is that the result is approximate and you need a strong CPU and a lot of host memory. The picture from the paper shows the split: the GPU keeps the model and the random projectors, the CPU keeps the KV cache and the hash tables.
+
+Detail moved from the slide (not spoken): premise, attention is not always as sparse as expected, so TopK selection hurts some tasks. Idea: sample the attention with locality-sensitive hashing (LSH) and keep every token; hash tables and attention run on the CPU, where the KV lives. Paper reports (arXiv 2024): up to 5x decoding throughput across various GPU hardware; 54 ms decoding latency per token on one RTX 4090 for Llama-3.1-8B-Instruct at 96k context. Trade-off: approximate output; needs a strong CPU and a lot of host memory.
 -->
 
 ---
@@ -537,17 +457,23 @@ When the GPU pool is full, an engine can throw cold blocks away, or move them to
 
 # Offload in six systems
 
-| System | How it works | Eviction | Published gain (vendor or paper) |
-|---|---|---|---|
-| vLLM OffloadingConnector | GPU + pinned CPU; optional fs, S3, P2P tiers; `cpu_bytes_to_use` | LRU (default), ARC | blog: TTFT 2x to 22x lower, throughput up to 9x (Llama-3.1-8B, H100, GPU prefix cache off); about 6 % loss at 0 % hit |
-| SGLang HiCache | GPU, host, storage L3 (Mooncake, 3FS, NIXL); write-through or write-back | LRU by default (read in the code, v0.5.20; the docs name none) | blog: up to 6x throughput, up to 80 % lower TTFT (8-GPU H20 and H800 boxes) |
-| TensorRT-LLM | `host_cache_size` (off by default); priority 0 to 100 per token range | prioritised LRU | blog: up to 14x TTFT on H100 over PCIe, vs recompute (Llama 3 70B, multi-turn) |
-| Dynamo KVBM | tiers G1 to G4, NIXL moves blocks | priority, then LRU-like (repo design doc, v1.6.0); still shipped in v1.6.0 but not in its offload tutorial | docs (undated page): TTFT 2.2x to 12x vs vLLM GPU prefix cache (Qwen3-8B, H100) |
-| LMCache | layer outside the engine: CPU, SSD, Redis, S3, NIXL | LRU by default (code, v0.5.6); LFU, FIFO, MRU, ARC also exist | CacheBlend: TTFT 2.2x to 3.3x lower; CacheGen: KV 3.5x to 4.3x smaller |
-| Mooncake | Transfer Engine (RDMA) + Store (DRAM and SSD pool) | not read | Kimi: 75 % more requests under SLO; up to 525 % in simulation |
+<figure class="hero">
+<img src="figures/fig_offload_six.png" alt="Six cards with the headline gain each system publishes: vLLM, SGLang HiCache, TensorRT-LLM, Dynamo KVBM, LMCache, Mooncake" width="3060" height="1180">
+<figcaption>Copied from vendor blogs, docs and papers (references 18 to 23); different metric, model and GPU in each card</figcaption>
+</figure>
+
+> Each gain is the authors' own, on H100-class or cluster hardware; none is on an L4
 
 <!--
 Here are six systems and what they report. Every number is published by the team behind the system, on a specific GPU and workload, and none is comparable with another. vLLM's offloading connector reports 2 to 22 times lower time-to-first-token on an H100 with Llama-3.1-8B, with the GPU prefix cache switched off, and about 6 percent throughput loss when nothing hits. SGLang HiCache reports up to 6 times throughput on 8-GPU boxes, and its eviction is LRU by default; I read that in the code, because the documentation does not say. TensorRT-LLM reports up to 14 times faster first token on an H100 over PCIe against recompute. Dynamo's KVBM reports 2.2 to 12 times; in version 1.6.0 it is still shipped, but its offload tutorial now lists only LMCache, HiCache and FlexKV, and its eviction is priority first, then least recently used, from the design document. LMCache is a layer outside the engine, evicts least recently used first by default, and CacheBlend and CacheGen are its related papers. Mooncake, the Kimi platform, reports 75 percent more requests under the latency target. None of them is on an L4.
+
+Detail moved from the slide (not spoken): no paper compares with another one. Per system: how it works; eviction; published gain.
+vLLM OffloadingConnector: GPU + pinned CPU; optional fs, S3, P2P tiers; cpu_bytes_to_use; LRU (default), ARC; blog: TTFT 2x to 22x lower, throughput up to 9x (Llama-3.1-8B, H100, GPU prefix cache off); about 6 % loss at 0 % hit.
+SGLang HiCache: GPU, host, storage L3 (Mooncake, 3FS, NIXL); write-through or write-back; LRU by default (read in the code, v0.5.20; the docs name none); blog: up to 6x throughput, up to 80 % lower TTFT (8-GPU H20 and H800 boxes).
+TensorRT-LLM: host_cache_size (off by default); priority 0 to 100 per token range; prioritised LRU; blog: up to 14x TTFT on H100 over PCIe, vs recompute (Llama 3 70B, multi-turn).
+Dynamo KVBM: tiers G1 to G4, NIXL moves blocks; priority, then LRU-like (repo design doc, v1.6.0); still shipped in v1.6.0 but not in its offload tutorial; docs (undated page): TTFT 2.2x to 12x vs vLLM GPU prefix cache (Qwen3-8B, H100).
+LMCache: layer outside the engine: CPU, SSD, Redis, S3, NIXL; LRU by default (code, v0.5.6); LFU, FIFO, MRU, ARC also exist; CacheBlend: TTFT 2.2x to 3.3x lower; CacheGen: KV 3.5x to 4.3x smaller.
+Mooncake: Transfer Engine (RDMA) + Store (DRAM and SSD pool); eviction not read; Kimi: 75 % more requests under SLO; up to 525 % in simulation.
 -->
 
 ---
@@ -556,43 +482,17 @@ Here are six systems and what they report. Every number is published by the team
 
 # KV transfer for prefill/decode split
 
-<div class="cards">
-<div class="card blue">
+<figure class="hero">
+<img src="figures/fig_pd_transfer.png" alt="A prefill GPU sends 211 MiB of FP8 KV per 3,000-token prompt to a decode GPU; below, a fast RDMA link and a slow TCP link with the figures each source gives" width="3060" height="1160">
+<figcaption>211 MiB computed (3,000 x 72 KiB); link figures from the Mooncake README and Dynamo docs (anecdotal)</figcaption>
+</figure>
 
-### DistServe (OSDI 2024)
-
-Prefill and decode on different GPUs, so they never interfere; placement follows cluster bandwidth. Paper reports 7.4x more requests or 12.6x tighter SLOs, over 90 % of requests within the limits
-
-</div>
-<div class="card sage">
-
-### Splitwise (arXiv 2023)
-
-Two phases on separate machines, state sent over cluster links. Paper reports 1.4x throughput at 20 % lower cost, or 2.35x throughput at the same cost and power
-
-</div>
-<div class="card cream">
-
-### NIXL and Mooncake
-
-NIXL: point-to-point transfers over UCX, GDS and more. Mooncake Transfer Engine reports up to 87 GB/s on 4 x 200G RoCE, 2.4x TCP (README)
-
-</div>
-</div>
-
-<div class="cols fixed gap-md" style="--left:640px">
-<div class="stat">
-<p class="label">What has to move</p>
-<p class="fig">211 MiB</p>
-<p class="reading">FP8 KV of one 3,000-token prompt of Qwen3-4B (computed: 3,000 x 72 KiB)</p>
-</div>
-<p class="tile red">Dynamo's Kubernetes docs say disaggregation needs RDMA (about 98 s TTFT over TCP against 200 to 500 ms; model and hardware not given, anecdotal)</p>
-</div>
-
-<style scoped>.card p{font-size:26px}.tile{font-size:26px}.stat .reading{font-size:26px}</style>
+> No interference between phases, but the whole cache moves per request: it needs RDMA
 
 <!--
 Splitting prefill and decode puts the two phases on different GPUs, so a long prefill can no longer stall everyone's decode steps. The price is that the whole KV cache of every prompt has to travel from the prefill GPU to the decode GPU. DistServe, at OSDI 2024, reports 7.4 times more requests or 12.6 times tighter latency targets, and Splitwise reports 1.4 times throughput at 20 percent lower cost. NIXL and the Mooncake Transfer Engine are the transfer libraries; the Mooncake README reports up to 87 gigabytes per second on four 200-gigabit RoCE links. For our model a 3,000-token prompt is 211 MiB of FP8 cache to move for every request. Dynamo's Kubernetes docs state that disaggregation needs RDMA and quote 98 seconds over TCP against 200 to 500 milliseconds, but give no model or hardware, so treat that as anecdotal.
+
+Detail moved from the slide (not spoken): DistServe (OSDI 2024): prefill and decode on different GPUs, so they never interfere; placement follows cluster bandwidth; paper reports 7.4x more requests or 12.6x tighter SLOs, over 90 % of requests within the limits. Splitwise (arXiv 2023): two phases on separate machines, state sent over cluster links; 1.4x throughput at 20 % lower cost, or 2.35x throughput at the same cost and power. NIXL: point-to-point transfers over UCX, GDS and more. Mooncake Transfer Engine reports up to 87 GB/s on 4 x 200G RoCE, 2.4x TCP (README). What has to move: 211 MiB, the FP8 KV of one 3,000-token prompt of Qwen3-4B (computed: 3,000 x 72 KiB). Dynamo's Kubernetes docs say disaggregation needs RDMA (about 98 s TTFT over TCP against 200 to 500 ms; model and hardware not given, anecdotal).
 -->
 
 ---
@@ -601,34 +501,17 @@ Splitting prefill and decode puts the two phases on different GPUs, so a long pr
 
 # KV-aware routing
 
-<div class="cols fixed gap-md" style="--left:900px">
-<div class="col">
-
-- **Idea:** send a request to the replica that already holds its prefix
-- **Dynamo router:** workers publish stored and removed blocks; a global radix tree maps blocks to workers; cost = uncached prefill blocks x scale + decode blocks, lowest wins
-- **Reports:** 3x faster TTFT, 2x lower average latency than random routing (100K real queries, R1-Distill-Llama-70B FP8, 8 workers on 2 H100 nodes; vendor, one workload)
-- **Preble (ICLR 2025):** reuse balanced against load; 1.5x to 14.5x lower average latency, 2x to 10x lower p99
-
-</div>
-<div class="col">
-
-<div class="card cream">
-
-### Measured: 2 x L40S, 2 SGLang replicas (1 seed)
-
-Standard at 3,223 users: SGLang cache-aware 0.948, length 0.925, round robin 0.920, sticky 0.910. Hit: round robin 6.5 %, sticky 11.9 %, cache-aware 11.6 %
-
-</div>
-
-</div>
-</div>
+<figure class="hero">
+<img src="figures/fig_routing.png" alt="Ours, four routers on 2 x L40S: standard share cache-aware 0.948, by length 0.925, round robin 0.920, sticky 0.910; prefix hit cache-aware 11.6 %, round robin 6.5 %, sticky 11.9 %" width="2860" height="1167">
+<figcaption>Ours: 2 x L40S, 2 SGLang replicas, the same request stream for each router, 1 seed (left axis starts at 0.85)</figcaption>
+</figure>
 
 > Sticky doubles the hit and still scores lowest: reuse pays only together with balanced queues
 
-<style scoped>.card p{font-size:28px}</style>
-
 <!--
 KV-aware routing moves the request to the cache instead of moving the cache to the request. In Dynamo, workers publish which blocks they store or remove, the router keeps a global radix tree of blocks per worker, and it picks the worker with the lowest cost: the uncached prefill blocks scaled by a load factor plus the decode blocks. Dynamo reports three times faster time-to-first-token and two times lower average latency against random routing, on 100 thousand real queries with a 70B model on two H100 nodes. That is vendor data from one workload. Preble, at ICLR 2025, balances reuse against load and reports 1.5 to 14.5 times lower average latency. We measured it on two L40S with two SGLang replicas, the same request stream for four routers, one seed. Sticky routing, which keeps a conversation on one replica, nearly doubles the hit against round robin, 11.9 against 6.5 percent, but has the lowest standard share, 0.910 against 0.920. SGLang's own cache-aware router gets the same hit and keeps the two queues even, and it is best at 0.948. Routing by prompt length is in between, and its long-prompt replica alone falls to 0.70. So reuse only pays together with balance, which matches what Dynamo's router did on two A100 in our earlier run. Gaps of one to three points are inside single-run noise; only the lead of cache-aware is suggestive.
+
+Detail moved from the slide (not spoken): Dynamo router: workers publish stored and removed blocks; a global radix tree maps blocks to workers; cost = uncached prefill blocks x scale + decode blocks, lowest wins. Reports: 3x faster TTFT, 2x lower average latency than random routing (100K real queries, R1-Distill-Llama-70B FP8, 8 workers on 2 H100 nodes; vendor, one workload). Preble (ICLR 2025): reuse balanced against load; 1.5x to 14.5x lower average latency, 2x to 10x lower p99. Measured, 2 x L40S, 2 SGLang replicas, 1 seed, standard at 3,223 users: SGLang cache-aware 0.948, length 0.925, round robin 0.920, sticky 0.910. Hit: round robin 6.5 %, sticky 11.9 %, cache-aware 11.6 %.
 -->
 
 ---
@@ -637,22 +520,17 @@ KV-aware routing moves the request to the cache instead of moving the cache to t
 
 # Multimodal KV: the size of the problem
 
-| Model | Pixels per visual token | Tokens per image or video |
-|---|---|---|
-| LLaVA-1.5 | 336 px encoder, 24 x 24 grid | 576 (FastV and VisionZip papers) |
-| Qwen2.5-VL | 28 x 28 | 4 to 16,384 per image, set by min and max pixels |
-| Qwen3-VL | 32 x 32 (computed from config); video: 2 frames per token group | evaluation: 2 fps, up to 2,048 frames, under 224K video tokens |
-| Gemma 3 | fixed | 256 per image |
+<figure class="hero">
+<img src="figures/fig_mm_tokens.png" alt="Log-scale bars of visual tokens: Gemma 3 256, LLaVA-1.5 576, Qwen3-VL 1024 x 1024 image about 1,024 (about 144 MiB of KV), Qwen2.5-VL 4 to 16,384, Qwen3-VL video under 224K (about 31 GiB of KV)" width="3323" height="1046">
+<figcaption>Token counts from the papers and model cards (reference 27); KV bytes computed for Qwen3-VL-8B</figcaption>
+</figure>
 
-<div class="cols gap-sm">
-<p class="tile blue">One visual token costs the same KV bytes as one text token (same decoder)</p>
-<p class="tile cream">Qwen3-VL-8B: 144 KiB per token, so a 1024 x 1024 image (about 1,024 tokens) is about 144 MiB; at the 224K-token cap, about 31 GiB (computed)</p>
-</div>
-
-<style scoped>table{font-size:28px}.tile{font-size:28px}</style>
+> A visual token costs the same KV as a text token, and one picture is hundreds of them
 
 <!--
 Images and video enter the same decoder as text, so one visual token costs exactly as many KV bytes as one text token. What changes is how many tokens a picture becomes. LLaVA-1.5 uses a 336-pixel encoder, which gives 576 tokens; the FastV and VisionZip papers state that count. Qwen2.5-VL uses 28 by 28 pixels per token and allows 4 to 16,384 tokens per image. Qwen3-VL uses 32 by 32 pixels per token by my derivation from its config, and merges two video frames per token group; its report samples at 2 frames per second with a cap of 224 thousand video tokens. Gemma 3 fixes 256 tokens per image. With 144 KiB per token for Qwen3-VL-8B, one 1024 by 1024 image is about 144 MiB, and a video at the token cap would be about 31 GiB. All these are computed numbers, not measurements.
+
+Detail moved from the slide (not spoken): LLaVA-1.5: 336 px encoder, 24 x 24 grid, 576 tokens (FastV and VisionZip papers). Qwen2.5-VL: 28 x 28 pixels per token, 4 to 16,384 per image, set by min and max pixels. Qwen3-VL: 32 x 32 (computed from config); video: 2 frames per token group; evaluation: 2 fps, up to 2,048 frames, under 224K video tokens. Gemma 3: fixed, 256 per image. One visual token costs the same KV bytes as one text token (same decoder). Qwen3-VL-8B: 144 KiB per token, so a 1024 x 1024 image (about 1,024 tokens) is about 144 MiB; at the 224K-token cap, about 31 GiB (computed).
 -->
 
 ---
@@ -661,33 +539,17 @@ Images and video enter the same decoder as text, so one visual token costs exact
 
 # Multimodal KV: prune, cache, reuse
 
-<div class="cols">
-<div class="card blue">
-
-### Make it smaller
-
-- **FastV (ECCV 2024):** prunes visual tokens after layer 2 by attention; the paper reports 45 % fewer FLOPs on LLaVA-1.5-13B; layers 0 to 2 still hold the full KV
-- **VisionZip:** prunes inside the vision encoder; paper reports 96.2 % of TextVQA kept at 64 of 576 tokens with 30 minutes of projector tuning, 95.4 % without
-- **VLCache:** paper reports accuracy on par with full recomputation while computing only 2 to 5 % of the tokens, with 1.2x to 16x faster first token
-
-</div>
-<div class="card sage">
-
-### Reuse it
-
-- **vLLM:** the image hash is added to the key of every block covering the image; same image at the same position only; processor cache and encoder cache with a token budget
-- **SGLang:** image hash becomes a pad token id (1,000,000 + hash mod 2^30) in the radix key (read in the code, v0.5.20)
-- **TensorRT-LLM:** key = BLAKE3 of UUID and content; its docs disagree on reuse with multimodal (UNVERIFIED)
-
-</div>
-</div>
+<figure class="hero">
+<img src="figures/fig_mm_reuse.png" alt="Left: vLLM chains block keys with the image hash; the same prefix and image hit, one edited early token makes every later block miss, image included. Right: pruning keeps only a few visual tokens" width="3060" height="1180">
+<figcaption>Illustration, no data. SGLang puts the image hash into the radix key in the same way; TensorRT-LLM docs disagree (UNVERIFIED)</figcaption>
+</figure>
 
 > Edit any earlier token and the whole image KV after it is recomputed
 
-<style scoped>.card li{font-size:27px}.card h3{font-size:34px}</style>
-
 <!--
 Two things can be done about the size. The first is to prune visual tokens. FastV prunes them after layer two using attention, and the paper reports a 45 percent cut in FLOPs on LLaVA-1.5-13B at ECCV 2024; but the first layers still hold the full cache. VisionZip prunes inside the vision encoder; its paper reports keeping 96.2 percent of the TextVQA score at 64 of 576 tokens when the projector is tuned for 30 minutes, and 95.4 percent without tuning. VLCache reuses vision-token cache for a repeated image; its abstract reports accuracy on par with full recomputation while computing only 2 to 5 percent of the tokens, and 1.2 to 16 times faster first token. The second is reuse. In vLLM the image hash goes into the key of every block that covers the image, so blocks match only for the same image at the same position. That has a consequence: edit any earlier text and the chain of hashes breaks, so the image has to be prefilled again. SGLang has a similar scheme: the image hash becomes a pad token id in the radix key, which I read in its code. TensorRT-LLM uses a BLAKE3 key, but its two documentation pages disagree on whether reuse works with multimodal models, so that part stays unverified.
+
+Detail moved from the slide (not spoken). Make it smaller: FastV (ECCV 2024) prunes visual tokens after layer 2 by attention; the paper reports 45 % fewer FLOPs on LLaVA-1.5-13B; layers 0 to 2 still hold the full KV. VisionZip prunes inside the vision encoder; paper reports 96.2 % of TextVQA kept at 64 of 576 tokens with 30 minutes of projector tuning, 95.4 % without. VLCache: paper reports accuracy on par with full recomputation while computing only 2 to 5 % of the tokens, with 1.2x to 16x faster first token. Reuse it: vLLM adds the image hash to the key of every block covering the image; same image at the same position only; processor cache and encoder cache with a token budget. SGLang: image hash becomes a pad token id (1,000,000 + hash mod 2^30) in the radix key (read in the code, v0.5.20). TensorRT-LLM: key = BLAKE3 of UUID and content; its docs disagree on reuse with multimodal (UNVERIFIED).
 -->
 
 ---
@@ -696,19 +558,19 @@ Two things can be done about the size. The first is to prune visual tokens. Fast
 
 # Prefix-cache side channels
 
-A cache hit returns the first token sooner, so the time to first token (TTFT) leaks what someone else asked.
+<figure class="hero">
+<img src="figures/fig_side_channel.png" alt="A victim sends a secret prompt into a shared prefix cache; an attacker sends probes sharing its first L tokens or not, and times the first token: a hit is short, a miss is long" width="3060" height="1160">
+<figcaption>Illustration, no data: the attack of Early Bird (arXiv 2024) and the Auditing paper (ICML 2025)</figcaption>
+</figure>
 
-| Work | Attacker | What the paper reports |
-|---|---|---|
-| Early Bird (Song et al., arXiv 2024) | co-tenant on a black-box API, times its own requests | SGLang v0.3.0, Llama-3.1-70B-GPTQ-INT4: 1 sample TPR 0.88 at FPR 0.10; 10 samples TPR 0.99 at FPR 0.003; prompt stealing recovers 89.0 % of tokens, about 112.7 queries per token |
-| Auditing prompt caching (Gu et al., ICML 2025) | normal API user, timing crafted prompts | global cache sharing at 7 providers; per-organisation at 2; per-user at 1; at least 5 providers changed after disclosure |
-| vLLM CVE-2025-46570 | same timing test | versions below 0.9.0, low severity (CVSS 2.6), AUC 0.99 with an 8-token prefix (advisory text; tested on vLLM 0.5.1, 70B GPTQ) |
-| **Ours** (1 x L40S, own engine, random tokens) | one probe, max_tokens 1 | vLLM 0.30 idle: AUC 0.94 to 1.0 for a shared prefix of 32 to 512 tokens; under load only 512 leaks (0.76 to 0.91); SGLang 0.5.20 alike at 512 |
+<p class="take">Ours (1 x L40S): idle vLLM, AUC 0.94 to 1.0 for 32 to 512 shared tokens; under load only 512 leaks</p>
 
-<style scoped>table{font-size:25px}</style>
+> A hit returns the first token sooner, so TTFT leaks what someone else asked
 
 <!--
 Prefix caching has a security cost. A cache hit makes the first token faster, so anyone who can time requests can learn whether somebody else sent that prefix. The Early Bird paper shows a co-tenant attacker on a black-box API: against SGLang with Llama-3.1-70B it reports a true-positive rate of 0.88 at a false-positive rate of 0.10 from one sample, 0.99 and 0.003 from ten samples, and it recovers 89 percent of the tokens of a hidden prompt with about 113 queries per token. The auditing paper, at ICML 2025, tested real API providers and found global cache sharing at seven of them, per-organisation sharing at two, and per-user at one; at least five providers changed behaviour after disclosure. There is also a low-severity vLLM advisory, CVE-2025-46570 with a score of 2.6; I read its text, and the AUC of 0.99 with an 8-token prefix was measured on vLLM 0.5.1 with a 70B model. We also measured it ourselves, only against our own engine on one L40S and only with random token ids. A victim sends a secret, then one probe shares its first L tokens or not, and we time the first token. On an idle vLLM a single probe tells a hit for a shared prefix of 32 tokens or more, AUC 0.94 to 1.0; 8 tokens cannot hit, because vLLM caches whole blocks of 16. Under load short prefixes disappear in the noise, but 512 tokens still leak, AUC 0.91 at 700 users and 0.76 at 1,300. SGLang behaves the same at 512 tokens.
+
+Detail moved from the slide (not spoken). Early Bird (Song et al., arXiv 2024): co-tenant on a black-box API, times its own requests; SGLang v0.3.0, Llama-3.1-70B-GPTQ-INT4: 1 sample TPR 0.88 at FPR 0.10; 10 samples TPR 0.99 at FPR 0.003; prompt stealing recovers 89.0 % of tokens, about 112.7 queries per token. Auditing prompt caching (Gu et al., ICML 2025): normal API user, timing crafted prompts; global cache sharing at 7 providers; per-organisation at 2; per-user at 1; at least 5 providers changed after disclosure. vLLM CVE-2025-46570: same timing test; versions below 0.9.0, low severity (CVSS 2.6), AUC 0.99 with an 8-token prefix (advisory text; tested on vLLM 0.5.1, 70B GPTQ). Ours (1 x L40S, own engine, random tokens): one probe, max_tokens 1; vLLM 0.30 idle: AUC 0.94 to 1.0 for a shared prefix of 32 to 512 tokens; under load only 512 leaks (0.76 to 0.91); SGLang 0.5.20 alike at 512.
 -->
 
 ---
@@ -717,18 +579,17 @@ Prefix caching has a security cost. A cache hit makes the first token faster, so
 
 # Mitigations and their price
 
-| Defence | What it does | Price |
-|---|---|---|
-| Cache salt (vLLM, TensorRT-LLM) | salt goes into the first block hash; only equal salts share KV; ours: vLLM 0.30 honours it, AUC 0.38 to 0.65; SGLang 0.5.20 ignores it | no sharing across salts, so a lower hit rate |
-| Per-user or per-organisation isolation | OpenAI: caches not shared across organisations; Claude API: isolated per organisation, per workspace | shared system prompts no longer help other tenants |
-| Share in units of K tokens (Early Bird) | simulation: K = 4 cuts prompt recovery from 91.5 % to 49 % | reduces the signal, does not remove it |
-| Delay on hits, disclosure (Auditing paper) | hide the timing gap, publish the policy | slower hits; cost of a delay is not quantified |
-| Strong hash (vLLM) | sha256 by default since v0.11; xxhash has collision risk in multi-tenant | a little more CPU |
+<figure class="hero">
+<img src="figures/fig_isolation.png" alt="A line from more sharing to more isolation with three stops: global (found at 7 API providers), per organisation (OpenAI, Claude API), per user with a cache salt (vLLM honours it, SGLang 0.5.20 ignores it)" width="3060" height="1180">
+<figcaption>From the Auditing paper, provider docs and our L40S test (vLLM 0.30 with a salt: AUC 0.38 to 0.65)</figcaption>
+</figure>
 
 > Isolation scope is the design choice: global, per organisation or per user
 
 <!--
 The defences all trade hit rate for isolation. In vLLM and TensorRT-LLM a cache salt goes into the hash of the first block, so only requests with the same salt share the cache. In our test vLLM 0.30 honoured it: with a per-user salt the probe never hit and the AUC stayed between 0.38 and 0.65, which is chance for 50 trials. SGLang 0.5.20 ignored the salt field, so there the isolation has to come from outside the engine; on an idle SGLang even short shared prefixes were separable, because hits came back two to three milliseconds slower than misses. The big API providers isolate caches per organisation, and one also per workspace. The Early Bird paper suggests sharing only in units of K tokens: in their simulation K equal to four cut the recovery of a prompt from 91.5 to 49 percent, so it reduces the signal but does not remove it. The auditing paper recommends per-user caching, disclosing the policy, and adding a delay on hits. vLLM moved to the sha256 hash by default since version 0.11, because xxhash is not cryptographic. For our workload, sessions share almost nothing across users, 0.2 to 1.0 percent of prompt tokens, so per-session salting would cost little; that is our reading, specific to our generator.
+
+Detail moved from the slide (not spoken), defence; what it does; price. Cache salt (vLLM, TensorRT-LLM): salt goes into the first block hash; only equal salts share KV; ours: vLLM 0.30 honours it, AUC 0.38 to 0.65; SGLang 0.5.20 ignores it; price: no sharing across salts, so a lower hit rate. Per-user or per-organisation isolation: OpenAI caches not shared across organisations; Claude API isolated per organisation, per workspace; price: shared system prompts no longer help other tenants. Share in units of K tokens (Early Bird): simulation, K = 4 cuts prompt recovery from 91.5 % to 49 %; reduces the signal, does not remove it. Delay on hits, disclosure (Auditing paper): hide the timing gap, publish the policy; slower hits; cost of a delay is not quantified. Strong hash (vLLM): sha256 by default since v0.11; xxhash has collision risk in multi-tenant; a little more CPU.
 -->
 
 ---
@@ -737,17 +598,17 @@ The defences all trade hit rate for isolation. In vLLM and TensorRT-LLM a cache 
 
 # Frameworks compared
 
-| Framework (version read) | Paging and reuse | Offload | Transfer for prefill/decode | Routing |
-|---|---|---|---|---|
-| vLLM (v0.32.0, 2026-10-18) | paged blocks; hashed prefix blocks, LRU | OffloadingConnector, LMCache, tiering spec | Nixl and Mooncake connectors (experimental) | not in the docs read |
-| SGLang (docs show no version) | radix tree, token level, LRU | HiCache: host and storage L3 | Mooncake or NIXL backend | cache-aware router (ours: best of 4 routers, 1 seed) |
-| TensorRT-LLM (docs 2026-10-19 = release v1.4.0rc1) | paged blocks; radix search tree with 256-bit hashes, partial reuse | host_cache_size, priority retention | NIXL cache transceiver (UCX default) | through Dynamo |
-| Dynamo (docs latest v1.6.0; most pages v1.2.0 or dev) | engine-agnostic: vLLM, SGLang, TensorRT-LLM | KVBM tiers G1 to G4, or LMCache, HiCache, FlexKV | NIXL, GPU to GPU | KV-aware router, Planner |
+<figure class="hero">
+<img src="figures/fig_frameworks.png" alt="Dynamo drawn as a layer over vLLM, SGLang and TensorRT-LLM; for each engine its reuse, offload, prefill/decode transfer and routing" width="3060" height="1260">
+<figcaption>From the docs at the version shown (vLLM 2026-10-18; TensorRT-LLM docs 2026-10-19; SGLang docs show no version; most Dynamo pages v1.2.0 or dev)</figcaption>
+</figure>
 
-<style scoped>table{font-size:26px}</style>
+> Dynamo adds tiers, NIXL transfer and the KV-aware router on top of the engines
 
 <!--
 This table compares the four engines on the five topics of the last slides. The versions matter, because these projects move fast: I read vLLM version 0.32.0 from 18 October 2026, the TensorRT-LLM documentation built on 19 October, which is the release candidate 1.4.0rc1, and for Dynamo the latest documentation is version 1.6.0 but most pages I could read were from version 1.2.0 or the dev branch. SGLang's pages show no version. vLLM and SGLang use paged or radix structures with LRU eviction. SGLang's cache-aware router is the one routing entry we have since measured ourselves, on the routing slide. TensorRT-LLM adds partial reuse and priority retention. Dynamo is not an engine but a layer on top of the others that adds the tiers, NIXL transfer and the KV-aware router. The Dynamo documentation also changed: its offload guide now lists LMCache, HiCache and FlexKV as backends, but KVBM itself is still shipped in version 1.6.0: it has a configuration reference and launch scripts, only the offload tutorial does not mention it.
+
+Detail moved from the slide (not spoken), framework (version read): paging and reuse; offload; transfer for prefill/decode; routing. vLLM (v0.32.0, 2026-10-18): paged blocks, hashed prefix blocks, LRU; OffloadingConnector, LMCache, tiering spec; Nixl and Mooncake connectors (experimental); routing not in the docs read. SGLang (docs show no version): radix tree, token level, LRU; HiCache: host and storage L3; Mooncake or NIXL backend; cache-aware router (ours: best of 4 routers, 1 seed). TensorRT-LLM (docs 2026-10-19 = release v1.4.0rc1): paged blocks, radix search tree with 256-bit hashes, partial reuse; host_cache_size, priority retention; NIXL cache transceiver (UCX default); routing through Dynamo. Dynamo (docs latest v1.6.0; most pages v1.2.0 or dev): engine-agnostic over vLLM, SGLang, TensorRT-LLM; KVBM tiers G1 to G4, or LMCache, HiCache, FlexKV; NIXL, GPU to GPU; KV-aware router, Planner.
 -->
 
 ---
@@ -890,40 +751,17 @@ Not everything worked. We split prefill and decode over two L4 GPUs connected by
 
 # Open problems
 
-<div class="cards">
-<div class="card blue">
+<figure class="hero">
+<img src="figures/fig_open.png" alt="Three sketches: an early edit makes every later cached block miss; a later turn asks about a token that eviction dropped; a two-way arrow between sharing with hits and leaks, and salting with neither" width="3060" height="1160">
+<figcaption>Illustration, no data</figcaption>
+</figure>
 
-### 1. Reuse beyond exact prefixes
-
-Radix and block hashes miss when one early token changes. CacheBlend reuses non-prefix chunks, VLCache reuses vision KV; eviction policies of HiCache, KVBM and LMCache are not in the user docs (found only in the code or design notes: LRU by default)
-
-</div>
-<div class="card sage">
-
-### 2. Lossy methods on real workloads
-
-KIVI, H2O, SnapKV and MagicPIG report benchmark quality. We measured quality only for FP8 and INT4 weights; an eviction method on a multi-turn assistant is untested
-
-</div>
-<div class="card red">
-
-### 3. Sharing against isolation
-
-Every shared cache leaks timing (ours: one probe on an idle L40S); per-user salts remove the leak and the hit rate. Hybrid models add a fourth gap: prefix caching of a fixed state
-
-</div>
-</div>
-
-<div class="pills">
-<span>Our limits: the L4 offload lift is 1 seed; L40S routing 1 seed</span>
-<span>Synthetic generator, no shared system prompt (note 20)</span>
-<span class="hl">No offload number on L4 from anyone else</span>
-</div>
-
-<style scoped>.card p{font-size:28px}.pills span{font-size:26px}.cards .card{min-height:470px}</style>
+> Our limits: 1 seed for the L4 offload lift and L40S routing; synthetic generator
 
 <!--
 Three open problems, each tied to a technique from this talk. One: reuse beyond exact prefixes. Radix trees and block hashes miss when a single early token changes. CacheBlend reuses non-prefix chunks for retrieval workloads, and VLCache does similar for vision tokens, but the eviction policies of HiCache, KVBM and LMCache are not documented in what I read. Two: lossy methods on real workloads. KIVI, H2O, SnapKV and MagicPIG are evaluated on benchmarks, while we only measured quality for FP8 and INT4 weights, so an eviction method on a multi-turn assistant is untested. Three: sharing against isolation. Every shared cache leaks timing, and on our own idle L40S one probe was enough; per-user salts remove the leak and also the hit rate. Hybrid models add a gap, prefix caching for a fixed state. Our own limits are listed at the bottom: the L4 offload lift and the L40S routing test are one seed each, the generator is synthetic, and there is no L4 offload number from other authors.
+
+Detail moved from the slide (not spoken). 1. Reuse beyond exact prefixes: radix and block hashes miss when one early token changes; CacheBlend reuses non-prefix chunks, VLCache reuses vision KV; eviction policies of HiCache, KVBM and LMCache are not in the user docs (found only in the code or design notes: LRU by default). 2. Lossy methods on real workloads: KIVI, H2O, SnapKV and MagicPIG report benchmark quality; we measured quality only for FP8 and INT4 weights; an eviction method on a multi-turn assistant is untested. 3. Sharing against isolation: every shared cache leaks timing (ours: one probe on an idle L40S); per-user salts remove the leak and the hit rate; hybrid models add a fourth gap, prefix caching of a fixed state. Our limits: the L4 offload lift is 1 seed; L40S routing 1 seed; synthetic generator, no shared system prompt (note 20); no offload number on L4 from anyone else.
 -->
 
 ---
@@ -932,21 +770,17 @@ Three open problems, each tied to a technique from this talk. One: reuse beyond 
 
 # Summary: what each technique saves and costs
 
-| Technique | Saves | Costs | Our evidence |
-|---|---|---|---|
-| GQA, MQA, MLA | KV heads or latent size | fixed at training time | none (model choice) |
-| Sliding window, hybrid layers | tokens kept per layer | forgets distant tokens; state not per token | none |
-| FP8 KV, KIVI | bytes per element | accuracy, calibration | FP8 w + KV about 2x users; the KV part counts near the pool limit |
-| Eviction, MagicPIG | tokens kept in GPU memory | lost tokens, approximation | none |
-| PagedAttention | fragmentation | kernel indirection | on in every run |
-| Prefix reuse | prefill work | needs identical prefix; timing leak | L4 +9 (1 seed), L40S +2 to 4 points (3 seeds); leak measured |
-| Offload (HiCache, vLLM) | recompute of evicted KV | host RAM, PCIe | hit +10 to +13 points; SLO gain only on a busy L4 (1 seed) |
-| Prefill/decode split, routing | interference, recompute | KV transfer, load skew | split failed on L4; routing wins by balance |
+<figure class="hero">
+<img src="figures/fig_summary.png" alt="Top: four steps in order, FP8 weights and KV, prefix cache, balanced routing, large host pool, each with our result. Bottom: fixed at training, lossy and untested, failed on our L4, always on" width="3060" height="1220">
+<figcaption>Our evidence from the slides before: L4 and L40S, Qwen3-4B; seeds as marked</figcaption>
+</figure>
 
-<style scoped>table{font-size:25px}</style>
+> FP8, prefix cache, balanced routing, then a big host pool where prefill is the bottleneck
 
 <!--
 Here is the whole map in one table. Architecture changes, like fewer KV heads or hybrid layers, save the most and cost nothing at serving time, but they are decided when the model is trained. Quantisation saves bytes per element for a small accuracy cost; our FP8 numbers show it is the cheap first step, and most of it comes from the weights. Eviction and sampling methods keep fewer tokens in GPU memory but lose tokens or accuracy. PagedAttention removes fragmentation and is on in every run we made. Prefix reuse removes prefill work and gave us nine points on one L4 and two to four points on an L40S with three seeds, at the price of needing an identical prefix and creating a timing leak that we measured ourselves. Offload recovers evicted cache: a host pool several times the GPU pool adds ten to thirteen points of hit, but the latency share rose only on an L4 that was far past its edge. Splitting prefill and decode removes interference but moves the whole cache, and failed on our L4 setup; routing helped by balancing queues, not by reuse. For a deployment like ours the order is: FP8, prefix cache, balanced routing, then a large host pool where prefill is the bottleneck.
+
+Detail moved from the slide (not spoken), technique; saves; costs; our evidence. GQA, MQA, MLA: KV heads or latent size; fixed at training time; none (model choice). Sliding window, hybrid layers: tokens kept per layer; forgets distant tokens, state not per token; none. FP8 KV, KIVI: bytes per element; accuracy, calibration; FP8 w + KV about 2x users, the KV part counts near the pool limit. Eviction, MagicPIG: tokens kept in GPU memory; lost tokens, approximation; none. PagedAttention: fragmentation; kernel indirection; on in every run. Prefix reuse: prefill work; needs identical prefix, timing leak; L4 +9 (1 seed), L40S +2 to 4 points (3 seeds), leak measured. Offload (HiCache, vLLM): recompute of evicted KV; host RAM, PCIe; hit +10 to +13 points, SLO gain only on a busy L4 (1 seed). Prefill/decode split, routing: interference, recompute; KV transfer, load skew; split failed on L4, routing wins by balance.
 -->
 
 ---

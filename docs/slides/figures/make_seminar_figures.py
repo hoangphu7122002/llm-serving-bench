@@ -14,6 +14,20 @@ Outputs (PNG, 11 x 5.5 inch at 200 dpi, large fonts, theme colours):
   fig_ours_hicache.png our measurement: HiCache 64 GB against radix only (CHANGELOG Step 158, 1 seed)
   fig_sim_host.png     note 20 simulation: prefix hit versus host pool size (1 x L4, U = 520)
   fig_ours_pd.png      our negative result: prefill/decode split on 2 x L4 (notes 16 and 18)
+  Wide figures (15 x 5.5 inch) for the picture slides; numbers copied from the slide or note that cites them:
+  fig_hybrid.png       Qwen3-Next layer layout; KV that grows against a fixed state (schematic)
+  fig_quant.png        FP8 halves the bytes; KIVI per-channel K, per-token V; ours on L40S (FP8 against bf16 KV)
+  fig_offload_six.png  headline gains of six offload systems (vendor or paper, not comparable)
+  fig_pd_transfer.png  prefill/decode split: 211 MiB of KV per prompt and the link it needs
+  fig_routing.png      ours: four routers on 2 x L40S, standard share and prefix hit (1 seed)
+  fig_mm_tokens.png    visual tokens per image or video, log scale, with the KV it costs
+  fig_mm_reuse.png     multimodal reuse by chained block keys, and visual-token pruning (illustration)
+  fig_side_channel.png prefix-cache timing side channel (illustration)
+  fig_isolation.png    isolation scope from global to per user, who does what
+  fig_frameworks.png   Dynamo over vLLM, SGLang and TensorRT-LLM: reuse, offload, transfer, routing
+  fig_open.png         the three open problems (illustration)
+  fig_summary.png      the deployment order we would use, and what we did not or could not use
+Downloaded paper figures live in figures/web/ (sources: figures/web/SOURCES.md).
 
 Every number is either computed from a model config (formula in docs/GLOSSARY.md) or copied from the repo note named in
 the docstring of its function. Diagrams marked "illustration" carry no data.
@@ -396,6 +410,400 @@ def fig_ours_pd():
     save(fig, "fig_ours_pd.png")
 
 
+# --------------------------------------------------------------------------------------------------------------
+# Wide figures (15 x 5.5 inch) for the "one picture + one takeaway" slides. Every number is copied from the slide or
+# its speaker note in seminar.md, which carry the source; diagrams marked "illustration" carry no data.
+def wide(h=5.5, w=15):
+    """A canvas whose axes fill the figure: 10 data units per inch on both axes."""
+    fig, ax = canvas(w=w, h=h, xlim=(0, w * 10), ylim=(0, h * 10))
+    ax.set_position([0, 0, 1, 1])
+    return fig, ax
+
+
+def fig_hybrid():
+    """Qwen3-Next-80B-A3B layout (48 layers, full attention every 4th layer, config) and what each layer keeps:
+    24 KiB per token for the 12 attention layers, a fixed state of about 38 MB per sequence (bf16, dtype UNVERIFIED).
+    Curves are schematic, not to scale."""
+    fig, ax = wide()
+    ax.text(0, 52, "Qwen3-Next-80B-A3B: 48 layers, one full-attention layer in every four", fontsize=20,
+            fontweight="bold", va="center")
+    step, cw = 3.1, 2.75
+    for i in range(48):
+        att = i % 4 == 3
+        box(ax, i * step, 40, cw, 7, "", fc=BLUE if att else T_SAGE, ec=BLUE if att else SAGE, lw=1.5, round_=0.3)
+    box(ax, 0, 33, 3, 3.6, "", fc=BLUE, ec=BLUE, round_=0.3)
+    ax.text(4.2, 34.8, "full attention, 12 layers: a KV cache", fontsize=18, va="center")
+    box(ax, 78, 33, 3, 3.6, "", fc=T_SAGE, ec=SAGE, round_=0.3)
+    ax.text(82.2, 34.8, "Gated DeltaNet, 36 layers: a fixed state", fontsize=18, va="center")
+    # schematic memory against context length
+    x0, y0, x1, y1 = 10, 3, 146, 28
+    arrow(ax, x0, y0, x1, y0, color=GREY, lw=2)
+    arrow(ax, x0, y0, x0, y1, color=GREY, lw=2)
+    ax.text(x1, y0 - 2.2, "tokens in the conversation", ha="right", va="center", fontsize=17, color=GREY)
+    ax.text(x0 - 1.5, (y0 + y1) / 2, "memory", rotation=90, ha="right", va="center", fontsize=17, color=GREY)
+    ax.plot([x0, x1 - 6], [y0 + 0.5, y1 - 2], color=BLUE, lw=4)
+    ax.text(14, 24, "attention layers: KV grows, 24 KiB per token\n(computed from config)", fontsize=18,
+            color=BLUE, ha="left", va="center", fontweight="bold")
+    ax.plot([x0, x1 - 6], [10, 10], color=SAGE, lw=4)
+    ax.text(x1 - 6, 6.6, "linear layers: fixed state, about 38 MB per sequence\nin bf16 (computed; dtype UNVERIFIED)",
+            fontsize=17, color=SAGE, ha="right", va="center", fontweight="bold")
+    ax.text(x1, y1, "schematic, not to scale", ha="right", va="center", fontsize=16, color=GREY)
+    save(fig, "fig_hybrid.png")
+
+
+def fig_quant():
+    """FP8 halves the KV of Qwen3-4B (144 -> 72 KiB per token, computed). KIVI idea (illustration): K quantised per
+    channel, V per token. Ours, 1 x L40S, FP8 weights, 1 seed (CHANGELOG, L40S box): standard share FP8 KV 0.958 / 0.899
+    against bf16 KV 0.945 / 0.803 at 1,350 / 1,700 users; pools 521k and 261k tokens."""
+    fig = plt.figure(figsize=(15, 5.5))
+    gs = fig.add_gridspec(1, 3, width_ratios=[0.9, 1.15, 1.25], wspace=0.42)
+    a = fig.add_subplot(gs[0])
+    vals = [144, 72]
+    bs = a.bar(["bf16 KV", "FP8 KV"], vals, 0.6, color=[BLUE, SAGE])
+    for b, v in zip(bs, vals):
+        a.text(b.get_x() + b.get_width() / 2, v + 4, f"{v} KiB", ha="center", fontsize=21, fontweight="bold")
+    a.set_ylim(0, 175)
+    a.set_yticks([])
+    a.spines["left"].set_visible(False)
+    titles = [(a, "1. FP8 halves the bytes\nQwen3-4B, per token")]
+
+    k = fig.add_subplot(gs[1])
+    k.set_xlim(-3, 30)
+    k.set_ylim(-3, 30)
+    k.axis("off")
+    titles.append((k, "2. KIVI, 2-bit, no tuning:\nK per channel, V per token"))
+    rows, cols, c = 7, 5, 2.1
+    for gx, name, mode in ((0, "Keys", "col"), (16, "Values", "row")):
+        for r in range(rows):
+            for q in range(cols):
+                hi = (mode == "col" and q == 2) or (mode == "row" and r == 3)
+                k.add_patch(Rectangle((gx + q * c, 4 + r * c * 1.0 + 6), c * 0.92, c * 0.92,
+                                      fc=(BLUE if mode == "col" else SAGE) if hi else "white", ec=LINE, lw=1.2))
+        k.text(gx + cols * c / 2, 6.6, name, ha="center", fontsize=18, fontweight="bold")
+        k.text(gx + cols * c / 2, 2.8, "one scale\nper channel" if mode == "col" else "one scale\nper token",
+               ha="center", va="top", fontsize=16, color=GREY)
+    k.text(-1.2, 10 + rows * c / 2, "tokens", rotation=90, ha="right", va="center", fontsize=15, color=GREY)
+
+    o = fig.add_subplot(gs[2])
+    bars(o, ["1,350 users", "1,700 users"], [("FP8 KV, pool 521k tokens", [0.958, 0.899]),
+                                             ("bf16 KV, pool 261k tokens", [0.945, 0.803])],
+         [SAGE, BLUE], (0, 1.45), fmt="{:.3f}", fs=15, width=0.42)
+    o.set_yticks([0, 0.5, 1.0])
+    o.set_ylabel("standard share")
+    o.legend(frameon=False, loc="upper center", fontsize=16, ncol=1)
+    titles.append((o, "3. Ours: 1 x L40S,\nFP8 weights, 1 seed"))
+    for axis, t in titles:
+        fig.text(axis.get_position().x0, 0.97, t, fontsize=18, fontweight="bold", va="bottom")
+    save(fig, "fig_quant.png")
+
+
+def fig_offload_six():
+    """Headline gains of six offload systems, copied from the slide 'Offload in six systems' (vendor blogs, docs,
+    papers; see its speaker note). Not comparable: different metric, model, GPU and workload."""
+    fig, ax = wide(h=5.6)
+    cards = [
+        ("vLLM OffloadingConnector", "TTFT 2x to 22x lower", "blog: H100, Llama-3.1-8B,\nGPU prefix cache off", BLUE, T_BLUE),
+        ("SGLang HiCache", "up to 6x throughput", "blog: up to 80 % lower TTFT,\n8-GPU H20 and H800 boxes", SAGE, T_SAGE),
+        ("TensorRT-LLM", "up to 14x faster TTFT", "blog: H100 over PCIe vs recompute,\nLlama 3 70B, multi-turn", CREAM, T_CREAM),
+        ("Dynamo KVBM", "TTFT 2.2x to 12x", "docs: vs vLLM GPU prefix cache,\nQwen3-8B, H100", BLUE, T_BLUE),
+        ("LMCache", "TTFT 2.2x to 3.3x lower", "CacheBlend paper; CacheGen:\nKV 3.5x to 4.3x smaller", SAGE, T_SAGE),
+        ("Mooncake", "75 % more requests", "Kimi, under SLO;\nup to 525 % in simulation", CREAM, T_CREAM),
+    ]
+    w, h, gx, gy = 48, 24.5, 3, 3
+    for i, (name, big, sub, ec, fc) in enumerate(cards):
+        x = (i % 3) * (w + gx)
+        y = 29 if i < 3 else 1.5
+        box(ax, x, y, w, h, "", fc=fc, ec=ec, lw=2.5)
+        ax.text(x + 2, y + h - 3.6, name, fontsize=19, fontweight="bold", color=ec, va="center")
+        ax.text(x + 2, y + h - 10.5, big, fontsize=24, fontweight="bold", color=INK, va="center")
+        ax.text(x + 2, y + 5.6, sub, fontsize=16, color=GREY, va="center", linespacing=1.3)
+    save(fig, "fig_offload_six.png")
+
+
+def fig_pd_transfer():
+    """Prefill/decode split: the KV of each prompt moves between GPUs. 211 MiB = 3,000 tokens x 72 KiB (Qwen3-4B, FP8
+    KV, computed). Link facts copied from the slide: Mooncake README (87 GB/s on 4 x 200G RoCE), Dynamo docs (98 s over
+    TCP against 200 to 500 ms, model and hardware not given)."""
+    fig, ax = wide()
+    box(ax, 0, 22, 34, 26, "", fc=T_BLUE, ec=BLUE, lw=2.5)
+    ax.text(17, 41, "Prefill GPU", ha="center", fontsize=22, fontweight="bold", color=BLUE)
+    ax.text(17, 31, "reads the whole prompt\nat once, builds its KV", ha="center", va="center", fontsize=17)
+    box(ax, 116, 22, 34, 26, "", fc=T_SAGE, ec=SAGE, lw=2.5)
+    ax.text(133, 41, "Decode GPU", ha="center", fontsize=22, fontweight="bold", color=SAGE)
+    ax.text(133, 31, "writes the answer,\none token per step", ha="center", va="center", fontsize=17)
+    ax.add_patch(FancyArrowPatch((36, 35), (114, 35), arrowstyle="simple,head_width=2.2,head_length=1.6,tail_width=1.0",
+                                 mutation_scale=18, color=RED))
+    ax.text(75, 45.5, "211 MiB", ha="center", fontsize=34, fontweight="bold", color=RED)
+    ax.text(75, 28.5, "FP8 KV of one 3,000-token prompt of Qwen3-4B\n(computed: 3,000 x 72 KiB), for every request",
+            ha="center", va="center", fontsize=17)
+    box(ax, 0, 9, 150, 9, "", fc="white", ec=SAGE, lw=2)
+    ax.text(2, 13.5, "fast link (RDMA)", fontsize=18, fontweight="bold", color=SAGE, va="center")
+    ax.text(34, 13.5, "NIXL, Mooncake Transfer Engine: up to 87 GB/s on 4 x 200G RoCE (Mooncake README)",
+            fontsize=17, va="center")
+    box(ax, 0, -1, 150, 9, "", fc="white", ec=RED, lw=2)
+    ax.text(2, 3.5, "slow link (TCP)", fontsize=18, fontweight="bold", color=RED, va="center")
+    ax.text(34, 3.5, "Dynamo docs: about 98 s TTFT, against 200 to 500 ms (model and hardware not given)",
+            fontsize=17, va="center")
+    ax.set_ylim(-2, 55)
+    save(fig, "fig_pd_transfer.png")
+
+
+def fig_routing():
+    """Ours (CHANGELOG, L40S box): 2 x L40S, 2 SGLang replicas, the same request stream for four routers, U = 3,223,
+    1 seed. Standard share: cache-aware 0.948, length 0.925, round robin 0.920, sticky 0.910. Prefix hit: round robin
+    6.5 %, sticky 11.9 %, cache-aware 11.6 % (length: not on the slide, so not drawn)."""
+    fig, (a, b) = plt.subplots(1, 2, figsize=(15, 5.5), gridspec_kw={"width_ratios": [1.25, 1], "wspace": 0.3})
+    names = ["SGLang\ncache-aware", "by prompt\nlength", "round\nrobin", "sticky"]
+    cols = {"SGLang\ncache-aware": SAGE, "by prompt\nlength": CREAM, "round\nrobin": GREY, "sticky": BLUE}
+    share = [0.948, 0.925, 0.920, 0.910]
+    bs = a.bar(names, share, 0.6, color=[cols[n] for n in names])
+    for r, v in zip(bs, share):
+        a.text(r.get_x() + r.get_width() / 2, v + 0.003, f"{v:.3f}", ha="center", fontsize=21, fontweight="bold")
+    a.set_ylim(0.85, 0.97)
+    a.set_yticks([0.85, 0.90, 0.95])
+    a.set_ylabel("standard share (axis from 0.85)")
+    a.set_title("Share within the standard target", fontsize=20, fontweight="bold", loc="left")
+    hn = ["SGLang\ncache-aware", "round\nrobin", "sticky"]
+    hit = [11.6, 6.5, 11.9]
+    hb = b.bar(hn, hit, 0.6, color=[cols[n] for n in hn])
+    for r, v in zip(hb, hit):
+        b.text(r.get_x() + r.get_width() / 2, v + 0.3, f"{v:.1f} %", ha="center", fontsize=21, fontweight="bold")
+    b.set_ylim(0, 15)
+    b.set_ylabel("prefix hit, % of prompt tokens")
+    b.set_title("Prefix hit", fontsize=20, fontweight="bold", loc="left")
+    for x in (a, b):
+        x.grid(axis="y", color="#EAEAEA")
+        x.set_axisbelow(True)
+        x.tick_params(axis="x", labelsize=18)
+    fig.text(0.99, 0.99, "2 x L40S, 2 SGLang replicas, 3,223 users, 1 seed", ha="right", va="top", fontsize=17, color=GREY)
+    save(fig, "fig_routing.png")
+
+
+def fig_mm_tokens():
+    """Visual tokens per image or video, log scale, copied from the slide 'Multimodal KV: the size of the problem':
+    Gemma 3 256 per image; LLaVA-1.5 576; Qwen3-VL 1024 x 1024 image about 1,024 (32 x 32 px per token, computed);
+    Qwen2.5-VL 4 to 16,384 per image; Qwen3-VL video under 224K tokens. KV: Qwen3-VL-8B 144 KiB per token, so about
+    144 MiB per image and about 31 GiB at the 224K cap (computed)."""
+    rows = [
+        ("Gemma 3\nfixed, any image", 256, None, "256", BLUE),
+        ("LLaVA-1.5\n336 px encoder, 24 x 24 grid", 576, None, "576", BLUE),
+        ("Qwen3-VL, 1024 x 1024 image\n32 x 32 px per token", 1024, None, "about 1,024  =  about 144 MiB of KV", SAGE),
+        ("Qwen2.5-VL, one image\n28 x 28 px per token", 16384, 4, "4 to 16,384, set by min and max pixels", CREAM),
+        ("Qwen3-VL, video\n2 fps, up to 2,048 frames", 224000, None, "under 224K  =  about 31 GiB of KV", RED),
+    ][::-1]
+    fig, ax = plt.subplots(figsize=(15, 5.5))
+    for i, (name, hi, lo, lab, c) in enumerate(rows):
+        if lo:
+            ax.barh(i, hi - lo, left=lo, color=c, height=0.6, alpha=0.9)
+        else:
+            ax.barh(i, hi, left=1, color=c, height=0.6)
+        ax.text(hi * 1.25, i, lab, va="center", fontsize=19, fontweight="bold")
+    ax.set_xscale("log")
+    ax.set_xlim(1, 3e8)
+    ax.set_xticks([1, 10, 100, 1000, 10000, 100000])
+    ax.set_xticklabels(["1", "10", "100", "1,000", "10,000", "100,000"])
+    ax.set_yticks(range(len(rows)))
+    ax.set_yticklabels([r[0] for r in rows], fontsize=17)
+    ax.set_xlabel("visual tokens per image or video (log scale)")
+    ax.grid(axis="x", color="#EAEAEA")
+    ax.set_axisbelow(True)
+    ax.set_title("KV: Qwen3-VL-8B, 144 KiB per token, the same as a text token (computed)", loc="right",
+                 fontsize=17, color=GREY)
+    save(fig, "fig_mm_tokens.png")
+
+
+def fig_mm_reuse():
+    """Illustration (no data). Reuse: vLLM puts the image hash into the key of every block that covers the image, and
+    each key chains the parent key, so one edited early token breaks every later block, image included. Shrink: keep
+    fewer visual tokens (VisionZip 64 of 576 inside the encoder; FastV prunes after layer 2)."""
+    fig, ax = wide(h=5.6)
+    ax.text(0, 53, "Reuse: vLLM chains block keys", fontsize=19, fontweight="bold", va="center")
+    ax.text(0, 48, "key = parent key + block tokens + image hash", fontsize=16, color=GREY, va="center")
+    kinds = ["text", "text", "image", "image", "image", "text"]
+    bw, st, x0 = 9.4, 10.2, 27
+    rows = [
+        (35, "request 1", ["new"] * 6),
+        (22.5, "same prefix,\nsame image", ["hit"] * 5 + ["new"]),
+        (10, "one early token\nedited", ["hit", "edit", "miss", "miss", "miss", "miss"]),
+    ]
+    for y, name, st_ in rows:
+        ax.text(0, y + 3.5, name, fontsize=17, va="center", fontweight="bold")
+        for i, (kd, s) in enumerate(zip(kinds, st_)):
+            fc = T_CREAM if kd == "image" else T_BLUE
+            ec = CREAM if kd == "image" else BLUE
+            if s in ("edit", "miss"):
+                ec = RED
+            lab = {"new": kd, "hit": "hit", "edit": "edited", "miss": "miss"}[s]
+            box(ax, x0 + i * st, y, bw, 7, lab, fc=T_RED if s in ("edit", "miss") else fc, ec=ec, lw=2.5 if s != "new" else 1.5,
+                fs=16, tc=RED if s in ("edit", "miss") else INK)
+            if i:
+                arrow(ax, x0 + i * st - 0.9, y + 3.5, x0 + i * st, y + 3.5, color=GREY, lw=1.5, ms=10)
+    ax.text(0, 2.5, "image blocks (brown) hit only for the same image at the same position", fontsize=16, color=GREY)
+    ax.plot([92, 92], [0, 50], color=LINE, lw=1.5)
+    ax.text(96, 53, "Shrink: keep fewer visual tokens", fontsize=19, fontweight="bold", va="center")
+    n, c = 12, 3.6
+    kept = {(1, 2), (3, 7), (5, 4), (6, 9), (8, 1), (9, 6), (10, 10), (4, 0)}
+    for r in range(8):
+        for q in range(n):
+            k = (r, q) in kept
+            ax.add_patch(Rectangle((99 + q * c, 14 + r * c), c * 0.88, c * 0.88, fc=CREAM if k else T_CREAM,
+                                   ec=CREAM if k else LINE, lw=1))
+    ax.text(121, 10.5, "VisionZip: 64 of 576 tokens kept,\ninside the vision encoder", ha="center", va="top",
+            fontsize=16)
+    ax.text(121, 47.5, "FastV: full KV in layers 0 to 2,\npruned after layer 2", ha="center", va="center", fontsize=16)
+    save(fig, "fig_mm_reuse.png")
+
+
+def fig_side_channel():
+    """Illustration (no data): a prefix-cache hit returns the first token sooner, so a co-tenant who times its own
+    probes learns whether someone else sent that prefix."""
+    fig, ax = wide()
+    box(ax, 0, 36, 26, 12, "victim", fc=T_BLUE, ec=BLUE, fs=21, bold=True)
+    box(ax, 0, 5, 26, 12, "attacker", fc=T_RED, ec=RED, fs=21, bold=True)
+    box(ax, 50, 14, 40, 28, "", fc=T_WARM, ec=GREY, lw=2)
+    ax.text(70, 38, "shared prefix cache", ha="center", fontsize=19, fontweight="bold")
+    for i in range(5):
+        box(ax, 53 + i * 7, 26, 6, 6, "", fc=T_BLUE, ec=BLUE, round_=0.3)
+    ax.text(70, 19.5, "blocks of the secret prompt", ha="center", fontsize=16, color=GREY)
+    arrow(ax, 26, 42, 50, 33, color=BLUE, lw=2.5)
+    ax.text(29, 47, "1. sends a secret prompt", fontsize=17, color=BLUE)
+    arrow(ax, 26, 11, 50, 22, color=RED, lw=2.5)
+    ax.text(29, 2, "2. sends probes that share\n    the first L tokens, or not", fontsize=17, color=RED)
+    ax.text(98, 46, "3. times the first token", fontsize=19, fontweight="bold")
+    box(ax, 98, 31, 14, 7, "", fc=SAGE, ec=SAGE)
+    ax.text(114, 34.5, "hit: prefix already cached", fontsize=17, va="center")
+    box(ax, 98, 17, 48, 7, "", fc=RED, ec=RED)
+    ax.text(99, 12, "miss: the whole prompt is prefilled", fontsize=17, va="center")
+    arrow(ax, 98, 6, 146, 6, color=GREY, lw=2)
+    ax.text(146, 3, "time to first token", ha="right", va="center", fontsize=16, color=GREY)
+    save(fig, "fig_side_channel.png")
+
+
+def fig_isolation():
+    """Isolation scope against hit rate. Facts copied from the slides 'Prefix-cache side channels' and 'Mitigations':
+    Auditing paper (global sharing found at 7 providers), OpenAI and Claude API per organisation, cache salt in vLLM and
+    TensorRT-LLM; ours (1 x L40S): vLLM 0.30 honours the salt (AUC 0.38 to 0.65), SGLang 0.5.20 ignores it."""
+    fig, ax = wide(h=5.6)
+    ax.add_patch(FancyArrowPatch((4, 40), (146, 40), arrowstyle="<|-|>", mutation_scale=30, color=GREY, lw=3))
+    ax.text(4, 47, "more sharing: more cache hits", fontsize=18, color=SAGE, fontweight="bold", va="center")
+    ax.text(146, 47, "more isolation: less timing leak", fontsize=18, color=BLUE, fontweight="bold", ha="right",
+            va="center")
+    stops = [
+        (22, "global", "Auditing paper: found at\n7 API providers; at least 5\nchanged after disclosure", RED, T_RED),
+        (75, "per organisation", "OpenAI: not shared across\norganisations; Claude API: per\norganisation, per workspace", CREAM, T_CREAM),
+        (128, "per user (cache salt)", "vLLM, TensorRT-LLM: salt in the\nfirst block hash. Ours: vLLM 0.30\nhonours it, SGLang 0.5.20 ignores it", BLUE, T_BLUE),
+    ]
+    for x, name, sub, ec, fc in stops:
+        ax.add_patch(plt.Circle((x, 40), 1.8, color=ec, zorder=3))
+        box(ax, x - 21, 1, 42, 23, "", fc=fc, ec=ec, lw=2)
+        ax.text(x, 19.5, name, ha="center", fontsize=19, fontweight="bold", color=ec, va="center")
+        ax.text(x, 9.5, sub, ha="center", va="center", fontsize=16, linespacing=1.3)
+        ax.plot([x, x], [24, 38], color=ec, lw=2, ls="--")
+    save(fig, "fig_isolation.png")
+
+
+def fig_frameworks():
+    """Four frameworks as layers: Dynamo on top of three engines. Text copied from the slide 'Frameworks compared'
+    (versions read: vLLM v0.32.0, TensorRT-LLM docs = v1.4.0rc1, Dynamo docs v1.6.0, SGLang docs without a version)."""
+    fig, ax = wide(h=6.0)
+    box(ax, 18, 46.5, 132, 13.5, "", fc=T_RED, ec=RED, lw=2.5)
+    ax.text(20, 56.5, "Dynamo (docs v1.6.0): a layer over the engines", fontsize=19, fontweight="bold", color=RED,
+            va="center")
+    for i, t in enumerate(["KV-aware router, Planner", "KVBM tiers G1 to G4, or\nLMCache, HiCache, FlexKV",
+                           "NIXL, GPU to GPU"]):
+        box(ax, 20 + i * 43.5, 47.8, 41.5, 6.5, t, fc="white", ec=RED, fs=15)
+    rows = ["reuse", "offload", "transfer\nfor PD", "routing"]
+    cols = [
+        ("vLLM (v0.32.0)", BLUE, T_BLUE, ["hashed prefix blocks, LRU", "OffloadingConnector,\nLMCache, tiering spec",
+                                          "Nixl and Mooncake\nconnectors (experimental)", "not in the docs read"]),
+        ("SGLang", SAGE, T_SAGE, ["radix tree, token level, LRU", "HiCache: host and\nstorage L3",
+                                  "Mooncake or NIXL\nbackend", "cache-aware router\n(ours: best of 4, 1 seed)"]),
+        ("TensorRT-LLM (v1.4.0rc1)", CREAM, T_CREAM, ["blocks, radix search tree,\npartial reuse",
+                                                      "host_cache_size,\npriority retention",
+                                                      "NIXL cache transceiver\n(UCX default)", "through Dynamo"]),
+    ]
+    rh, top = 8.6, 34
+    for r, name in enumerate(rows):
+        ax.text(0, top - r * (rh + 0.6) + rh / 2 - 1, name, fontsize=17, fontweight="bold", color=GREY, va="center")
+    for c, (name, ec, fc, cells) in enumerate(cols):
+        x = 18 + c * 44.5
+        ax.text(x + 21, 43.6, name, ha="center", fontsize=19, fontweight="bold", color=ec, va="center")
+        for r, t in enumerate(cells):
+            box(ax, x, top - r * (rh + 0.6) - 1, 42, rh, t, fc=fc, ec=ec, fs=15, lw=1.5)
+    save(fig, "fig_frameworks.png")
+
+
+def fig_open():
+    """Illustration (no data): the three open problems of the closing slide."""
+    fig, ax = wide()
+    titles = ["1. Reuse beyond exact prefixes", "2. Lossy methods in real use", "3. Sharing against isolation"]
+    for i, t in enumerate(titles):
+        ax.text(i * 51, 52, t, fontsize=18, fontweight="bold", va="center")
+        if i:
+            ax.plot([i * 51 - 2.5, i * 51 - 2.5], [0, 55], color=LINE, lw=1.5)
+    # 1: one early edit, every later block misses
+    for r, (y, lab) in enumerate(((36, "cached"), (24, "new"))):
+        ax.text(0, y + 2.5, lab, fontsize=16, color=GREY, va="center")
+        for q in range(7):
+            miss = r == 1 and q >= 1
+            box(ax, 9 + q * 5.6, y, 4.8, 5, "", fc=T_RED if miss else T_BLUE, ec=RED if (r == 1 and q == 1) else (RED if miss else BLUE),
+                lw=3 if (r == 1 and q == 1) else 1.5, round_=0.3)
+    ax.text(9 + 5.6 + 2.4, 21.5, "edited", ha="center", va="top", fontsize=15, color=RED)
+    ax.text(0, 12, "one early token changes:\nevery later block misses.\nCacheBlend, VLCache: reuse\nbeyond the prefix", fontsize=16,
+            va="center", linespacing=1.3)
+    # 2: an evicted token is asked for later
+    for q in range(10):
+        kept = q in (0, 1, 4, 7, 8, 9)
+        box(ax, 51 + q * 4.3, 36, 3.7, 5, "", fc=SAGE if kept else "white", ec=SAGE if kept else LINE, lw=1.5, round_=0.3)
+    ax.text(51, 44, "turn 1: tokens kept after eviction", fontsize=15, color=GREY, va="center")
+    box(ax, 51, 22, 30, 6, "turn 2 asks about", fc=T_CREAM, ec=CREAM, fs=15)
+    arrow(ax, 70, 28, 51 + 2 * 4.3 + 1.8, 35.5, color=RED, lw=2.5)
+    ax.text(51, 11, "KIVI, H2O, SnapKV, MagicPIG:\nbenchmark quality only. We\nmeasured FP8 and INT4 weights", fontsize=16,
+            va="center", linespacing=1.3)
+    # 3: hit rate against leak
+    ax.add_patch(FancyArrowPatch((104, 34), (148, 34), arrowstyle="<|-|>", mutation_scale=24, color=GREY, lw=2.5))
+    ax.text(104, 40, "share: hits + leak", fontsize=16, color=SAGE, fontweight="bold", va="center")
+    ax.text(148, 28, "salt: no leak, no hits", fontsize=16, color=BLUE, fontweight="bold", va="center", ha="right")
+    ax.text(104, 12, "a leak from one probe on our\nidle L40S. Hybrid models add\na gap: caching a fixed state", fontsize=16,
+            va="center", linespacing=1.3)
+    save(fig, "fig_open.png")
+
+
+def fig_summary():
+    """Closing map. Our evidence copied from the slide 'Summary': FP8 weights + KV about 2x users (L4); prefix cache
+    L4 +9 points (1 seed), L40S +2 to 4 points (3 seeds); routing wins by balance (cache-aware best of 4, 1 seed); offload
+    hit +10 to +13 points, SLO gain only on a busy L4 (1 seed); PD split failed on L4."""
+    fig, ax = wide(h=5.8)
+    ax.text(0, 55, "What we would turn on, in order (Qwen3-4B on L4 and L40S)", fontsize=20, fontweight="bold",
+            va="center")
+    steps = [
+        ("1  FP8 weights + KV", "about 2x the users of\nbf16 (L4); the KV part\ncounts near the pool limit"),
+        ("2  Prefix cache", "L4 +9 points (1 seed),\nL40S +2 to 4 (3 seeds);\ntiming leak measured"),
+        ("3  Balanced routing", "cache-aware router best\nof 4 (1 seed): wins by\nbalance, not by reuse"),
+        ("4  Large host pool", "hit +10 to +13 points;\nSLO gain only on a busy\nL4 (1 seed)"),
+    ]
+    w, gap = 34.5, 3.0
+    for i, (t, s) in enumerate(steps):
+        x = i * (w + gap)
+        box(ax, x, 28, w, 23, "", fc=T_SAGE, ec=SAGE, lw=2.5)
+        ax.text(x + 1.6, 47, t, fontsize=19, fontweight="bold", color=SAGE, va="center")
+        ax.text(x + 1.6, 36, s, fontsize=16, va="center", linespacing=1.3)
+        if i < 3:
+            arrow(ax, x + w + 0.2, 39.5, x + w + gap - 0.2, 39.5, color=SAGE, lw=2.5, ms=14)
+    others = [
+        ("Fixed at training", "GQA, MQA, MLA, sliding\nwindow, hybrid layers:\npick the model", BLUE, T_BLUE),
+        ("Lossy, untested", "eviction (StreamingLLM,\nH2O, SnapKV), MagicPIG", CREAM, T_CREAM),
+        ("Failed on our L4", "prefill/decode split: one\nprefill queue, not the\ntransfer", RED, T_RED),
+        ("Always on", "PagedAttention: in every\nrun we made", GREY, T_WARM),
+    ]
+    for i, (t, s, ec, fc) in enumerate(others):
+        x = i * (w + gap)
+        box(ax, x, 1, w, 22, "", fc=fc, ec=ec, lw=2)
+        ax.text(x + 1.6, 18, t, fontsize=19, fontweight="bold", color=ec, va="center")
+        ax.text(x + 1.6, 8.5, s, fontsize=16, va="center", linespacing=1.3)
+    save(fig, "fig_summary.png")
+
+
 if __name__ == "__main__":
     fig_kv_growth()
     fig_kv_bytes()
@@ -408,3 +816,15 @@ if __name__ == "__main__":
     fig_ours_hicache()
     fig_sim_host()
     fig_ours_pd()
+    fig_hybrid()
+    fig_quant()
+    fig_offload_six()
+    fig_pd_transfer()
+    fig_routing()
+    fig_mm_tokens()
+    fig_mm_reuse()
+    fig_side_channel()
+    fig_isolation()
+    fig_frameworks()
+    fig_open()
+    fig_summary()
