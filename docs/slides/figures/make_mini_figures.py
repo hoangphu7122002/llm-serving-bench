@@ -20,7 +20,7 @@ from matplotlib.patches import FancyArrowPatch, FancyBboxPatch  # noqa: E402
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 TRACES = REPO / "results" / "traces"
-DATA = REPO / "report" / "figures" / "data"
+DATA = REPO / "docs" / "report" / "figures" / "data"
 
 RED, BLUE, SAGE, GOLD, GREY, INK = "#D73E33", "#3F6F8B", "#5F7535", "#C9A24A", "#8A8A8A", "#1A1A1A"
 LIGHT = {"blue": "#E7EEF3", "sage": "#EEF3E4", "cream": "#FAF5E7", "red": "#FFEBEB"}
@@ -761,7 +761,407 @@ def fig_box():
     fig.tight_layout()
     save(fig, "box")
 
+# ------------------------------------------------------------------ picture-first slides (one figure + one line)
+TRACE_LABEL = {"azure-conv": "Azure\nconversation", "azure-code": "Azure\ncode", "burstgpt": "BurstGPT"}
+TRACE_ORDER = ["azure-conv", "azure-code", "burstgpt"]
+
+
+def fig_4v():
+    """Slide '49.1 M requests and the 4V': volume, variety, velocity per trace
+    (results/traces/lengths.csv: requests, prompt p50 / p99 / max; results/traces/arrivals.csv: peak-hour factor, CV)."""
+    ln = {r["source"]: r for r in rows(TRACES / "lengths.csv") if r["measure"] == "in_tok"}
+    ar = {r["source"]: r for r in rows(TRACES / "arrivals.csv")}
+    colors = [SRC_COLOR[s] for s in TRACE_ORDER]
+    labels = [TRACE_LABEL[s] for s in TRACE_ORDER]
+    fig, (a, b, c) = plt.subplots(1, 3, figsize=(17, 6.0))
+    req = [int(ln[s]["requests"]) / 1e6 for s in TRACE_ORDER]
+    bars = a.bar(range(3), req, color=colors, width=0.6)
+    for bb, v in zip(bars, req):
+        a.text(bb.get_x() + bb.get_width() / 2, v + 0.5, f"{v:.1f} M", ha="center", fontsize=19, fontweight="bold")
+    a.set_xticks(range(3), labels, fontsize=16)
+    a.set_ylim(0, 32)
+    a.set_ylabel("requests (millions)")
+    a.set_title(f"Volume: {sum(req):.1f} M requests")
+    # Variety: p50 bar, p99 tick, max dot (log axis)
+    p50 = [float(ln[s]["p50"]) for s in TRACE_ORDER]
+    p99 = [float(ln[s]["p99"]) for s in TRACE_ORDER]
+    mx = [float(ln[s]["max"]) for s in TRACE_ORDER]
+    bars = b.bar(range(3), p50, color=colors, width=0.6, label="median")
+    for i, (m, p, x) in enumerate(zip(p50, p99, mx)):
+        b.text(i, m * 0.55, f"{m:,.0f}", ha="center", fontsize=17, color="white", fontweight="bold")
+        b.plot([i - 0.3, i + 0.3], [p, p], color=INK, lw=3)
+        b.text(i, p * 1.25, f"p99 {p / 1000:.1f}k", ha="center", va="bottom", fontsize=15)
+        if x > 20000:
+            b.plot(i, x, "o", color=RED, ms=11)
+            b.text(i - 0.12, x, f"max {x / 1000:.0f}k", va="center", ha="right", fontsize=15, color=RED)
+    b.set_yscale("log")
+    b.set_ylim(100, 300000)
+    b.set_xticks(range(3), labels, fontsize=16)
+    b.set_xlim(-0.6, 2.6)
+    b.set_ylabel("prompt tokens (log)")
+    b.set_title("Variety: long-tailed prompts")
+    peak = [float(ar[s]["peak_hour_factor"]) for s in TRACE_ORDER]
+    cv = [float(ar[s]["cv"]) for s in TRACE_ORDER]
+    bars = c.bar(range(3), peak, color=colors, width=0.6)
+    for bb, v, k in zip(bars, peak, cv):
+        c.text(bb.get_x() + bb.get_width() / 2, v + 0.4, f"{v:.1f} x", ha="center", fontsize=19, fontweight="bold")
+        c.text(bb.get_x() + bb.get_width() / 2, v + 2.4, f"CV {k:.1f}", ha="center", fontsize=15, color=GREY)
+    c.set_xticks(range(3), labels, fontsize=16)
+    c.set_ylim(0, 25)
+    c.set_ylabel("peak hour / mean")
+    c.set_title("Velocity: bursty peaks")
+    fig.tight_layout()
+    save(fig, "4v")
+
+
+def fig_bytes():
+    """Slide 'Bytes per token': weights, KV bytes per token, decode time per token, prefill time per token, bf16 vs FP8
+    (docs/report/figures/data/ch05-fp8-floor.csv, ch07-kv-bytes.csv, ch04-calibration.csv)."""
+    fl = {r["config"]: r for r in rows(DATA / "ch05-fp8-floor.csv")}
+    kv = [r for r in rows(DATA / "ch07-kv-bytes.csv") if r["model"].startswith("Qwen3-4B")]
+    kvb = {"bf16" if r["bytes_per_element"] == "2" else "FP8": int(r["bytes_per_token"]) for r in kv}
+    cal = next(
+        r for r in rows(DATA / "ch04-calibration.csv") if r["quantity"] == "prefill ms per token" and r["gpu"] == "L4"
+    )
+    fig, axs = plt.subplots(1, 4, figsize=(18, 5.8), gridspec_kw={"width_ratios": [0.8, 0.8, 1.25, 1.0]})
+    cfg = ["bf16", "FP8"]
+    col = [GREY, RED]
+    a, b, c, d = axs
+    w = [float(fl[k]["weights_gb"]) for k in cfg]
+    bars = a.bar(range(2), w, color=col, width=0.6)
+    bar_labels(a, bars, "{:.0f} GB", dy=0.15, fs=19)
+    a.set_xticks(range(2), cfg)
+    a.set_ylim(0, 10)
+    a.set_title("weights")
+    kib = [kvb[k] / 1024 for k in cfg]
+    bars = b.bar(range(2), kib, color=col, width=0.6)
+    bar_labels(b, bars, "{:.0f} KiB", dy=2, fs=19)
+    b.set_xticks(range(2), cfg)
+    b.set_ylim(0, 175)
+    b.set_title("KV cache per token")
+    x = [0, 1]
+    paper = [float(fl[k]["paper_tpot_ms"]) for k in cfg]
+    meas = [float(fl[k]["measured_tpot_ms"]) for k in cfg]
+    ww = 0.36
+    b1 = c.bar([i - ww / 2 for i in x], paper, ww, color=LIGHT["blue"], edgecolor=BLUE, hatch="//", label="floor: weights / 300 GB/s")
+    b2 = c.bar([i + ww / 2 for i in x], meas, ww, color=BLUE, label="measured, idle")
+    bar_labels(c, b1, "{:.1f}", dy=0.5, fs=17)
+    bar_labels(c, b2, "{:.1f}", dy=0.5, fs=17)
+    c.set_xticks(x, cfg)
+    c.set_ylim(0, 48)
+    c.set_ylabel("ms")
+    c.set_title("decode: time per token")
+    c.legend(frameon=False, fontsize=14, loc="upper right")
+    pv = [float(cal["datasheet"]), float(cal["measured_sglang_256"])]
+    bars = d.bar(range(2), pv, color=[LIGHT["blue"], BLUE], edgecolor=BLUE, width=0.6)
+    bars[0].set_hatch("//")
+    bar_labels(d, bars, "{:.3f} ms", dy=0.004, fs=18)
+    d.set_xticks(range(2), ["datasheet", "measured"])
+    d.set_ylim(0, 0.24)
+    d.set_title("prefill per token, FP8")
+    for ax in axs:
+        ax.grid(axis="x", visible=False)
+    fig.tight_layout()
+    save(fig, "bytes")
+
+
+def fig_tech_scorecard():
+    """Slide 'The techniques we tried on one L4': standard-tier share before -> after, one seed each.
+    FP8 at C = 8: note 07 sec 1 (as fig_precision); prefix cache at U = 498: note 07 sec 4 (as fig_prefix);
+    chunk 256, torch.compile, lpm at U = 450: docs/report/figures/data/ch05-u450-variants.csv (as fig_techniques)."""
+    u450 = {r["label"]: float(r["standard"]) for r in rows(DATA / "ch05-u450-variants.csv")}
+    items = [  # (label, before, after, kept?)
+        ("FP8 weights + FP8 KV\n(C = 8, against bf16)", 0.62, 0.92, True),
+        ("prefix (radix) cache\n(U = 498, against off)", 0.69, 0.78, True),
+        ("chunked prefill 256\n(U = 450, against default)", u450["SGLang default chunk"], u450["SGLang chunk 256"], True),
+        ("torch.compile\n(U = 450, against chunk 256)", u450["SGLang chunk 256"], u450["+ torch.compile (chunk 256)"], False),
+        ("lpm schedule\n(U = 450, against chunk 256)", u450["SGLang chunk 256"], u450["+ schedule lpm (chunk 256)"], False),
+    ]
+    fig, ax = plt.subplots(figsize=(16, 6.6))
+    for i, (lab, b0, b1, keep) in enumerate(items):
+        color = SAGE if b1 > b0 else RED
+        ax.annotate("", xy=(b1, i), xytext=(b0, i), arrowprops=dict(arrowstyle="-|>", lw=3.5, color=color, mutation_scale=28))
+        ax.plot(b0, i, "o", color=GREY, ms=14)
+        ax.text(b0, i - 0.22, f"{b0:.2f}", ha="center", fontsize=18, color=GREY)
+        ax.text(b1, i + 0.42, f"{b1:.2f}", ha="center", fontsize=20, color=color, fontweight="bold")
+        ax.text(1.005, i, "kept" if keep else "dropped", va="center", fontsize=18, color=SAGE if keep else RED)
+    n = len(items)
+    ax.axvline(0.90, color=INK, ls="--", lw=1.6)
+    ax.text(0.903, -0.6, "pass line 0.90", fontsize=15)
+    ax.set_yticks(range(n), [l for l, *_ in items], fontsize=16)
+    ax.set_ylim(n - 0.3, -0.8)
+    fig.text(0.5, -0.04, "Speculative decoding: EAGLE3 worst under load, dropped; NGRAM works, first request 122 s",
+             fontsize=17, color=RED, ha="center")
+    ax.set_xlim(0.5, 1.07)
+    ax.set_xlabel("standard-tier share, before -> after (1 seed)")
+    ax.grid(axis="y", visible=False)
+    save(fig, "tech-scorecard")
+
+
+def fig_engines_l4():
+    """Slide 'SGLang, vLLM and TensorRT-LLM on one L4': standard share at the edge, FP8.
+    SGLang 225 / 260 (3 seeds) and TensorRT-LLM budget 2,048 runs 34a and 34c: docs/report/figures/data/ch05-trtllm-l4.csv;
+    vLLM 300 (1 seed), 320 (3 seeds) and TensorRT-LLM budget 256 at 260 / 320: docs/results/results-slo-table.md
+    (as on the slide; notes/22-trtllm.md, notes/15)."""
+    t = rows(DATA / "ch05-trtllm-l4.csv")
+    sg = [(int(r["U"]), float(r["standard"]), float(r["standard_sd"])) for r in t if r["run"] in ("24a", "12a")]
+    trt = [(int(r["U"]), float(r["standard"])) for r in t if r["run"] in ("34a", "34c")]
+    fig, ax = plt.subplots(figsize=(12, 6.0))
+    ax.errorbar([u for u, *_ in sg], [s for _, s, _ in sg], yerr=[d for *_, d in sg], fmt="o-", color=BLUE,
+                lw=3, ms=12, capsize=6, label="SGLang (3 seeds)")
+    ax.errorbar([300, 320], [0.912, 0.861], yerr=[0, 0.045], fmt="s-", color=SAGE, lw=3, ms=12, capsize=6,
+                label="vLLM, Triton backend (300: 1 seed, 320: 3 seeds)")
+    ax.plot([260, 320], [0.667, 0.672], "^--", color=GOLD, lw=2.5, ms=13, label="TensorRT-LLM, budget 256 (1 seed)")
+    ax.plot([u for u, _ in trt], [s for _, s in trt], "v", color=RED, ms=13, label="TensorRT-LLM, budget 2,048 (1 seed, 2 runs)")
+    for u, s, _ in sg:
+        ax.text(u, s - 0.045, f"{s:.3f}", ha="center", fontsize=17, color=BLUE)
+    for u, s in [(300, 0.912), (320, 0.861)]:
+        ax.text(u + 4, s, f"{s:.3f}", ha="left", va="center", fontsize=17, color=SAGE)
+    for u, s in [(260, 0.667), (320, 0.672)]:
+        ax.text(u, s - 0.04, f"{s:.3f}", ha="center", fontsize=17, color=GOLD)
+    ax.text(150, 0.74, "0.767 to 0.789", ha="left", fontsize=17, color=RED)
+    ax.axhline(0.90, color=INK, ls="--", lw=1.6)
+    ax.text(140, 0.905, "pass line 0.90", ha="left", va="bottom", fontsize=15)
+    ax.set_xlim(135, 350)
+    ax.set_ylim(0.45, 0.97)
+    ax.set_xlabel("users U on one L4 (FP8 weights + KV)")
+    ax.set_ylabel("standard-tier share")
+    ax.legend(frameon=False, loc="lower left", fontsize=15)
+    save(fig, "engines-l4")
+
+
+def fig_offload8():
+    """Slide 'Offload with an 8 GB host pool': pool sizes and result, U = 498, 1 seed.
+    GPU pool 154,343 tokens: docs/notes/20-kv-reuse-offload.md sec 2; host 8 GB = 108,506 tokens:
+    docs/report/figures/data/ch07-pools.csv; share 0.78 / 0.78 and hit 14.9 / 14.6 %: note 07 sec 4 (as fig_prefix)."""
+    host8 = next(int(r["tokens"]) for r in rows(DATA / "ch07-pools.csv") if r["pool"].startswith("host 8 GB"))
+    fig, (a, b) = plt.subplots(1, 2, figsize=(15, 5.8), gridspec_kw={"width_ratios": [1, 1.15]})
+    toks = [154343, host8]
+    vals = [t / 1000 for t in toks]
+    bars = a.barh([0, 1], vals, color=[BLUE, GREY], height=0.55)
+    for bb, v, t in zip(bars, vals, toks):
+        a.text(v + 3, bb.get_y() + bb.get_height() / 2, f"{t:,}", va="center", fontsize=20, fontweight="bold")
+    a.set_yticks([0, 1], ["GPU pool\n(one L4)", "host pool\n8 GB"])
+    a.invert_yaxis()
+    a.set_xlim(0, 230)
+    a.set_xlabel("KV tokens the pool holds (thousands)")
+    a.set_title("the host pool is smaller than the GPU pool")
+    a.grid(axis="y", visible=False)
+    lab = ["radix only", "HiCache, 8 GB host"]
+    hit = [14.9, 14.6]
+    std = [0.78, 0.78]
+    bars = b.bar([0, 1], std, color=[GREY, RED], width=0.55)
+    for bb, s, h in zip(bars, std, hit):
+        x = bb.get_x() + bb.get_width() / 2
+        b.text(x, s + 0.01, f"{s:.2f}", ha="center", fontsize=24, fontweight="bold")
+        b.text(x, 0.55, f"prefix hit\n{h:.1f} %", ha="center", fontsize=18, color="white", fontweight="bold")
+    b.axhline(0.90, color=INK, ls="--", lw=1.5)
+    b.set_xticks([0, 1], lab)
+    b.set_ylim(0.5, 0.95)
+    b.set_ylabel("standard-tier share, U = 498")
+    b.set_title("same share, no extra hits (1 seed)")
+    fig.tight_layout()
+    save(fig, "offload8")
+
+
+def fig_vllm_offload():
+    """Slide 'vLLM host offload': one L4, FP8 KV, 64 GiB host pool, 1 seed (CHANGELOG steps 169 and 170)."""
+    us = ["U = 320", "U = 520"]
+    hit = ([0.233, 0.162], [0.348, 0.289])
+    std = ([0.904, 0.783], [0.915, 0.799])
+    fig, (a, b) = plt.subplots(1, 2, figsize=(15, 5.8))
+    w = 0.36
+    for ax, (r, o), ylab, ylim in [(a, hit, "prefix hit", 0.45), (b, std, "standard-tier share", 1.08)]:
+        b1 = ax.bar([i - w / 2 for i in range(2)], r, w, color=GREY, label="baseline")
+        b2 = ax.bar([i + w / 2 for i in range(2)], o, w, color=RED, label="host offload, 64 GiB")
+        bar_labels(ax, b1, "{:.3f}", dy=ylim * 0.012, fs=18)
+        bar_labels(ax, b2, "{:.3f}", dy=ylim * 0.012, fs=18)
+        ax.set_xticks(range(2), us)
+        ax.set_ylim(0, ylim)
+        ax.set_ylabel(ylab)
+        ax.grid(axis="x", visible=False)
+    a.set_title("hit: +11.5 and +12.7 points")
+    b.set_title("SLO: inside noise (0.02 to 0.05)")
+    b.axhline(0.90, color=INK, ls="--", lw=1.5)
+    handles, labels = a.get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=2, frameon=False, fontsize=17, bbox_to_anchor=(0.5, -0.07))
+    fig.tight_layout()
+    save(fig, "vllm-offload")
+
+
+def fig_sim_vs_box():
+    """Slide 'Simulation, and what the L40S box measured'.
+    Left: simulated prefill-busy change against host pool size on one L4 (docs/report/figures/data/ch07-sim-offload.csv).
+    Right: four routers on 2 SGLang replicas, 2 x L40S, U = 3,223, 1 seed (CHANGELOG step 241, run 9000)."""
+    sim = rows(DATA / "ch07-sim-offload.csv")
+    fig, (a, b) = plt.subplots(1, 2, figsize=(16, 6.0), gridspec_kw={"width_ratios": [1, 1.2]})
+    for u, color, mk in [("260", BLUE, "o"), ("520", RED, "s")]:
+        pts = [(int(r["host_gb"]), float(r["busy_change_pct"])) for r in sim if r["users"] == u]
+        a.plot([p[0] for p in pts], [p[1] for p in pts], mk + "-", color=color, lw=3, ms=10, label=f"U = {u}")
+        for x, y in pts:
+            if x in (64, 128):
+                dy = 1.2 if u == "260" else -2.6
+                a.text(x, y + dy, f"{y:.0f} %", ha="center", fontsize=16, color=color)
+    a.set_xticks([0, 16, 32, 64, 128])
+    a.set_ylim(-37, 3)
+    a.set_xlabel("host pool (GB)")
+    a.set_ylabel("prefill work change (%)")
+    a.set_title("simulation, 1 x L4 (no GPU)")
+    a.legend(frameon=False, loc="lower left")
+    routers = ["cache-aware", "length-aware", "round robin", "sticky"]
+    std = [0.948, 0.925, 0.920, 0.910]
+    hit = [11.6, 11.5, 6.5, 11.9]
+    bars = b.bar(range(4), std, color=[SAGE, BLUE, GREY, RED], width=0.6)
+    for bb, s, h in zip(bars, std, hit):
+        x = bb.get_x() + bb.get_width() / 2
+        b.text(x, s + 0.004, f"{s:.3f}", ha="center", fontsize=20, fontweight="bold")
+        b.text(x, 0.83, f"hit\n{h:.1f} %", ha="center", fontsize=17, color="white", fontweight="bold")
+    b.axhline(0.90, color=INK, ls="--", lw=1.5)
+    b.set_xticks(range(4), routers, fontsize=16)
+    b.set_ylim(0.8, 0.97)
+    b.set_ylabel("standard-tier share")
+    b.set_title("measured: 2 x L40S, U = 3,223, 1 seed")
+    b.grid(axis="x", visible=False)
+    fig.tight_layout()
+    save(fig, "sim-vs-box")
+
+
+def fig_coldstart_user():
+    """Slide 'What the user sees while a replica starts': first chat to a pool at zero, real L4, snapshot on
+    (CHANGELOG steps 145 and 148: before the rule 503 at 30 s, 200 about 21 s later; with the rule 200 after 60 s;
+    cold-start timeout 90 s)."""
+    fig, ax = plt.subplots(figsize=(16, 4.6))
+    rows_ = [("before the rule", 1), ("with the rule", 0)]
+    for name, y in rows_:
+        ax.text(-2, y, name, ha="right", va="center", fontsize=20, fontweight="bold")
+    # before: client waits 30 s, gets 503, retries, 200 about 21 s later
+    ax.barh(1, 30, left=0, height=0.42, color=LIGHT["red"], edgecolor=RED)
+    ax.text(15, 1, "waiting", ha="center", va="center", fontsize=17)
+    ax.plot(30, 1, "X", color=RED, ms=20)
+    ax.text(30, 1.38, "503 at 30 s", ha="center", fontsize=18, color=RED, fontweight="bold")
+    ax.barh(1, 21, left=30, height=0.42, color=LIGHT["blue"], edgecolor=BLUE)
+    ax.text(40.5, 1, "retry", ha="center", va="center", fontsize=17)
+    ax.plot(51, 1, "o", color=SAGE, ms=16)
+    ax.text(51, 1.38, "200 about 21 s later", ha="left", fontsize=18, color=SAGE)
+    # with the rule: held by the gateway, 200 after 60 s; timeout 90 s
+    ax.barh(0, 60, left=0, height=0.42, color=LIGHT["sage"], edgecolor=SAGE)
+    ax.text(30, 0, "gateway holds the request while the replica starts", ha="center", va="center", fontsize=17)
+    ax.plot(60, 0, "o", color=SAGE, ms=16)
+    ax.text(60, -0.45, "200 after 60 s", ha="center", fontsize=18, color=SAGE, fontweight="bold")
+    ax.axvline(90, color=INK, ls="--", lw=1.8)
+    ax.text(89, 0.5, "cold-start\ntimeout 90 s", ha="right", va="center", fontsize=16)
+    ax.set_xlim(-1, 100)
+    ax.set_ylim(-0.8, 1.85)
+    ax.set_yticks([])
+    ax.set_xlabel("seconds after the first chat to a pool at zero (real L4, snapshot on)")
+    ax.grid(axis="y", visible=False)
+    ax.spines["left"].set_visible(False)
+    save(fig, "coldstart-user")
+
+
+CHECKS = [  # case, what, result on real L4s (CHANGELOG steps 146, 150 and 151)
+    ("A", "cold start", "first chat 200\nafter 60 s"),
+    ("B", "overload", "capacity 8 to 16\n100 % 200"),
+    ("C", "burst", "capacity peak 32\n71 % 200 while scaling"),
+    ("D", "idle", "back to capacity 0\nno break"),
+    ("E", "warm schedule", "capacity 8 before the peak\nchat 200 in 1.7 s"),
+    ("F", "kill a container", "chats keep flowing\n100 % 200"),
+    ("G", "gateway restart", "capacity 24\nbefore and after"),
+    ("H", "batch of 200", "200 of 200 in 28 s\nafter a bug fix"),
+    ("I", "scaler dies", "replicas stay\nchats 100 % 200"),
+]
+
+
+def fig_checks():
+    """Slide 'Nine real-GPU checks': 3 x 3 tiles, laptop gateway, pool on Modal (CHANGELOG steps 146, 150, 151)."""
+    fig, ax = plt.subplots(figsize=(16, 7.0))
+    ax.set_xlim(0, 3)
+    ax.set_ylim(0, 3)
+    ax.axis("off")
+    for k, (case, what, res) in enumerate(CHECKS):
+        col, row = k % 3, k // 3
+        x, y = col + 0.04, 2 - row + 0.06
+        ax.add_patch(FancyBboxPatch((x, y), 0.92, 0.86, boxstyle="round,pad=0,rounding_size=0.06",
+                                    fc=LIGHT["sage"], ec=SAGE, lw=2))
+        ax.text(x + 0.07, y + 0.68, case, fontsize=34, fontweight="bold", color=SAGE, va="center")
+        ax.text(x + 0.22, y + 0.68, what, fontsize=21, fontweight="bold", va="center")
+        ax.text(x + 0.07, y + 0.3, res, fontsize=17, va="center", linespacing=1.35)
+    save(fig, "checks")
+
+
+def fig_aws_gates():
+    """Slide 'AWS: A and D pass; B and H miss their gates': where each case ran and its verdict
+    (docs/notes/42-aws-serverless-results.md, CHANGELOG steps 141, 142 and 159; laptop: steps 146, 150, 151)."""
+    cases = ["A cold start", "B overload", "D idle", "H batch of 200"]
+    cols = ["laptop gateway,\npool on Modal", "AWS,\nbefore the fix", "AWS,\nafter the fix (#211)"]
+    cells = {  # (row, col): (verdict, detail)
+        (0, 0): ("PASS", "200 after 60 s"),
+        (1, 0): ("PASS", "capacity 8 to 16"),
+        (2, 0): ("PASS", "back to 0"),
+        (3, 0): ("PASS", "200 of 200 in 28 s"),
+        (0, 1): ("PASS", "200 after 28 s"),
+        (2, 1): ("PASS", ""),
+        (1, 2): ("FAIL", "71 % of 193 chats 200\n(gate 80 %)"),
+        (2, 2): ("FAIL", "invariant: capacity\n1-2 ticks behind"),
+        (3, 2): ("FAIL", "194 of 200 in 1,800 s\n0 failed, slow"),
+    }
+    fig, ax = plt.subplots(figsize=(16, 6.6))
+    ax.set_xlim(-1.3, 3)
+    ax.set_ylim(4.4, -0.3)
+    ax.axis("off")
+    for j, c in enumerate(cols):
+        ax.text(j + 0.5, -0.05, c, ha="center", va="center", fontsize=19, fontweight="bold")
+    for i, r in enumerate(cases):
+        ax.text(-0.08, i + 0.75, r, ha="right", va="center", fontsize=20, fontweight="bold")
+        for j in range(3):
+            v = cells.get((i, j))
+            fc, ec = (LIGHT["sage"], SAGE) if v and v[0] == "PASS" else (LIGHT["red"], RED) if v else ("#F4F4F4", "#DDDDDD")
+            ax.add_patch(FancyBboxPatch((j + 0.04, i + 0.36), 0.92, 0.8, boxstyle="round,pad=0,rounding_size=0.05",
+                                        fc=fc, ec=ec, lw=2))
+            if v:
+                ax.text(j + 0.5, i + 0.56, v[0], ha="center", va="center", fontsize=20, fontweight="bold", color=ec)
+                ax.text(j + 0.5, i + 0.88, v[1], ha="center", va="center", fontsize=15, linespacing=1.2)
+            else:
+                ax.text(j + 0.5, i + 0.76, "not run", ha="center", va="center", fontsize=15, color=GREY)
+    save(fig, "aws-gates")
+
+
+def fig_per_gpu():
+    """Slide 'Users per GPU and per dollar': standard edge per GPU and per USD per hour, 1 / 2 / 4 L4
+    (docs/report/figures/data/ch10-capacity.csv; USD 0.80 per L4-hour, GPU only)."""
+    cap = {r["layout"]: r for r in rows(DATA / "ch10-capacity.csv") if r["tier"] == "standard"}
+    lay = ["1xL4", "2xL4", "4xL4"]
+    labels = [
+        "1 x L4\n~225 borderline\n(3 seeds)",
+        "2 x L4\n640 holds\n(3 seeds)",
+        "4 x L4\n1,200 holds\n(1,500: 1 seed)",
+    ]
+    fig, (a, b) = plt.subplots(1, 2, figsize=(16, 6.2))
+    for ax, key, title in [(a, "per_gpu", "users per GPU"), (b, "per_usd_h", "users per USD per hour")]:
+        v = [float(cap[k][key]) for k in lay]
+        bars = ax.bar(range(3), v, color=[BLUE, RED, BLUE], width=0.58)
+        for bb, x in zip(bars, v):
+            ax.text(bb.get_x() + bb.get_width() / 2, x + 8, f"~{round(x):,}", ha="center", fontsize=24, fontweight="bold")
+        ax.set_xticks(range(3), labels, fontsize=15)
+        ax.set_ylim(0, 470)
+        ax.set_title(title)
+        ax.grid(axis="x", visible=False)
+    fig.tight_layout()
+    save(fig, "per-gpu")
+
+
 ALL = [
+    fig_4v,
+    fig_bytes,
+    fig_tech_scorecard,
+    fig_engines_l4,
+    fig_offload8,
+    fig_vllm_offload,
+    fig_sim_vs_box,
+    fig_coldstart_user,
+    fig_checks,
+    fig_aws_gates,
+    fig_per_gpu,
     fig_lengths,
     fig_arrivals,
     fig_classes,
