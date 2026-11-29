@@ -2288,3 +2288,9 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 ## Step 243 — submission pack README and checklist (2026-11-28)
 
 - `docs/submission/README.md`: each hand-in item (report PDF, source, two slide decks, two video links), the command that builds it, the presenter-view decks with the Vietnamese script as notes, where the raw runs live on HF, and a checklist before recording, while recording and at hand-in (due end of Fri 11/12).
+
+## Step 244 — plans l40s-box-moe-tp2 (44a) and l40s-box-moe-length (44b): the 30B MoE on both L40S (2026-11-29)
+
+- **Why:** the only MoE number is 2 x L4 tp2 (23b: standard 0.669 at U 160, 1 seed), where 31 GB of weights left ~2 GB of KV per GPU. Two L40S (48 GB each) give the MoE room, and one L40S holds a whole copy, so both 4B layouts can be repeated with the MoE.
+- **Plans:** Qwen3-30B-A3B-Instruct-2507-FP8, everything else copied from the 4B plans: 44a = one SGLang server tp2 over PCIe (vs 4B 40c, 1702 users), 44b = two replicas behind the length-aware router (vs 4B 40b, 3223 users). Capacity search, standard tier, 1 seed, 10 % bracket, 2.5 h cap each. Model fetched first with `make box ARGS="setup --model Qwen/Qwen3-30B-A3B-Instruct-2507-FP8"` (~31 GB, owner OK).
+- **When:** in a window where law-rag frees both GPUs (`L40S_FREE gpus=0,1`). Tests: `tests/unit/scripts/test_plans_l40s_box.py` (layout = the 4B plan's, only the model and the search start differ).

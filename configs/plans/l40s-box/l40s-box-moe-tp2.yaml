@@ -1,0 +1,27 @@
+# Plan l40s-box-moe-tp2 (44a) — Qwen3-30B-A3B FP8 (MoE, 3.35 B active) as ONE SGLang server, tensor parallel 2 over
+# PCIe, on both L40S. The L4 answer (23b: 2 x L4 tp2 failed standard at U 160, 0.669, 1 seed) was cramped: 31 GB of
+# weights left ~2 GB of KV per L4. On 2 x 48 GB the KV pool is roomy, so this asks the fair question.
+# Compare with the 4B on the same two GPUs, same flags: tp2 holds standard to U 1702 (40c), two replicas 3223 (40b).
+# Box first (CPU, ~31 GB into root/home/models; owner OK 2026-11-29):
+#   make box ARGS="setup --model Qwen/Qwen3-30B-A3B-Instruct-2507-FP8"
+# Run (box, BOTH GPUs: wait for law-rag's L40S_FREE gpus=0,1):
+#   make box ARGS="session --plan l40s-box-moe-tp2 --session 44a --gpus 0,1 --hours 2.5"
+# Search: start 800 (half the 4B tp2 edge), doubles up to 4096 or halves below a failing start, 10 % bracket,
+# standard tier, 1 seed (as 40b/40c, so the comparison is like for like). Each level ~12.5 min.
+name: l40s-box-moe-tp2
+session_no: 44a
+question: How many users do two L40S serve at standard >= 0.90 with Qwen3-30B-A3B FP8 as one SGLang server (tensor parallel 2 over PCIe), against the 4B's 1702 with the same layout?
+time_cap_h: 2.5
+steps: [record, validate, report]
+final_steps: [report]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_MODEL: qwen3-30b-a3b-fp8
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256, "tp-size": 2, "enable-p2p-check": true}'
+  VALIDATE_SEARCH: '{"start": 800, "max_users": 4096, "rel_tol": 0.1, "tiers": ["standard"]}'
+  VALIDATE_WARMUP_S: 120  # the box's first ~90 s after engine start are cold (40c: TTFT p90 17 s -> 1 s)
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""

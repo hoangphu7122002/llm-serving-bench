@@ -1,0 +1,25 @@
+# Plan l40s-box-moe-length (44b) — Qwen3-30B-A3B FP8 (MoE) as TWO replicas, one whole L40S each (31 GB weights +
+# ~9 GB KV fit one 48 GB GPU, so no all-reduce over PCIe), behind the length-aware router that won for the 4B.
+# Compare with the 4B in the same layout: 3223 users at standard (40b), and with 44a (the MoE as tp2).
+# Box first: the model from 44a's setup (Qwen/Qwen3-30B-A3B-Instruct-2507-FP8).
+# Run (box, BOTH GPUs: wait for law-rag's L40S_FREE gpus=0,1; after 44a in the same window):
+#   make box ARGS="session --plan l40s-box-moe-length --session 44b --gpus 0,1 --hours 2.5"
+# Search: start 1600 (half the 4B's 3223), up to 4096, 10 % bracket, standard tier, 1 seed (as 40b).
+name: l40s-box-moe-length
+session_no: 44b
+question: How many users do two L40S serve at standard >= 0.90 with Qwen3-30B-A3B FP8 as two replicas behind the length-aware router, against the 4B's 3223 in the same layout?
+time_cap_h: 2.5
+steps: [record, validate, report]
+final_steps: [report]
+dry_skip: [record]
+deadline_guard: true
+margin_s: 600
+params:
+  VALIDATE_FROM: results/runs/20261009-1254_session4_quant-cache
+  VALIDATE_MODEL: qwen3-30b-a3b-fp8
+  VALIDATE_ENGINE_ARGS: '{"chunked-prefill-size": 256}'
+  VALIDATE_REPLICAS: '{"n": 2, "policy": "length_aware", "long_threshold_tokens": 3000, "long_replicas": 1}'
+  VALIDATE_SEARCH: '{"start": 1600, "max_users": 4096, "rel_tol": 0.1, "tiers": ["standard"]}'
+  VALIDATE_WARMUP_S: 120
+  VALIDATION_MEASURE_S: 600
+  ANSWERS_REFERENCE: ""

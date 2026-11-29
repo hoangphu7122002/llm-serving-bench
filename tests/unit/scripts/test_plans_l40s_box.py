@@ -587,3 +587,29 @@ def test_dynamo_matrix_arms_do_not_share_stdin_with_the_variant_list():
     # 41a/41b (2026-11-28): TensorRT-LLM read the rest of $VARIANTS from stdin, so only the first arm ran
     text = (ROOT / "scripts/ops/steps/dynamo-matrix.sh").read_text()
     assert "bash scripts/ops/steps/validate.sh </dev/null" in text
+
+
+# ---- 44a/44b: Qwen3-30B-A3B (MoE) on both L40S vs the 4B in the same layouts (40c, 40b) ----
+MOE = {"l40s-box-moe-tp2": "l40s-box-tp2", "l40s-box-moe-length": "l40s-box-length"}
+
+
+@pytest.mark.parametrize("name", sorted(MOE))
+def test_moe_plans_copy_the_4b_two_gpu_layout_and_only_swap_the_model(name):
+    plan, base = steps.load_plan(name), steps.load_plan(MOE[name])
+    p, b = plan["params"], base["params"]
+    assert plan["session_no"].startswith("44") and "push" not in plan["steps"] + plan["final_steps"]
+    assert p["VALIDATE_MODEL"] == "qwen3-30b-a3b-fp8" and "VALIDATE_MODEL" not in b
+    assert {k: v for k, v in p.items() if k not in ("VALIDATE_MODEL", "VALIDATE_SEARCH")} == {
+        k: v for k, v in b.items() if k != "VALIDATE_SEARCH"
+    }
+    s, bs = json.loads(p["VALIDATE_SEARCH"]), json.loads(b["VALIDATE_SEARCH"])
+    steps.search_settings(s)
+    assert s["tiers"] == bs["tiers"] and s["rel_tol"] == bs["rel_tol"] and s["max_users"] == bs["max_users"]
+    assert plan["deadline_guard"] and plan["time_cap_h"] <= 3.0
+
+
+def test_moe_plans_name_their_setup_and_two_gpu_run_commands():
+    for name, sess in (("l40s-box-moe-tp2", "44a"), ("l40s-box-moe-length", "44b")):
+        text = plan_path(name).read_text()
+        assert "Qwen/Qwen3-30B-A3B-Instruct-2507-FP8" in text
+        assert f'make box ARGS="session --plan {name} --session {sess} --gpus 0,1' in text
