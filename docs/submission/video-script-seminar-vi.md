@@ -40,9 +40,9 @@ Deck: `docs/slides/seminar.md` (speaker notes, origin/main). Tổng thời gian 
 | 23 | Kênh phụ của prefix cache | 40 s | 15:00 |
 | 24 | Biện pháp giảm thiểu và cái giá phải trả | 45 s | 15:45 |
 | 25 | So sánh các framework | 25 s | 16:10 |
-| 26 | Bằng chứng của chúng tôi 1: prefix cache và FP8 KV | 50 s | 17:00 |
-| 27 | Bằng chứng của chúng tôi 2: HiCache 8 GB không giúp gì | 40 s | 17:40 |
-| 28 | Bằng chứng của chúng tôi 3: host pool lớn, L4 và L40S | 45 s | 18:25 |
+| 26 | Bằng chứng của em 1: prefix cache và FP8 KV | 50 s | 17:00 |
+| 27 | Bằng chứng của em 2: HiCache 8 GB không giúp gì | 40 s | 17:40 |
+| 28 | Bằng chứng của em 3: host pool lớn, L4 và L40S | 45 s | 18:25 |
 | 29 | Kết quả âm tính trên L4 | 40 s | 19:05 |
 | 30 | Vấn đề còn mở | 35 s | 19:40 |
 | 31 | Tóm tắt: mỗi kỹ thuật tiết kiệm gì và tốn gì | 45 s | 20:25 |
@@ -202,19 +202,19 @@ Vậy phòng thủ thế nào? Mọi biện pháp đều đổi hit rate lấy s
 
 vLLM và SGLang dùng cấu trúc paged hoặc radix với loại bỏ LRU. Router cache-aware của SGLang là thứ nhóm đã tự đo, ở slide định tuyến. TensorRT-LLM thêm tái sử dụng một phần và giữ lại theo mức ưu tiên. Dynamo là một lớp nằm trên các engine khác, thêm các tầng nhớ, chuyển KV bằng NIXL và router nhận biết KV.
 
-## Slide 26 — Bằng chứng của chúng tôi 1: prefix cache và FP8 KV
+## Slide 26 — Bằng chứng của em 1: prefix cache và FP8 KV
 
 [~50s]
 
 Giờ đến số đo của nhóm, với Qwen3-4B. Biểu đồ là trên một GPU L4. Ở 498 người dùng mô phỏng, tỷ lệ đạt chuẩn là 0.69 khi tắt radix cache và 0.78 khi bật. Chín điểm, dù hit rate chỉ là 14.9 phần trăm, vì mỗi lần hit bỏ được việc prefill. Đây là một seed. Trên L40S, ba seed, cả SGLang và vLLM, lợi ích nhỏ hơn: hai đến bốn điểm, vì GPU này dư sức prefill hơn. Thứ hai, cache FP8 là 72 KiB mỗi token, bằng một nửa bf16. FP8 cho cả trọng số và cache cho số người dùng gấp khoảng hai lần bf16.
 
-## Slide 27 — Bằng chứng của chúng tôi 2: HiCache 8 GB không giúp gì
+## Slide 27 — Bằng chứng của em 2: HiCache 8 GB không giúp gì
 
 [~40s]
 
 Vậy tại sao HiCache 8 GB không đổi gì? Số đo: hit là 14.6 phần trăm so với 14.9, và tỷ lệ đạt chuẩn là 0.78 ở cả hai. Mô phỏng CPU của nhóm cho thấy điều ngược lại. 8 GB là 108 nghìn token, nhỏ hơn GPU pool 154 nghìn token. Và HiCache ghi xuyên qua (write-through), nên bản sao ở host chỉ là cái bóng của những gì GPU đang giữ. Với host pool 16 GB, hit gần như không nhúc nhích, từ 21.6 lên 22.7 phần trăm. Nó chỉ tăng khi host pool gấp hai, bốn hoặc chín lần GPU pool.
 
-## Slide 28 — Bằng chứng của chúng tôi 3: host pool lớn, L4 và L40S
+## Slide 28 — Bằng chứng của em 3: host pool lớn, L4 và L40S
 
 [~45s]
 
