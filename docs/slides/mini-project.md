@@ -779,12 +779,12 @@ In the last days we got two L40S on one shared machine, linked only by PCIe, wit
 </figure>
 
 <div class="cols gap-md">
-<p><strong>MoE:</strong> 30B-A3B in FP8 on 2 × L4 already fails the standard tier at 160 users (0.669): long prompts, prefill over PCIe, not decode.</p>
+<p><strong>MoE:</strong> 30B-A3B in FP8 on 2 × L4 already fails the standard tier at 160 users (0.669). On 2 × L40S: 700 users with TP 2, 950 with two replicas, against 1,702 and 3,223 for the 4B.</p>
 <p><strong>Multi-LoRA:</strong> 16 adapters of rank 16 cost 3 points at 225 users; rank 64 or 64 uniform adapters fail the tier. All single seed.</p>
 </div>
 
 <!--
-Two extensions of the problem. First, with two L4: many 4B replicas, or one 30B-A3B mixture-of-experts model split over both GPUs? The MoE has 30.5 billion parameters but only 3.3 billion active per token. In FP8 it fits on two L4, and a single stream is twice as fast as the 4B. But under load it already fails the standard tier at 160 users, 0.669, while two 4B replicas hold 640. It fails on first-token time, because prefill reads all experts for every chunk over PCIe. Second, multi-LoRA: serving a different adapter per user. At the knee, 225 users, 16 adapters of rank 16 with Zipf popularity cost about 3 points, 0.925 against 0.956. Rank 64, or 64 adapters with uniform popularity, push the tier below the line. At 450 users LoRA costs 14 points because the LoRA math lands on prefill. Sources: notes 23 and 08.
+Two extensions of the problem. First, with two L4: many 4B replicas, or one 30B-A3B mixture-of-experts model split over both GPUs? The MoE has 30.5 billion parameters but only 3.3 billion active per token. In FP8 it fits on two L4, and a single stream is twice as fast as the 4B. But under load it already fails the standard tier at 160 users, 0.669, while two 4B replicas hold 640. There only about 2 GB per GPU was left for the KV cache. On two L40S, with room to spare, the MoE holds 700 users with tensor parallel 2 and 950 with two whole copies behind the length router, against 1,702 and 3,223 for the 4B on the same GPUs: 29 to 41 percent. Replicas win again, and the 4B still serves far more users. Second, multi-LoRA: serving a different adapter per user. At the knee, 225 users, 16 adapters of rank 16 with Zipf popularity cost about 3 points, 0.925 against 0.956. Rank 64, or 64 adapters with uniform popularity, push the tier below the line. At 450 users LoRA costs 14 points because the LoRA math lands on prefill. Sources: notes 23 and 08.
 -->
 
 ---

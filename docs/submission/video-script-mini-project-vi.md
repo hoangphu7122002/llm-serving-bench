@@ -224,7 +224,7 @@ Cuối cùng chúng em có hai L40S trên một máy, nối với nhau chỉ b�
 [~10s]
 [bỏ qua hoặc 10 s]
 
-Một mô hình mixture-of-experts 30B trên hai L4 trượt mức standard ở 160 người dùng, 0,669. Multi-LoRA với 16 adapter tốn khoảng 3 điểm ở 225 người dùng.
+Một mô hình mixture-of-experts 30B trên hai L4 trượt mức standard ở 160 người dùng, 0,669. Trên hai L40S thì nó giữ được 700 người dùng khi chia tensor parallel, 950 khi chạy hai bản riêng, trong khi bản 4B giữ được 1.702 và 3.223. Nghĩa là mô hình to hơn vẫn phục vụ ít người hơn nhiều. Multi-LoRA với 16 adapter tốn khoảng 3 điểm ở 225 người dùng.
 
 ## Slide 27 — Offload với host pool 8 GB: không có lợi
 

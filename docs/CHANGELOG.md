@@ -2294,3 +2294,11 @@ could be dead … not alive" (decode: 448 x "Failed to get kvcache from prefill 
 - **Why:** the only MoE number is 2 x L4 tp2 (23b: standard 0.669 at U 160, 1 seed), where 31 GB of weights left ~2 GB of KV per GPU. Two L40S (48 GB each) give the MoE room, and one L40S holds a whole copy, so both 4B layouts can be repeated with the MoE.
 - **Plans:** Qwen3-30B-A3B-Instruct-2507-FP8, everything else copied from the 4B plans: 44a = one SGLang server tp2 over PCIe (vs 4B 40c, 1702 users), 44b = two replicas behind the length-aware router (vs 4B 40b, 3223 users). Capacity search, standard tier, 1 seed, 10 % bracket, 2.5 h cap each. Model fetched first with `make box ARGS="setup --model Qwen/Qwen3-30B-A3B-Instruct-2507-FP8"` (~31 GB, owner OK).
 - **When:** in a window where law-rag frees both GPUs (`L40S_FREE gpus=0,1`). Tests: `tests/unit/scripts/test_plans_l40s_box.py` (layout = the 4B plan's, only the model and the search start differ).
+
+## Step 245 — L40S box results: the 30B MoE on both L40S (44a, 44b) (2026-11-29)
+
+- **Runs:** 20261129-9700 (44a, SGLang tp2) and 20261129-9800 (44b, 2 replicas + length-aware router), Qwen3-30B-A3B-Instruct-2507-FP8, 1 seed each, box_guard clean (3384 and 4065 samples, 0 events). speechmind-diarization stopped 13:32 and restarted 15:55 (owner OK). Both on HF.
+- **44a tp2:** holds **700** (standard 0.944, strict 0.744); 750 → 0.900, 800 → 0.866. 4B 40c = 1702.
+- **44b replicas:** holds **950** (0.922, strict 0.532); 1000 → 0.888, 1200 → 0.867, 1600 → 0.531. 4B 40b = 3223.
+- **Read:** with KV room the MoE does 2.6–4.4× its 2 × L4 result (< 160), replicas beat TP again (950 vs 700), but it serves only 29–41 % of the 4B's users on the same GPUs; the strict tier falls first. No quality comparison.
+- **Docs:** report Ch6 §moe + Ch10, mini-project slide 26 text and notes, VI/EN video script slide 26.
